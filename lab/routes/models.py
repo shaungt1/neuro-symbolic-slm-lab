@@ -6,7 +6,7 @@ import re
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import hub, layers, optimizations, runs, store, viewer
+from .. import hub, layers, optimizations, runs, store, viewer, workbench
 from ..models import NAME, lineage, locate, registry
 
 router = APIRouter(prefix="/api")
@@ -27,11 +27,43 @@ def known(model):
 @router.get("/models/{model}/layers")
 def model_layers(model: str):
     item, folder = known(model)
-    if not list(folder.glob("*.safetensors")):
-        raise ValueError("Layers can be shown for PyTorch models. Open this file in the graph viewer instead")
     ledger = folder / "pruning.json"
     return dict(**layers.describe(folder), lineage=lineage(model), can=item["can"],
                 pruning=json.loads(ledger.read_bytes()) if ledger.exists() else None)  # fmt: skip
+
+
+@router.get("/models/{model}/layers/{index}")
+def layer_numbers(model: str, index: int):
+    """Facts about the numbers inside one layer. Reads that layer from disk."""
+    known(model)
+    return workbench.statistics(model, index)
+
+
+class Design(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    design: str = Field(default="", max_length=4000)
+    off: list[str] = Field(default_factory=list, max_length=600)
+    tokens: int = Field(default=8192, ge=1, le=2_000_000)
+
+
+@router.post("/models/{model}/design")
+def design(model: str, body: Design):
+    """What a changed model would be like. Nothing is made and nothing is loaded."""
+    known(model)
+    return workbench.estimate(model, body.design, body.off, body.tokens)
+
+
+@router.get("/models/{model}/donors")
+def layer_donors(model: str):
+    known(model)
+    return workbench.donors(model)
+
+
+@router.get("/models/{model}/scans")
+def layer_scans(model: str):
+    """The newest measurement of every part of this model."""
+    known(model)
+    return workbench.scans(model)
 
 
 @router.get("/models/{model}/optimizations")

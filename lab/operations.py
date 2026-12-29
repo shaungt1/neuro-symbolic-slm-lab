@@ -23,7 +23,7 @@ from .models import (
     Sampling,
     Selection,
     homes,
-    keep_layers,
+    join_layers,
     lineage,
     load,
     locate,
@@ -116,36 +116,50 @@ def measure(target, records, opts):
 
 def drop_layers(model, remove):
     """Delete whole decoder layers and renumber the rest."""
-    import torch
-
-    config = model.config
-    total = config.num_hidden_layers
+    total = model.config.num_hidden_layers
     remove = sorted(set(remove))
     if not remove or remove[0] < 0 or remove[-1] >= total or len(remove) >= total:
         raise ValueError(f"Choose layers between 0 and {total - 1}, and keep at least one")
-    if getattr(config, "hidden_size_per_layer_input", 0) or getattr(
-        config, "num_kv_shared_layers", 0
-    ):
+    info = arrange(model, [(None, i) for i in range(total) if i not in remove])
+    return dict(info, removed_layers=remove)
+
+
+def arrange(model, order, donors=None):
+    """Rebuild a model from a list of (donor, layer): leave out, move, repeat or bring in layers.
+
+    `donors` holds the loaded models the other layers come from. Afterwards the result is compared
+    with an empty model made from the new settings, so a saved copy is known to load again.
+    """
+    import copy
+
+    import torch
+    from transformers import AutoModelForCausalLM
+
+    if not surgery.movable(model):
         raise ValueError(
             "This model shares attention state and per-layer embeddings between layers. "
             "Layer removal is supported for 12B. Use prune for E4B and E2B."
         )
-    before = model.num_parameters()
-    keep = [i for i in range(total) if i not in remove]
-    model.model.layers = torch.nn.ModuleList(model.model.layers[i] for i in keep)
-    for i, layer in enumerate(model.model.layers):
-        for module in layer.modules():
-            if hasattr(module, "layer_idx"):
-                module.layer_idx = i
-    model.config = keep_layers(config, keep)
-    for module in model.modules():
-        if getattr(module, "config", None) is config:
-            module.config = model.config
-    return dict(
-        parameters_before=before,
-        parameters_after=model.num_parameters(),
-        removed_layers=remove,
-    )
+    before, config = model.num_parameters(), model.config
+    mine, seen, picked, picks = list(model.model.layers), set(), [], []
+    for donor, i in order:
+        source = donors[donor] if donor else model
+        layer = source.model.layers[i] if donor else mine[i]
+        # Every use is saved as its own weights, because a file cannot store one layer twice.
+        picked.append(copy.deepcopy(layer) if (donor, i) in seen else layer)
+        seen.add((donor, i))
+        picks.append((source.config, i))
+    surgery.place(model, picked, join_layers(config, picks))
+    model.config = model.model.config
+    with torch.device("meta"):
+        empty = AutoModelForCausalLM.from_config(model.config)
+    want = {k: tuple(v.shape) for k, v in empty.state_dict().items()}
+    have = {k: tuple(v.shape) for k, v in model.state_dict().items()}
+    if want != have:
+        odd = sorted(k for k in want.keys() | have.keys() if want.get(k) != have.get(k))
+        raise ValueError(f"These layers do not form a working model. First difference: {odd[0]}")
+    return dict(parameters_before=before, parameters_after=model.num_parameters(), layers_before=len(mine),
+                layers_after=len(picked))
 
 
 def prune(model, fraction, active=None, ledger=None, mask=False):
@@ -436,13 +450,13 @@ def run(opts):
         raise ValueError("--adapter is required for merge, and only there")
     if method == "qlora" and opts.precision != "nf4":
         raise ValueError("QLoRA requires --precision nf4")
-    if method in ("full", "lora", "prune", "drop-layers", "silence", "merge", "onnx", "gguf") and (
+    if method in ("full", "lora", "prune", "drop-layers", "arrange", "silence", "merge", "onnx", "gguf") and (
         opts.precision != "bf16"
     ):
         raise ValueError("Use BF16 weights")
     if method == "quantize" and opts.precision not in ("nf4", "int8"):
         raise ValueError("Choose --precision nf4 or int8")
-    if method in ("prune", "drop-layers", "silence") and not opts.reason.strip():
+    if method in ("prune", "drop-layers", "arrange", "silence") and not opts.reason.strip():
         raise ValueError("--reason is required. Record why this structure is removed")
     if method == "prune" and opts.importance == "activation" and not records:
         raise ValueError("Ranking by activation needs calibration prompts. Choose a calibration file (--data)")
@@ -521,13 +535,24 @@ def produce(method, target, records, opts, info, staging, adapter):
     tokenizer, model = load(
         target,
         training=adapter or method == "full",
-        cpu=method in ("prune", "drop-layers", "silence", "merge"),
+        cpu=method in ("prune", "drop-layers", "arrange", "silence", "merge"),
     )
     ledger = []
     if method == "prune":
         info.update(prune(model, opts.fraction, active, ledger, opts.mask))
     elif method == "drop-layers":
         info.update(drop_layers(model, [int(x) for x in opts.layers.split(",") if x]))
+    elif method == "arrange":
+        from . import workbench
+
+        order = workbench.parse(opts.design)
+        workbench.check(opts.model, order)
+        off = [x for x in opts.off.split(",") if x]
+        surgery.check(off)
+        donors = {d: load(Selection(model=d), cpu=True)[1] for d in {d for d, _ in order if d}}
+        info.update(design=workbench.text(order), donors=sorted(donors), **arrange(model, order, donors))
+        if off:
+            info.update(surgery.silence(model, off))
     elif method == "silence":
         parts = [x for x in opts.off.split(",") if x]
         surgery.check(parts)
@@ -558,7 +583,7 @@ def parser():
         "method",
         choices=[
             "lora", "qlora", "dora", "full", "distill", "merge", "prune",
-            "drop-layers", "silence", "quantize", "gguf", "onnx",
+            "drop-layers", "arrange", "silence", "quantize", "gguf", "onnx",
         ],
     )  # fmt: skip
     p.add_argument("--model", default="e4b")
@@ -580,7 +605,8 @@ def parser():
     p.add_argument("--importance", choices=["activation", "weight"], default="activation")
     p.add_argument("--mask", action="store_true", help="prune: silence, do not remove")
     p.add_argument("--layers", default="", help="comma-separated layer numbers")
-    p.add_argument("--off", default="", help="silence: parts such as layer:12,attention:3,mlp:3")
+    p.add_argument("--design", default="", help="arrange: the layers in order, such as 0-11,13,12,20-47")
+    p.add_argument("--off", default="", help="silence, arrange: parts such as layer:12,attention:3,mlp:3")
     p.add_argument("--rank", type=int, default=8)
     p.add_argument("--targets", choices=list(TARGETS), default="attention")
     p.add_argument("--alpha", type=int, default=0, help="adapter strength, 0 = twice the rank")

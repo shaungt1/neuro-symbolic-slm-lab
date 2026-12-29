@@ -227,16 +227,22 @@ def resolve(selection):
 
 def keep_layers(config, keep):
     """A copy of a text config with only these layers, renumbered from zero."""
-    keep = list(keep)
-    data = config.to_dict()
+    return join_layers(config, [(config, i) for i in keep])
+
+
+def join_layers(config, picks):
+    """A text config whose layers come from (config, number) pairs, renumbered from zero."""
+    data, per = config.to_dict(), {}
+    sources = {id(c): c.to_dict() for c, _ in picks}
     if data.get("layer_types"):
-        data["layer_types"] = [data["layer_types"][i] for i in keep]
+        data["layer_types"] = [sources[id(c)]["layer_types"][i] for c, i in picks]
     if data.get("per_layer_config"):
-        old = {int(k): v for k, v in data["per_layer_config"].items()}
-        data["per_layer_config"] = {
-            f"{new:02d}": old[i] for new, i in enumerate(keep) if i in old
-        }
-    data["num_hidden_layers"] = len(keep)
+        for new, (c, i) in enumerate(picks):
+            old = {int(k): v for k, v in (sources[id(c)].get("per_layer_config") or {}).items()}
+            if i in old:
+                per[f"{new:02d}"] = old[i]
+        data["per_layer_config"] = per
+    data["num_hidden_layers"] = len(picks)
     copy = type(config).from_dict(data)
     copy._attn_implementation = config._attn_implementation
     return copy

@@ -117,7 +117,7 @@ PIPELINES = [
             field("seed", "Seed", "number", "Only matters when the temperature is above 0.", default=42, min=0,
                   max=2147483647, step=1, advanced=True),
             field("off", "Parts switched off", "text", "Layers to skip during the test, such as layer:12,mlp:3. "
-                  "PyTorch models only. The Surgery page fills this in for you.", advanced=True),
+                  "PyTorch models only. The Visualizer fills this in for you.", advanced=True),
             field("optimizations", "Speed options", "optimizations", "Changes how the model runs, not what it knows.",
                   advanced=True),
             field("label", "Label", "text", "A short name to recognize this test by."),
@@ -190,14 +190,24 @@ PIPELINES = [
                       preset("Cut 5%", "A careful first cut.", fraction=0.05, mask=False),
                       preset("Cut 15%", "Expect damage that needs training to repair.", fraction=0.15, mask=False)]),
     pipeline("drop-layers", "Remove whole layers", "Shrink",
-             "Delete complete layers. Try them on the Surgery page first, where you can switch layers off and chat.",
+             "Delete complete layers. Try them in the Visualizer first, where you can switch layers off and chat.",
              [MODEL, field("layers", "Layer numbers", "text", "Counted from 0, separated by commas. Middle layers often "
                            "matter less than the first and last ones, but measure it.", required=True,
                            hint="For example 20,21"), OUT, MUST],
              gpu=False, needs="remove_layers", makes="A smaller, faster model.",
              steps="Load the model, take the layers out, renumber the rest, save a new copy."),
+    pipeline("arrange", "Build a layer design", "Shrink",
+             "Make a model from the design you drew in the Visualizer: layers left out, moved, repeated, or taken from "
+             "another model of the same shape.",
+             [MODEL, field("design", "Layers in order", "text", "Numbers from the original, counted from 0. 0-11,13,12 "
+                           "keeps the first twelve and swaps the next two. other@5 takes layer 5 of the model other. "
+                           "The Visualizer writes this for you.", required=True, hint="For example 0-11,13,12,20-47"),
+              field("off", "Parts to switch off", "text", "Numbered in the new order, such as mlp:3.", advanced=True),
+              OUT, MUST],
+             gpu=False, needs="remove_layers", makes="A new model with exactly these layers.",
+             steps="Load the model, rebuild the list of layers, check that the shapes fit, save a new copy."),
     pipeline("silence", "Save switched-off parts", "Shrink",
-             "Make the switches from the Surgery page permanent. The parts stay in the file but do nothing.",
+             "Make the switches from the Visualizer permanent. The parts stay in the file but do nothing.",
              [MODEL, field("off", "Parts to switch off", "text", "Such as layer:12,attention:3,mlp:3. Works for models "
                            "whose layers cannot be deleted. The size and speed stay the same.", required=True,
                            hint="For example layer:12,mlp:3"), OUT, MUST],
@@ -341,6 +351,10 @@ def command(name, values, experiment=None):
             raise ValueError(f"{label}: use letters, numbers, - and _")
         elif key == "layers" and not re.fullmatch(r"\d+(,\d+)*", str(value)):
             raise ValueError(f"{label}: use numbers separated by commas")
+        elif key == "design":
+            from . import workbench
+
+            workbench.check(values["model"], workbench.parse(value))
         elif key == "off" and any(not re.fullmatch(SWITCH, x) for x in str(value).split(",")):
             raise ValueError(f"{label}: write parts such as layer:12,attention:3,mlp:3")
         if kind in ("choice", "model", "adapter", "set") and value not in allowed:

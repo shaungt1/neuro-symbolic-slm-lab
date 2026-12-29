@@ -28,7 +28,7 @@ class Turn(BaseModel):
 
 class Request(Sampling):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    op: Literal["chat", "load", "unload", "impact", "scan"] = "chat"
+    op: Literal["chat", "load", "unload", "impact", "scan", "trace"] = "chat"
     experiment: str | None = Field(default=None, pattern=store.ID)
     targets: list[Selection] = Field(
         default_factory=lambda: [Selection()], min_length=1, max_length=6
@@ -44,6 +44,7 @@ class Request(Sampling):
     techniques: list[str] = Field(default_factory=list, max_length=32)
     part: Literal["layer", "attention", "mlp"] = "layer"
     texts: list[str] = Field(default_factory=list, max_length=24)
+    design: str = Field(default="", max_length=4000)  # Layers in a new order, for op "impact".
 
     def sampling(self):
         return Sampling(**self.model_dump(include=set(Sampling.model_fields)))
@@ -98,6 +99,9 @@ def execute(req, stop, send):
         if req.op in ("impact", "scan"):
             study(req, stop, send)
             return
+        if req.op == "trace":
+            follow(req, send)
+            return
         if req.op == "chat" and not req.prompt:
             raise ValueError("Enter a prompt")
         seen = [t.model_dump_json() for t in req.targets]
@@ -151,20 +155,42 @@ def study(req, stop, send):
     if target.precision == "gguf":
         raise ValueError("Layers can only be switched off in a PyTorch model. Choose the original")
     send(dict(type="progress", done=0, total=0, label="Loading the model"))
-    tokenizer, model = engine.prepare(target)
+    order = None
+    if req.design and req.op == "impact":
+        from . import workbench
+
+        picked = workbench.parse(req.design)
+        workbench.check(target.model, picked)
+        if any(donor for donor, _ in picked):
+            raise ValueError("Layers from another model can be measured after you make the new model")
+        order = [i for _, i in picked]
+    # Switches of a design are numbered in its new order, so they are set while it is measured.
+    tokenizer, model = engine.prepare(target if order is None else target.base())
     began = time.perf_counter()
     result = surgery.study(
         tokenizer, model, target.off, req.texts, True, req.part if req.op == "scan" else None,
-        stop, lambda row: send(dict(type="progress", **row)),
+        stop, lambda row: send(dict(type="progress", **row)), order,
     )  # fmt: skip
     result.update(
         id=uuid.uuid4().hex, op=req.op, created=datetime.now(UTC).isoformat(), experiment=req.experiment,
-        target=target.model_dump(), seconds=round(time.perf_counter() - began, 1),
+        target=target.model_dump(), design=req.design, seconds=round(time.perf_counter() - began, 1),
         status="cancelled" if stop.is_set() else "complete",
     )  # fmt: skip
     place = (store.folder(req.experiment) if req.experiment else RUNS) / "surgery"
     store.write(place / f"{result['id']}.json", json.dumps(result, indent=2))
     send(dict(type="study", study=result))
+
+
+def follow(req, send):
+    """Trace one prompt through every layer. Nothing is saved."""
+    target = req.targets[0]
+    if target.precision == "gguf":
+        raise ValueError("Only a PyTorch model can be followed layer by layer. Choose the original")
+    if not req.prompt:
+        raise ValueError("Write a prompt to follow")
+    send(dict(type="progress", done=0, total=0, label="Loading the model"))
+    tokenizer, model = engine.prepare(target)
+    send(dict(type="traced", traced=surgery.trace(tokenizer, model, req.prompt, target.off)))
 
 
 def run_one(

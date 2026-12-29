@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react"
-import { MessageSquare,Network,FlaskConical,Boxes,Settings2,ChevronDown,ArrowUp,Square,PanelRight,SquarePen,GitCompareArrows,SlidersHorizontal,BrainCircuit,Lightbulb,CheckCircle2,Box,ArrowUpRight,LoaderCircle,Play, X } from "lucide-react"
+import { MessageSquare,Network,FlaskConical,Boxes,Settings2,ChevronDown,ArrowUp,Square,PanelRight,SquarePen,GitCompareArrows,SlidersHorizontal,BrainCircuit,Lightbulb,CheckCircle2,Box,Workflow,ChartNoAxesColumn,Puzzle,ArrowUpRight,LoaderCircle,Play, X } from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {Textarea} from "@/components/ui/textarea"
 import {Switch} from "@/components/ui/switch"
@@ -7,15 +7,15 @@ import {Badge} from "@/components/ui/badge"
 import {Dialog,DialogTitle,DialogContent,DialogDescription} from "@/components/ui/dialog"
 import {Message,MessageContent,MessageHeader} from "@/components/ui/message"
 import {Bubble,BubbleContent} from "@/components/ui/bubble"
-import {get,title,precision,display,type Payload,type Target,type Settings,type Graph,type Model,type Run} from "./types"
-import {GraphView} from "./Graph"
+import {get,title,precision,display,type Catalog,type Payload,type Target,type Settings,type Graph,type Model,type Run} from "./types"
 import {Inspector} from "./Inspector"
 import {Selector,Models,Experiments} from "./Panels"
 import {Wave} from "./Wave"
+import {Benchmarks,GraphPage,LayerView,Pipelines,Toggles} from "./Lab"
 
-const baseline={model:"e4b",precision:"bf16",adapter:null}
-const defaults:Settings={targets:[baseline],graph:false,association:"atlas",temperature:0,seed:42,limit:256}
-const pages=[["Chat",MessageSquare],["Knowledge graph",Network],["Experiments",FlaskConical],["Models",Boxes]] as const
+const baseline={model:"e4b",precision:"bf16",adapter:null,optimizations:[] as string[]}
+const defaults:Settings={targets:[baseline],graph:false,association:"atlas",temperature:0,seed:42,limit:256,usecase:null,org:"",member:"",techniques:[]}
+const pages=[["Chat",MessageSquare],["Knowledge graph",Network],["Pipelines",Workflow],["Benchmarks",ChartNoAxesColumn],["Experiments",FlaskConical],["Models",Boxes]] as const
 const suggestions=[
  [BrainCircuit,"Test reasoning","If every editor is a member and Maya is an editor, must Maya be a member? Explain briefly."],
  [Network,"Query graph","Which groups does Maya participate in, and which policies govern them?"],
@@ -38,6 +38,8 @@ export default function App(){
  const [error,warn]=useState("")
  const [busy,setBusy]=useState(false)
  const [stopping,stoppingNow]=useState(false)
+ const [catalog,setCatalog]=useState<Catalog>()
+ const [inspected,inspectLayers]=useState<Model>()
  const connection=useRef<WebSocket|null>(null)
  const bottom=useRef<HTMLDivElement>(null)
  const field=useRef<HTMLTextAreaElement>(null)
@@ -49,8 +51,9 @@ export default function App(){
  get<Graph>("graph").then(setGraph).catch(()=>setGraph(undefined))
  }
  useEffect(()=>{refresh();const timer=setInterval(refresh,15000);return ()=>clearInterval(timer)},[])
+ useEffect(()=>{if(online)get<Catalog>("pipelines").then(c=>setCatalog(c.pipelines?c:undefined)).catch(()=>setCatalog(undefined))},[online,page])
  useEffect(()=>{if(page==="Experiments")get<Run[]>("runs").then(setRuns).catch(()=>warn("Could not read local runs"))},[page,busy])
- useEffect(()=>bottom.current?.scrollIntoView({block:"end"}),[chat,page])
+ useEffect(()=>{bottom.current?.scrollIntoView({block:"end"})},[chat,page]) // Newer browsers return a promise here.
  function clear(){setChat([]);inspect(undefined);warn("");write("");expectAnswer("")}
  function send(req:Payload){
  if(connection.current)return
@@ -94,10 +97,16 @@ export default function App(){
  }
  }
  function run(op:Payload["op"]="chat"){
- const history=compare?[]:chat.slice(-10).flatMap(c=>c.results.length===1&&c.results[0].status==="complete"&&JSON.stringify(c.results[0].target)===JSON.stringify(a)&&c.results[0].request.graph===settings.graph&&c.results[0].request.association===settings.association&&c.results[0].answer?[{role:"user",content:c.prompt},{role:"assistant",content:c.results[0].answer}]:[])
- send({...settings,targets:op==="load"?[a]:settings.targets,prompt:op==="chat"?prompt:"",history:op==="chat"?history:[],expected:op==="chat"?expected:undefined,op})
+ const history=compare?[]:chat.slice(-10).flatMap(c=>c.results.length===1&&c.results[0].status==="complete"&&JSON.stringify(c.results[0].target)===JSON.stringify(a)&&c.results[0].request.graph===settings.graph&&c.results[0].request.association===settings.association&&(c.results[0].request.usecase??null)===settings.usecase&&(c.results[0].request.org??"")===settings.org&&(c.results[0].request.member??"")===settings.member&&c.results[0].answer?[{role:"user",content:c.prompt},{role:"assistant",content:c.results[0].answer}]:[])
+ send({...settings,techniques:settings.techniques.filter(runsHere),targets:op==="load"?[a]:settings.targets,prompt:op==="chat"?prompt:"",history:op==="chat"?history:[],expected:op==="chat"?expected:undefined,op})
  }
  function toggleCompare(yes:boolean){update({targets:yes?[a,{...baseline,model:a.model==="12b"?"e4b":"12b"}]:[a]});if(yes)open("Models")}
+ const scopes=catalog?.usecases.find(u=>u.id==="mentor")?.scopes??[]
+ const scope=scopes.find(s=>s.id===settings.org)
+ const person=scope?.members.find(m=>m.id===settings.member)
+ /* Some techniques need llama.cpp. Drop them when any selected model runs in PyTorch. */
+ const runsHere=(id:string)=>{const need=catalog?.techniques.find(t=>t.id===id)?.runtime;return !need||settings.targets.every(t=>(t.precision==="gguf"?"gguf":"torch")===need)}
+ function useMentor(on:boolean){const s=scopes[0];update(on&&s?{usecase:"mentor",org:s.id,member:s.members[0].id,graph:false,limit:Math.max(settings.limit,384),techniques:catalog!.techniques.filter(t=>t.stage!=="evaluation"&&runsHere(t.id)).map(t=>t.id)}:{usecase:null,org:"",member:"",techniques:[]})}
  const disabled=!online||busy
  return <div className="shell">
  <header>
@@ -125,14 +134,14 @@ export default function App(){
  <Wave/>
  <h1>What should we test?</h1>
  <p>Explore model responses, query the graph, or compare variants.</p>
- <div className="suggestions">{suggestions.map(([Icon,name,text],i)=><button key={name} disabled={busy} onClick={()=>{write(text);update({graph:i>0,association:"atlas"});expectAnswer(i===2?"120 USD":"");field.current?.focus()}}><Icon/>{name}<ArrowUpRight/></button>)}</div></div>:
+ <div className="suggestions">{suggestions.map(([Icon,name,text],i)=><button key={name} disabled={busy} onClick={()=>{write(text);update({graph:i>0,association:"atlas",usecase:null,org:"",member:"",techniques:[]});expectAnswer(i===2?"120 USD":"");field.current?.focus()}}><Icon/>{name}<ArrowUpRight/></button>)}</div></div>:
  <div className="thread">{chat.map(({prompt,results},i)=><div key={i}>
  <Message align="end"><MessageContent><Bubble variant="secondary"><BubbleContent>{prompt}</BubbleContent></Bubble></MessageContent></Message>
  <div className={results.length>1?"pair":""}>{results.map(r=><Message key={r.id}>
  <MessageContent>
  <MessageHeader><button className="row" onClick={()=>{inspect(r);setPanel(true)}}><Box/>{display(r.target,models)} <ArrowUpRight/></button></MessageHeader>
  <Bubble variant="ghost"><BubbleContent>{r.answer||(r.status==="running"?r.trace.at(-1)?.label+"…":r.trace.at(-1)?.detail||r.status)}</BubbleContent></Bubble>
- <div className="row meta">{r.status==="running"?<LoaderCircle className="spin"/>:r.status}{r.metrics.tokens_s!=null&&<span>{r.metrics.tokens_s} tok/s · {r.metrics.latency_ms} ms</span>}{r.metrics.exact!=null&&<strong>{r.metrics.exact?"Match":"Mismatch"}</strong>}</div>
+ <div className="row meta">{r.status==="running"?<LoaderCircle className="spin"/>:r.status}{r.metrics.tokens_s!=null&&<span>{r.metrics.tokens_s} tok/s · {r.metrics.latency_ms} ms</span>}{r.judgement&&<strong className={r.judgement.error||r.judgement.checks.some(c=>!c.ok)?"failed":"complete"}>{r.judgement.error?"Invalid format":r.judgement.checks.length?r.judgement.checks.every(c=>c.ok)?"Checks passed":"Checks failed":"Not checked"}</strong>}{r.judgement?.assisted&&<span>Rules say {r.judgement.assisted.decision}</span>}{r.metrics.exact!=null&&<strong>{r.metrics.exact?"Match":"Mismatch"}</strong>}</div>
  </MessageContent></Message>)}</div></div>)}<div ref={bottom}/></div>}
  </div>
  <div className="dock">
@@ -141,8 +150,9 @@ export default function App(){
  <form onSubmit={e=>{e.preventDefault();if(prompt.trim()&&!disabled)run()}}>
  <Textarea ref={field} value={prompt} maxLength={16000} aria-label="Prompt" placeholder={"Message "+title(a,models)+"…"} onChange={e=>write(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}/>
  <div className="row">
- <label className={"row graphSwitch "+(settings.graph?"on":"")}><Network/>Graph context<Switch size="sm" disabled={busy} checked={settings.graph} onCheckedChange={graph=>update({graph})}/></label>
+ <label className={"row graphSwitch "+(settings.graph?"on":"")}><Network/>Graph context<Switch size="sm" disabled={busy||!!settings.usecase} checked={settings.graph} onCheckedChange={graph=>update({graph})}/></label>
  <Button type="button" className="params" variant="ghost" onClick={()=>open("Parameters")}><SlidersHorizontal/>Parameters</Button>
+ <Button type="button" className={"params "+(settings.usecase?"on":"")} variant="ghost" disabled={!catalog} onClick={()=>open("Techniques")}><Puzzle/>{person?person.name+" · "+settings.techniques.filter(runsHere).length+" on":"Techniques"}</Button>
  {busy?<Button type="button" className="submit" disabled={stopping} aria-label="Stop" onClick={()=>{if(connection.current?.readyState===1){connection.current.send('{"op":"cancel"}');stoppingNow(true)}}}><Square fill="currentColor"/></Button>:<Button className="submit" type="submit" disabled={disabled||!prompt.trim()} aria-label="Send"><ArrowUp/></Button>}
  </div>
  </form>
@@ -150,14 +160,19 @@ export default function App(){
  </div>
  </main>
  {panel&&<><button className="backdrop" aria-label="Close inspector" onClick={()=>setPanel(false)}/><Inspector graph={graph} run={active} online={online} expand={()=>setPage("Knowledge graph")}/></>}
- </div>:<div className="scroll">{page==="Knowledge graph"?<GraphView graph={graph}/>:page==="Models"?<Models models={models} loaded={loaded} busy={busy} choose={m=>{update({targets:[{...baseline,model:m.id,precision:m.fixed??"bf16"}]});setPage("Chat");open("Models")}} unload={()=>run("unload")}/>:<Experiments models={models} runs={runs} busy={busy} replay={req=>{clear();configure({targets:req.targets,association:req.association,temperature:req.temperature,limit:req.limit,seed:req.seed,graph:req.graph});send(req)}}/>}</div>}
+ </div>:<div className="scroll">{page==="Knowledge graph"?<GraphPage graph={graph}/>:page==="Pipelines"?<Pipelines catalog={catalog} models={models} busy={busy} changed={refresh}/>:page==="Benchmarks"?<Benchmarks/>:page==="Models"?inspected?<LayerView key={inspected.id} model={inspected} close={()=>inspectLayers(undefined)} changed={refresh}/>:<Models inspect={inspectLayers} models={models} loaded={loaded} busy={busy} choose={m=>{update({targets:[{...baseline,model:m.id,precision:m.fixed??"bf16"}]});setPage("Chat");open("Models")}} unload={()=>run("unload")}/>:<Experiments models={models} runs={runs} busy={busy} replay={req=>{clear();configure({targets:req.targets,association:req.association,temperature:req.temperature,limit:req.limit,seed:req.seed,graph:req.graph,usecase:req.usecase??null,org:req.org??"",member:req.member??"",techniques:req.techniques??[]});send(req)}}/>}</div>}
  <Dialog open={!!dialog} onOpenChange={v=>!v&&open("")}><DialogContent>
  <DialogTitle>{dialog}</DialogTitle>
- <DialogDescription>{dialog==="Models"?"Choose local checkpoints and adapter variants.":dialog==="Parameters"?"Generation settings for the next prompt.":"Local environment and session controls."}</DialogDescription>
+ <DialogDescription>{dialog==="Models"?"Choose local checkpoints and adapter variants.":dialog==="Parameters"?"Generation settings for the next prompt.":dialog==="Techniques"?"Ask about a member with neuro-symbolic techniques on or off.":"Local environment and session controls."}</DialogDescription>
  {dialog==="Models"?<>
- {settings.targets.map((t,i)=><Selector key={i} label={compare?"Model "+"AB"[i]:"Model"} models={models} value={t} onChange={target=>update({targets:settings.targets.map((old,j)=>i===j?target:old)})}/>)}
+ {settings.targets.map((t,i)=><Selector key={i} label={compare?"Model "+"AB"[i]:"Model"} models={models} optimizations={catalog?.optimizations} value={t} onChange={target=>update({targets:settings.targets.map((old,j)=>i===j?target:old)})}/>)}
  <div className="row spread"><Button variant="secondary" disabled={disabled||!current?.ready} onClick={()=>run("load")}><Play/>Load {compare?"A":"model"}</Button><Button onClick={()=>open("")}>Done</Button></div>
- </>:dialog==="Parameters"?<>
+ </>:dialog==="Techniques"?<>
+ <label className="row toggle"><input type="checkbox" checked={!!settings.usecase} onChange={e=>useMentor(e.target.checked)}/><span><strong>Mentor eligibility</strong><small>Sends the member's records and policy with your question. Off is normal chat.</small></span></label>
+ {settings.usecase&&<><div className="row wrap"><label>Association<select value={settings.org} onChange={e=>update({org:e.target.value,member:scopes.find(s=>s.id===e.target.value)!.members[0].id})}>{scopes.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+ <label>Member<select value={settings.member} onChange={e=>update({member:e.target.value})}>{scope?.members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label></div>
+ <Toggles items={(catalog?.techniques??[]).filter(t=>t.stage!=="evaluation"&&runsHere(t.id))} value={settings.techniques} onChange={techniques=>update({techniques})}/></>}
+ <Button onClick={()=>open("")}>Done</Button></>:dialog==="Parameters"?<>
  <div className="row wrap">{(["temperature","limit","seed"] as const).map((k,i)=><label key={k}>{["Temperature","Max tokens","Seed"][i]}<input type="number" value={settings[k]} min={i===1?1:0} max={[2,2048,2147483647][i]} step={i?1:.1} onChange={e=>update({[k]:+e.target.value})}/></label>)}</div>
  <label>Graph association<select value={settings.association} onChange={e=>update({association:e.target.value})}>{graph?.nodes.filter(n=>n.kind==="Association").map(n=><option key={n.id} value={n.id}>{n.description}</option>)}</select></label>
  <label>Expected answer (optional)<input placeholder="Case-insensitive exact match" value={expected} onChange={e=>expectAnswer(e.target.value)}/></label>

@@ -1,0 +1,14 @@
+{
+  "itla": {
+    "version": "1",
+    "mentoring": {"roles": ["mentor"], "min_years": 0},
+    "consultation": {"roles": ["expert", "mentor"], "min_years": 0},
+    "requires_available": true
+  },
+  "guild": {
+    "version": "1",
+    "mentoring": {"roles": ["expert", "mentor"], "min_years": 5},
+    "consultation": {"roles": ["expert", "mentor"], "min_years": 0},
+    "requires_available": true
+  }
+}

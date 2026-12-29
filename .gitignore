@@ -233,3 +233,5 @@ datasets/
 *.gguf
 *.part
 !web/src/lib/
+
+tools/

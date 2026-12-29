@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .download import ROOT
 from .graph import evidence, query
 from .models import ADAPTERS, Engine, Selection, manifest, resolve
+from .techniques import select
 
 RUNS = ROOT / "runs"
 engine = Engine()
@@ -41,6 +42,10 @@ class Request(BaseModel):
     seed: int = Field(default=42, ge=0, le=2147483647)
     temperature: float = Field(default=0, ge=0, le=2)
     expected: str | None = Field(default=None, max_length=4096)
+    usecase: Literal["mentor"] | None = None
+    org: str = Field(default="", max_length=64)
+    member: str = Field(default="", max_length=64)
+    techniques: list[str] = Field(default_factory=list, max_length=32)
 
 
 def execute(req, stop, send):
@@ -58,27 +63,49 @@ def execute(req, stop, send):
             raise ValueError(
                 "Select different models, precisions or adapters to compare"
             )
-        graph = query(req.association) if req.graph else None
-        facts = evidence(graph) if graph else []
-        messages = [t.model_dump() for t in req.history]
-        context = (
-            ("Reference facts from the local graph:\n" + "\n".join(facts) + "\n\n")
-            if facts
-            else ""
-        )
-        messages.append(dict(role="user", content=context + req.prompt))
+        case = None
+        if req.usecase and req.op == "chat":
+            from .usecases import get
+
+            # Earlier model answers are never evidence, so only the member's turns are kept.
+            turns = [t.content for t in req.history if t.role == "user"][-7:]
+            case = get(req.usecase).adhoc(req.org, req.member, [*turns, req.prompt])
+            graph = None
+            messages, facts = case.messages(req.techniques)
+        else:
+            if req.techniques:
+                raise ValueError("Choose the mentor use case to apply techniques")
+            graph = query(req.association) if req.graph else None
+            facts = evidence(graph) if graph else []
+            messages = [t.model_dump() for t in req.history]
+            context = (
+                ("Reference facts from the local graph:\n" + "\n".join(facts) + "\n\n")
+                if facts
+                else ""
+            )
+            messages.append(dict(role="user", content=context + req.prompt))
         group = uuid.uuid4().hex
         for index, target in enumerate(req.targets):
             if stop.is_set():
                 break
-            run_one(req, group, index, target, graph, facts, messages, stop, send)
+            run_one(
+                req, group, index, target, graph, facts, messages, stop, send, case
+            )
     except Exception as e:
         send(dict(type="error", message=str(e)[:800]))
     finally:
         lock.release()
 
 
-def run_one(req, group, index, target, graph, facts, messages, stop, send):
+def schema_for(case, techniques):
+    """The answer schema, only when a selected technique restricts generation to it."""
+    if case and any(t.stage == "generation" for t in select(techniques)):
+        return case.grammar()
+
+
+def run_one(
+    req, group, index, target, graph, facts, messages, stop, send, case=None, save=True
+):
     run = dict(
         id=group + "-" + str(index),
         index=index,
@@ -111,6 +138,10 @@ def run_one(req, group, index, target, graph, facts, messages, stop, send):
             run["adapter"] = manifest(ADAPTERS / target.adapter)
         if graph:
             trace("Graph retrieval", "\n".join(facts))
+        elif case and facts:
+            trace("Case evidence", "\n".join(facts))
+        if req.techniques:
+            trace("Techniques", "\n".join(t.name for t in select(req.techniques)))
         cached = engine.selection == target
         trace(
             "Reusing checkpoint" if cached else "Loading checkpoint",
@@ -143,20 +174,42 @@ def run_one(req, group, index, target, graph, facts, messages, stop, send):
                 run["answer"] += text
                 event("delta", text=text)
 
+            schema = schema_for(case, req.techniques)
             info = engine.generate(
-                target, messages, req.limit, req.seed, req.temperature, stop, emit
-            )
+                target, messages, req.limit, req.seed, req.temperature, stop, emit,
+                **(dict(schema=schema) if schema else {}),
+            )  # fmt: skip
             seconds = time.perf_counter() - t
             run["device_map"] = info.pop("device_map")
+            run["placement"] = info.pop("placement", {})
+            gpu_mb = info.pop("gpu_mb", None)
             metrics.update(
                 info,
                 latency_ms=round(seconds * 1000),
                 tokens_s=round(info["output_tokens"] / max(seconds, 1e-9), 2),
                 rss_mb=round(psutil.Process().memory_info().rss / 2**20),
-                peak_gpu_mb=round(torch.cuda.max_memory_allocated(0) / 2**20)
+                peak_gpu_mb=gpu_mb
+                if gpu_mb is not None
+                else round(torch.cuda.max_memory_allocated(0) / 2**20)
                 if torch.cuda.is_available()
                 else None,
             )
+            if case and not stop.is_set():
+                result = run["judgement"] = case.judge(run["answer"], req.techniques)
+                if result["error"]:
+                    trace("Answer format failed", result["error"])
+                if result["checks"]:
+                    bad = [c for c in result["checks"] if not c["ok"]]
+                    trace(
+                        f"Verification: {len(bad)} failed" if bad else "Verification passed",
+                        "\n".join(
+                            f"{'PASS' if c['ok'] else 'FAIL'}  {c['name']}"
+                            + (f"  {c['detail']}" if c["detail"] and not c["ok"] else "")
+                            for c in result["checks"]
+                        ),
+                    )
+                if found := result.get("assisted"):
+                    trace("Symbolic executor", f"{found['decision']} / {found['reason']}")
             if req.expected and not stop.is_set():
                 metrics["exact"] = (
                     req.expected.casefold() == run["answer"].strip().casefold()
@@ -167,9 +220,12 @@ def run_one(req, group, index, target, graph, facts, messages, stop, send):
     except Exception as e:
         run["status"] = "failed"
         trace("Error", str(e)[:800])
+    if not save:
+        return run
     RUNS.mkdir(exist_ok=True)
     path = RUNS / (run["id"] + ".json")
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(run, indent=2), encoding="utf8")
     os.replace(tmp, path)
     event("result", run=run)
+    return run

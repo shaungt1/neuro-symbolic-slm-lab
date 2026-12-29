@@ -15,6 +15,7 @@ client = TestClient(app)
 
 def test_graph_is_reproducible():
     original = nx.read_graphml(graph.OUTPUT)
+    original.graph.clear()  # Newer NetworkX versions add empty GraphML defaults here.
     assert nx.utils.graphs_equal(original, graph.build())
     assert graph.query()["digest"] == graph.query()["digest"]
     assert any(

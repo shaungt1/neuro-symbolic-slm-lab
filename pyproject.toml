@@ -13,6 +13,7 @@ ml = [
   "peft>=0.19", "bitsandbytes>=0.49; platform_system != 'Darwin'",
   "pillow>=11", "scikit-learn>=1.7", "sentencepiece>=0.2"
 ]
+export = ["netron>=9", "pyyaml>=6", "requests>=2.32", "tqdm>=4.66"]
 
 [dependency-groups]
 dev = ["pytest>=8", "httpx>=0.28", "ruff>=0.13"]

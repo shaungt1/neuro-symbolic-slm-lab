@@ -1,0 +1,367 @@
+"""Pipelines, jobs, edits and exports, on a tiny randomly initialized Gemma 4."""
+
+import copy
+import json
+import re
+import sys
+import time
+
+import pytest
+import torch
+from fastapi.testclient import TestClient
+from transformers import AutoModelForCausalLM, Gemma4TextConfig
+
+from lab import (
+    distill,
+    experiment,
+    export,
+    gguf_convert,
+    jobs,
+    layers,
+    llama,
+    models,
+    optimizations,
+    pipelines,
+)
+from lab.api import app
+from lab.download import ROOT
+
+client = TestClient(app)
+ANSWER = '{"criteria":{},"decision":"clarify","evidence":[]}'
+
+
+def tiny(**changes):
+    torch.manual_seed(0)
+    settings = dict(
+        vocab_size=128, hidden_size=32, intermediate_size=512, num_hidden_layers=6,
+        num_attention_heads=2, num_key_value_heads=1, head_dim=16, sliding_window=16,
+        layer_types=["sliding_attention", "full_attention"] * 3,
+        hidden_size_per_layer_input=0, num_kv_shared_layers=0, pad_token_id=0,
+    )  # fmt: skip
+    config = Gemma4TextConfig(**{**settings, **changes})
+    return AutoModelForCausalLM.from_config(config, dtype=torch.float32).eval()
+
+
+def logits(model):
+    with torch.no_grad():
+        return model(torch.tensor([[2, 5, 9, 11]]), use_cache=False).logits
+
+
+class Letters:
+    """One token per character, and a 12B-style template that differs when generating."""
+
+    joined = "ins"  # Read as one token, so "ineligible" and "insufficient" differ at once.
+
+    def ids(self, text):
+        return [ord(c) for c in text.replace(self.joined, "\x14")]
+
+    def apply_chat_template(self, messages, add_generation_prompt=False, **kwargs):
+        prompt = [2, *self.ids(messages[0]["content"]), 3]
+        if add_generation_prompt:
+            return [*prompt, 4, 5]
+        return [*prompt, *self.ids(messages[1]["content"]), 6]
+
+
+def test_mask_and_prune_silence_the_same_channels(tmp_path):
+    masked, cut = tiny(), tiny()
+    first, second = [], []
+    experiment.prune(masked, 0.5, ledger=first, mask=True)
+    stats = experiment.prune(cut, 0.5, ledger=second)
+    assert first == second and len(second) == 6 and len(second[0]["removed"]) == 256
+    assert masked.num_parameters() == stats["parameters_before"] > stats["parameters_after"]
+    torch.testing.assert_close(logits(masked), logits(cut), atol=1e-4, rtol=1e-4)
+    cut.save_pretrained(tmp_path)
+    again = AutoModelForCausalLM.from_pretrained(tmp_path, use_kernels=False).eval()
+    torch.testing.assert_close(logits(again), logits(cut))
+    assert layers.describe(tmp_path)["config"]["intermediate_size"] == 256
+    with pytest.raises(ValueError, match="Choose another share"):
+        experiment.prune(tiny(), 0.01)
+
+
+def test_variants_of_published_files_load_again(monkeypatch, tmp_path):
+    """Published files hold a multimodal layout. Every saved variant must still open."""
+    import transformers
+    from safetensors.torch import load_file, save_file
+
+    class Words:
+        def save_pretrained(self, folder):
+            pass
+
+    monkeypatch.setattr(models, "MODELS", tmp_path)
+    monkeypatch.setattr(models, "resolve", lambda s: dict(id=s.model))
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda *a, **k: Words())
+    source, home = tiny().to(torch.bfloat16), tmp_path / "source"
+    source.save_pretrained(home)
+    weights = load_file(home / "model.safetensors")
+    weights = {k.replace("model.", "model.language_model.", 1): v for k, v in weights.items()}
+    weights["model.vision_tower.x.weight"] = torch.zeros(1)
+    save_file(weights, home / "model.safetensors", dict(format="pt"))
+    config = json.loads((home / "config.json").read_text())
+    (home / "config.json").write_text(json.dumps(dict(model_type="gemma4", text_config=config)))
+
+    tokenizer, model = models.load(models.Selection(model="source"), cpu=True)
+    torch.testing.assert_close(logits(model), logits(source), atol=0.02, rtol=0)
+    experiment.prune(model, 0.5)
+    experiment.save_checkpoint(model, tokenizer, tmp_path / "cut")
+    again = models.load(models.Selection(model="cut"), cpu=True)[1]
+    torch.testing.assert_close(logits(again), logits(model))
+
+
+def test_layer_removal_survives_a_reload(tmp_path):
+    model = tiny()
+    blocks = list(model.model.layers)
+    stats = experiment.drop_layers(model, [1, 2])
+    assert [blocks.index(x) for x in model.model.layers] == [0, 3, 4, 5]
+    assert model.config.layer_types[1] == "full_attention"
+    assert stats["parameters_after"] < stats["parameters_before"]
+    model.save_pretrained(tmp_path)
+    again = AutoModelForCausalLM.from_pretrained(tmp_path, use_kernels=False).eval()
+    torch.testing.assert_close(logits(again), logits(model))
+    shared = tiny(hidden_size_per_layer_input=8, vocab_size_per_layer_input=128)
+    with pytest.raises(ValueError, match="supported for 12B"):
+        experiment.drop_layers(shared, [1])
+
+
+def test_fused_norm_changes_nothing():
+    model = tiny()
+    before = logits(model)
+    assert optimizations.apply(model, ["fused_norm"])["fused_norm"] > 6
+    torch.testing.assert_close(logits(model), before, atol=1e-5, rtol=1e-5)
+    with pytest.raises(ValueError):
+        optimizations.check(["kv_q8"], "torch")
+
+
+def test_decision_distillation_moves_the_student():
+    records = [experiment.Case(prompt="Q", answer=ANSWER)]
+    ids, tokens, right = distill.site(Letters(), "Q", ANSWER)
+    assert ids[:5] == [2, ord("Q"), 3, 4, 5]  # The generation form, not the finished one.
+    assert ids[-1] == ord('"') and distill.DECISIONS[right] == "clarify"
+    with pytest.raises(ValueError, match="does not separate"):
+        distill.site(Clash(), "Q", ANSWER)
+    target = [0.1, 0.1, 0.7, 0.1]
+    model = tiny()
+
+    def gap(m):
+        with torch.no_grad():
+            row = m(torch.tensor([ids]), use_cache=False).logits[0, -1]
+        return float(distill.loss(row, tokens, target))
+
+    before = gap(model)
+    opts = experiment.parser().parse_args(
+        ["distill", "--epochs", "4", "--lr", "0.01", "--soft-weight", "4", "--targets", "all_linear"]
+    )
+    trained, stats = experiment.fit(model, Letters(), records, opts, [target])
+    assert gap(trained.eval()) < before and stats["losses"][-1] < stats["losses"][0]
+
+
+class Clash(Letters):
+    joined = "none"
+
+
+@pytest.mark.parametrize("extra", [["--dora"], ["--rslora"], []])
+def test_adapter_merge_matches(extra, tmp_path):
+    from peft import PeftModel
+
+    base = tiny()
+    fresh = copy.deepcopy(base)
+    records = [experiment.Case(prompt=p, answer="ok") for p in "abcd"]
+    opts = experiment.parser().parse_args(
+        ["lora", "--lr", "0.01", "--validation", "0.25", "--accumulate", "2", *extra]
+    )
+    trained, stats = experiment.fit(base, Letters(), records, opts)
+    assert stats["examples"] == 3 and len(stats["validation_losses"]) == 1
+    trained.save_pretrained(tmp_path)
+    loaded = PeftModel.from_pretrained(fresh, tmp_path).eval()
+    adapted = logits(loaded)
+    merged = loaded.merge_and_unload(safe_merge=True)
+    torch.testing.assert_close(logits(merged), adapted, atol=1e-4, rtol=1e-4)
+
+
+def test_window_message_names_the_fix():
+    record = experiment.Case(prompt="x" * 50, answer="ok")
+    with pytest.raises(ValueError, match="Raise --window"):
+        list(experiment.examples(Letters(), [record], 10))
+
+
+def test_converter_gets_the_global_head_size_back():
+    config = dict(text_config=dict(model_type="gemma4_text", head_dim=256, per_layer_config={
+        "05": dict(head_dim=512, num_key_value_heads=1)}))  # fmt: skip
+    text = gguf_convert.restore(config)["text_config"]
+    assert text["global_head_dim"] == 512 and text["num_global_key_value_heads"] == 1
+    assert "global_head_dim" not in gguf_convert.restore(dict(model_type="llama"))
+
+
+def test_converter_accepts_text_only_copies_of_the_12b():
+    config = gguf_convert.restore(dict(architectures=["Gemma4UnifiedForCausalLM"]))
+    assert config["architectures"] == ["Gemma4UnifiedForConditionalGeneration"]
+    config = gguf_convert.restore(dict(architectures=["Gemma4ForCausalLM"]))
+    assert config["architectures"] == ["Gemma4ForCausalLM"]
+
+
+def test_gguf_prefers_one_gpu():
+    old = dict(id="V1", total_mb=8192, free_mb=7000)
+    new = dict(id="V0", total_mb=12288, free_mb=11000)
+    assert llama.device_flags(3 * 2**30, [old, new]) == ["-dev", "V0"]
+    assert llama.device_flags(15 * 2**30, [old, new]) == ["-fit", "off"]
+
+
+def test_calibration_uses_one_gpu_and_leaves_the_rest_on_the_processor():
+    old = dict(id="V1", total_mb=8192, free_mb=7000)
+    new = dict(id="V0", total_mb=12288, free_mb=11000)
+    dense = dict(num_hidden_layers=48)
+    assert llama.partial_flags(24 * 2**30, dense, [old, new]) == [
+        "-dev", "V0", "-ngl", "18", "-fit", "off"]  # fmt: skip
+    small = dict(num_hidden_layers=35, hidden_size_per_layer_input=256,
+                 vocab_size_per_layer_input=262144)  # fmt: skip
+    assert "99" in llama.partial_flags(9 * 2**30, small, [old, new])
+    assert llama.partial_flags(9 * 2**30, small, []) == ["-ngl", "0", "-fit", "off"]
+
+
+def test_image_and_audio_parts_are_skipped_and_text_is_not():
+    def skipped(name):
+        return any(re.search(p, name) for p in models.SKIPPED)
+
+    assert all(map(skipped, [
+        "model.vision_tower.encoder.layers.0.w", "model.vision_embedder.patch_dense.bias",
+        "model.audio_tower.output_proj.weight", "model.embed_vision.embedding_projection.weight",
+    ]))  # fmt: skip
+    assert not skipped("model.language_model.embed_tokens_per_layer.weight")
+
+
+def test_pruning_ranks_by_measured_use_unless_told_otherwise():
+    # Ranking the 12B by weight at 5% left a model that wrote only random text.
+    parsed = experiment.parser().parse_args(["prune", "--model", "e2b", "--out", "x"])
+    assert parsed.importance == "activation"
+    form = {f["name"]: f for f in pipelines.BY_ID["prune"]["fields"]}
+    assert form["importance"]["default"] == "activation"
+
+
+def test_failed_tools_are_named():
+    with pytest.raises(ValueError, match="failed with code 3"):
+        export.call([sys.executable, "-c", "raise SystemExit(3)"])
+
+
+@pytest.fixture
+def ready(monkeypatch):
+    items = [dict(id=m, ready=True, adapters=["a1"] if m == "e2b" else []) for m in ("e2b", "e4b")]
+    monkeypatch.setattr(pipelines, "registry", lambda: items)
+
+
+def test_forms_become_fixed_commands(ready):
+    _, args = pipelines.command(
+        "prune", dict(model="e2b", fraction=0.1, out="small", reason="--model=evil", mask=True)
+    )
+    assert args[:4] == [sys.executable, "-u", "-m", "lab.experiment"]
+    assert "--reason=--model=evil" in args and "--mask" in args
+    parsed = experiment.parser().parse_args(args[4:])
+    assert parsed.model == "e2b" and parsed.reason == "--model=evil"
+    for spec in pipelines.PIPELINES:
+        assert {f["kind"] for f in spec["fields"]} <= {
+            "text", "model", "adapter", "number", "choice", "flag", "data", "set",
+            "techniques", "optimizations",
+        }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "name, values",
+    [
+        ("nope", {}),
+        ("prune", dict(model="e2b", out="x")),
+        ("prune", dict(model="e2b", out="../x", reason="r")),
+        ("prune", dict(model="missing", out="x", reason="r")),
+        ("prune", dict(model="e2b", out="x", reason="r", fraction=2)),
+        ("prune", dict(model="e2b", out="x", reason="r", shell="rm")),
+        ("merge", dict(model="e4b", adapter="a1", out="x")),
+        ("drop-layers", dict(model="e2b", layers="1;2", out="x", reason="r")),
+        ("benchmark", dict(model="e2b", set="mentor:demo", techniques=["bad"])),
+    ],
+)
+def test_bad_forms_are_refused(ready, name, values):
+    with pytest.raises(ValueError):
+        pipelines.command(name, values)
+
+
+def wait(job, until, seconds=20):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        row = next(j for j in client.get("/api/jobs").json() if j["id"] == job)
+        if row["status"] in until:
+            return row
+        time.sleep(0.05)
+    raise AssertionError(row)
+
+
+def test_jobs_run_stop_and_block_each_other(monkeypatch, tmp_path):
+    monkeypatch.setattr(jobs, "JOBS", tmp_path)
+    monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
+    script = "print('working', flush=True); import time; time.sleep(%s)"
+    seconds = {"quick": 0, "slow": 60}
+    monkeypatch.setattr(jobs, "command", lambda name, values: (
+        dict(name=name), [sys.executable, "-c", script % seconds[name]]))  # fmt: skip
+
+    def start(name):
+        return client.post("/api/jobs", json=dict(pipeline=name))
+
+    done = wait(start("quick").json()["id"], ["complete"])
+    assert "working" in client.get(f"/api/jobs/{done['id']}/log").text
+    slow = start("slow").json()["id"]
+    assert start("quick").status_code == 409
+    assert client.delete(f"/api/jobs/{slow}").status_code == 200
+    assert wait(slow, ["stopped"])["exit_code"] != 0
+    end = time.monotonic() + 5
+    while jobs.runs.lock.locked() and time.monotonic() < end:
+        time.sleep(0.02)
+    assert not jobs.runs.lock.locked()
+
+
+def test_other_websites_cannot_start_work():
+    body, outside = dict(pipeline="quantize"), {"origin": "https://outside.invalid"}
+    assert client.post("/api/jobs", json=body, headers=outside).status_code == 403
+    assert client.delete("/api/jobs/" + "a" * 32, headers=outside).status_code == 403
+    ours = {"origin": "http://127.0.0.1:5173"}
+    assert client.post("/api/jobs", json=dict(pipeline="nope"), headers=ours).status_code == 422
+    assert client.get("/api/jobs/..%2f..%2fpyproject/log").status_code == 404
+
+
+def test_catalog_and_graph_endpoints():
+    found = client.get("/api/pipelines").json()
+    assert {"qlora", "dora", "distill", "prune", "gguf", "onnx"} <= {p["id"] for p in found["pipelines"]}
+    names = {g["id"] for g in client.get("/api/graphs").json()}
+    assert {"atlas", "mentor:itla", "mentor:guild"} <= names
+    assert len(client.get("/api/graph?dataset=mentor:itla").json()["nodes"]) == 19
+    assert client.get("/api/graph?dataset=mentor:nope").status_code == 422
+
+
+def test_notes_and_lineage(monkeypatch, tmp_path):
+    monkeypatch.setattr(models, "MODELS", tmp_path)
+    monkeypatch.setattr("lab.api.MODELS", tmp_path)
+    for name, base in (("cut", "12b"), ("cut-q4", "cut")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "experiment.json").write_text(json.dumps(dict(base=base, method="x")))
+        (tmp_path / name / "config.json").write_text("{}")
+    assert models.lineage("cut-q4") == ["cut-q4", "cut", "12b"]
+    body = dict(tags=["keep"], note="Best so far")
+    assert client.put("/api/models/cut/notes", json=body).status_code == 200
+    item = next(m for m in models.registry() if m["id"] == "cut")
+    assert item["tags"] == ["keep"] and item["parent"] == "12b"
+    assert client.put("/api/models/cut/notes", json=dict(tags=["a b"])).status_code == 422
+    assert client.put("/api/models/none/notes", json=body).status_code == 404
+
+
+def test_viewer_finds_exported_graphs(monkeypatch, tmp_path):
+    for module in ("lab.models", "lab.api", "lab.viewer"):
+        monkeypatch.setattr(module + ".MODELS", tmp_path)
+    (tmp_path / "e2b-graph").mkdir()
+    (tmp_path / "e2b-graph/model.onnx").write_bytes(b"x")
+    (tmp_path / "e2b-graph/experiment.json").write_text(json.dumps(dict(base="e2b", graph="Two layers")))
+    found = client.get("/api/viewer?model=e2b").json()
+    assert found == [dict(name="e2b-graph/model.onnx", bytes=1, graph=True, note="Two layers")]
+    assert client.get("/api/viewer?model=e4b").json() == []
+    body = dict(model="e2b", file="../../secrets.txt")
+    assert client.post("/api/viewer", json=body).status_code == 422
+
+
+def test_planned_work_points_to_a_real_document():
+    for item in optimizations.OPTIMIZATIONS:
+        if item.status == "planned":
+            assert list(ROOT.glob(item.where + "*.md")), item.where

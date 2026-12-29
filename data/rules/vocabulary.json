@@ -1,0 +1,13 @@
+{
+  "organizations": {"itla": "International Technology Leadership Association", "guild": "Guild"},
+  "mode": {"mentoring": "Ongoing support over time", "consultation": "One conversation"},
+  "industry": {"software": "Software", "manufacturing": "Manufacturing"},
+  "market": {"DE": "Germany", "FR": "France"},
+  "role": {"mentor": "Registered mentor", "expert": "Registered expert"},
+  "relations": {
+    "LED": "The member personally directed that expansion event",
+    "FOR_COMPANY": "The company that expanded in that event",
+    "IN_MARKET": "The destination of that event",
+    "IN_INDUSTRY": "The company's business sector"
+  }
+}

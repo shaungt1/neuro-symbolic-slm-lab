@@ -1,0 +1,10 @@
+{
+ "entities": ["Association", "Member", "Policy", "Group"],
+ "relations": {
+   "belongs to": ["Member", "Association"],
+   "participates in": ["Member", "Group"],
+   "hosts": ["Association", "Group"],
+   "applies": ["Association", "Policy"],
+   "governed by": ["Group", "Policy"]
+ }
+}

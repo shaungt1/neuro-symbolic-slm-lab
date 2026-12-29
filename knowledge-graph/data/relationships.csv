@@ -1,0 +1,13 @@
+source,relation,target
+maya,belongs to,atlas
+leo,belongs to,atlas
+atlas,hosts,board
+atlas,hosts,research
+maya,participates in,board
+leo,participates in,research
+atlas,applies,ethics
+atlas,applies,dues
+research,governed by,ethics
+board,governed by,ethics
+nova,applies,voting
+sam,belongs to,nova

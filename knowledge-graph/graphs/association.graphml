@@ -1,0 +1,117 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd">
+  <key id="d5" for="edge" attr.name="relation" attr.type="string" />
+  <key id="d4" for="node" attr.name="y" attr.type="string" />
+  <key id="d3" for="node" attr.name="x" attr.type="string" />
+  <key id="d2" for="node" attr.name="description" attr.type="string" />
+  <key id="d1" for="node" attr.name="kind" attr.type="string" />
+  <key id="d0" for="node" attr.name="label" attr.type="string" />
+  <graph edgedefault="directed">
+    <node id="atlas">
+      <data key="d0">Atlas</data>
+      <data key="d1">Association</data>
+      <data key="d2">Atlas Association</data>
+      <data key="d3">165</data>
+      <data key="d4">100</data>
+    </node>
+    <node id="maya">
+      <data key="d0">Maya</data>
+      <data key="d1">Member</data>
+      <data key="d2">Maya Chen</data>
+      <data key="d3">63</data>
+      <data key="d4">43</data>
+    </node>
+    <node id="leo">
+      <data key="d0">Leo</data>
+      <data key="d1">Member</data>
+      <data key="d2">Leo Park</data>
+      <data key="d3">56</data>
+      <data key="d4">147</data>
+    </node>
+    <node id="board">
+      <data key="d0">Board</data>
+      <data key="d1">Group</data>
+      <data key="d2">Board of directors</data>
+      <data key="d3">162</data>
+      <data key="d4">32</data>
+    </node>
+    <node id="ethics">
+      <data key="d0">Ethics</data>
+      <data key="d1">Policy</data>
+      <data key="d2">Members must disclose conflicts</data>
+      <data key="d3">261</data>
+      <data key="d4">51</data>
+    </node>
+    <node id="dues">
+      <data key="d0">Dues</data>
+      <data key="d1">Policy</data>
+      <data key="d2">Annual dues are 120 USD</data>
+      <data key="d3">277</data>
+      <data key="d4">137</data>
+    </node>
+    <node id="research">
+      <data key="d0">Research</data>
+      <data key="d1">Group</data>
+      <data key="d2">Research committee</data>
+      <data key="d3">170</data>
+      <data key="d4">173</data>
+    </node>
+    <node id="nova">
+      <data key="d0">Nova</data>
+      <data key="d1">Association</data>
+      <data key="d2">Nova Association</data>
+      <data key="d3">365</data>
+      <data key="d4">95</data>
+    </node>
+    <node id="voting">
+      <data key="d0">Voting</data>
+      <data key="d1">Policy</data>
+      <data key="d2">Only active members can vote</data>
+      <data key="d3">426</data>
+      <data key="d4">43</data>
+    </node>
+    <node id="sam">
+      <data key="d0">Sam</data>
+      <data key="d1">Member</data>
+      <data key="d2">Sam Wu</data>
+      <data key="d3">432</data>
+      <data key="d4">156</data>
+    </node>
+    <edge source="atlas" target="board">
+      <data key="d5">hosts</data>
+    </edge>
+    <edge source="atlas" target="research">
+      <data key="d5">hosts</data>
+    </edge>
+    <edge source="atlas" target="ethics">
+      <data key="d5">applies</data>
+    </edge>
+    <edge source="atlas" target="dues">
+      <data key="d5">applies</data>
+    </edge>
+    <edge source="maya" target="atlas">
+      <data key="d5">belongs to</data>
+    </edge>
+    <edge source="maya" target="board">
+      <data key="d5">participates in</data>
+    </edge>
+    <edge source="leo" target="atlas">
+      <data key="d5">belongs to</data>
+    </edge>
+    <edge source="leo" target="research">
+      <data key="d5">participates in</data>
+    </edge>
+    <edge source="board" target="ethics">
+      <data key="d5">governed by</data>
+    </edge>
+    <edge source="research" target="ethics">
+      <data key="d5">governed by</data>
+    </edge>
+    <edge source="nova" target="voting">
+      <data key="d5">applies</data>
+    </edge>
+    <edge source="sam" target="nova">
+      <data key="d5">belongs to</data>
+    </edge>
+  </graph>
+</graphml>

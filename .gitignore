@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.admin-local/
+node_modules/
+models/
+adapters/
+runs/
+datasets/
+.env.*
+*.safetensors
+*.gguf
+*.part
+!web/src/lib/

@@ -1,0 +1,11 @@
+id,label,kind,description,x,y
+atlas,Atlas,Association,Atlas Association,165,100
+maya,Maya,Member,Maya Chen,63,43
+leo,Leo,Member,Leo Park,56,147
+board,Board,Group,Board of directors,162,32
+ethics,Ethics,Policy,Members must disclose conflicts,261,51
+dues,Dues,Policy,Annual dues are 120 USD,277,137
+research,Research,Group,Research committee,170,173
+nova,Nova,Association,Nova Association,365,95
+voting,Voting,Policy,Only active members can vote,426,43
+sam,Sam,Member,Sam Wu,432,156

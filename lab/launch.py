@@ -1,0 +1,88 @@
+"""Keep both local processes attached to one terminal, with no reload workers."""
+
+import argparse
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+from .download import ROOT
+from .models import registry
+
+
+def commands(mode, open_browser=True):
+    jobs = {}
+    if mode in ("api", "all"):
+        jobs[8000] = (
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "lab.api:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8000",
+                "--ws-max-size",
+                "1048576",
+            ],
+            ROOT,
+        )
+    if mode in ("ui", "all"):
+        node = shutil.which("node")
+        script = ROOT / "web/node_modules/vite/bin/vite.js"
+        if not node or not script.exists():
+            raise SystemExit("Install Node and run ./start.sh setup")
+        jobs[5173] = (
+            [node, str(script)] + (["--open"] if open_browser else []),
+            ROOT / "web",
+        )
+    return jobs
+
+
+def launch(mode, open_browser):
+    jobs = commands(mode, open_browser)
+    for port in jobs:
+        with socket.socket() as s:
+            s.settimeout(0.4)
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                raise SystemExit(
+                    f"Port {port} is in use. Choose only the missing service."
+                )
+    children = []
+    try:
+        for args, cwd in jobs.values():
+            children.append(subprocess.Popen(args, cwd=cwd))
+        while all(p.poll() is None for p in children):
+            time.sleep(0.35)
+        return next(p.returncode for p in children if p.returncode is not None)
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        for proc in children:
+            if proc.poll() is None:
+                proc.terminate()
+        for proc in children:
+            try:
+                proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["api", "ui", "all", "status"])
+    parser.add_argument("--no-open", action="store_true")
+    args = parser.parse_args()
+    if args.mode == "status":
+        for item in registry():
+            print(
+                item["id"],
+                item["kind"],
+                "ready" if item["ready"] else "missing",
+                item["revision"],
+            )
+    else:
+        sys.exit(launch(args.mode, not args.no_open))

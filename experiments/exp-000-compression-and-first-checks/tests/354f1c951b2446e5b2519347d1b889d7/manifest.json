@@ -1,0 +1,67 @@
+{
+  "id": "354f1c951b2446e5b2519347d1b889d7",
+  "pid": 77324,
+  "label": "E4B techniques",
+  "created": "2026-12-29T00:48:35.578815+00:00",
+  "status": "complete",
+  "model": "e4b",
+  "target": {
+    "model": "e4b",
+    "precision": "bf16",
+    "adapter": null,
+    "optimizations": [
+      "fused_norm"
+    ]
+  },
+  "checkpoint": {
+    "id": "e4b",
+    "name": "Gemma 4 E4B",
+    "repo": "google/gemma-4-E4B-it",
+    "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+    "bytes": 15992595884,
+    "context": 131072,
+    "ready": true,
+    "kind": "Baseline",
+    "adapters": [],
+    "parent": null,
+    "method": null,
+    "reason": null,
+    "parameters": null,
+    "tags": [],
+    "note": ""
+  },
+  "set": "mentor:demo",
+  "techniques": [
+    "semantic_parsing",
+    "knowledge_graph",
+    "multi_hop",
+    "rules",
+    "verification",
+    "symbolic_executor"
+  ],
+  "draft_keys": 4,
+  "limit": 384,
+  "seed": 42,
+  "code": {
+    "commit": "f761376f67794038273ed258c893f667d30aa80e",
+    "dirty": true
+  },
+  "case_hash": "1cc1c6c08704c2d42e2608d3378778f506c5458631a7424d09df5402aa4f95a1",
+  "prompt_hash": "33877c66d81f8745706ee9a1811e9f54f1929f89f0d192b205cbc24a1e2dfe51",
+  "lock_hash": "96ea8b933c3c96befbe784a911abb0d30697b92655a25cc65847aae5c8151d94",
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "placement": {
+    "cuda:0": 8859,
+    "cpu": 5376
+  }
+}

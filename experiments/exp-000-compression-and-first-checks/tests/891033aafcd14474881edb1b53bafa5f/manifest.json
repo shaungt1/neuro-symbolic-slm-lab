@@ -1,0 +1,67 @@
+{
+  "id": "891033aafcd14474881edb1b53bafa5f",
+  "pid": 101680,
+  "label": "E2B Q4 techniques",
+  "created": "2026-12-29T01:26:26.915231+00:00",
+  "status": "complete",
+  "model": "e2b-q4km",
+  "target": {
+    "model": "e2b-q4km",
+    "precision": "gguf",
+    "adapter": null,
+    "optimizations": []
+  },
+  "checkpoint": {
+    "id": "e2b-q4km",
+    "name": "e2b-q4km",
+    "repo": "Local",
+    "revision": "4cd069ec88ec452c8df75d1d6b54e01a",
+    "bytes": 3427874336,
+    "context": 131072,
+    "ready": true,
+    "kind": "GGUF Q4_K_M",
+    "adapters": [],
+    "fixed": "gguf",
+    "parent": "e2b",
+    "method": "gguf",
+    "reason": "Smallest text model for llama.cpp checks",
+    "parameters": null,
+    "tags": [],
+    "note": ""
+  },
+  "set": "mentor:demo",
+  "techniques": [
+    "semantic_parsing",
+    "knowledge_graph",
+    "multi_hop",
+    "rules",
+    "constrained_output",
+    "verification",
+    "symbolic_executor"
+  ],
+  "draft_keys": 4,
+  "limit": 384,
+  "seed": 42,
+  "code": {
+    "commit": "a72f9a485b202fae969f60566765ce0eab59958a",
+    "dirty": true
+  },
+  "case_hash": "1cc1c6c08704c2d42e2608d3378778f506c5458631a7424d09df5402aa4f95a1",
+  "prompt_hash": "33877c66d81f8745706ee9a1811e9f54f1929f89f0d192b205cbc24a1e2dfe51",
+  "lock_hash": "9ba56c878a1fd123e9935a2ac8506d8704fdaea798140a4acfd2ad559ca2ce1c",
+  "load_ms": 14984,
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "placement": {
+    "all GPUs": 1691
+  }
+}

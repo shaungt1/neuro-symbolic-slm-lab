@@ -1,0 +1,54 @@
+{
+  "cases": 4,
+  "answered": 4,
+  "correct": 0,
+  "accuracy": 0.0,
+  "failed": 0,
+  "truncated": 0,
+  "performance": {
+    "latency_ms_median": 860,
+    "latency_ms_p95": 899,
+    "first_text_ms_median": 182,
+    "tokens_s_median": 62.16,
+    "peak_gpu_mb": 3283,
+    "rss_mb": 4517,
+    "output_tokens": 213
+  },
+  "quality": {
+    "content": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0.0
+    },
+    "valid": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "interpretation": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "decision": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5
+    },
+    "evidence": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0.0
+    },
+    "eligible_precision": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5
+    },
+    "eligible_recall": {
+      "hits": 2,
+      "total": 2,
+      "rate": 1.0
+    }
+  }
+}

@@ -181,7 +181,7 @@ function Chats({ view }: { view: View }) {
   useEffect(read, [key])
   if (runs && !runs.length) return <section><p>No chats yet. Load the experiment and ask something in Chat. Every answer is kept here with its settings.</p></section>
   return <>{runs?.map(r => { const q = r.request as Payload; return <section key={r.id}><div className="row spread wrap"><strong>{display({ ...r.target, optimizations: r.target.optimizations ?? [], off: r.target.off ?? [] }, models)}</strong><span className={"state " + r.status}>{r.status}</span></div><p>{when(r.created)}{!!q.techniques?.length && " · with " + q.techniques.join(", ")}</p><b>{q.prompt}</b><Markdown text={r.answer || "No answer"} />
-    <details><summary>Trace, facts and metrics</summary><pre>{JSON.stringify(r, null, 2)}</pre></details><div className="row"><CopyButton label="Copy the answer" text={r.answer} /><CopyButton label="Copy the full record" text={JSON.stringify(r, null, 2)} /><Button size="sm" variant="ghost" onClick={() => send("DELETE", `runs/${r.id}?experiment=${key}`).then(read).catch(() => undefined)}><Trash2 />Move to trash</Button></div></section> })}</>
+    <details><summary>Trace, facts and metrics</summary><pre>{JSON.stringify(r, null, 2)}</pre></details><div className="row wrap"><CopyButton label="Copy the answer" text={r.answer} /><CopyButton label="Copy the full record" text={JSON.stringify(r, null, 2)} /><Button size="sm" variant="ghost" onClick={() => send("DELETE", `runs/${r.id}?experiment=${key}`).then(read).catch(() => undefined)}><Trash2 />Move to trash</Button></div></section> })}</>
 }
 
 function Notes({ view, done }: { view: View; done: (v: View) => void }) {

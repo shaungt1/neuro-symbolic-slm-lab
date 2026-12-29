@@ -1,0 +1,69 @@
+{
+  "cases": 4,
+  "answered": 4,
+  "correct": 0,
+  "accuracy": 0.0,
+  "failed": 0,
+  "truncated": 0,
+  "performance": {
+    "latency_ms_median": 994,
+    "latency_ms_p95": 1159,
+    "first_text_ms_median": 161,
+    "tokens_s_median": 98.935,
+    "peak_gpu_mb": 1691,
+    "rss_mb": 2838,
+    "output_tokens": 398
+  },
+  "quality": {
+    "content": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0.0
+    },
+    "valid": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "interpretation": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "decision": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5
+    },
+    "evidence": {
+      "hits": 0,
+      "total": 4,
+      "rate": 0.0
+    },
+    "eligible_precision": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5
+    },
+    "eligible_recall": {
+      "hits": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "wrong_blocked": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "correct_blocked": {
+      "hits": 0,
+      "total": 0,
+      "rate": null
+    },
+    "assisted_decision": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    }
+  }
+}

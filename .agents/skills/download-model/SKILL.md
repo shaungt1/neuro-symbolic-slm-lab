@@ -10,7 +10,7 @@ description: Find and download a model from Hugging Face for this lab, or add on
 3. Download: `./start.sh download OWNER/NAME`. The pinned Gemma 4 models are `e2b`, `e4b` and `12b`. If it stops, run the same command to continue.
 4. Check with `./start.sh status`.
 
-If the licence must be accepted, the person does that on the website and sets `HF_TOKEN`. Never ask them to send you the token.
+If the licence must be accepted, the person does that on the website and adds a Hugging Face key in Settings, on the Keys tab. Never ask them to send you the key.
 
 The lab refuses models without safetensors weights or with their own Python code. Do not work around that.
 

@@ -7,13 +7,12 @@ python -m lab.hub download --repo Qwen/Qwen3-0.6B --name qwen3-0.6b
 import argparse
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
 from urllib.parse import quote
 
-from . import folders
+from . import folders, keys
 from .download import CATALOG, download
 from .paths import MODELS
 from .store import NAME
@@ -27,8 +26,10 @@ WANTED = re.compile(r"^(config|generation_config|tokenizer|tokenizer_config|spec
 
 def curl(url, *args):
     # curl continues a partial file and retries, which large weights need.
-    head = ["-H", "Authorization: Bearer " + os.environ["HF_TOKEN"]] if os.environ.get("HF_TOKEN") else []
-    return subprocess.run(["curl", "-fsSL", "--retry", "3", *head, *args, url], capture_output=True)
+    # The key goes in through standard input, because other programs can read a command line.
+    key = keys.token()
+    head = f'header = "Authorization: Bearer {key}"'.encode() if key else b""
+    return subprocess.run(["curl", "-fsSL", "--retry", "3", "-K", "-", *args, url], input=head, capture_output=True)
 
 
 def get(path):
@@ -36,7 +37,7 @@ def get(path):
     if out.returncode:
         if out.returncode == 22:
             raise ValueError("Hugging Face refused the request. The model may not exist, or needs an accepted licence "
-                             "and an HF_TOKEN")  # fmt: skip
+                             "and a Hugging Face key in Settings")  # fmt: skip
         raise ValueError("Hugging Face could not be reached. Check the internet connection")
     return json.loads(out.stdout)
 
@@ -73,8 +74,8 @@ def details(repo, revision="main"):
         problems.append("It has no tokenizer.json, which the lab needs")
     if config.get("auto_map"):
         problems.append("It needs its own Python code to run, which the lab never executes")
-    if info.get("gated") and not os.environ.get("HF_TOKEN"):
-        problems.append("You must accept its licence on Hugging Face and set HF_TOKEN before downloading")
+    if info.get("gated") and not keys.token():
+        problems.append("You must accept its licence on Hugging Face and add a Hugging Face key in Settings first")
     size = sum(f["size"] for f in files)
     home = folders.downloads()
     free = shutil.disk_usage(home if home.exists() else home.parent).free

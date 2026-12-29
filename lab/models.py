@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import families, folders, optimizations, store, surgery
+from . import families, folders, guard, optimizations, store, surgery
 from .download import CATALOG, FILES
 from .paths import MODELS, ROOT, STATE
 from .store import NAME
@@ -383,6 +383,9 @@ def load(selection, training=False, cpu=False):
         )
         config = config.text_config
     gpu = None if cpu else cuda()
+    fixed = item.get("fixed") in ("nf4", "int8")  # Already small on disk.
+    guard.room(selection.model, sum(core_bytes(folder, config)) * (1 / guard.SHARE[selection.precision] if fixed else 1),
+               selection.precision, torch.cuda.mem_get_info(gpu)[0] if gpu is not None else 0)  # fmt: skip
     split = gpu is not None and bool(getattr(config, "hidden_size_per_layer_input", 0))
     placed = False  # Loaded in RAM first, then every layer moved to the GPU in one step.
     if selection.precision != "bf16":

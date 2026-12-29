@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import assistant, devices, folders, index, machine, runs
+from .. import assistant, devices, folders, index, keys, machine, runs
 
 router = APIRouter(prefix="/api")
 
@@ -55,6 +55,46 @@ class Connect(BaseModel):
 @router.post("/assistant")
 def connect(body: Connect):
     return assistant.connect(body.provider, body.key, body.model, body.url)
+
+
+@router.post("/assistant/models")
+def offered(body: Connect):
+    """What this service offers, to choose from."""
+    return dict(models=assistant.offered(body.provider, body.key, body.url))
+
+
+@router.get("/keys")
+def saved_keys():
+    return keys.listing()
+
+
+class Key(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    vendor: str
+    key: str = Field(max_length=600, repr=False)
+    label: str = Field(default="", max_length=80)
+    url: str = Field(default="", max_length=300)
+
+
+@router.post("/keys")
+def add_key(body: Key):
+    return keys.add(body.vendor, body.key, body.label, body.url)
+
+
+class KeyChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    label: str | None = Field(default=None, max_length=80)
+    preferred: bool = False
+
+
+@router.patch("/keys/{ident}")
+def change_key(ident: int, body: KeyChange):
+    return keys.change(ident, body.label, body.preferred)
+
+
+@router.delete("/keys/{ident}")
+def remove_key(ident: int):
+    return keys.remove(ident)
 
 
 @router.delete("/assistant")

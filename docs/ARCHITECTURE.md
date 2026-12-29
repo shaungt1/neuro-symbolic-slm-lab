@@ -348,7 +348,7 @@ Any text model that Transformers can load without running foreign code can be do
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
 | Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [metrics.py](../lab/metrics.py) scores and uncertainty |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
-| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
+| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
 ### How the server files depend on each other
 
@@ -414,7 +414,8 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
 | Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
 | Computer | `GET /machine`, `/devices`, `POST /refresh`, `/reset` | Profile, free memory, re-read files, unload everything |
-| Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask` | Connect, disconnect, ask |
+| Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask`, `/assistant/models` | Connect, disconnect, ask, what a service offers |
+| Keys | `GET POST /keys`, `PATCH DELETE /keys/ID` | Save, choose the first one, remove |
 
 ## 13. Safety rules
 
@@ -425,8 +426,9 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 5. **Documents cannot run anything.** Uploaded files are shown as data.
 6. **Test questions never train a model.** Test and demo sets cannot be chosen as training data, and the same question cannot be in two sets.
 7. **Nobody is invented.** A file counts as reviewed only when a person enters a name. An AI draft stays a draft.
-8. **Your key is not stored.** The assistant's key stays in memory until you disconnect or close the lab. An experiment marked "local only" is never sent to an outside service.
+8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `runs/keys.db`. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service.
 9. **Removed files go to `trash/`** inside the experiment.
+10. **The computer stays usable.** A model that would leave less than 6 GB of free memory is refused before it is loaded. A model server ends when the lab ends, even if the lab is stopped by force ([guard.py](../lab/guard.py)).
 
 ## 14. Known limits
 

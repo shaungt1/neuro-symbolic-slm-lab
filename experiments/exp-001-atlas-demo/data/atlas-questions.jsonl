@@ -1,0 +1,3 @@
+{"id": "atlas-1", "prompt": "If every editor is a member and Maya is an editor, must Maya be a member? Explain briefly.", "group": "reasoning"}
+{"id": "atlas-2", "prompt": "Which groups does Maya participate in, and which policies govern them?", "group": "graph"}
+{"id": "atlas-3", "prompt": "What are the annual dues for Atlas? Answer with the amount and currency only.", "answer": "120 USD", "group": "graph"}

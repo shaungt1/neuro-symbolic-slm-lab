@@ -1,12 +1,20 @@
-"""Use cases. Each one owns its data, prompt, checks and scoring behind one interface."""
+"""How each experiment asks and marks. Most need only files. A few have their own Python.
 
-from .generic import Generic
+An experiment that names a plug-in in experiment.yaml uses that class. Every other experiment uses
+lab/tasks.py, which reads its questions, rules and graphs from the experiment folder.
+"""
+
+from .. import store
+from ..tasks import ExperimentTask
 from .mentor import Mentor
 
-USECASES = {u.id: u for u in (Mentor(), Generic())}
+PLUGINS = {"mentor": Mentor}
 
 
-def get(name):
-    if name not in USECASES:
-        raise ValueError(f"Unknown use case: {name}")
-    return USECASES[name]
+def task_for(key):
+    experiment = store.load(key)
+    if experiment.plugin:
+        if experiment.plugin not in PLUGINS:
+            raise ValueError(f"{key} needs a plug-in this lab does not have: {experiment.plugin}")
+        return PLUGINS[experiment.plugin](store.folder(key), experiment)
+    return ExperimentTask(experiment)

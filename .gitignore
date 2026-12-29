@@ -224,14 +224,22 @@ __marimo__/
 
 .admin-local/
 node_modules/
-models/
-adapters/
-runs/
-datasets/
+# Large or private files. Each path starts at the project folder, so experiments keep their own data.
+/models/
+/adapters/
+/runs/
+/datasets/
+/tools/
 .env.*
 *.safetensors
 *.gguf
 *.part
 !web/src/lib/
 
-tools/
+# Experiments are stored in Git, except weights, chats and removed files.
+!/experiments/**
+/experiments/*/models/
+/experiments/*/adapters/
+/experiments/*/runs/
+/experiments/*/trash/
+/experiments/**/*.tmp

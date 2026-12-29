@@ -1,0 +1,320 @@
+"""Experiments: their definition, files, documents, graphs and capabilities."""
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, PlainTextResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+
+from .. import (
+    benchmark,
+    capabilities,
+    graph,
+    index,
+    pipelines,
+    quality,
+    resources,
+    runs,
+    store,
+    techniques,
+    workspace,
+)
+from ..models import registry
+from ..usecases import task_for
+
+router = APIRouter(prefix="/api")
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+def summary(e, counts):
+    n = counts.get(e.id, {})
+    return dict(id=e.id, name=e.name, goal=e.goal, status=e.status, question=e.question, created=e.created,
+                updated=e.updated, models=len(e.models), files=len(e.resources), capabilities=len(e.capabilities),
+                chats=n.get("run", 0), tests=n.get("test", 0))  # fmt: skip
+
+
+@router.get("/kinds")
+def kinds():
+    """Everything the forms are built from."""
+    return dict(
+        goals=[dict(id=k, name=n, text=t) for k, (n, t) in store.GOALS.items()],
+        resources=[dict(id=k, name=v["name"], what=v["what"], shape=v["shape"], extensions=v["extensions"],
+                        fields=v["fields"], rules=v["rules"], split=v["split"], example=resources.example_text(k))
+                   for k, v in resources.KINDS.items()],
+        splits=resources.SPLITS, capabilities=capabilities.listing(),
+        places=[dict(id=k, name=n, text=t) for k, (n, t) in capabilities.PLACES.items()],
+        scoring=workspace.SCORING,
+    )  # fmt: skip
+
+
+@router.get("/experiments")
+def listing():
+    counts = index.counts()
+    return [summary(e, counts) for e in store.listing()]
+
+
+class New(Body):
+    name: str = Field(min_length=1, max_length=120)
+    goal: str = "open"
+    question: str = ""
+    expectation: str = ""
+    models: list[str] = []
+    optimizations: list[str] = []
+    capabilities: list[str] = []
+    task: dict[str, Any] = {}
+    success: dict[str, Any] = {}
+    local_only: bool = False
+
+
+@router.post("/experiments")
+def create(body: New):
+    return view(workspace.create(**body.model_dump()).id)
+
+
+@router.get("/experiments/{key}")
+def view(key: str):
+    e, models = store.load(key), registry()
+    n = index.counts().get(key, {})
+    try:
+        task = task_for(key)
+        offered, problems = techniques.listing(task.techniques()), task.problems
+        scopes, sets = task.scopes(), pipelines.sets_of(e)
+        graphs = graph.datasets(key)
+    except (ValueError, OSError) as error:  # A damaged file must not make the experiment unreachable.
+        offered, problems, scopes, sets, graphs = [], {"experiment": [str(error)]}, [], [], []
+    return dict(
+        experiment=e.model_dump(), folder=str(store.folder(key)), steps=workspace.readiness(e, models),
+        techniques=offered, problems=problems, scopes=scopes, sets=sets, graphs=graphs,
+        made=[m["id"] for m in models if m["experiment"] == key],
+        adapters=[a for m in models for a in m["adapters"]
+                  if (store.folder(key) / "adapters" / a).is_dir()],
+        controls=[dict(id=c, name=benchmark.CONTROLS[c]) for c in benchmark.controls(e)],
+        counts=dict(chats=n.get("run", 0), tests=n.get("test", 0), studies=n.get("study", 0)),
+        plan_changed=store.plan_changed(e),
+    )  # fmt: skip
+
+
+@router.patch("/experiments/{key}")
+def change(key: str, body: dict[str, Any]):
+    if "capabilities" in body:
+        current = store.load(key)
+        held = {r.id: r for r in current.resources}
+        for raw in body["capabilities"]:
+            c = store.Capability.model_validate(raw)
+            capabilities.validate(c)
+            for role, rid in c.uses.items():
+                want = next(n["kind"] for n in capabilities.KINDS[c.kind]["needs"] if n["role"] == role)
+                if rid not in held or held[rid].kind != want:
+                    raise ValueError(f"{c.name}: choose a {resources.KINDS[want]['name'].lower()} of this experiment")
+        if len({c["id"] for c in body["capabilities"]}) < len(body["capabilities"]):
+            raise ValueError("Two capabilities have the same id")
+    if "models" in body and (gone := set(body["models"]) - {m["id"] for m in registry()} - set(store.load(key).models)):
+        raise ValueError(f"Unknown model: {', '.join(sorted(gone))}")
+    store.update(key, body)
+    return view(key)
+
+
+class Adopt(Body):
+    kind: str = ""
+    name: str = Field(default="", max_length=120)
+    source: str = ""
+    capability: str = ""
+
+
+@router.post("/experiments/{key}/capabilities")
+def add_capability(key: str, body: Adopt):
+    """A new one from the list, or a copy from another experiment."""
+    if body.source:
+        workspace.borrow(key, body.source, body.capability)
+    else:
+        workspace.extend(key, body.kind, body.name)
+    return view(key)
+
+
+# --- Files
+
+
+@router.post("/experiments/{key}/uploads")
+async def upload(key: str, request: Request, name: str, token: str = ""):
+    """The raw bytes of one file or zip. It waits for review and joins nothing yet."""
+    data, size = [], 0
+    async for part in request.stream():
+        size += len(part)
+        if size > resources.LIMIT * 2:
+            raise ValueError("This file is too large for an upload. Copy it into the experiment folder instead")
+        data.append(part)
+    return await run_in_threadpool(workspace.receive, key, token, name, b"".join(data))
+
+
+class Choice(Body):
+    id: str
+    kind: str
+    split: Literal["development", "test", "demo", "calibration"] | None = None
+    title: str = ""
+    about: list[str] = []
+
+
+class Commit(Body):
+    files: list[Choice] = Field(max_length=500)
+    source: str = ""
+    made_by: str = ""
+
+
+@router.get("/uploads/{token}/{file}")
+def check_again(token: str, file: str, kind: str):
+    return workspace.recheck(token, file, kind)
+
+
+@router.post("/experiments/{key}/uploads/{token}")
+def add_files(key: str, token: str, body: Commit):
+    done = workspace.commit(key, token, [c.model_dump() for c in body.files], body.source, body.made_by)
+    return dict(done, view=view(key))
+
+
+class Written(Body):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    kind: str
+    text: str = Field(max_length=4 * 2**20)
+    split: Literal["development", "test", "demo", "calibration"] | None = None
+    about: list[str] = []
+
+
+@router.post("/experiments/{key}/files")
+def write_file(key: str, body: Written):
+    if "/" in body.name or "\\" in body.name:
+        raise ValueError("The name cannot contain a slash")
+    workspace.write_text(key, body.name, body.text, body.kind, body.split, body.about)
+    return view(key)
+
+
+@router.patch("/experiments/{key}/files/{rid}")
+def change_file(key: str, rid: str, body: dict[str, Any]):
+    workspace.change(key, rid, body)
+    return view(key)
+
+
+@router.delete("/experiments/{key}/files/{rid}")
+def remove_file(key: str, rid: str):
+    workspace.remove(key, rid)
+    return view(key)
+
+
+@router.get("/experiments/{key}/files/{rid}")
+def read_file(key: str, rid: str):
+    """Text comes back as data, so a stored HTML page can never run in the lab's own address."""
+    found = workspace.read(key, rid)
+    return dict(type=found["type"], format=found.get("format"), text=found.get("text"), cut=found.get("cut", False))
+
+
+@router.get("/experiments/{key}/files/{rid}/raw")
+def raw_file(key: str, rid: str, download: bool = False):
+    found = workspace.read(key, rid)
+    e = store.load(key)
+    path = store.locate(e, e.resource(rid))
+    safe = found["type"] if found["type"] in workspace.SEEN.values() else "application/octet-stream"
+    inline = not download and safe != "application/octet-stream"
+    return FileResponse(path, media_type=safe, filename=path.name, headers={"X-Content-Type-Options": "nosniff"},
+                        content_disposition_type="inline" if inline else "attachment")  # fmt: skip
+
+
+@router.get("/experiments/{key}/files/{rid}/thumbnail")
+def thumbnail(key: str, rid: str):
+    return FileResponse(workspace.thumbnail(key, rid), media_type="image/png")
+
+
+# --- Data quality and review
+
+
+@router.get("/experiments/{key}/quality")
+def check_quality(key: str):
+    return quality.report(key)
+
+
+@router.get("/experiments/{key}/lengths")
+def token_lengths(key: str, model: str):
+    task, held = quality.load_rows(store.load(key))
+    return quality.lengths(model, task, held)
+
+
+@router.get("/experiments/{key}/files/{rid}/sheet")
+def review_sheet(key: str, rid: str):
+    name = f"{key}-{rid}-review.csv"
+    return Response(quality.sheet(key, rid), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})  # fmt: skip
+
+
+@router.post("/experiments/{key}/files/{rid}/sheet")
+async def return_sheet(key: str, rid: str, request: Request):
+    return await run_in_threadpool(quality.review, key, rid, await request.body())
+
+
+class Build(Body):
+    things: str
+    links: str
+    ontology: str | None = None
+    name: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/experiments/{key}/graphs")
+def build_graph(key: str, body: Build):
+    quality.build_graph(key, body.things, body.links, body.name, body.ontology)
+    return view(key)
+
+
+# --- Graphs, hand-over and history
+
+
+@router.get("/experiments/{key}/graphs/{name}")
+def one_graph(key: str, name: str):
+    return graph.query(key, name)
+
+
+@router.get("/experiments/{key}/brief")
+def brief(key: str):
+    return PlainTextResponse(workspace.brief(key))
+
+
+@router.get("/experiments/{key}/export")
+def export(key: str):
+    body = workspace.export(key)
+    name = store.folder(key).name + ".zip"
+    return Response(body, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/runs")
+def history(experiment: str | None = None):
+    """Chats of one experiment, or the ones that belong to none."""
+    if experiment:
+        store.folder(experiment)
+    return index.listing("run", experiment, limit=60)
+
+
+@router.get("/studies")
+def studies(experiment: str | None = None):
+    if experiment:
+        store.folder(experiment)
+    return index.listing("study", experiment, limit=30)
+
+
+@router.delete("/runs/{run}")
+def remove_run(run: str, experiment: str | None = None):
+    """Take one chat out of the history. It moves to a trash folder."""
+    if not index.RUN.fullmatch(run):
+        raise KeyError(run)
+    path = runs.home(experiment) / f"{run}.json"
+    if not path.exists():
+        raise KeyError(run)
+    bin = (store.folder(experiment) if experiment else runs.RUNS) / "trash"
+    bin.mkdir(exist_ok=True)
+    path.replace(bin / path.name)
+    return dict(removed=run)
+
+
+@router.get("/search")
+def search(q: str):
+    return index.search(q)

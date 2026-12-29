@@ -15,10 +15,9 @@ from typing import Literal
 import networkx as nx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from ..download import ROOT
-from ..techniques import select
+from .. import store
+from ..techniques import REGISTRY, select
 
-DATA = ROOT / "data"
 ID = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 SPLITS = ("demo", "development", "test", "train", "calibration")
 
@@ -67,13 +66,14 @@ class Key(Record):
 class Tables:
     """Validated source records for one snapshot. The CSV files are the authority."""
 
-    def __init__(self, snapshot="base"):
+    def __init__(self, home, snapshot="base"):
         if not re.fullmatch(ID, snapshot):
             raise ValueError("Invalid snapshot name")
-        root = DATA if snapshot == "base" else DATA / "snapshots" / snapshot
+        self.home, data = home, home / "data"
+        root = data if snapshot == "base" else data / "snapshots" / snapshot
         if not (root / "facts").is_dir():
             raise ValueError(f"Missing snapshot: {snapshot}")
-        self.vocabulary = json.loads((DATA / "rules/vocabulary.json").read_bytes())
+        self.vocabulary = json.loads((data / "rules/vocabulary.json").read_bytes())
         self.policies = json.loads((root / "rules/policies.json").read_bytes())
         files = [root / "facts" / f"{n}.csv" for n in ("members", "companies", "expansions")]
         digest = hashlib.sha256()
@@ -251,10 +251,11 @@ class Case:
 
     schema = Prediction.model_json_schema()
 
-    def __init__(self, record, key=None, tables=None):
+    def __init__(self, record, tables, key=None):
         self.record = CaseInput.model_validate(record)
         self.id, self.key = self.record.id, key
-        self.tables = tables or Tables(self.record.snapshot_id)
+        self.draft = bool(key) and key.review_status == "draft"
+        self.tables = tables
         self.org, self.member = self.record.org, self.record.member
         if (self.org, self.member) not in self.tables.members:
             raise ValueError(f"No member {self.member} in {self.org}")
@@ -341,8 +342,13 @@ class Case:
         kinds = ("Member", "Event", "Company")
         return {n for n, k in self.graph.nodes(data="kind") if k in kinds} | {self.policy_id}
 
-    def grammar(self):
+    def select(self, technique_ids):
+        return select(technique_ids)
+
+    def grammar(self, technique_ids):
         """The answer schema, with citations limited to records in this case."""
+        if not any(t.stage == "generation" for t in select(technique_ids)):
+            return None
         schema = copy.deepcopy(self.schema)
         schema["properties"]["evidence"]["items"] = dict(enum=sorted(self.citable()))
         return schema
@@ -355,7 +361,7 @@ class Case:
             if text := t.prompt(self):
                 sections.append(text)
         facts = facts or self.rows()
-        prompt = (ROOT / "prompts/mentor-v1.txt").read_text("utf8").strip()
+        prompt = (self.tables.home / "prompts/mentor-v1.txt").read_text("utf8").strip()
         evidence = (
             "Evidence: cite identifiers exactly as written, such as "
             f"{self.me}. Always cite the member and the policy. For match add the one qualifying "
@@ -451,7 +457,8 @@ class Case:
             parts = ("interpretation", "decision", "clarification", "evidence")
             score["content"] = all(score[k] for k in parts)
             score["total"] = score["content"] and score["valid"]
-            result.update(score=score, expected=gold.model_dump())
+            result.update(score=score, expected=gold.model_dump(),
+                          labels=[gold.decision, p.decision if p else "unclear"])  # fmt: skip
             if assisted := result.get("assisted"):
                 assisted["correct"] = (assisted["decision"], assisted["reason"]) == (
                     gold.decision, gold.reason
@@ -459,23 +466,32 @@ class Case:
         return result
 
 
-def read(kind, split):
+def read(home, kind, split):
     if split not in SPLITS:
         raise ValueError(f"Split must be one of {', '.join(SPLITS)}")
-    file = DATA / kind / f"{split}.jsonl"
+    file = home / "data" / kind / f"{split}.jsonl"
     if not file.exists():
         return []
     return [json.loads(x) for x in file.read_text("utf-8-sig").splitlines() if x.strip()]
 
 
 class Mentor:
+    """The rules and answer format are Python here. The facts come from the experiment's folder."""
+
     id, name = "mentor", "Mentor eligibility"
+    problems = {}
+
+    def __init__(self, home, experiment=None):
+        self.home, self.experiment = home, experiment
+
+    def techniques(self):
+        return list(REGISTRY.values())
 
     def splits(self):
-        return [s for s in SPLITS if (DATA / "cases" / f"{s}.jsonl").exists()]
+        return [s for s in SPLITS if (self.home / "data/cases" / f"{s}.jsonl").exists()]
 
     def scopes(self):
-        t = Tables()
+        t = Tables(self.home)
         orgs = defaultdict(list)
         for (org, key), m in sorted(t.members.items()):
             orgs[org].append(dict(id=key, name=m["name"]))
@@ -484,8 +500,8 @@ class Mentor:
 
     def cases(self, split, allow_draft=False):
         """Load a split and re-derive every key, so stale or wrong keys stop the run."""
-        records, keys = read("cases", split), {}
-        for raw in read("keys", split):
+        records, keys = read(self.home, "cases", split), {}
+        for raw in read(self.home, "keys", split):
             key = Key.model_validate(raw)
             if key.id in keys:
                 raise ValueError(f"Duplicate key {key.id}")
@@ -496,7 +512,7 @@ class Mentor:
         tables, cases = {}, []
         for record in records:
             name, key = record.get("snapshot_id", "base"), keys[record["id"]]
-            t = tables.get(name) or tables.setdefault(name, Tables(name))
+            t = tables.get(name) or tables.setdefault(name, Tables(self.home, name))
             expected, sets = reference(t, record["org"], record["member"], key.expected.criteria)
             same = expected.model_copy(update=dict(evidence=[])) == key.expected.model_copy(
                 update=dict(evidence=[])
@@ -507,7 +523,7 @@ class Mentor:
                 raise ValueError(f"{key.id}: source tables changed after the key was written")
             if key.review_status != "approved" and not allow_draft:
                 raise ValueError(f"{key.id}: key is not approved by a reviewer")
-            cases.append(Case(record, key, t))
+            cases.append(Case(record, t, key))
         pairs = defaultdict(list)
         for c in cases:
             if c.key.pair_id:
@@ -518,7 +534,7 @@ class Mentor:
         return cases
 
     def adhoc(self, org, member, turns):
-        return Case(dict(id="manual", org=org, member=member, turns=turns))
+        return Case(dict(id="manual", org=org, member=member, turns=turns), Tables(self.home))
 
     def summarize(self, rows):
         """Use-case metrics on top of overall accuracy. Rows are benchmark results."""
@@ -564,13 +580,21 @@ class Mentor:
         return out
 
 
-def draft_keys(split):
+def default_home():
+    """The folder of the experiment that uses this plug-in."""
+    for key, folder in store.folders().items():
+        if store.load(key).plugin == "mentor":
+            return folder
+    raise ValueError("No experiment uses the mentor plug-in")
+
+
+def draft_keys(home, split):
     """Derive draft keys from data/intents/<split>.jsonl, where people wrote what each request means."""
-    file = DATA / "keys" / f"{split}.jsonl"
-    done = [r["id"] for r in read("keys", split) if r["review_status"] == "approved"]
+    file = home / "data/keys" / f"{split}.jsonl"
+    done = [r["id"] for r in read(home, "keys", split) if r["review_status"] == "approved"]
     if done:
         raise ValueError(f"{file.name} has approved keys. Move it aside to start the review again")
-    intents, records = read("intents", split), read("cases", split)
+    intents, records = read(home, "intents", split), read(home, "cases", split)
     ids = [r["id"] for r in intents]
     if not ids or len(set(ids)) != len(ids) or set(ids) != {r["id"] for r in records}:
         raise ValueError(f"intents/{split}.jsonl must have exactly one line per case")
@@ -578,7 +602,7 @@ def draft_keys(split):
     for record in records:
         extra = by_id[record["id"]]
         fields = {k: extra.pop(k) for k in ("mode", "industry", "market")}
-        t = Tables(record.get("snapshot_id", "base"))
+        t = Tables(home, record.get("snapshot_id", "base"))
         expected, sets = reference(t, record["org"], record["member"], fields)
         key = Key(id=record["id"], expected=expected, acceptable_evidence_sets=sets,
                   source_hash=t.hash, **extra)  # fmt: skip
@@ -588,12 +612,12 @@ def draft_keys(split):
     return file
 
 
-def approve(split, reviewer, ids=None):
+def approve(home, split, reviewer, ids=None):
     """Record that a named person checked these keys."""
     if not reviewer.strip():
         raise ValueError("Name the person who reviewed these answers")
-    Mentor().cases(split, allow_draft=True)  # Never approve keys that disagree with the tables.
-    rows = read("keys", split)
+    Mentor(home).cases(split, allow_draft=True)  # Never approve keys that disagree with the tables.
+    rows = read(home, "keys", split)
     unknown = set(ids or []) - {r["id"] for r in rows}
     if unknown:
         raise ValueError(f"No such case: {', '.join(sorted(unknown))}")
@@ -601,5 +625,5 @@ def approve(split, reviewer, ids=None):
     for r in chosen:
         r.update(review_status="approved", reviewer=reviewer.strip())
     text = "\n".join(Key.model_validate(r).model_dump_json() for r in rows)
-    (DATA / "keys" / f"{split}.jsonl").write_text(text + "\n", "utf8", newline="\n")
+    (home / "data/keys" / f"{split}.jsonl").write_text(text + "\n", "utf8", newline="\n")
     return len(chosen)

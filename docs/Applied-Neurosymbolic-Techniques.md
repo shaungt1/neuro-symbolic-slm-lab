@@ -173,7 +173,7 @@ A symbolic rule states a condition precisely enough for ordinary software to eva
 
 ### What the application supplies
 
-Read the selected organization’s policy from `data/rules/policies.json`. It contains allowed roles and minimum experience for each type of help, the availability requirement and a version identifier. The model receives the policy and the unfiltered facts. It must produce the decision, primary reason and supporting identifiers. Never put a field such as “passes policy” into the input.
+Read the selected organization’s policy from `data/rules/policies.json` in EXP-000. It contains allowed roles and minimum experience for each type of help, the availability requirement and a version identifier. The model receives the policy and the unfiltered facts. It must produce the decision, primary reason and supporting identifiers. Never put a field such as “passes policy” into the input.
 
 The independent reference applies the same published order to the reviewed interpretation. Resolve missing user requirements first. Then check role, minimum years and known unavailability. Reject a proven experience mismatch when the record is complete. If a required fact is still unknown, return insufficient evidence. Otherwise require a valid experience path before accepting. A known failure wins over missing evidence when the request itself is clear.
 

@@ -1,35 +1,200 @@
-export type Target={model:string;precision:string;adapter:string|null;optimizations?:string[]}
-export type Model={id:string;name:string;kind:string;ready:boolean;bytes:number;revision:string;repo:string;context:number;adapters:string[];fixed?:string;tags:string[];note:string;reason?:string;parent?:string;method?:string}
-export type Graph={nodes:{id:string;label:string;kind:string;description:string;x:string;y:string}[];edges:{source:string;target:string;relation:string}[];digest:string}
-export type Settings={targets:Target[];seed:number;temperature:number;limit:number;association:string;graph:boolean;usecase:string|null;org:string;member:string;techniques:string[]}
-export type Payload=Settings&{op:"chat"|"load"|"unload";prompt:string;expected?:string;history:{role:string;content:string}[]}
-export type Trace={label:string;detail:string;ms:number}
-export type Run={id:string;index:number;answer:string;status:string;trace:Trace[];created:string;target:Target;request:Payload;judgement?:Verdict;metrics:Record<string,number|boolean|string|null>}
-export async function get<T>(path:string):Promise<T>{
- const res=await fetch("/api/"+path)
- if(!res.ok)throw Error(await problem(res))
- return (res.headers?.get("content-type")?.startsWith("text/plain")?res.text():res.json()) as Promise<T>
+export type Target = { model: string; precision: string; adapter: string | null; optimizations: string[]; off: string[] }
+export type Model = {
+  id: string; name: string; kind: string; ready: boolean; bytes: number; revision: string; repo: string
+  context: number; adapters: string[]; fixed?: string; tags: string[]; note: string; reason?: string | null
+  parent?: string | null; method?: string | null; experiment: string | null; family: string | null
+  layers: number | null; can: string[]; original: boolean; quant: string | null; memory_mb?: Record<string, number>
+  parameters?: Record<string, unknown> | null
 }
-async function problem(res:Response){
- const body=await res.json().catch(()=>null)
- return typeof body?.detail==="string"?body.detail:"API request failed"
+export type Node = { id: string; label: string; kind: string; description: string; x: number; y: number }
+export type Graph = {
+  id: string; name: string; nodes: Node[]
+  edges: { source: string; target: string; relation: string }[]; digest: string
 }
-export async function send<T>(method:string,path:string,body?:unknown):Promise<T>{
- const res=await fetch("/api/"+path,{method,headers:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)})
- if(!res.ok)throw Error(await problem(res))
- return res.json()
+export type Sampling = {
+  limit: number; seed: number; temperature: number; top_p: number | null; top_k: number | null
+  min_p: number | null; repetition_penalty: number | null; stop: string[]
 }
-export type Check={name:string;ok:boolean;detail:string}
-export type Verdict={error:string|null;checks:Check[];assisted?:{decision:string;reason:string}|null;score?:{total:boolean|null}|null;prediction?:{decision:string;reason:string}|null}
-export type Field={name:string;label:string;kind:string;required?:boolean;default?:string|number;options?:string[];min?:number;max?:number;hint?:string}
-export type Technique={id:string;name:string;summary:string;stage:string;runtime:string|null}
-export type Catalog={pipelines:{id:string;name:string;group:string;summary:string;fields:Field[]}[];datasets:string[];sets:{id:string;name:string}[];techniques:Technique[];optimizations:{id:string;name:string;summary:string;status:string;where:string;runtime:string|null}[];usecases:{id:string;name:string;scopes:{id:string;name:string;members:{id:string;name:string}[]}[]}[]}
-export type Job={id:string;name:string;pipeline:string;status:string;created:string;seconds?:number;values:Record<string,unknown>}
-export type Devices={gpus:{index:number;name:string;total_mb:number;used_mb:number}[];torch:{name:string;usable:boolean}[];llama:{name:string}[]}
-export type Rate={hits:number;total:number;rate:number|null}
-export type Benchmark={id:string;label:string;created:string;status:string;model:string;set:string;techniques:string[];draft_keys:number;target:Target|null;summary?:{accuracy:number|null;correct:number;cases:number;performance?:{tokens_s_median:number;peak_gpu_mb:number};quality:Record<string,Rate>};rows?:(Verdict&{id:string;answer:string;expected?:unknown})[]}
-export type Comparison={markdown:string;runs:{id:string;name:string}[];cases:{id:string;results:(boolean|null)[]}[]}
-export type LayerReport={config:Record<string,number>;lineage:string[];pruning:{layer:number;removed:number[];score_share:number}[]|null;parts:{name:string;bytes:number;parameters:number}[];layers:{index:number;type:string|null;bytes:number;parameters:number;tensors:{name:string;shape:number[];dtype:string;bytes:number}[]}[]}
-export const title=(t:Target,models:Model[])=>models.find(x=>x.id===t.model)?.name??"Gemma 4 "+t.model.toUpperCase()
-export const precision=(p:string)=>p==="nf4"?"4-bit NF4":p.toUpperCase()
-export const display=(t:Target,models:Model[])=>[title(t,models),precision(t.precision),t.adapter,...(t.optimizations??[]).map(o=>o.replace("_"," "))].filter(Boolean).join(" · ")
+export type Settings = Sampling & {
+  targets: Target[]; parallel: boolean; system: string; graph: string | null
+  org: string; member: string; techniques: string[]
+}
+export type Turn = { role: "user" | "assistant"; content: string }
+export type Payload = Partial<Settings> & {
+  op: "chat" | "load" | "unload" | "impact" | "scan"; targets: Target[]; experiment: string | null
+  prompt?: string; expected?: string; history?: Turn[]; part?: string; texts?: string[]
+}
+export type Trace = { label: string; detail: string; ms: number }
+export type Check = { name: string; ok: boolean; detail: string }
+export type Verdict = {
+  error: string | null; checks: Check[]; labels?: string[]
+  assisted?: { decision: string; reason: string } | null; score?: { total: boolean | null } | null
+}
+export type Run = {
+  id: string; index: number; answer: string; status: string; trace: Trace[]; created: string; target: Target
+  request: Payload; judgement?: Verdict; metrics: Record<string, number | boolean | string | null>; beside?: number
+}
+export type Option = { id: string; name: string; summary: string; runtime?: string | null; stage?: string }
+export type Preset = { name: string; note: string; values: Record<string, unknown> }
+export type Field = {
+  name: string; label: string; kind: string; help: string; required?: boolean; advanced?: boolean
+  default?: string | number | boolean; options?: string[]; notes?: Record<string, string>
+  accepts?: string[]; min?: number; max?: number; step?: number | string; hint?: string
+}
+export type Pipeline = {
+  id: string; name: string; group: string; summary: string; fields: Field[]; presets: Preset[]
+  needs: string | null; makes: string; steps: string
+}
+export type Catalog = { pipelines: Pipeline[]; optimizations: Option[]; splits: Record<string, string> }
+export type Column = { name: string; type: string; text: string; required: boolean }
+export type ResourceKind = {
+  id: string; name: string; what: string; shape: string; extensions: string[]; fields: Column[]
+  rules: string[]; split: boolean; example: string
+}
+export type Need = { role: string; kind: string; why: string; required: boolean }
+export type CapabilitySetting = {
+  name: string; label: string; kind: string; options?: string[]; default?: unknown
+  min?: number; max?: number; required?: boolean
+}
+export type CapabilityKind = {
+  id: string; name: string; where: string; place: string; summary: string; how: string; needs: Need[]
+  settings: CapabilitySetting[]; status: string; proof: string; pipelines: string[]; runtime: string | null
+}
+export type Named = { id: string; name: string; text: string }
+export type Kinds = {
+  goals: Named[]; resources: ResourceKind[]; splits: Record<string, string>; capabilities: CapabilityKind[]
+  places: Named[]; scoring: Record<string, string>
+}
+export type Resource = {
+  id: string; kind: string; name: string; path: string; bytes: number; added: string; split: string | null
+  count: number | null; source: string; made_by: string; reviewed_by: string; reviewed_at: string; note: string
+  about: string[]; experiment?: string
+}
+export type Capability = {
+  id: string; kind: string; name: string; description: string; expected: string
+  settings: Record<string, unknown>; uses: Record<string, string>
+}
+export type Task = {
+  instructions: string; scoring: string; labels: string[]; fields: string[]; label_field: string
+  positive: string; tolerance: number
+}
+export type Experiment = {
+  id: string; name: string; goal: string; status: string; question: string; expectation: string; created: string
+  updated: string; models: string[]; optimizations: string[]; plugin: string | null; task: Task
+  success: { metric: string; target: number | null; max_loss: number | null }; capabilities: Capability[]
+  resources: Resource[]; notes: string; conclusion: string; local_only: boolean
+  plan_lock: { at: string; run: string } | null
+}
+export type Step = { label: string; done: boolean; why: string; tab: string; optional: boolean }
+export type QuestionSet = { id: string; name: string; split: string; count: number | null; reviewed: boolean }
+export type View = {
+  experiment: Experiment; folder: string; steps: Step[]; techniques: Option[]; problems: Record<string, string[]>
+  scopes: { id: string; name: string; members: { id: string; name: string }[] }[]; sets: QuestionSet[]
+  graphs: { id: string; name: string; source: string }[]; made: string[]; adapters: string[]
+  controls: { id: string; name: string }[]; counts: { chats: number; tests: number; studies: number }
+  plan_changed: boolean
+}
+export type Summary = {
+  id: string; name: string; goal: string; status: string; question: string; updated: string
+  models: number; files: number; capabilities: number; chats: number; tests: number
+}
+export type Report = { kind: string; count: number | null; errors: string[]; notes: string[]; preview: string }
+export type Held = {
+  token: string
+  files: { id: string; path: string; title: string; kind: string; split: string; refused?: string | null; report?: Report }[]
+}
+export type Job = {
+  id: string; name: string; pipeline: string; status: string; created: string; seconds?: number
+  values: Record<string, unknown>; error?: string; progress?: number | null; experiment: string | null
+}
+export type Rate = { hits: number; total: number; rate: number | null }
+export type Classes = {
+  labels: { label: string; precision: number | null; recall: number | null; f1: number | null; support: number }[]
+  macro_precision: number; macro_recall: number; macro_f1: number; columns: string[]; confusion: number[][]
+}
+export type Test = {
+  id: string; name: string; label: string; created: string; status: string; model: string; set: string
+  set_name?: string; split?: string; experiment: string | null; techniques: string[]; technique_names?: string[]
+  draft_keys: number; target: Target | null
+  summary?: {
+    accuracy: number | null; correct: number; cases: number; graded: number; ungraded: number
+    range: [number, number] | null; quality: Record<string, Rate | Record<string, Rate>>
+    groups?: Record<string, Rate>; classes?: Classes | null
+    performance?: { tokens_s_median: number; peak_gpu_mb: number; latency_ms_median: number }
+  }
+  rows?: (Verdict & {
+    id: string; answer: string; prompt?: string; expected?: unknown; status: string
+    messages?: { role: string; content: string }[]; automatic?: boolean | null
+    grade?: { ok: boolean; note: string; by: string }
+  })[]
+}
+export type Comparison = {
+  markdown: string; warnings: string[]
+  runs: { id: string; name: string; names?: string[]; summary?: Test["summary"]; chance: number; lost: string[]; fixed: string[] }[]
+  cases: { id: string; prompt: string; expected: string | null; results: (boolean | null)[]; answers: (string | null)[] }[]
+}
+export type LayerReport = {
+  config: Record<string, number>; lineage: string[]; can: string[]
+  pruning: { layer: number; removed: number[]; score_share: number }[] | null
+  parts: { name: string; bytes: number; parameters: number }[]
+  layers: {
+    index: number; type: string | null; bytes: number; parameters: number
+    tensors: { name: string; shape: number[]; dtype: string; bytes: number }[]
+  }[]
+}
+export type StudyRow = { part: string | null; shift: number; agreement: number; loss_change: number; verdict: string }
+export type Study = {
+  id: string; op: string; created: string; target: Target; off: string[]; scan: string | null; rows: StudyRow[]
+  texts: number; tokens: number; own_texts: boolean; status: string; seconds: number
+}
+export type Coverage = { id: string; name: string; summary: string; state: string; why: string; action: string | null }
+export type Machine = {
+  system: string; cpu: string; cores: number; threads: number; ram_mb: number; ram_free_mb: number
+  gpus: { index: number; name: string; total_mb: number; used_mb: number; load: number; uses: string[] }[]
+  disk: { total: number; free: number }; software: Record<string, string>
+  places: { name: string; path: string; what: string }[]
+}
+export type Assistant = {
+  connected: boolean; provider?: string; name?: string; model?: string; leaves?: boolean
+  providers: Record<string, { name: string; model: string; url: string | null; key: boolean }>
+}
+export type Finding = { level: string; title: string; detail: string; items: string[]; file: string | null }
+
+async function problem(res: Response) {
+  const body = await res.json().catch(() => null)
+  if (typeof body?.detail === "string") return body.detail as string
+  if (Array.isArray(body?.detail)) return body.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join(". ") as string
+  return "The lab did not accept this request"
+}
+async function read<T>(res: Response): Promise<T> {
+  if (!res.ok) throw Error(await problem(res))
+  return (res.headers?.get("content-type")?.startsWith("text/") ? res.text() : res.json()) as Promise<T>
+}
+export const get = async <T>(path: string): Promise<T> => read<T>(await fetch("/api/" + path))
+export const send = async <T>(method: string, path: string, body?: unknown): Promise<T> =>
+  read<T>(await fetch("/api/" + path, {
+    method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+  }))
+/* The bytes go up as they are. Nothing is read or changed in the browser. */
+export const upload = async <T>(path: string, data: Blob): Promise<T> =>
+  read<T>(await fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: data }))
+
+export const enc = encodeURIComponent
+export const say = (e: unknown) => (e instanceof Error ? e.message : "Request failed")
+export const million = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : (n / 1e6).toFixed(1) + "M")
+export const size = (n?: number | null) =>
+  n == null ? "—" : n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB"
+export const percent = (n?: number | null) => (n == null ? "—" : Math.round(n * 100) + "%")
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
+export const when = (s: string) => new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+export const title = (t: Target, models: Model[]) => models.find(x => x.id === t.model)?.name ?? t.model
+export const precision = (p: string) => (p === "nf4" ? "4-bit NF4" : p === "int8" ? "8-bit" : p.toUpperCase())
+export const display = (t: Target, models: Model[]) =>
+  [title(t, models), precision(t.precision), t.adapter, ...(t.optimizations ?? []).map(o => o.replace("_", " ")), t.off?.length ? `${plural(t.off.length, "part")} off` : null]
+    .filter(Boolean).join(" · ")
+export const plain = (m?: Model): Target => ({ model: m?.id ?? "e4b", precision: m?.fixed ?? "bf16", adapter: null, optimizations: [], off: [] })
+export const runtimeOf = (t: Target) => (t.precision === "gguf" ? "gguf" : "torch")
+export const live = (status: string) => ["queued", "running", "stopping"].includes(status)
+/* What one experiment works with: the models it chose and the ones it made. */
+export const modelsOf = (view: View | undefined, models: Model[]) =>
+  view ? models.filter(m => view.experiment.models.includes(m.id) || m.experiment === view.experiment.id) : models.filter(m => !m.experiment)

@@ -18,7 +18,7 @@ Pruning permanently removes part of a copy of a model. These rules keep every re
 | Part | Allowed | Why |
 |---|---|---|
 | Feed-forward channels | All models | The same channel is cut from three matching matrices, so shapes stay consistent |
-| Whole layers | 12B only | E4B and E2B share attention results and per-layer embeddings between layers |
+| Whole layers | 12B, and other models whose layers do not share data | E4B and E2B share attention results and per-layer embeddings between layers. Use **Save switched-off parts** there |
 | Attention heads, vocabulary, hidden width | No | Not implemented. Each changes shapes across the whole model |
 
 Removing 10% of channels removes far less than 10% of the model. On E2B it removed 2.8% of all parameters, because the lookup tables are untouched.
@@ -47,15 +47,19 @@ A quiet channel can still matter for a rare question. Ranking suggests a cut. Th
 
 | File in the variant's folder | Contents |
 |---|---|
-| `experiment.json` | Parent, reason, settings, ranking method, parameters before and after, data fingerprint |
+| `model.json` | Parent, reason, settings, ranking method, parameters before and after, data fingerprint |
 | `pruning.json` | For each layer: the exact channel numbers removed and the share of the ranking score they held |
 | `notes.json` | Your tags and comments, edited on the model's page |
 
-Open the variant with **Models, Inspect layers** to see removals per layer.
+Open the variant on the **Models** page to see removals per layer. Results are saved inside the loaded experiment.
+
+## Try it live first
+
+Open a model on the **Models** page and choose **Surgery**. You can switch layers off, chat with the result, and measure the change. Nothing is saved until you make it permanent.
 
 ## Process
 
-1. Benchmark the parent on `mentor:development`.
+1. Test the parent on your development questions.
 2. Run **Prune channels** at 5%, ranked by activation, with Rehearsal ticked. Benchmark it.
 3. Run the same cut without Rehearsal. The answers should match the rehearsal closely.
 4. Compare all three on the Benchmarks page. Read the "lost" list first. A better average can hide a lost case.

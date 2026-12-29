@@ -1,7 +1,7 @@
-"""Optimization registry: what exists, where it runs and what is still open.
+"""Ways to make a model smaller or faster: what each one is, and what it means for one model.
 
-`apply` entries change a loaded PyTorch model. `server` entries are llama-server flags.
-Everything else is documentation the UI shows, so a gap is visible instead of implied.
+Entries with a runtime are switches for a run. Torch entries change a loaded model, gguf entries
+are llama-server flags. `coverage` says for one chosen model what is on, possible or not possible.
 """
 
 import types
@@ -51,7 +51,7 @@ OPTIMIZATIONS = [
     ),
     Optimization(
         "quantization", "Quantization", "ready", "Pipelines: quantize, gguf",
-        "NF4 and INT8 for PyTorch. Q8_0, Q6_K, Q5_K_M and Q4_K_M for llama.cpp.",
+        "Stores each number with fewer bits, such as 4 instead of 16.",
     ),
     Optimization(
         "mixed_precision", "Mixed-precision quantization", "ready", "Pipeline: gguf",
@@ -59,7 +59,7 @@ OPTIMIZATIONS = [
     ),
     Optimization(
         "conversion", "Model conversion", "ready", "Pipelines: gguf, onnx",
-        "Hugging Face to GGUF for running, and to ONNX for graph inspection.",
+        "Changes the file format so another program can run or show the model.",
     ),
     Optimization(
         "sharding", "Weight sharding", "ready", "--shard-size, llama.cpp split",
@@ -83,6 +83,18 @@ OPTIMIZATIONS = [
         "The exporter folds constants and removes dead operations.",
     ),
     Optimization(
+        "pruning", "Pruning", "ready", "Pipeline: prune",
+        "Removes the least used channels from every layer.",
+    ),
+    Optimization(
+        "layer_removal", "Layer removal", "ready", "Pipelines: drop-layers, silence",
+        "Deletes whole layers, or switches them off when they cannot be deleted.",
+    ),
+    Optimization(
+        "distillation", "Distillation", "ready", "Pipeline: distill",
+        "Moves skill from a larger model into a smaller one.",
+    ),
+    Optimization(
         "kernels", "Compute kernel optimization", "planned", "docs/plans/02",
         "Uses upstream kernels today. Custom kernels need a measured bottleneck first.",
     ),
@@ -100,6 +112,61 @@ BY_ID = {o.id: o for o in OPTIMIZATIONS}
 
 def listing():
     return [asdict(o) for o in OPTIMIZATIONS]
+
+
+def coverage(model):
+    """What each optimization means for one model. `state` is on, available, no or planned."""
+    gguf, fixed, can = model.get("fixed") == "gguf", model.get("fixed"), model["can"]
+    gemma = str(model.get("family") or "").startswith("gemma")
+    full = "This copy is already compressed. Start from the original instead."
+    first = "Works in llama.cpp. Compress the model to GGUF first."
+
+    def answer(id):
+        if id in ("quantization", "mixed_precision"):
+            mixed = gguf and "_K" in (model.get("quant") or "")
+            if fixed and (id == "quantization" or mixed):
+                return "on", f"This copy is stored as {model.get('quant') or fixed}.", None
+            if fixed:
+                return "no", full, None
+            return "available", "Makes a smaller copy. This model stays as it is.", "gguf"
+        if id == "split_embeddings":
+            if gguf:
+                return "on", "llama.cpp decides where each part goes.", None
+            return (("on", "The lookup table stays in normal memory, which frees GPU memory.", None)
+                    if model.get("lookup_table") else ("no", "This model has no separate lookup table.", None))  # fmt: skip
+        if id == "fused_norm":
+            if gguf:
+                return "no", "llama.cpp has its own version of this.", None
+            return (("available", "Switch it on in Chat or in a test.", "switch") if gemma
+                    else ("no", "Written for Gemma models.", None))  # fmt: skip
+        if id == "kv_q8":
+            return ("available", "Switch it on in Chat or in a test.", "switch") if gguf else ("no", first, "gguf")
+        if id == "conversion":
+            return ("on", "Already converted.", None) if gguf else (
+                ("available", "Convert to GGUF to run it faster.", "gguf") if "convert" in can else ("no", full, None))
+        if id == "graph":
+            return ("available", "Done while exporting an ONNX graph.", "onnx") if "convert" in can else ("no", full, None)
+        if id in ("memory_reuse", "sharding"):
+            return "on", "Handled automatically while the model runs.", None
+        if id == "fused_dequantization":
+            return ("on", "Part of llama.cpp.", None) if gguf else ("no", first, "gguf")
+        if id == "pruning":
+            return ("available", "Removes the least used channels.", "prune") if "prune" in can else ("no", full, None)
+        if id == "layer_removal":
+            if "remove_layers" in can:
+                return "available", "Try it with switches on the Surgery page first.", "drop-layers"
+            if "prune" in can:
+                return "no", "Its layers share information, so they cannot be deleted. They can be switched off.", "silence"
+            return "no", full, None
+        if id == "distillation":
+            return ("available", "A smaller model learns from a larger one.", "distill") if "train" in can else ("no", full, None)
+        return "planned", "Not built yet.", None
+
+    out = []
+    for o in OPTIMIZATIONS:
+        state, why, action = answer(o.id) if o.status != "planned" else ("planned", "Not built yet.", None)
+        out.append(dict(id=o.id, name=o.name, summary=o.summary, state=state, why=why, action=action))
+    return out
 
 
 def check(ids, runtime):

@@ -1,58 +1,35 @@
-# Neuro-symbolic techniques
+# Capabilities
 
-Each technique can be switched on or off by itself, in Chat, in a benchmark, or on the command line. That is how you find out which one helps. The ideas are explained in [Applied Neurosymbolic Techniques](Applied-Neurosymbolic-Techniques.md). This page covers the code.
+A capability is something an experiment adds to a model. You can switch each one on or off by itself, in Chat and in a test. That is how you find out which one helps. The ideas behind them are explained in [Applied Neurosymbolic Techniques](Applied-Neurosymbolic-Techniques.md).
 
-## What exists
+## Kinds you can add
 
-| Id | Where it acts | What it does |
-|---|---|---|
-| `semantic_parsing` | Prompt | Defines each request field so wording becomes precise criteria |
-| `knowledge_graph` | Prompt | Sends the same records as typed graph links |
-| `multi_hop` | Prompt | Asks for one unbroken path from member to event to company |
-| `rules` | Prompt | Gives the policy as an ordered procedure |
-| `constrained_output` | Generation | Allows only valid answers that cite records in the case. Needs a GGUF model |
-| `verification` | After the answer | Checks citations, evidence and policy with separate code |
-| `symbolic_executor` | After the answer | Decides from the criteria the model extracted |
-| `counterfactual` | Scoring | Marks a benchmark as a paired test. Pair scores appear whenever the data has pairs |
+| Kind | Works | What it does | Needs |
+|---|---|---|---|
+| Semantic parsing | Before the answer | Turns free wording into precise fields | Vocabulary |
+| Worked examples | Before | Shows a few solved questions | Examples |
+| Knowledge graph | Before | Adds the facts linked to what the question names | Graph |
+| Meaning of the links | Before | Explains what each kind of link means | Ontology |
+| Multi-step reasoning | Before | Asks for one unbroken path through the facts | Graph |
+| Document lookup | Before | Finds passages that fit the question | Document |
+| Decision rules in the prompt | Before | Gives the rules in order | Rules |
+| Your own instructions | Before | Any behavior you can describe | Your text |
+| Fixed answer format | While answering | Allows only answers of the right shape. GGUF models only | Answer format |
+| Answer checking | After | Checks an answer with separate code | Checks, graph or rules |
+| Rule engine decides | After | Applies the rules to the facts the model found | Rules |
+| Matched pairs | In the test | Scores pairs that differ in one fact | Questions with pairs |
+| Trained behavior | Inside the model | Learns from your examples | Training examples |
+| Learned from a larger model | Inside | A larger model teaches a smaller one | Training examples |
+
+Tool use, majority vote, routing and activation steering are listed too, but need code first. See [EXTENDING.md](EXTENDING.md).
 
 ## Reading the results
 
-- **The model's answer is never edited.** Verification adds a verdict beside it.
-- **The executor is scored separately.** If "Decision with symbolic executor" is high and "Decision and reason" is low, the model understood the request but applied the rules badly.
-- **Verification has a blind spot.** If the model misreads Germany as France and then reasons correctly about France, every check passes. Only the reviewed answer catches that.
-- **Compare with ordinary software.** Benchmark the controls `rules` (perfect criteria, then code) and `keywords` (word matching, then code). A model that does not beat `keywords` has not earned its cost.
+- **The model's answer is never edited.** Checks add a verdict beside it.
+- **The rule engine is scored separately.** If its score is high and the model's own score is low, the model understood the question but applied the rules badly.
+- **Checking has a blind spot.** If the model misreads Germany as France and then reasons correctly about France, every check passes. Only a reviewed answer catches that.
+- **Compare with plain software.** If an experiment has rules, you can test the rules alone, without a model. A model that does not beat them has not earned its cost.
 
-```bash
-./start.sh benchmark run --model keywords --set mentor:development
-```
+## EXP-000
 
-## Adding a technique
-
-Create a file in `lab/techniques/`. No other file needs to change. It appears in the API, Chat, Pipelines and benchmarks after a restart.
-
-```python
-from . import Technique, register
-
-
-@register
-class Definitions(Technique):
-    id, name, order = "definitions", "Definitions first", 15
-    summary = "Restates key terms before the records."
-
-    def prompt(self, case):
-        return "A mentor gives ongoing support. A consultant answers once."
-```
-
-| Hook | Return | Use it for |
-|---|---|---|
-| `facts(case)` | List of evidence lines, or `None` | Changing how records are presented |
-| `prompt(case)` | Text, or `None` | Adding instructions |
-| `after(case, prediction)` | Dictionary of findings | Checks. `prediction` is `None` when the answer was unusable |
-
-`order` sets the position in the prompt. Set `runtime = "gguf"` if it needs llama.cpp.
-
-## Adding a use case
-
-Copy the shape of [generic.py](../lab/usecases/generic.py), which is the smallest one. A use case provides `splits()`, `scopes()`, `cases()` and `summarize()`. Each case provides `messages()` and `judge()`. Register it in [usecases/__init__.py](../lab/usecases/__init__.py). A technique that calls a mentor-specific method, such as `rules_text`, needs the same method on your new case.
-
-Benchmarks pick up a new use case by themselves. The Chat switch currently offers the mentor use case only.
+EXP-000 has eight capabilities written for its own subject, in [lab/techniques](../lab/techniques/). Other experiments do not see them. New ones belong in `lab/extensions/`.

@@ -5,11 +5,12 @@ import json
 
 import pytest
 
-from lab import benchmark, runs, techniques
+from lab import benchmark, store, techniques
 from lab.data import check, render
-from lab.usecases import get, mentor
+from lab.usecases import mentor, task_for
 
-CASES = mentor.Mentor().cases("demo", allow_draft=True)
+HOME = store.folder("EXP-000")
+CASES = mentor.Mentor(HOME).cases("demo", allow_draft=True)
 RIGHT = CASES[3].key.expected  # Sarah after the correction to France
 
 
@@ -27,10 +28,10 @@ def test_spec_demo_outcomes():
 
 
 def test_two_implementations_agree_everywhere():
-    tables, count = mentor.Tables(), 0
+    tables, count = mentor.Tables(HOME), 0
     options = [("mentoring", "consultation", None), ("software", "manufacturing", None), ("DE", "FR", None)]
     for org, member in tables.members:
-        case = mentor.Case(dict(id="x", org=org, member=member, turns=["?"]), tables=tables)
+        case = mentor.Case(dict(id="x", org=org, member=member, turns=["?"]), tables)
         for values in itertools.product(*options):
             fields = dict(zip(("mode", "industry", "market"), values))
             expected, sets = mentor.reference(tables, org, member, fields)
@@ -95,7 +96,7 @@ def test_evidence_stays_inside_the_member_and_organization():
 
 
 def test_constrained_output_allows_only_this_case():
-    allowed = CASES[3].grammar()["properties"]["evidence"]["items"]["enum"]
+    allowed = CASES[3].grammar(["constrained_output"])["properties"]["evidence"]["items"]["enum"]
     assert set(RIGHT.evidence) <= set(allowed) and not any("guild" in a for a in allowed)
     assert "enum" not in mentor.Case.schema["properties"]["evidence"]["items"]
 
@@ -103,7 +104,7 @@ def test_constrained_output_allows_only_this_case():
 def test_techniques_are_plugins():
     seen = {t["id"] for t in techniques.listing()}
     assert {"semantic_parsing", "knowledge_graph", "multi_hop", "rules", "verification"} <= seen
-    with pytest.raises(ValueError, match="Unknown technique"):
+    with pytest.raises(ValueError, match="Not available"):
         techniques.select(["nope"])
     try:
 
@@ -123,75 +124,80 @@ def test_techniques_are_plugins():
 
 def test_drafts_and_test_data_are_protected():
     with pytest.raises(ValueError, match="not approved"):
-        get("mentor").cases("demo")
+        task_for("EXP-000").cases("demo")
     for split in ("demo", "test"):
         with pytest.raises(ValueError, match="never be used for training"):
             render(split, "x")
     assert check()[1]
 
 
-def test_from_intents_to_training_rows(monkeypatch, tmp_path):
-    import shutil
-
-    shutil.copytree(mentor.DATA, tmp_path / "data")
-    monkeypatch.setattr(mentor, "DATA", tmp_path / "data")
-    monkeypatch.setattr("lab.data.ROOT", tmp_path)
+def test_from_intents_to_training_rows():
+    home = HOME
     case = dict(id="t1", org="itla", member="robert", turns=["Can Robert mentor me? French software."])
     intent = dict(id="t1", mode="mentoring", industry="software", market="FR", family="f1")
-    (tmp_path / "data/cases/train.jsonl").write_text(json.dumps(case))
+    (home / "data/cases/train.jsonl").write_text(json.dumps(case))
     with pytest.raises(ValueError, match="one line per case"):
-        mentor.draft_keys("train")
-    (tmp_path / "data/intents").mkdir(exist_ok=True)
-    (tmp_path / "data/intents/train.jsonl").write_text(json.dumps(intent))
-    mentor.draft_keys("train")
+        mentor.draft_keys(home, "train")
+    (home / "data/intents").mkdir(exist_ok=True)
+    (home / "data/intents/train.jsonl").write_text(json.dumps(intent))
+    mentor.draft_keys(home, "train")
     with pytest.raises(ValueError, match="not approved"):
         render("train", "mine")
     with pytest.raises(ValueError, match="No such case"):
-        mentor.approve("train", "A person", ["nope"])
-    assert mentor.approve("train", "A person") == 1
+        mentor.approve(home, "train", "A person", ["nope"])
+    assert mentor.approve(home, "train", "A person") == 1
     with pytest.raises(ValueError, match="approved keys"):
-        mentor.draft_keys("train")
+        mentor.draft_keys(home, "train")
     file, count = render("train", "mine")
-    row = json.loads(file.read_text())
+    row = json.loads((home / file).read_text())
     assert count == 1 and json.loads(row["answer"])["decision"] == "eligible"
 
 
 def test_a_stale_key_stops_the_run(monkeypatch):
     read = mentor.read
 
-    def stale(kind, split):
-        rows = read(kind, split)
+    def stale(home, kind, split):
+        rows = read(home, kind, split)
         if kind == "keys":
             rows[0]["source_hash"] = "0" * 64
         return rows
 
     monkeypatch.setattr(mentor, "read", stale)
     with pytest.raises(ValueError, match="source tables changed"):
-        get("mentor").cases("demo", allow_draft=True)
+        task_for("EXP-000").cases("demo", allow_draft=True)
 
 
-def test_benchmark_and_report(monkeypatch, tmp_path):
-    monkeypatch.setattr(runs, "RUNS", tmp_path)
-
+def test_benchmark_and_report(monkeypatch):
     def run(*args):
-        return benchmark.run(benchmark.parser().parse_args(["run", "--allow-draft", *args]))
+        return benchmark.run(benchmark.parser().parse_args(["run", "--experiment=EXP-000", "--set=demo", "--allow-draft", *args]))
 
     good = run("--model", "rules")
-    monkeypatch.setattr(benchmark, "control", lambda name, case: "{}")
+    monkeypatch.setattr(benchmark, "control", lambda name, case, experiment: "{}")
     bad = run("--model", "keywords")
     result = benchmark.compare([good, bad])
     assert result["runs"][0]["summary"]["accuracy"] == 1
     assert result["runs"][1]["retention"] == dict(hits=0, total=4)
     assert len(result["runs"][1]["lost"]) == 4
     text = benchmark.markdown(result)
-    assert "100.0% (4/4)" in text and "not been reviewed" in text
+    assert "100.0% (4/4)" in text and "not been checked" in text
     with pytest.raises(ValueError):
         benchmark.compare([good])
     with pytest.raises(KeyError):
         benchmark.load("../secrets")
 
-    folder = benchmark.folder() / ("a" * 32)
+    folder = HOME / "tests" / ("a" * 32)
     folder.mkdir()
     old = dict(id="a" * 32, status="running", created="2020", label="", model="x")
     (folder / "manifest.json").write_text(json.dumps(old))
-    assert benchmark.listing()[-1]["status"] == "interrupted"
+    assert benchmark.listing("EXP-000")[-1]["status"] == "interrupted"
+
+
+def test_a_person_can_overrule_a_mark():
+    opts = ["run", "--experiment=EXP-000", "--set=demo", "--allow-draft", "--model=rules"]
+    run = benchmark.run(benchmark.parser().parse_args(opts))
+    after = benchmark.grade(run, "demo-01", False, "Too short", "A person")
+    row = after["rows"][0]
+    assert after["summary"]["correct"] == 3 and row["automatic"] is True and row["grade"]["by"] == "A person"
+    assert benchmark.grade(run, "demo-01", None)["summary"]["correct"] == 4
+    with pytest.raises(KeyError):
+        benchmark.grade(run, "nope", True)

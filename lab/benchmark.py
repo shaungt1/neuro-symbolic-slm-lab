@@ -1,6 +1,6 @@
-"""Repeatable scoring. Every answer is saved as it arrives, so a crash keeps what finished.
+"""Scored tests. Every answer is saved as it arrives, so a crash keeps what finished.
 
-python -m lab.benchmark run --model e2b --set mentor:demo --techniques rules --allow-draft
+python -m lab.benchmark run --experiment EXP-000 --model e2b --set demo --techniques rules --allow-draft
 python -m lab.benchmark compare RUN_ID RUN_ID
 """
 
@@ -18,23 +18,32 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import runs
-from .download import ROOT
-from .models import Selection, resolve
-from .usecases import get
-from .usecases.mentor import keyword_criteria, reference
+from . import metrics, resources, rules, runs, store
+from .models import Sampling, Selection, resolve
+from .paths import ROOT
+from .usecases import task_for
 
-CONTROLS = ("rules", "keywords")
-
-
-def folder():
-    return runs.RUNS / "benchmarks"
+CONTROLS = dict(
+    rules="Rules only, no model",
+    keywords="Word matching and rules, no model",
+)
 
 
-def control(name, case):
-    """Ordinary software, for comparison: perfect criteria, or a keyword parser, then rules."""
-    fields = case.key.expected.criteria if name == "rules" else keyword_criteria(case.record.turns)
-    return reference(case.tables, case.org, case.member, fields)[0].model_dump_json()
+def controls(experiment):
+    """Ordinary software that can answer the same questions. A model should beat it."""
+    if experiment.plugin == "mentor":
+        return ["rules", "keywords"]
+    return ["rules"] if experiment.of("rules") else []
+
+
+def control(name, case, experiment):
+    if experiment.plugin == "mentor":
+        from .usecases.mentor import keyword_criteria, reference
+
+        fields = case.key.expected.criteria if name == "rules" else keyword_criteria(case.record.turns)
+        return reference(case.tables, case.org, case.member, fields)[0].model_dump_json()
+    outcome, _ = rules.decide(case.task.read(experiment.of("rules")[0].id), case.facts)
+    return case.headline(outcome) if case.task.spec.scoring != "json" else json.dumps(outcome)
 
 
 def commit():
@@ -46,7 +55,7 @@ def commit():
 
 
 def write(path, data):
-    path.write_text(json.dumps(data, indent=2, default=str), encoding="utf8")
+    store.write(path, json.dumps(data, indent=2, default=str))
 
 
 def percentile(values, share):
@@ -54,11 +63,14 @@ def percentile(values, share):
     return ordered[min(len(ordered) - 1, round(share * (len(ordered) - 1)))]
 
 
-def summarize(usecase, rows, scheduled):
-    scored = [r for r in rows if r["score"] and r["score"]["total"] is not None]
-    hits = sum(r["score"]["total"] for r in scored)
-    out = dict(cases=scheduled, answered=len(rows), correct=hits,
-               accuracy=round(hits / scheduled, 4) if scheduled else None,
+def summarize(task, rows, scheduled):
+    """All totals, worked out from the saved answers each time, so a report cannot drift from them."""
+    open_rows = [r for r in rows if r["status"] != "failed" and (r["score"] or {}).get("total") is None]
+    scored = [r for r in rows if (r["score"] or {}).get("total") is not None]
+    hits, counted = sum(bool(r["score"]["total"]) for r in scored), scheduled - len(open_rows)
+    out = dict(cases=scheduled, answered=len(rows), correct=hits, ungraded=len(open_rows),
+               graded=counted, accuracy=round(hits / counted, 4) if counted else None,
+               range=metrics.wilson(hits, counted),
                failed=sum(r["status"] == "failed" for r in rows),
                truncated=sum(bool(r["metrics"].get("truncated")) for r in rows))  # fmt: skip
     timed = [r["metrics"] for r in rows if r["metrics"].get("latency_ms")]
@@ -72,75 +84,88 @@ def summarize(usecase, rows, scheduled):
             tokens_s_median=statistics.median(m["tokens_s"] for m in timed),
             peak_gpu_mb=max((m.get("peak_gpu_mb") or 0) for m in timed),
             rss_mb=max(m["rss_mb"] + m.get("server_rss_mb", 0) for m in timed),
+            input_tokens=sum(m.get("input_tokens", 0) for m in timed),
             output_tokens=sum(m["output_tokens"] for m in timed),
         )
-    out["quality"] = usecase.summarize(rows)
+    out["quality"] = task.summarize(rows) if task else {}
+    pairs = [tuple(r["labels"]) for r in rows if r.get("labels")]
+    if pairs:
+        out["classes"] = metrics.classes(pairs, task.experiment.task.positive if task and task.experiment else "")
+    out["groups"] = metrics.groups(rows)
     return out
 
 
 def run(opts):
-    usecase_id, split = opts.set.split(":", 1)
-    usecase, names = get(usecase_id), [t for t in opts.techniques.split(",") if t]
+    experiment = store.load(opts.experiment)
+    task, names = task_for(opts.experiment), [t for t in opts.techniques.split(",") if t]
     tuned = [o for o in opts.optimizations.split(",") if o]
-    cases = usecase.cases(split, opts.allow_draft)
+    cases = task.cases(opts.set, opts.allow_draft)
+    if not cases:
+        raise ValueError("This question set is empty")
+    split = opts.set if experiment.plugin else experiment.resource(opts.set).split
     is_control = opts.model in CONTROLS
-    if is_control and usecase_id != "mentor":
-        raise ValueError("Software controls exist for the mentor use case only")
+    if is_control and opts.model not in controls(experiment):
+        raise ValueError(f"{CONTROLS[opts.model]}: this experiment has no rules file")
     target = checkpoint = None
     if not is_control:
-        target = Selection(model=opts.model, precision=opts.precision,
-                           adapter=opts.adapter, optimizations=tuned)  # fmt: skip
+        target = Selection(model=opts.model, precision=opts.precision, adapter=opts.adapter, optimizations=tuned,
+                           off=[x for x in opts.off.split(",") if x])  # fmt: skip
         checkpoint = resolve(target)
+    sampling = Sampling(limit=opts.limit, seed=opts.seed, temperature=opts.temperature)
     run_id = uuid.uuid4().hex
-    home = folder() / run_id
+    home = store.folder(opts.experiment) / "tests" / run_id
     home.mkdir(parents=True)
-    drafts = sum(getattr(c.key, "review_status", None) == "draft" for c in cases)
-    questions = json.dumps([c.messages(names)[0] for c in cases], sort_keys=True)
+    asked = [c.messages(names)[0] for c in cases]
+    questions = json.dumps(asked, sort_keys=True)
     manifest = dict(
-        id=run_id, pid=os.getpid(), label=opts.label or "", created=datetime.now(UTC).isoformat(),
-        status="running", model=opts.model, target=target and target.model_dump(),
-        checkpoint=checkpoint, set=opts.set, techniques=names, draft_keys=drafts,
-        limit=opts.limit, seed=opts.seed, code=commit(),
+        id=run_id, experiment=opts.experiment, pid=os.getpid(), label=opts.label or "",
+        created=datetime.now(UTC).isoformat(), status="running", model=opts.model,
+        target=target and target.model_dump(), checkpoint=checkpoint, set=opts.set, split=split,
+        set_name=opts.set if experiment.plugin else experiment.resource(opts.set).name,
+        techniques=names, technique_names=[t.name for t in cases[0].select(names)],
+        cases=len(cases), draft_keys=sum(c.draft for c in cases), limit=opts.limit, seed=opts.seed,
+        sampling=sampling.model_dump(), task=experiment.task.model_dump(), code=commit(),
         case_hash=hashlib.sha256(json.dumps([c.id for c in cases]).encode()).hexdigest(),
         prompt_hash=hashlib.sha256(questions.encode()).hexdigest(),
         lock_hash=hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
     )  # fmt: skip
     write(home / "manifest.json", manifest)
+    if split == "test":
+        store.lock_plan(opts.experiment, run_id)
     rows, stop = [], threading.Event()
     try:
         if target:
+            print("Loading", opts.model, opts.precision, flush=True)
             began = time.perf_counter()
             runs.engine.prepare(target)
             manifest["load_ms"] = round((time.perf_counter() - began) * 1000)
             # One short unscored answer, so first-use setup does not count as response time.
-            runs.engine.generate(target, cases[0].messages(names)[0], 4, opts.seed, 0, stop,
-                                 lambda text: None)  # fmt: skip
+            runs.engine.generate(target, asked[0], Sampling(limit=4), stop, lambda text: None)
         with (home / "predictions.jsonl").open("w", encoding="utf8") as out:
-            for i, case in enumerate(cases, 1):
+            for i, (case, messages) in enumerate(zip(cases, asked), 1):
                 began = time.perf_counter()
                 if is_control:
-                    result = dict(status="complete", answer=control(opts.model, case),
+                    result = dict(status="complete", answer=control(opts.model, case, experiment),
                                   metrics={}, trace=[])  # fmt: skip
                 else:
-                    messages, facts = case.messages(names)
-                    request = runs.Request(prompt="benchmark", targets=[target],
-                                           limit=opts.limit, seed=opts.seed, techniques=names)  # fmt: skip
-                    result = runs.run_one(request, run_id, i, target, None, facts, messages,
+                    request = runs.Request(prompt="test", targets=[target], techniques=names,
+                                           **sampling.model_dump())  # fmt: skip
+                    result = runs.run_one(request, run_id, i, target, case.messages(names)[1], messages,
                                           stop, lambda e: None, case, save=False)  # fmt: skip
                     manifest.setdefault("environment", result.get("environment"))
                     manifest.setdefault("placement", result.get("placement"))
-                verdict = case.judge(result["answer"], names)
                 failed = result["status"] == "failed"
-                row = dict(id=case.id, status=result["status"], answer=result["answer"],
-                           error=result["trace"][-1]["detail"] if failed else verdict["error"],
+                verdict = case.judge(result["answer"], names)
+                if failed and verdict["score"] is not None:
+                    verdict["score"] = {**verdict["score"], "total": False}
+                row = dict(id=case.id, status=result["status"], prompt=question(case), messages=messages,
+                           answer=result["answer"], error=result["trace"][-1]["detail"] if failed else verdict["error"],
                            metrics=result["metrics"], meta=case.meta,
                            **{k: v for k, v in verdict.items() if k != "error"})  # fmt: skip
                 rows.append(row)
                 out.write(json.dumps(row) + "\n")
                 out.flush()
-                mark = {True: "pass", False: "FAIL", None: "unscored"}[
-                    (row["score"] or {}).get("total")
-                ]
+                mark = {True: "right", False: "WRONG", None: "to grade"}[(row["score"] or {}).get("total")]
                 print(f"{i}/{len(cases)} {case.id} {mark} "
                       f"{time.perf_counter() - began:.1f}s {row['error'] or ''}", flush=True)  # fmt: skip
                 if failed and i == 1:
@@ -151,38 +176,98 @@ def run(opts):
         raise
     finally:
         if rows:
-            write(home / "summary.json", summarize(usecase, rows, len(cases)))
+            write(home / "summary.json", summarize(task, rows, len(cases)))
         write(home / "manifest.json", manifest)
         runs.engine.clear()
-    print("Benchmark", run_id, flush=True)
+    print("Test", run_id, flush=True)
     return run_id
 
 
-def load(run_id, rows=False):
-    if not re.fullmatch(r"[a-f0-9]{32}", run_id) or not (folder() / run_id).is_dir():
-        raise KeyError(run_id)
-    home = folder() / run_id
+def question(case):
+    record = case.record
+    return record["prompt"] if isinstance(record, dict) else record.turns[-1]
+
+
+def places():
+    """Every test folder, with the experiment that owns it."""
+    out = [(p.parent, None) for p in (runs.RUNS / "benchmarks").glob("*/manifest.json")]
+    for key, home in store.folders().items():
+        out += [(p.parent, key) for p in (home / "tests").glob("*/manifest.json")]
+    return out
+
+
+def find(run_id):
+    if re.fullmatch(r"[a-f0-9]{32}", run_id):
+        for home, key in places():
+            if home.name == run_id:
+                return home, key
+    raise KeyError(run_id)
+
+
+def graded(home, rows):
+    """Marks given by a person count over the automatic ones. Both stay on record."""
+    file = home / "grades.json"
+    grades = json.loads(file.read_bytes()) if file.exists() else {}
+    for r in rows:
+        if g := grades.get(r["id"]):
+            r["automatic"] = (r["score"] or {}).get("total")
+            r["score"] = {**(r["score"] or {}), "total": g["ok"]}
+            r["grade"] = g
+    return rows
+
+
+def grade(run_id, case, ok, note="", by=""):
+    home, key = find(run_id)
+    rows = load(run_id, rows=True)["rows"]
+    if case not in {r["id"] for r in rows}:
+        raise KeyError(case)
+    with store.guard:
+        file = home / "grades.json"
+        grades = json.loads(file.read_bytes()) if file.exists() else {}
+        if ok is None:
+            grades.pop(case, None)
+        else:
+            grades[case] = dict(ok=ok, note=note, by=by, at=store.now())
+        write(file, grades)
+        os.utime(home / "manifest.json")  # Tells the index to read this test again.
+    return load(run_id, rows=True)
+
+
+def load(run_id, rows=False, place=None):
+    home, key = place or find(run_id)
     data = json.loads((home / "manifest.json").read_bytes())
+    data["experiment"] = key
     if data["status"] == "running" and not psutil.pid_exists(data.get("pid", -1)):
         data["status"] = "interrupted"
-    if (home / "summary.json").exists():
-        data["summary"] = json.loads((home / "summary.json").read_bytes())
-    if rows and (home / "predictions.jsonl").exists():
-        lines = (home / "predictions.jsonl").read_text("utf8").splitlines()
-        data["rows"] = [json.loads(x) for x in lines]
+    file = home / "predictions.jsonl"
+    found = [json.loads(x) for x in file.read_text("utf8").splitlines() if x.strip()] if file.exists() else []
+    if found:
+        saved = home / "summary.json"
+        total = data.get("cases") or (json.loads(saved.read_bytes())["cases"] if saved.exists() else len(found))
+        try:
+            task = task_for(key) if key else None
+        except (KeyError, ValueError):
+            task = None
+        data["summary"] = summarize(task, graded(home, found), total)
+    if rows:
+        data["rows"] = found
+    data["name"] = name_of(data)
     return data
 
 
-def listing():
-    if not folder().is_dir():
-        return []
-    items = [load(p.parent.name) for p in folder().glob("*/manifest.json")]
+def listing(experiment=None, everywhere=False):
+    found = places()
+    if not everywhere:
+        found = [x for x in found if x[1] == experiment]
+    items = [load(home.name, place=(home, key)) for home, key in found]
     return sorted(items, key=lambda r: r["created"], reverse=True)
 
 
 def name_of(r):
     t = r.get("target") or {}
-    parts = [r["model"], t.get("precision"), t.get("adapter"), *(t.get("optimizations") or [])]
+    off = t.get("off") or []
+    parts = [CONTROLS.get(r["model"], r["model"]), t.get("precision"), t.get("adapter"),
+             *(t.get("optimizations") or []), f"{len(off)} parts off" if off else None]  # fmt: skip
     title = " + ".join(p for p in parts if p)
     return f"{r['label']} ({title})" if r["label"] else title
 
@@ -191,20 +276,22 @@ def compare(ids):
     """Join runs by case. The first run is the reference for losses, fixes and retention."""
     found = [load(i, rows=True) for i in ids]
     if len(found) < 2:
-        raise ValueError("Choose at least two benchmarks")
+        raise ValueError("Choose at least two tests")
     first = found[0]
     warnings = []
     for key, text in (("set", "question sets"), ("case_hash", "cases"),
-                      ("prompt_hash", "prompts or techniques"), ("limit", "answer limits")):  # fmt: skip
+                      ("prompt_hash", "prompts or capabilities"), ("limit", "answer limits")):  # fmt: skip
         if len({r[key] for r in found}) > 1:
-            warnings.append(f"These runs used different {text}.")
+            warnings.append(f"These tests used different {text}.")
     if any(r["status"] != "complete" for r in found):
-        warnings.append("At least one run did not finish.")
+        warnings.append("At least one test did not finish.")
     if any(r["draft_keys"] for r in found):
-        warnings.append("Some expected answers have not been reviewed by a person.")
+        warnings.append("Some expected answers have not been checked by a person.")
 
     def verdicts(r):
-        return {x["id"]: bool(x["score"] and x["score"]["total"]) for x in r.get("rows", [])}
+        """Right or wrong per question. Ungraded answers are left out, not counted as wrong."""
+        return {x["id"]: bool(x["score"]["total"]) for x in r.get("rows", [])
+                if (x["score"] or {}).get("total") is not None}  # fmt: skip
 
     base, out = verdicts(first), []
     for r in found:
@@ -217,16 +304,35 @@ def compare(ids):
             bytes=(r.get("checkpoint") or {}).get("bytes"), load_ms=r.get("load_ms"),
             lost=sorted(set(won) - set(kept)),
             fixed=sorted(k for k in shared if mine[k] and not base[k]),
-            retention=dict(hits=len(kept), total=len(won)),
+            retention=dict(hits=len(kept), total=len(won)), experiment=r["experiment"],
+            chance=round(metrics.mcnemar(len(won) - len(kept), sum(mine[k] and not base[k] for k in shared)), 4),
+            shared=len(shared), model=r["model"], names=r.get("technique_names"),
         ))  # fmt: skip
-    ids_seen = sorted({k for r in found for k in verdicts(r)})
-    cases = [dict(id=c, results=[verdicts(r).get(c) for r in found]) for c in ids_seen]
+    rows = [{x["id"]: x for x in r.get("rows", [])} for r in found]
+    cases = []
+    for c in dict.fromkeys(k for r in rows for k in r):
+        held = next(r[c] for r in rows if c in r)
+        cases.append(dict(
+            id=c, prompt=held.get("prompt") or "", expected=expected(held),
+            results=[verdicts(r).get(c) for r in found],
+            answers=[r[c]["answer"] if c in r else None for r in rows],
+        ))  # fmt: skip
     return dict(created=datetime.now(UTC).isoformat(), set=first["set"], warnings=warnings,
                 runs=out, cases=cases)  # fmt: skip
 
 
+def expected(row):
+    value = row.get("expected")
+    return None if value is None else resources.as_text(value)
+
+
 def percent(x):
     return "n/a" if x is None or x["rate"] is None else f"{x['rate']:.1%} ({x['hits']}/{x['total']})"
+
+
+def short(text, size=600):
+    one = re.sub(r"\s+", " ", text or "").strip()
+    return one if len(one) <= size else one[:size] + "…"
 
 
 def markdown(c):
@@ -245,9 +351,13 @@ def markdown(c):
                 cells.append("n/a")
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
 
-    row("Techniques", lambda r: ", ".join(r["techniques"]) or "none")
+    row("Capabilities", lambda r: ", ".join(r["techniques"]) or "none")
     row("Fully correct", lambda r: f"{r['summary']['accuracy']:.1%} "
-        f"({r['summary']['correct']}/{r['summary']['cases']})")  # fmt: skip
+        f"({r['summary']['correct']}/{r['summary']['graded']})")  # fmt: skip
+    row("Likely range (95%)", lambda r: "{:.0%} to {:.0%}".format(*r["summary"]["range"]))
+    for key, label in (("macro_precision", "Precision"), ("macro_recall", "Recall"), ("macro_f1", "F1")):
+        if any((r["summary"] or {}).get("classes") for r in c["runs"]):
+            row(label, lambda r, key=key: f"{r['summary']['classes'][key]:.1%}")
     for key, label in (("content", "Correct, ignoring format"), ("valid", "Valid format"), ("interpretation", "Request understood"),
                        ("decision", "Decision and reason"), ("evidence", "Evidence"),
                        ("eligible_precision", "Eligible precision"),
@@ -259,16 +369,25 @@ def markdown(c):
                        ("pairs_stable", "Pairs that should stay")):  # fmt: skip
         if any(key in ((r["summary"] or {}).get("quality") or {}) for r in c["runs"]):
             row(label, lambda r, key=key: percent(r["summary"]["quality"][key]))
-    row("Kept from first run", lambda r: f"{r['retention']['hits']}/{r['retention']['total']}")
+    row("Kept from first test", lambda r: f"{r['retention']['hits']}/{r['retention']['total']}")
     row("Model size", lambda r: f"{r['bytes'] / 1e9:.2f} GB")
     row("Peak GPU memory", lambda r: f"{r['summary']['performance']['peak_gpu_mb']:,} MiB")
     row("Tokens per second", lambda r: r["summary"]["performance"]["tokens_s_median"])
     row("Loading time", lambda r: f"{r['load_ms'] / 1000:.1f} s")
     row("Median response", lambda r: f"{r['summary']['performance']['latency_ms_median']:,} ms")
-    lines += ["", "## Changes against the first run", ""]
+    lines += ["", "## Changes against the first test", ""]
     for r in c["runs"][1:]:
         lines += [f"- **{r['name']}** lost: {', '.join(r['lost']) or 'none'}. "
-                  f"Fixed: {', '.join(r['fixed']) or 'none'}."]  # fmt: skip
+                  f"Fixed: {', '.join(r['fixed']) or 'none'}. "
+                  f"Chance of a difference this uneven between equal models: {r['chance']:.0%}."]  # fmt: skip
+    lines += ["", "## Answers side by side", ""]
+    for case in c["cases"]:
+        lines += [f"### {case['id']}", "", *(f"> {x}" for x in case["prompt"].splitlines()), "",
+                  f"- **Right answer:** {short(case['expected']) or 'graded by a person'}"]  # fmt: skip
+        for n, answer, ok in zip(names, case["answers"], case["results"]):
+            verdict = {True: "right", False: "wrong", None: "not graded"}[ok]
+            lines.append(f"- **{n}** ({verdict}): {short(answer) or 'no answer'}")
+        lines.append("")
     return "\n".join(lines) + "\n"
 
 
@@ -276,10 +395,13 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = p.add_subparsers(dest="action", required=True)
     r = sub.add_parser("run")
+    r.add_argument("--experiment", required=True)
     r.add_argument("--model", required=True, help="model id, or a control: rules, keywords")
     r.add_argument("--precision", default="bf16", choices=["bf16", "nf4", "int8", "gguf"])
     r.add_argument("--adapter")
-    r.add_argument("--set", default="mentor:demo", help="usecase:split")
+    r.add_argument("--set", required=True, help="id of a question set in the experiment")
+    r.add_argument("--off", default="", help="parts to skip, such as layer:12,mlp:3")
+    r.add_argument("--temperature", type=float, default=0)
     r.add_argument("--techniques", default="")
     r.add_argument("--optimizations", default="")
     r.add_argument("--limit", type=int, default=384)

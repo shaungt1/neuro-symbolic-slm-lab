@@ -39,7 +39,7 @@ if __name__ == "__main__":
     from conversion.base import ModelBase
 
     original = ModelBase.load_hparams
-    ModelBase.load_hparams = staticmethod(lambda *args: restore(original(*args)))
+    ModelBase.load_hparams = staticmethod(lambda *args, **named: restore(original(*args, **named)))
     script = TOOLS / "convert_hf_to_gguf.py"
     sys.argv[0] = str(script)
     runpy.run_path(str(script), run_name="__main__")

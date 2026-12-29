@@ -1,50 +1,43 @@
+import csv
 import json
 import threading
 
-import networkx as nx
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from lab import graph, launch, models, runs
+from lab import graph, launch, models, runs, store
 from lab.api import app
-from lab.experiment import cases, scores
+from lab.operations import cases
 
 client = TestClient(app)
 
 
-def test_graph_is_reproducible():
-    original = nx.read_graphml(graph.OUTPUT)
-    original.graph.clear()  # Newer NetworkX versions add empty GraphML defaults here.
-    assert nx.utils.graphs_equal(original, graph.build())
-    assert graph.query()["digest"] == graph.query()["digest"]
-    assert any(
-        "Maya Chen -> participates in -> Board" in f
-        for f in graph.evidence(graph.query("atlas", "maya"))
-    )
-    assert "voting" not in {n["id"] for n in graph.query("atlas")["nodes"]}
-    assert client.get("/api/graph?node=maya&association=nova").status_code == 422
-    assert client.get("/api/graph?hops=10").status_code == 422
+def test_atlas_graph_matches_its_tables():
+    home = store.folder("EXP-001")
+    found = graph.query("EXP-001", "atlas-graph")
+    things = csv.DictReader((home / "data/entities.csv").open(encoding="utf8", newline=""))
+    joins = json.loads((home / "knowledge/ontology.json").read_bytes())["relations"]
+    kinds = {n["id"]: n["kind"] for n in found["nodes"]}
+    assert kinds == {r["id"]: r["kind"] for r in things}
+    assert all(joins[e["relation"]] == [kinds[e["source"]], kinds[e["target"]]] for e in found["edges"])
+    assert any("Maya Chen -> participates in -> Board" in f for f in graph.evidence("EXP-001", "atlas-graph"))
 
 
-def test_ontology(monkeypatch):
-    rows = graph.rows
-    monkeypatch.setattr(
-        graph,
-        "rows",
-        lambda name: (
-            rows(name)
-            if name == "entities"
-            else [{"source": "maya", "relation": "hosts", "target": "leo"}]
-        ),
-    )
-    with pytest.raises(ValueError, match="Invalid edge"):
-        graph.build()
+def test_an_experiment_sees_only_its_own_graphs():
+    def names(key):
+        return {g["id"] for g in client.get(f"/api/experiments/{key}").json()["graphs"]}
+
+    assert names("EXP-000") == {"org-itla", "org-guild"} and names("EXP-001") == {"atlas-graph"}
+    assert len(client.get("/api/experiments/EXP-000/graphs/org-itla").json()["nodes"]) == 19
+    assert client.get("/api/experiments/EXP-000/graphs/atlas-graph").status_code == 422
+    assert client.get("/api/experiments/EXP-001/graphs/org-itla").status_code == 422
 
 
 def test_registry(monkeypatch, tmp_path):
     monkeypatch.setattr(models, "MODELS", tmp_path)
     monkeypatch.setattr(models, "ADAPTERS", tmp_path / "adapters")
+    monkeypatch.setattr(store, "folders", dict)
     catalog = client.get("/api/models").json()["models"]
     assert [m["id"] for m in catalog] == ["e4b", "12b", "e2b"]
     assert not any(m["ready"] for m in catalog)
@@ -75,12 +68,15 @@ def test_bad_request():
 
 
 class MockEngine:
-    selection = None
+    loaded = ()
 
-    def prepare(self, target):
-        self.selection = target
+    def prepare(self, target, keep=()):
+        self.loaded = [target]
 
-    def generate(self, target, messages, limit, seed, temperature, stop, emit):
+    def together(self, targets):
+        return [list(range(len(targets)))]
+
+    def generate(self, target, messages, sampling, stop, emit):
         assert "120 USD" in messages[-1]["content"]
         emit("120 ")
         if messages[-1]["content"].endswith("wait"):
@@ -103,31 +99,32 @@ def test_paired_run(fake):
             {
                 "prompt": "Dues?",
                 "targets": [{}, {"model": "12b"}],
-                "graph": True,
+                "experiment": "EXP-001",
+                "graph": "atlas-graph",
                 "expected": "120 USD",
             }
         )
         events = []
         while (e := ws.receive_json())["type"] != "done":
             events.append(e)
-    assert (
-        "".join(e["text"] for e in events if e["type"] == "delta") == "120 USD120 USD"
-    )
-    pair = client.get("/api/runs").json()
-    assert len(pair) == 2
-    assert pair[0]["graph_digest"] == pair[1]["graph_digest"]
+    for i in (0, 1):
+        assert "".join(e["text"] for e in events if e["type"] == "delta" and e["index"] == i) == "120 USD"
+    pair = client.get("/api/runs?experiment=EXP-001").json()
+    assert len(pair) == 2 and pair[0]["messages"] == pair[1]["messages"]
+    assert client.get("/api/runs").json() == [] and client.get("/api/runs?experiment=EXP-000").json() == []
     assert all(r["status"] == "complete" and r["metrics"]["exact"] for r in pair)
-    assert json.loads((fake / (pair[0]["id"] + ".json")).read_bytes()) == pair[0]
+    saved = store.folder("EXP-001") / "runs" / (pair[0]["id"] + ".json")
+    assert json.loads(saved.read_bytes())["answer"] == pair[0]["answer"]
 
 
 def test_stop_and_busy(fake):
     with client.websocket_connect("/api/ws") as ws:
-        ws.send_json({"prompt": "wait", "graph": True})
+        ws.send_json({"prompt": "wait", "experiment": "EXP-001", "graph": "atlas-graph"})
         while (e := ws.receive_json())["type"] != "delta":
             assert e["type"] in ("start", "trace")
         errors = []
         runs.execute(runs.Request(prompt="Busy"), threading.Event(), errors.append)
-        assert "in use" in errors[0]["message"]
+        assert "busy" in errors[0]["message"]
         ws.send_json({"op": "cancel"})
         while (e := ws.receive_json())["type"] != "done":
             if e["type"] == "result":
@@ -135,13 +132,12 @@ def test_stop_and_busy(fake):
     assert not runs.lock.locked()
 
 
-def test_dataset_and_scoring(tmp_path):
+def test_dataset(tmp_path):
     f = tmp_path / "cases.jsonl"
     f.write_text('{"prompt":"Hi"}')
     with pytest.raises(ValueError):
         cases(f)
     assert cases(f, False)[0].prompt == "Hi"
-    assert scores(["yes", "no"], ["yes", "yes"])["accuracy"] == 0.5
 
 
 def test_launcher_builds_commands_only():

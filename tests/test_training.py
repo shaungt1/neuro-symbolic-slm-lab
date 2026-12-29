@@ -2,7 +2,7 @@ import pytest
 import torch
 from transformers import LlamaConfig, LlamaForCausalLM
 
-from lab.experiment import Case, fit, parser, prune
+from lab.operations import Case, fit, parser, prune
 
 
 class Tokenizer:

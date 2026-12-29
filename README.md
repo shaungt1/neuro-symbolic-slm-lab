@@ -1,55 +1,58 @@
 # NeuroSLM Lab
 
-A local workstation for making small language models smaller, faster and more reliable. It runs Gemma 4, adds symbolic techniques around it, trains and compresses copies, and measures what each change did. Models, prompts and results stay on your computer.
+A workstation on your own computer for working on small language models. Load an experiment, test a model, add capabilities to it, switch its layers off, train or shrink a copy, and measure what each change did. Models, data and results stay on your computer.
 
 ## Start
 
 You need Windows or Linux, [uv](https://docs.astral.sh/uv/), Node 22 or newer, Git, and an NVIDIA GPU. For GGUF models, also install llama.cpp (`winget install llama.cpp`). Run commands in Git Bash on Windows.
 
 ```bash
-./start.sh setup           # install dependencies
-./start.sh download e2b    # smallest model, 10 GB. Also: e4b, 12b
+./start.sh setup           # install dependencies, also after an update
+./start.sh download e2b    # smallest Gemma 4, 10 GB. Also: e4b, 12b, or a name like Qwen/Qwen3-0.6B
 ./start.sh all             # open the app at http://127.0.0.1:5173
 ```
 
 Run `./start.sh` alone for a menu, and `./start.sh check` to run every test.
 
-## What each page does
+## Everything is an experiment
+
+An experiment is a folder with a question, its models, data, documents, capabilities and results. **You load one at a time, and every page then shows only that one.** Create one with **New experiment**, or load one from the header.
 
 | Page | Use it to |
 |---|---|
-| **Chat** | Talk to a model, compare two, and switch techniques on or off |
-| **Knowledge graph** | Look at the facts and links the techniques use |
-| **Pipelines** | Train, distill, prune, quantize, convert or benchmark, with a live log |
-| **Benchmarks** | Compare runs, read each answer, copy or print a report |
-| **Experiments** | Replay earlier chats |
-| **Models** | See each variant's parent and reason, inspect layers, open the graph viewer, add tags |
+| **Experiments** | Create an experiment, add its files, and see what is still missing |
+| **Chat** | Talk to a model, compare several, switch capabilities and layers on or off |
+| **Knowledge graph** | Look at the facts and links of this experiment |
+| **Pipelines** | Train, distill, prune, compress or convert a copy, with a live log |
+| **Benchmarks** | Run scored tests, grade answers yourself, compare, print a report |
+| **Models** | Download models, look inside, measure and remove layers |
 
-## A first experiment
+Two experiments come with the lab:
 
-1. **Pipelines, Convert to GGUF.** Choose E2B and name it `e2b-q4km`. This is the fastest way to run a model here.
-2. **Pipelines, Benchmark.** Choose `e2b-q4km` and `mentor · demo`, and tick "Allow answers no one has reviewed".
-3. Run it again with all techniques ticked.
-4. **Benchmarks.** Tick both runs and press Compare.
-
-To see the network itself, run **Export ONNX graph** and then open **Models, Inspect layers**. The first export installs a separate environment in `tools/`.
+- **EXP-000, Compression and first checks:** the first tests made while building the lab. It is finished.
+- **EXP-001, Atlas demo:** a small made-up knowledge graph about Maya, Atlas and Nova. Use it to try things.
 
 ## Guides
 
-- [Plan of action and build specification](docs/Gemma-4-Mentor-Lab-Build-Spec.md)
-- [Preparing data](docs/DATA.md)
-- [Techniques, and how to add one](docs/TECHNIQUES.md)
-- [Pruning rules](docs/PRUNING.md)
-- [Model engineering manual](docs/Gemma-4-Model-Engineering.md)
-- [Optimizations and what is next](docs/plans/02-optimizations.md)
-- [Proposal for automated reports](docs/plans/03-automated-reports.md)
-- [Browser workbench roadmap](docs/plans/03-Browser-Model-Workbench-Roadmap.md): editing the graph itself, nested settings and a job queue
+| Guide | Read it to |
+|---|---|
+| [Working with experiments](docs/EXPERIMENTS.md) | Create one and get results you can trust |
+| [Preparing data](docs/DATA.md) and [data formats](docs/DATA-FORMATS.md) | Write or request the files |
+| [Capabilities](docs/TECHNIQUES.md) | See what you can add to a model |
+| [Pruning rules](docs/PRUNING.md) | Remove parts of a model safely |
+| [Architecture](docs/ARCHITECTURE.md) | See how every part of the lab fits together, with diagrams |
+| [Adding to the lab](docs/EXTENDING.md) | Add a capability, file type or pipeline |
+| [Model engineering manual](docs/Gemma-4-Model-Engineering.md) | Understand the methods in depth |
+
+Plans and background: [master plan](docs/plans/00-Master-Plan.md), [optimizations and what is next](docs/plans/02-optimizations.md), [automated reports](docs/plans/03-automated-reports.md), [browser workbench roadmap](docs/plans/03-Browser-Model-Workbench-Roadmap.md), [proposal for the experiment platform](docs/plans/04-experiment-platform-proposal.md), [proposal for a method library and richer testing](docs/plans/05-library-testing-and-reports.md), [specification of the first use case](docs/Gemma-4-Mentor-Lab-Build-Spec.md).
+
+Coding agents start with [AGENTS.md](AGENTS.md).
 
 ## Good to know
 
-- Original models are never changed. Each pipeline writes a new folder in `models/` or `adapters/`.
-- One job uses the GPU at a time. Chat waits while a pipeline runs.
-- `models/`, `adapters/`, `runs/`, `datasets/` and `tools/` are not stored in Git. Back up anything there that you want to keep.
-- The people, companies and policies in `data/` and `knowledge-graph/` are fictional.
+- Original models are never changed. Every operation makes a new copy inside the experiment.
+- One model job runs at a time. Chat waits while it runs.
+- Git stores each experiment's definition, data, documents and test results. It does not store models, adapters, chats or `runs/`. Back those up yourself.
+- The people, companies and policies in both experiments are fictional.
 - The app only accepts connections from this computer.
-- Gemma has its own license. Read it before you share a changed model.
+- Each model has its own licence. Read it before you share a changed copy.

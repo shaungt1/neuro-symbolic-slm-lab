@@ -1,0 +1,260 @@
+id: EXP-000
+name: Compression and first checks
+goal: optimize
+status: concluded
+question: Do the lab's pipelines work, and how do the 4-bit copies of 12B, E4B and E2B compare on four
+  demo questions?
+expectation: The compressed copies run faster and use less memory. Four questions cannot show how much
+  quality is lost.
+created: '2026-12-29T21:54:34+00:00'
+updated: '2026-12-29T21:54:47+00:00'
+models:
+- 12b
+- e4b
+- e2b
+optimizations:
+- quantization
+- conversion
+plugin: mentor
+task:
+  instructions: ''
+  scoring: exact
+  labels: []
+  fields: []
+  label_field: ''
+  positive: ''
+  tolerance: 0.0
+success:
+  metric: accuracy
+  target: null
+  max_loss: null
+capabilities: []
+resources:
+- id: members
+  kind: table
+  name: Members
+  path: data/facts/members.csv
+  sha256: 296eb238275bd7eddd750083e59ff09883b6034d91e60703a72f98d3167f51c7
+  bytes: 329
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: 7
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Who belongs to which association, with role, years and availability.
+  about: []
+- id: companies
+  kind: table
+  name: Companies
+  path: data/facts/companies.csv
+  sha256: f7c203cfd87868e8213f912cf16dc43ebe06c0527954430ccff6ecdf45a12e51
+  bytes: 120
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: 3
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+- id: expansions
+  kind: table
+  name: Expansions
+  path: data/facts/expansions.csv
+  sha256: 54541f241d68ced97c8d9fda635ac6d033eba1a37ccbdfe7eb23de74427b889e
+  bytes: 211
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: 8
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Which member led which company into which market.
+  about: []
+- id: policies
+  kind: other
+  name: Policies
+  path: data/rules/policies.json
+  sha256: 3be0b0e90411ce1fa8b56d14fea3ce6932e19f00ec24b4faf21fa1af8c631ffa
+  bytes: 400
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Allowed roles and minimum years per association.
+  about: []
+- id: vocabulary
+  kind: other
+  name: Vocabulary
+  path: data/rules/vocabulary.json
+  sha256: b00fb0bf908fcb1587e080c52c925e31727a3d33554a49a35b49113288831afc
+  bytes: 637
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Allowed words and what they mean.
+  about: []
+- id: demo-questions
+  kind: other
+  name: Demo questions
+  path: data/cases/demo.jsonl
+  sha256: 3f5921789d51c834b67ca5ea59adcadfd9e39e24927bfd0aee0d2fd5fff71188
+  bytes: 547
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: 4
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The four questions behind all eight tests.
+  about: []
+- id: demo-meanings
+  kind: other
+  name: Demo meanings
+  path: data/intents/demo.jsonl
+  sha256: f2146b4dce15fb16d629cb9f7942bfb5e2f467721e69c6777cfae142de31b14d
+  bytes: 316
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: 4
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: What each question asks for.
+  about: []
+- id: demo-answers
+  kind: other
+  name: Demo answers
+  path: data/keys/demo.jsonl
+  sha256: 0e37e5fdad46f2bd8b902becf30a7ef50f5185372e3319062e73bbaf67e30f9d
+  bytes: 2060
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: 4
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Derived from the tables by the rules. No person has checked them.
+  about: []
+- id: mentor-instructions
+  kind: prompt
+  name: Mentor instructions
+  path: prompts/mentor-v1.txt
+  sha256: d5561bf1d9bf6263a98ab508c9b444982ba072347242ee58a5709603843f1f66
+  bytes: 379
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+- id: Gemma-4-Model-Engineering
+  kind: document
+  name: Gemma 4 model engineering
+  path: documents/Gemma-4-Model-Engineering.pdf
+  sha256: ddcfca10c901aaa9b35bf1f8726b4084e69b6d3483190506badc3850c9673b7c
+  bytes: 154066
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Copy of docs/model-engineering/Gemma-4-Model-Engineering.pdf
+  made_by: ''
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about:
+  - 12b
+  - e4b
+  - e2b
+- id: PRUNING
+  kind: document
+  name: Pruning guide
+  path: documents/PRUNING.md
+  sha256: 4d8e2059c9cb21fd57e6340e18083e332ef042a881c525e4f764a0176da45a6f
+  bytes: 3764
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Copy of docs/PRUNING.md
+  made_by: ''
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about:
+  - 12b
+  - e4b
+  - e2b
+- id: optimization-approaches
+  kind: document
+  name: Optimization approaches
+  path: documents/optimization-approaches.md
+  sha256: 1224855e0a43c2f74fa447959c23ebb6f1e0024a639b68c7683908ae4b954dd3
+  bytes: 5050
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Copy of docs/optimization-approaches-.md
+  made_by: ''
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about:
+  - 12b
+  - e4b
+  - e2b
+- id: Gemma-4-Mentor-Lab-Overview
+  kind: document
+  name: Mentor lab overview
+  path: documents/Gemma-4-Mentor-Lab-Overview.pdf
+  sha256: 679f255f9d2e91f28e59fe0d58c7896bd82e3805a791b197bf5bee8614c80839
+  bytes: 118258
+  added: '2026-12-29T21:54:34+00:00'
+  split: null
+  count: null
+  source: Copy of Gemma-4-Mentor-Lab-Overview.pdf
+  made_by: ''
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+notes: |-
+  This is the first work done with the lab, collected here as experiment 0.
+
+  **What is in it**
+
+  - Three compressed copies (GGUF Q4_K_M) of 12B, E4B and E2B, and one small ONNX graph of E2B.
+  - Eight tests: each model plain and with the mentor techniques.
+  - The mentor demo: two made-up associations (ITLA and Guild), their members, and four questions.
+
+  **What it does not show**
+
+  Four questions, with answers no person has checked, are far too few to judge a model. The original 12B and E2B were not tested, so the quality lost by compressing them is unknown.
+conclusion: ''
+local_only: false
+plan_lock: null

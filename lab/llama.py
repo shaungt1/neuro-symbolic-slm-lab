@@ -11,25 +11,29 @@ import psutil
 
 from . import optimizations
 from .devices import llama_devices, nvidia
-from .download import MODELS, ROOT
+from .paths import STATE
 
 
 def open_model(selection):
     from transformers import AutoTokenizer
 
-    from .models import manifest
+    from .models import locate, manifest
 
-    folder = MODELS / selection.model
+    folder = locate(selection.model)
     meta = manifest(folder)
     # The original tokenizer renders the prompt, so both runtimes see identical token ids.
-    tokenizer = AutoTokenizer.from_pretrained(MODELS / meta["root"], local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(locate(meta["root"]), local_files_only=True)
     return tokenizer, Server(folder, meta, selection)
+
+
+def room(size):
+    """MiB a GGUF needs: weights, plus the 8K cache and compute buffers."""
+    return size / 2**20 * 1.05 + 1200
 
 
 def device_flags(size, gpus):
     """Prefer one GPU. Splitting is far slower here, so it is only for models that need it."""
-    room = size / 2**20 * 1.05 + 1200  # Weights, plus the 8K cache and compute buffers.
-    fits = [g for g in gpus if g["free_mb"] > room]
+    fits = [g for g in gpus if g["free_mb"] > room(size)]
     if fits:
         return ["-dev", max(fits, key=lambda g: g["total_mb"])["id"]]
     # llama.cpp's automatic fitting crashes on Gemma 4's shared layers with two GPUs.
@@ -65,12 +69,22 @@ class Server:
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
         self.parameters = meta.get("parameters")
-        self.before = sum(g["used_mb"] for g in nvidia())
-        logs = ROOT / "runs" / "logs"
+        before = sum(g["used_mb"] for g in nvidia())
+        logs = STATE / "logs"
         logs.mkdir(parents=True, exist_ok=True)
-        self.log = (logs / "llama-server.log").open("w", encoding="utf8")
+        # One log per port, because several servers can run at once.
+        for old in sorted(logs.glob("llama-server-*.log"), key=lambda f: f.stat().st_mtime)[:-8]:
+            try:
+                old.unlink()
+            except OSError:
+                pass  # Still open in another process.
+        path = logs / f"llama-server-{port}.log"
+        self.log = path.open("w", encoding="utf8")
         file = sorted(folder.glob("*.gguf"))[0]
-        place = device_flags(file.stat().st_size, llama_devices())
+        gpus = llama_devices()
+        place = device_flags(file.stat().st_size, gpus)
+        # The card's name, or None when the model is spread over several.
+        self.gpu = next((g["name"] for g in gpus if g["id"] == place[1]), None)
         self.process = subprocess.Popen(
             [exe, "-m", str(file), "--host", "127.0.0.1", "--port", str(port),
              "-c", "8192", "-np", "1", "-ngl", "99", "--no-webui", "--cache-ram", "0", *place,
@@ -82,13 +96,15 @@ class Server:
             while not self.healthy():
                 if self.process.poll() is not None or time.monotonic() > deadline:
                     raise ValueError(
-                        "llama-server did not start. See runs/logs/llama-server.log"
+                        f"llama-server did not start. See {path}"
                     )
                 time.sleep(0.3)
             # The driver compiles GPU shaders on the first long prompt. Do that while loading.
             warm = dict(prompt=[2, *[1000] * 1100], n_predict=4, cache_prompt=False)
             with self.post(warm) as reply:
                 reply.read()
+            # The cache is reserved at the start, so this stays right while other models load.
+            self.gpu_mb = max(0, sum(g["used_mb"] for g in nvidia()) - before)
         except BaseException:
             self.close()
             raise
@@ -118,18 +134,22 @@ class Server:
                 self.process.wait()
         self.log.close()
 
-    def generate(
-        self, tokenizer, messages, limit, seed, temperature, stop, emit, schema
-    ):
+    def generate(self, tokenizer, messages, sampling, stop, emit, schema):
         ids = tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=True, return_dict=False
         )
-        if len(ids) + limit > 8192:
+        if len(ids) + sampling.limit > 8192:
             raise ValueError(
                 "Context exceeds lab limit. Start a new chat or shorten the prompt."
             )
-        body = dict(prompt=ids, n_predict=limit, seed=seed, temperature=temperature,
-                    stream=True, cache_prompt=False)  # fmt: skip
+        body = dict(prompt=ids, n_predict=sampling.limit, seed=sampling.seed,
+                    temperature=sampling.temperature, stream=True, cache_prompt=False)  # fmt: skip
+        for ours, theirs in (("top_p", "top_p"), ("top_k", "top_k"), ("min_p", "min_p"),
+                             ("repetition_penalty", "repeat_penalty")):  # fmt: skip
+            if getattr(sampling, ours) is not None:
+                body[theirs] = getattr(sampling, ours)
+        if sampling.stop:
+            body["stop"] = sampling.stop
         if schema:
             body["json_schema"] = schema
         last = {}
@@ -141,16 +161,15 @@ class Server:
                     last = json.loads(line[6:])
                     if last.get("content"):
                         emit(last["content"])
-        used = sum(g["used_mb"] for g in nvidia())
         return dict(
             input_tokens=len(ids),
             output_tokens=last.get("tokens_predicted", 0),
             decode_tokens_s=round(last.get("timings", {}).get("predicted_per_second", 0), 2),
             truncated=last.get("stop_type") == "limit",
-            device="llama.cpp",
+            device="llama.cpp" + (f" on {self.gpu}" if self.gpu else ""),
             parameters=self.parameters,
             device_map={},
-            placement={"all GPUs": max(0, used - self.before)},
-            gpu_mb=max(0, used - self.before),
+            placement={self.gpu or "all GPUs": self.gpu_mb},
+            gpu_mb=self.gpu_mb,
             server_rss_mb=round(psutil.Process(self.process.pid).memory_info().rss / 2**20),
         )

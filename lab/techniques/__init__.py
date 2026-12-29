@@ -24,6 +24,9 @@ class Technique:
     def prompt(self, case):
         """Return an instruction section, or None."""
 
+    def schema(self, case):
+        """Return a JSON Schema the answer must fit. Only for the generation stage."""
+
     def after(self, case, prediction):
         """Return a dict of extra findings. Never modify the prediction."""
 
@@ -35,17 +38,24 @@ def register(cls):
     return cls
 
 
-def select(ids):
-    unknown = set(ids) - set(REGISTRY)
+def pick(available, ids):
+    """The chosen techniques, in the order they apply."""
+    found = {t.id: t for t in available}
+    unknown = set(ids) - set(found)
     if unknown:
-        raise ValueError(f"Unknown technique: {', '.join(sorted(unknown))}")
-    return sorted((REGISTRY[i] for i in set(ids)), key=lambda t: t.order)
+        raise ValueError(f"Not available in this experiment: {', '.join(sorted(unknown))}")
+    return sorted((found[i] for i in set(ids)), key=lambda t: t.order)
 
 
-def listing():
+def select(ids):
+    return pick(REGISTRY.values(), ids)
+
+
+def listing(available=None):
+    items = REGISTRY.values() if available is None else available
     return [
         dict(id=t.id, name=t.name, stage=t.stage, summary=t.summary, runtime=t.runtime)
-        for t in sorted(REGISTRY.values(), key=lambda t: t.order)
+        for t in sorted(items, key=lambda t: t.order)
     ]
 
 

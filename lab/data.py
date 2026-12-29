@@ -1,11 +1,14 @@
-"""Check and prepare data. See docs/DATA.md. Run: python -m lab.data ACTION"""
+"""Check and prepare the data of the experiment that uses the mentor plug-in (EXP-000).
+
+Other experiments use typed files instead. See docs/DATA-FORMATS.md. Run: python -m lab.data ACTION
+"""
 
 import argparse
 import json
 
 import networkx as nx
 
-from .download import ROOT
+from . import store
 from .techniques import REGISTRY
 from .usecases import mentor
 
@@ -15,8 +18,8 @@ PROMPT_TECHNIQUES = [t for t in REGISTRY if REGISTRY[t].stage == "prompt"]
 def check():
     """Validate every table, snapshot, case, key and split. Returns (lines, ok)."""
     lines, ok, seen = [], True, {}
-    usecase = mentor.Mentor()
-    tables = mentor.Tables()
+    home = mentor.default_home()
+    usecase, tables = mentor.Mentor(home), mentor.Tables(home)
     lines.append(f"tables: {len(tables.members)} members, {len(tables.companies)} companies, "
                  f"{len(tables.events)} expansions")  # fmt: skip
     for split in mentor.SPLITS:
@@ -44,21 +47,22 @@ def render(split, out, techniques=None):
     if split in ("test", "demo"):
         raise ValueError("Demo and test cases must never be used for training")
     names = PROMPT_TECHNIQUES if techniques is None else techniques
+    home = mentor.default_home()
     rows = [
         dict(prompt=c.messages(names)[0][0]["content"], answer=c.key.expected.model_dump_json())
-        for c in mentor.Mentor().cases(split)
+        for c in mentor.Mentor(home).cases(split)
     ]
-    dest = ROOT / "datasets" / f"{out}.jsonl"
-    if dest.exists():
-        raise ValueError(f"{dest.name} already exists")
-    dest.parent.mkdir(exist_ok=True)
-    dest.write_text("\n".join(map(json.dumps, rows)) + "\n", encoding="utf8")
-    return dest, len(rows)
+    from .workspace import attach
+
+    key = next(k for k, folder in store.folders().items() if folder == home)
+    body = ("\n".join(map(json.dumps, rows)) + "\n").encode()
+    saved = attach(key, f"{out}.jsonl", body, "training", source=f"Rendered from {split}")
+    return saved.path, len(rows)
 
 
 def graphs():
-    tables = mentor.Tables()
-    folder = mentor.DATA / "graph"
+    tables = mentor.Tables(mentor.default_home())
+    folder = tables.home / "knowledge"
     folder.mkdir(exist_ok=True)
     for org in tables.policies:
         nx.write_graphml(tables.graph(org), folder / f"{org}.graphml")
@@ -76,7 +80,7 @@ if __name__ == "__main__":
     a.add_argument("split", choices=mentor.SPLITS)
     a.add_argument("--reviewer", required=True)
     a.add_argument("--ids", default="", help="comma-separated; default is the whole split")
-    r = sub.add_parser("render", help="write training JSONL to datasets/")
+    r = sub.add_parser("render", help="add training examples to the experiment")
     r.add_argument("split", choices=["train", "development", "calibration"])
     r.add_argument("--out", required=True)
     r.add_argument("--techniques", help="comma-separated; default is every prompt technique")
@@ -89,10 +93,10 @@ if __name__ == "__main__":
         if args.action == "graphs":
             print(*graphs(), sep="\n")
         elif args.action == "keys":
-            print("Drafted", mentor.draft_keys(args.split))
+            print("Drafted", mentor.draft_keys(mentor.default_home(), args.split))
         elif args.action == "approve":
             ids = [i for i in args.ids.split(",") if i]
-            print("Approved", mentor.approve(args.split, args.reviewer, ids))
+            print("Approved", mentor.approve(mentor.default_home(), args.split, args.reviewer, ids))
         else:
             chosen = None if args.techniques is None else [t for t in args.techniques.split(",") if t]
             print(*render(args.split, args.out, chosen))

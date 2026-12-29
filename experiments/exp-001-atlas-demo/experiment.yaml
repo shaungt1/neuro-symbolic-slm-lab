@@ -1,0 +1,128 @@
+id: EXP-001
+name: Atlas demo
+goal: capability
+status: active
+question: Can a model answer correctly from a small knowledge graph about a made-up association?
+expectation: With the graph the model names the right groups, policies and dues. Without it, it cannot
+  know them.
+created: '2026-12-29T21:54:34+00:00'
+updated: '2026-12-29T21:54:47+00:00'
+models:
+- e4b
+optimizations: []
+plugin: null
+task:
+  instructions: ''
+  scoring: contains
+  labels: []
+  fields: []
+  label_field: ''
+  positive: ''
+  tolerance: 0.0
+success:
+  metric: accuracy
+  target: null
+  max_loss: null
+capabilities:
+- id: knowledge-graph
+  kind: knowledge_graph
+  name: Knowledge graph
+  description: Finds the people and groups named in the question and adds the facts linked to them.
+  expected: Right answers about Maya, the Board and the dues.
+  settings:
+    scope: mentioned
+    hops: 2
+    limit: 60
+  uses:
+    graph: atlas-graph
+resources:
+- id: atlas-graph
+  kind: graph
+  name: Atlas and Nova
+  path: knowledge/atlas-graph.json
+  sha256: 442ab04c571c84bf30ac77fda7eb2d442e29297ee7590d7f1b5b94ed3be66c2d
+  bytes: 2331
+  added: '2026-12-29T21:54:35+00:00'
+  split: null
+  count: 10
+  source: Built from entities.csv and relationships.csv. Made-up demo data written while building this
+    lab. The people, companies and associations are not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+- id: atlas-questions
+  kind: questions
+  name: Atlas example questions
+  path: data/atlas-questions.jsonl
+  sha256: 8026e0055b600ed9e64c46611c8060309bf2202cd4bc2672376dbfafb33eaea2
+  bytes: 412
+  added: '2026-12-29T21:54:35+00:00'
+  split: demo
+  count: 3
+  source: The three examples from the first Chat page
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+- id: atlas-things
+  kind: table
+  name: Atlas things
+  path: data/entities.csv
+  sha256: 14de76e13f02be967ca0a418b6c7bc2ce0d92281fcb839fc17ec72b3ef609eee
+  bytes: 481
+  added: '2026-12-29T21:54:35+00:00'
+  split: null
+  count: 10
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Members, groups, policies and associations.
+  about: []
+- id: atlas-links
+  kind: table
+  name: Atlas links
+  path: data/relationships.csv
+  sha256: 3f6a177d7dfed469f827963b4c5f42f3ca4356a71928b851791fb62c111899b1
+  bytes: 294
+  added: '2026-12-29T21:54:35+00:00'
+  split: null
+  count: 12
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: How the things are connected.
+  about: []
+- id: atlas-link-types
+  kind: ontology
+  name: Atlas link types
+  path: knowledge/ontology.json
+  sha256: e8cd2a75c23729b8098e3eae6d1f5d154fbf03f9baeffc1d28616ec481ce2ad6
+  bytes: 286
+  added: '2026-12-29T21:54:35+00:00'
+  split: null
+  count: 5
+  source: Made-up demo data written while building this lab. The people, companies and associations are
+    not real.
+  made_by: Claude, while building this lab
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Which kinds of things each link may join.
+  about: []
+notes: |-
+  The first demo in the lab. Atlas and Nova are made-up associations. Maya, Leo and Sam are made-up members, and "Board" is the board of directors that Maya sits on.
+
+  **What is in it**
+
+  - The two source tables (things and links) and the list of allowed link types.
+  - The graph built from them, which Chat can use and the Knowledge graph page draws.
+  - The three example questions that used to be on the Chat start page. Only the dues question has a stored answer. Grade the other two yourself.
+conclusion: ''
+local_only: false
+plan_lock: null

@@ -1,0 +1,423 @@
+# Architecture
+
+This is the map of the whole lab: every part, what it does, where its files are, and how the parts talk to each other. It describes the code as it is now, not a plan.
+
+**One idea explains most of it: an experiment is a folder.** You load one experiment at a time. Every page then reads and writes that folder only.
+
+Contents: [the whole system](#1-the-whole-system) · [an experiment](#2-an-experiment) · [what is on disk](#3-what-is-on-disk) · [one chat message](#4-one-chat-message) · [one pipeline](#5-one-pipeline) · [a test](#6-a-test) · [adding files](#7-adding-files) · [capabilities](#8-capabilities) · [model surgery](#9-model-surgery) · [models in memory](#10-models-in-memory) · [code map](#11-code-map) · [web addresses](#12-web-addresses-the-pages-call) · [safety rules](#13-safety-rules) · [limits](#14-known-limits)
+
+## 1. The whole system
+
+```mermaid
+flowchart TB
+  subgraph Browser["Your browser"]
+    UI["Pages: Experiments, Chat, Knowledge graph,<br/>Pipelines, Benchmarks, Models, Settings"]
+  end
+  subgraph Server["Lab server (Python), this computer only"]
+    Routes["Routes<br/>lab/routes, lab/api.py"]
+    Services["Services<br/>store, workspace, quality, benchmark,<br/>pipelines, jobs, index, hub, assistant"]
+    Engine["Model engine<br/>runs, models, llama, surgery"]
+  end
+  subgraph Work["Separate processes, one per job"]
+    Ops["Train, shrink, convert, test, download<br/>lab/operations, lab/benchmark, lab/hub"]
+  end
+  subgraph Disk["Your disk"]
+    Exp["experiments/<br/>one folder each"]
+    Orig["models/<br/>original downloads"]
+    State["runs/<br/>job logs, search index"]
+  end
+  UI -- "requests" --> Routes
+  UI <-- "live answers (WebSocket)" --> Routes
+  Routes --> Services
+  Routes --> Engine
+  Services -- "starts" --> Ops
+  Services --> Exp
+  Services --> State
+  Engine -- "reads" --> Orig
+  Engine -- "reads models, saves chats" --> Exp
+  Ops -- "reads" --> Orig
+  Ops -- "writes results" --> Exp
+```
+
+| Layer | Job | Rule |
+|---|---|---|
+| **Pages** (`web/src`) | Show things and collect input | Hold no experiment rules. Forms are built from lists the server sends |
+| **Routes** (`lab/routes`) | Check a request and pass it on | No work happens here |
+| **Services** (`lab/*.py`) | Do the work | Usable from the pages, the terminal and tests alike |
+| **Plug-ins** (`lab/extensions`, `lab/techniques`, `lab/usecases`) | Add new abilities | Found at start. No other file changes |
+| **Files** | Keep the record | The files are the truth. The database can be deleted and is rebuilt |
+
+## 2. An experiment
+
+```mermaid
+erDiagram
+  EXPERIMENT ||--o{ RESOURCE : "owns files"
+  EXPERIMENT ||--o{ CAPABILITY : "adds to a model"
+  EXPERIMENT ||--|| TASK : "asks and marks with"
+  EXPERIMENT ||--|| SUCCESS : "aims for"
+  EXPERIMENT }o--o{ MODEL : "uses"
+  EXPERIMENT ||--o{ VARIANT : "produces"
+  EXPERIMENT ||--o{ TEST : "scores"
+  EXPERIMENT ||--o{ CHAT : "keeps"
+  EXPERIMENT ||--o{ STUDY : "measures layers in"
+  CAPABILITY }o--o{ RESOURCE : "reads"
+  VARIANT }o--|| MODEL : "is a copy of"
+  TEST }o--|| RESOURCE : "asks one question set"
+  EXPERIMENT {
+    string id "EXP-001"
+    string name
+    string goal
+    string question
+    string expectation
+    string conclusion
+  }
+  RESOURCE {
+    string kind "questions, graph, rules ..."
+    string source "where it came from"
+    string made_by
+    string reviewed_by "empty until a person checks it"
+    string sha256
+  }
+  CAPABILITY {
+    string kind
+    map settings
+    map uses "role to file"
+  }
+```
+
+All of this is in one readable file, `experiment.yaml`. The classes that define it are in [store.py](../lab/store.py). An invalid definition cannot be saved.
+
+**What "loaded" means.** The page keeps one experiment in memory ([session.tsx](../web/src/session.tsx)). Loading another one replaces it, resets the chat, and starts with every capability off, so you see the plain model first. The server enforces the same boundary: a request that names a graph, capability or data file is refused unless it belongs to the named experiment.
+
+```mermaid
+stateDiagram-v2
+  [*] --> None: open the lab
+  None --> Loaded: load or create an experiment
+  Loaded --> Loaded: load another one, everything is swapped
+  Loaded --> None: close it
+  state None {
+    [*] --> PlainChat: chat with original models only
+  }
+  state Loaded {
+    [*] --> OwnThings: its models, files, graphs, capabilities, pipelines, tests and chats
+  }
+```
+
+## 3. What is on disk
+
+```text
+neuro-symbolic-slm-lab/
+├── start.sh                     every command starts here
+├── models/                      original downloads, shared, never changed
+├── experiments/
+│   └── exp-001-atlas-demo/
+│       ├── experiment.yaml      the definition
+│       ├── data/                questions, training examples, tables
+│       ├── knowledge/           graphs, link meanings, rules, vocabularies
+│       ├── documents/           PDFs, pictures, notes
+│       ├── prompts/             prompt files
+│       ├── configs/             saved pipeline and test settings
+│       ├── models/              models this experiment made        (not in Git)
+│       ├── adapters/            adapters this experiment trained  (not in Git)
+│       ├── tests/<id>/          every scored test, with every answer
+│       ├── surgery/             saved layer measurements
+│       ├── runs/                chats                             (not in Git)
+│       └── trash/               files you removed                 (not in Git)
+├── runs/                        job logs, uploads waiting for review, lab.db (not in Git)
+├── lab/                         the server
+├── web/                         the pages
+├── tests/                       automatic checks of the code
+├── tools/                       converters installed on first use  (not in Git)
+└── docs/                        these guides
+```
+
+A folder appears when something is first saved in it. The exact folder for each file type is in [DATA-FORMATS.md](DATA-FORMATS.md).
+
+Three places can be moved with environment variables: `LAB_MODELS`, `LAB_EXPERIMENTS` and `LAB_STATE`.
+
+**The search index.** `runs/lab.db` is a SQLite database. It makes long lists and search fast. Each time a list is opened, files that changed since the last time are read again. Deleting it loses nothing.
+
+```mermaid
+flowchart LR
+  F["Files in experiments/ and runs/"] -- "changed since last time?" --> S["index.sync"]
+  S --> D[("runs/lab.db")]
+  D --> L["Lists, counts, search"]
+  F -- "full details" --> P["Pages"]
+```
+
+## 4. One chat message
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Page as Chat page
+  participant Api as lab/api.py
+  participant Run as lab/runs.py
+  participant Task as Experiment task
+  participant Eng as Engine
+  You->>Page: send a prompt
+  Page->>Api: request with the experiment, models and switches
+  Api->>Run: execute
+  Run->>Task: build the prompt from the chosen capabilities
+  Task-->>Run: exact messages and facts
+  Run->>Eng: load the model, or reuse it
+  Eng->>Eng: switch the chosen layers off
+  loop each piece of text
+    Eng-->>Page: text as it is written
+  end
+  Run->>Task: check the answer
+  Task-->>Run: checks, and what the rules would decide
+  Run->>Run: save the chat in the experiment
+  Run-->>Page: result, timing and memory
+```
+
+- The step list on the right of the chat shows these events, including the exact prompt.
+- The model's answer is never edited. Checks and rule decisions are shown beside it.
+- With several models, the lab answers at the same time if they fit in memory, and one after another if not.
+- One request runs at a time. A lock is shared with pipelines, so a chat and a training job never compete for the GPU.
+
+**How the prompt is put together**, in this order: the experiment's instructions, each chosen capability's text, the facts, the question's own context, the question.
+
+## 5. One pipeline
+
+```mermaid
+flowchart TB
+  Form["Form or pasted JSON"] --> Check["pipelines.command<br/>checks every value"]
+  Check -- "a problem" --> Form
+  Check --> Queue{"Which queue?"}
+  Queue -- "uses a model" --> M["Model queue<br/>one at a time"]
+  Queue -- "download" --> D["Download queue"]
+  M --> Free["Unload chat models"]
+  Free --> P["New process:<br/>lab.operations or lab.benchmark"]
+  D --> H["New process: lab.hub or lab.download"]
+  P --> Temp["Hidden folder while it works"]
+  Temp -- "finished" --> Out["experiment/models, adapters or tests"]
+  Temp -- "failed or stopped" --> Gone["Removed. Nothing half-finished stays"]
+  P --> Log["runs/jobs/ID.log<br/>shown live"]
+  H --> Orig["models/"]
+```
+
+A test is the exception to "nothing half-finished stays": its answers are saved one by one, so a stopped test keeps what it has and is marked as partial.
+
+| Group | Pipelines | Result |
+|---|---|---|
+| Measure | Test a model | A test with every answer |
+| Train | QLoRA, LoRA, DoRA, full fine-tuning, distillation, merge an adapter | An adapter, or a new model |
+| Shrink | Prune channels, remove whole layers, save switched-off parts, compress for PyTorch, compress to GGUF | A new model |
+| Look inside | Export a graph to look at | An ONNX file |
+| Models | Download a model | An original in `models/` |
+
+Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
+
+## 6. A test
+
+```mermaid
+flowchart LR
+  Q["Question set"] --> Ask
+  C["Chosen capabilities"] --> Ask["Ask one question"]
+  M["Model + precision + adapter<br/>+ layers switched off"] --> Ask
+  Ask --> Mark["Mark the answer<br/>against the expected one"]
+  Mark --> Save["Save this answer at once<br/>predictions.jsonl"]
+  Save -- "next question" --> Ask
+  Save --> Sum["Scores: accuracy, precision,<br/>recall, F1, uncertainty, speed"]
+  Person["Your own marks<br/>grades.json"] --> Sum
+  Sum --> Cmp["Compare tests, report"]
+```
+
+| File in `tests/<id>/` | Contents |
+|---|---|
+| `manifest.json` | Model, settings, capabilities, question set, code version, fingerprints |
+| `predictions.jsonl` | One line per question: exact prompt, answer, marks, timing |
+| `summary.json` | Scores as they were when the test ended |
+| `grades.json` | Marks given by a person. They count over the automatic ones, and both are kept |
+
+Scores on the page are always worked out again from the raw answers.
+
+**Kinds of comparison**, all from the Benchmarks page: the plain model, one capability alone, each one added in turn, all together, all but one, and software without any model. Comparing warns you when two tests used different questions, prompts or limits.
+
+**The final test is protected.** The first time a `test` set is opened, the question, target and marking are recorded. The page shows it if you change them later.
+
+## 7. Adding files
+
+```mermaid
+flowchart LR
+  U["Upload, zip, paste<br/>or assistant draft"] --> W["Waiting area<br/>runs/, joins nothing"]
+  W --> G["Guess the type"]
+  G --> K["Check contents<br/>lab/resources.py"]
+  K -- "errors, with line numbers" --> Fix["Fix and try again"]
+  K -- "no errors" --> You["You confirm type and purpose"]
+  You --> A["Copied into the experiment<br/>with source and fingerprint"]
+  A --> R["A person reviews it"]
+  A --> QC["Quality checks<br/>lab/quality.py"]
+```
+
+One table in [resources.py](../lab/resources.py) defines every file type. The checks, the "what it needs" explanations, the data brief and [DATA-FORMATS.md](DATA-FORMATS.md) are all made from it, so they cannot disagree.
+
+**Quality checks** look for: a question used in two sets, answers that contradict the rules, unbalanced outcomes, matched pairs that differ in more than one thing, marking that would accept a wrong answer, graph links that do not fit their definitions, and prompts that are too long for the model.
+
+## 8. Capabilities
+
+A capability is something an experiment adds to a model. It has a **kind** (from the list below), **settings**, and the **files** it uses. Each one is a switch in Chat and in tests.
+
+```mermaid
+flowchart LR
+  Before["<b>Before the answer</b><br/>Semantic parsing<br/>Worked examples<br/>Knowledge graph<br/>Meaning of the links<br/>Multi-step reasoning<br/>Document lookup<br/>Decision rules<br/>Your own instructions"]
+  During["<b>While it answers</b><br/>Fixed answer format<br/>(GGUF models)"]
+  Inside["<b>Inside the model</b><br/>Trained behavior<br/>Learned from a larger model"]
+  After["<b>After the answer</b><br/>Answer checking<br/>Rule engine decides"]
+  Before --> Model(["Model"])
+  During --> Model
+  Inside -. "changes the weights" .-> Model
+  Model --> After
+```
+
+Matched pairs is one more kind. It changes only the test.
+
+Four kinds are listed but need code first: tool use, majority vote, routing and activation steering. The page marks them that way. [EXTENDING.md](EXTENDING.md) shows how to add one.
+
+**Two ways an experiment can ask and mark:**
+
+- **From its files** ([tasks.py](../lab/tasks.py)). Every new experiment works like this. No code is needed.
+- **With its own Python** ([usecases/](../lab/usecases/)). Only EXP-000 does this. Its fictional mentor association is the first example the lab was built on.
+
+## 9. Model surgery
+
+```mermaid
+flowchart LR
+  Pick["Switch parts off<br/>layer, attention or feed-forward"] --> Live["Takes effect at once<br/>nothing is reloaded or saved"]
+  Live --> Chat["Chat, side by side<br/>with the complete model"]
+  Live --> Impact["Measure the change"]
+  Pick --> Scan["Scan: try every layer<br/>one after another"]
+  Scan --> Pick
+  Chat --> Decide{"Keep it?"}
+  Impact --> Decide
+  Decide -- "no" --> Reset["Switch back on"]
+  Decide -- "yes" --> Perm["Remove layers, or save<br/>switched-off parts"]
+  Perm --> Copy["A new model<br/>the original stays"]
+```
+
+- **Measure** compares the next-token predictions of the model with and without the parts, on short sample texts. It shows damage quickly. It does not replace a test.
+- **Remove whole layers** makes a smaller, faster model. It works where layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there you use **Save switched-off parts**, which keeps the size.
+- Switches work on PyTorch models. A GGUF file cannot be changed this way, so start from the original.
+
+## 10. Models in memory
+
+```mermaid
+flowchart TB
+  Want["A model is needed"] --> In{"Already loaded?"}
+  In -- "yes" --> Use["Use it"]
+  In -- "no" --> Type{"Format?"}
+  Type -- "GGUF" --> L["llama.cpp server<br/>any GPU, also older ones"]
+  Type -- "Original or trained" --> T["PyTorch<br/>BF16, 8-bit or 4-bit"]
+  L --> Room["Unload the oldest idle model<br/>if there is no room"]
+  T --> Room
+  Room --> Fit{"Fits on the GPU?"}
+  Fit -- "yes" --> Use
+  Fit -- "no" --> Split["Rest goes to normal memory<br/>slower, and shown on the page"]
+  Split --> Use
+```
+
+Any text model that Transformers can load without running foreign code can be downloaded and used. Training, pruning and conversion are offered per model, based on what its structure supports.
+
+## 11. Code map
+
+### Server
+
+| Area | Files |
+|---|---|
+| Entry | [api.py](../lab/api.py) server and live answers · [launch.py](../lab/launch.py) starts server and pages · [routes/](../lab/routes/) one file per area |
+| Experiments | [store.py](../lab/store.py) definition, IDs, saving · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
+| Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
+| Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
+| Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model |
+| Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches and measuring |
+| Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
+| Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [metrics.py](../lab/metrics.py) scores and uncertainty |
+| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models |
+| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
+
+### How the server files depend on each other
+
+```mermaid
+flowchart TB
+  routes --> workspace & benchmark & jobs & quality & runs & assistant & hub
+  jobs --> pipelines & runs
+  pipelines -. "starts" .-> operations & benchmark & hub
+  benchmark --> runs & usecases & metrics
+  runs --> usecases & models & surgery & graphs["graph"]
+  usecases --> tasks
+  tasks --> capabilities & resources
+  workspace --> capabilities & resources & store
+  quality --> tasks & workspace & rules
+  capabilities --> resources & rules & techniques & extensions
+  operations --> models & export & distill & surgery
+  models --> llama & devices & surgery & store
+  index --> store
+  store --> paths
+```
+
+### Pages
+
+| File | What it is |
+|---|---|
+| [App.tsx](../web/src/App.tsx) | Header, page switching, loading an experiment, the live connection |
+| [session.tsx](../web/src/session.tsx) | What every page shares |
+| [Experiments.tsx](../web/src/Experiments.tsx) | List, step-by-step creation, and the profile with its tabs |
+| [Files.tsx](../web/src/Files.tsx), [Reader.tsx](../web/src/Reader.tsx) | Data and Documents tabs, upload and review, thumbnails and readers |
+| [Chat.tsx](../web/src/Chat.tsx), [Inspector.tsx](../web/src/Inspector.tsx), [Markdown.tsx](../web/src/Markdown.tsx) | Chat, its settings, the step list, formatted answers |
+| [Surgery.tsx](../web/src/Surgery.tsx) | Layer switches, measuring and scanning |
+| [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
+| [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
+| [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
+| [Models.tsx](../web/src/Models.tsx) | Models, family tree, optimization coverage, downloads |
+| [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
+| [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
+
+## 12. Web addresses the pages call
+
+All start with `/api`. `EXP` is an experiment ID. A full interactive list is at `http://127.0.0.1:8000/docs` while the lab runs.
+
+| Area | Address | Use |
+|---|---|---|
+| Experiments | `GET POST /experiments`, `GET PATCH /experiments/EXP` | List, create, load, change |
+| | `POST /experiments/EXP/capabilities` | Add one, or copy one from another experiment |
+| | `GET /experiments/EXP/brief`, `/export` | Data brief, zip of the experiment |
+| | `GET /kinds` | Goals, file types and capability kinds that forms are built from |
+| Files | `POST /experiments/EXP/uploads`, `/uploads/TOKEN` | Upload to the waiting area, then accept |
+| | `GET /uploads/TOKEN/FILE` | Look at a waiting file |
+| | `POST /experiments/EXP/files` | Add a file written in the page |
+| | `GET PATCH DELETE /experiments/EXP/files/FILE`, `/raw`, `/thumbnail` | Read, edit, remove, show |
+| | `GET POST /experiments/EXP/files/FILE/sheet` | Blind review sheet: download, then upload when filled in |
+| | `GET /experiments/EXP/quality`, `/lengths` | Quality checks |
+| | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
+| Chats | `WebSocket /ws` | Chat, load, unload, measure and scan layers |
+| | `GET /runs`, `DELETE /runs/ID`, `GET /studies`, `GET /search` | Saved chats, layer measurements, search |
+| Models | `GET /models`, `/models/ID/layers`, `/optimizations`, `/documents`, `PUT /models/ID/notes` | What is here and what is inside |
+| | `GET /hub/search`, `/hub/details` | Find a model to download |
+| | `GET POST /viewer` | Graph viewer |
+| Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `DELETE /jobs/ID` | Forms, start, check only, log, stop |
+| | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
+| Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
+| Computer | `GET /machine`, `/devices`, `POST /refresh`, `/reset` | Profile, free memory, re-read files, unload everything |
+| Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask` | Connect, disconnect, ask |
+
+## 13. Safety rules
+
+1. **Originals are never changed.** Every operation writes a new folder and refuses a name that is already used.
+2. **This computer only.** The server listens on `127.0.0.1`. Requests from other websites are refused.
+3. **No free commands.** A pipeline is a fixed command with checked values.
+4. **No foreign code.** Model repositories that need their own Python, or have no safetensors weights, are refused. Uploaded programs and weight files are refused.
+5. **Documents cannot run anything.** Uploaded files are shown as data.
+6. **Test questions never train a model.** Test and demo sets cannot be chosen as training data, and the same question cannot be in two sets.
+7. **Nobody is invented.** A file counts as reviewed only when a person enters a name. An AI draft stays a draft.
+8. **Your key is not stored.** The assistant's key stays in memory until you disconnect or close the lab. An experiment marked "local only" is never sent to an outside service.
+9. **Removed files go to `trash/`** inside the experiment.
+
+## 14. Known limits
+
+- One model job runs at a time.
+- Text only. The picture and sound parts of Gemma are not loaded.
+- The layer viewer and ONNX graph show a model. They do not edit it.
+- Full fine-tuning needs much more memory than a 12 GB card. Use QLoRA.
+- Speed work that is still open is listed in [plans/02-optimizations.md](plans/02-optimizations.md).

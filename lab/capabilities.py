@@ -1,0 +1,465 @@
+"""Kinds of capability an experiment can add to a model, what each one needs, and how it works.
+
+A kind is generic. An experiment adds one by naming it, choosing settings and attaching files, so
+no code changes are needed. Kinds marked "code" need a plug-in in lab/extensions first.
+"""
+
+import importlib
+import json
+import math
+import pkgutil
+import re
+from collections import Counter
+
+import networkx as nx
+
+from . import extensions, resources, rules
+from .techniques import Technique
+
+PLACES = {
+    "around": ("Around the model", "Works in the prompt or on the answer. The weights stay the same, "
+               "so it can be switched on and off, and it moves to a smaller model."),
+    "inside": ("Inside the model", "Changes the weights by training on your examples. Makes a new adapter or model."),
+    "both": ("Both", "Code and the model work together, or a trained model uses an outside tool."),
+    "measure": ("In the test", "Changes nothing about the model. Makes the test harder to pass by luck."),
+}  # fmt: skip
+
+
+def need(role, kind, why, required=True):
+    return dict(role=role, kind=kind, why=why, required=required)
+
+
+def setting(name, label, kind="text", **extra):
+    return dict(name=name, label=label, kind=kind, **extra)
+
+
+KINDS, CLASSES = {}, {}
+
+
+def add(id, name, where, summary, how, needs=(), settings=(), status="ready", stage="prompt",
+        order=50, runtime=None, proof="", pipelines=()):  # fmt: skip
+    """Register a kind. Used as a decorator when the lab can run it."""
+    if id in KINDS:
+        raise ValueError(f"Capability kind already exists: {id}")
+    KINDS[id] = dict(
+        id=id, name=name, where=where, summary=summary, how=how, needs=list(needs),
+        settings=list(settings), status=status, stage=stage, order=order, runtime=runtime,
+        proof=proof, pipelines=list(pipelines),
+    )  # fmt: skip
+
+    def keep(cls):
+        CLASSES[id] = cls
+        return cls
+
+    return keep
+
+
+class Bound(Technique):
+    """One capability of one experiment, with its settings and files."""
+
+    def __init__(self, spec, capability, files):
+        self.id, self.name = capability.id, capability.name
+        self.summary = capability.description or spec["summary"]
+        self.stage, self.order, self.runtime = spec["stage"], spec["order"], spec["runtime"]
+        self.settings = {s["name"]: s.get("default") for s in spec["settings"]} | capability.settings
+        self.files = files  # role -> parsed contents
+
+
+# --- Understanding the request
+
+
+@add(
+    "semantic_parsing", "Semantic parsing", "around",
+    "Turns free wording into precise fields.",
+    "Adds the meaning of each field and its allowed values to the prompt.",
+    [need("vocabulary", "vocabulary", "The fields, their allowed values and what each value means"),
+     need("examples", "examples", "Requests with their correct fields, shown to the model", False)],
+    order=10,
+    proof="Questions that ask for the same thing in different words, and some that leave a field unclear.",
+)  # fmt: skip
+class SemanticParsing(Bound):
+    def prompt(self, case):
+        lines = ["Request fields:"]
+        for name, f in self.files["vocabulary"]["fields"].items():
+            values = "; ".join(f"{k} = {v}" for k, v in (f.get("values") or {}).items())
+            lines.append(f"- {name}: {f['description']}" + (f" Values: {values}." if values else ""))
+        if rows := self.files.get("examples"):
+            lines.append(shots(rows, 4))
+        return "\n".join(lines)
+
+
+def shots(rows, count):
+    out = ["Worked examples:"]
+    for r in rows[:count]:
+        out.append(f"Question: {r['prompt']}\nAnswer: {resources.as_text(r['answer'])}")
+    return "\n\n".join(out)
+
+
+@add(
+    "examples", "Worked examples", "around",
+    "Shows the model a few solved questions first.",
+    "Places the examples in the prompt, in file order.",
+    [need("examples", "examples", "Solved questions in the form you want")],
+    [setting("count", "How many to show", "number", default=4, min=1, max=20)],
+    order=45, proof="Normal test questions. Compare with the same model without examples.",
+)  # fmt: skip
+class Examples(Bound):
+    def prompt(self, case):
+        return shots(self.files["examples"], int(self.settings["count"]))
+
+
+# --- Knowledge
+
+
+def mentioned(graph, text):
+    """Nodes whose id or label appears in the text as whole words."""
+    words = " " + re.sub(r"[^\w]+", " ", text.casefold()) + " "
+    found = []
+    for n in graph["nodes"]:
+        for name in {str(n["id"]), str(n["label"])}:
+            plain = re.sub(r"[^\w]+", " ", name.casefold()).strip()
+            if plain and f" {plain} " in words:
+                found.append(n["id"])
+                break
+    return found
+
+
+def links(graph, only=None):
+    names = {n["id"]: n.get("description") or n["label"] for n in graph["nodes"]}
+    return [f"{names[e['source']]} -> {e['relation']} -> {names[e['target']]}"
+            for e in graph["edges"] if only is None or (e["source"] in only and e["target"] in only)]  # fmt: skip
+
+
+def nearby(graph, start, hops):
+    near, edge = set(start), set(start)
+    for _ in range(hops):
+        edge = {b for e in graph["edges"] for a, b in ((e["source"], e["target"]), (e["target"], e["source"]))
+                if a in edge} - near  # fmt: skip
+        near |= edge
+    return near
+
+
+@add(
+    "knowledge_graph", "Knowledge graph", "around",
+    "Gives the model facts from a graph.",
+    "Finds the things named in the question, follows their links, and adds those facts to the prompt.",
+    [need("graph", "graph", "The things and links the answers depend on")],
+    [setting("scope", "Which facts", "choice", options=["mentioned", "all"], default="mentioned"),
+     setting("hops", "Steps to follow", "number", default=2, min=1, max=6),
+     setting("limit", "Most facts to add", "number", default=60, min=1, max=500)],
+    order=20, proof="Questions whose answers are only in the graph, plus some the graph cannot answer.",
+)  # fmt: skip
+class KnowledgeGraph(Bound):
+    def facts(self, case):
+        graph, only = self.files["graph"], None
+        if self.settings["scope"] == "mentioned":
+            start = mentioned(graph, case.text)
+            only = nearby(graph, start, int(self.settings["hops"])) if start else None
+        return links(graph, only)[: int(self.settings["limit"])]
+
+
+@add(
+    "ontology", "Meaning of the links", "around",
+    "Tells the model what each kind of thing and each link means.",
+    "Writes the ontology in words and adds it to the prompt. Use it together with a knowledge graph.",
+    [need("ontology", "ontology", "The kinds of things and the links between them")],
+    order=25, proof="Questions where two similar links are easy to confuse, or a link can be read backwards.",
+)  # fmt: skip
+class Ontology(Bound):
+    def prompt(self, case):
+        kinds, relations = resources.ontology_parts(self.files["ontology"])
+        lines = ["What the facts mean:"]
+        lines += [f"- {k}: {v['meaning']}" for k, v in kinds.items() if v.get("meaning")]
+        return "\n".join(lines + [f"- \"{k}\" goes from a {a} to a {b}." for k, (a, b) in relations.items()])
+
+
+@add(
+    "multi_hop", "Multi-step reasoning", "around",
+    "Shows the chains of facts that connect the things in a question.",
+    "Finds every path between the named things in the graph and adds the chains to the prompt.",
+    [need("graph", "graph", "The links that form each chain")],
+    [setting("hops", "Longest chain", "number", default=4, min=2, max=8),
+     setting("limit", "Most chains to add", "number", default=12, min=1, max=100)],
+    order=30, proof="Questions that need two or more links, and near misses where one link is wrong.",
+)  # fmt: skip
+class MultiHop(Bound):
+    def prompt(self, case):
+        graph = self.files["graph"]
+        g = nx.DiGraph()
+        for e in graph["edges"]:
+            g.add_edge(e["source"], e["target"], relation=e["relation"])
+        names = {n["id"]: n["label"] for n in graph["nodes"]}
+        start = [n for n in mentioned(graph, case.text) if n in g]
+        hops, limit, out = int(self.settings["hops"]), int(self.settings["limit"]), []
+        for a in start:
+            for b in start:
+                if a != b and len(out) < limit:
+                    for path in nx.all_simple_paths(g, a, b, cutoff=hops):
+                        chain = names[path[0]]
+                        for x, y in zip(path, path[1:]):
+                            chain += f" -> {g.edges[x, y]['relation']} -> {names[y]}"
+                        out.append("- " + chain)
+                        if len(out) >= limit:
+                            break
+        rule = "Use one continuous chain of facts. Never join parts of different chains."
+        return rule + ("\nChains that connect the things in this question:\n" + "\n".join(out) if out else "")
+
+
+def pieces(text, size=900):
+    """Split a document at blank lines into parts of about `size` characters."""
+    out, now = [], ""
+    for block in re.split(r"\n\s*\n", text):
+        if now and len(now) + len(block) > size:
+            out.append(now.strip())
+            now = ""
+        now += block + "\n\n"
+    return [p for p in (*out, now.strip()) if p]
+
+
+def words(text):
+    return re.findall(r"\w{2,}", text.casefold())
+
+
+def search(parts, question, count):
+    """Rank parts by shared words, giving rare words more weight (BM25)."""
+    bags = [Counter(words(p)) for p in parts]
+    average = sum(sum(b.values()) for b in bags) / max(1, len(bags))
+    scores = []
+    for i, bag in enumerate(bags):
+        total, length = 0.0, sum(bag.values())
+        for w in set(words(question)):
+            if bag[w]:
+                seen = sum(w in b for b in bags)
+                rare = math.log(1 + (len(bags) - seen + 0.5) / (seen + 0.5))
+                total += rare * bag[w] * 2.2 / (bag[w] + 1.2 * (0.25 + 0.75 * length / average))
+        scores.append((total, -i))
+    return [parts[-i] for s, i in sorted(scores, reverse=True)[:count] if s > 0]
+
+
+@add(
+    "document_lookup", "Document lookup", "around",
+    "Finds the passages of a document that fit the question.",
+    "Splits the document at blank lines, ranks the parts by shared words and adds the best ones.",
+    [need("document", "document", "A text or Markdown file with the answers in it")],
+    [setting("count", "Passages to add", "number", default=3, min=1, max=12)],
+    order=22, proof="Questions the document answers, and some it does not.",
+)  # fmt: skip
+class DocumentLookup(Bound):
+    def facts(self, case):
+        return search(pieces(self.files["document"]), case.text, int(self.settings["count"]))
+
+
+# --- Rules
+
+
+@add(
+    "rules", "Decision rules in the prompt", "around",
+    "Tells the model your policy as clear, ordered steps.",
+    "Writes the rules in words and adds them to the prompt. The model still has to apply them.",
+    [need("rules", "rules", "The policy, in the order it applies")],
+    order=40, proof="Questions on both sides of every limit, and exactly on it.",
+)  # fmt: skip
+class Rules(Bound):
+    def prompt(self, case):
+        return rules.describe(self.files["rules"])
+
+
+@add(
+    "symbolic_executor", "Rule engine decides", "both",
+    "The model reads the request. Code makes the decision.",
+    "Takes the fields from the model's JSON answer, runs your rules on them, and scores that result "
+    "separately. The model's own answer is never changed.",
+    [need("rules", "rules", "The policy to run")],
+    stage="verification", order=70, proof="The same questions, compared with the model deciding alone.",
+)  # fmt: skip
+class SymbolicExecutor(Bound):
+    def after(self, case, prediction):
+        if not isinstance(prediction, dict):
+            return dict(assisted=None)
+        outcome, rule = rules.decide(self.files["rules"], {**prediction, **case.facts})
+        return dict(assisted=dict(outcome=outcome, reason=rule, decision=case.headline(outcome)))
+
+
+# --- Controlling and checking answers
+
+
+@add(
+    "constrained_output", "Fixed answer format", "around",
+    "The model can only write answers that fit your format.",
+    "Blocks every token that would break the JSON Schema. Works with GGUF models only.",
+    [need("schema", "schema", "The allowed fields and values")],
+    stage="generation", order=50, runtime="gguf", proof="Compare the share of valid answers with it on and off.",
+)  # fmt: skip
+class ConstrainedOutput(Bound):
+    def schema(self, case):
+        return self.files["schema"]
+
+
+def run_check(check, answer, prediction, case, files):
+    """One declared check. Returns (passed, detail)."""
+    kind, want = check["type"], check.get("value")
+    is_json = isinstance(prediction, dict)
+    if kind == "json":
+        return is_json, "" if is_json else "The answer is not a JSON object"
+    if kind == "required":
+        missing = [k for k in want if not is_json or prediction.get(k) in (None, "")]
+        return not missing, "Missing: " + ", ".join(missing) if missing else ""
+    value = prediction.get(check["field"]) if check.get("field") and is_json else answer
+    if check.get("field") and not is_json:
+        return False, "The answer is not a JSON object"
+    if kind == "allowed":
+        return value in want, f"Got {value!r}"
+    if kind == "in_graph":
+        known = {str(n["id"]) for n in files["graph"]["nodes"]} if files.get("graph") else set()
+        cited = value if isinstance(value, list) else [value]
+        unknown = [str(c) for c in cited if str(c) not in known]
+        return not unknown, "Not in the graph: " + ", ".join(unknown) if unknown else ""
+    if kind == "follows_rules":
+        if not files.get("rules"):
+            return False, "No rules file is attached to this capability"
+        if not is_json:
+            return False, "The answer is not a JSON object"
+        outcome, rule = rules.decide(files["rules"], {**prediction, **case.facts})
+        wrong = {k: v for k, v in outcome.items() if prediction.get(k) != v}
+        return not wrong, f"Rule {rule} gives {json.dumps(outcome)}" if wrong else ""
+    text = resources.as_text(value) if value is not None else ""
+    if kind == "matches":
+        return bool(re.search(want, text[:20000])), f"Does not match {want}"
+    if kind == "contains":
+        return want.casefold() in text.casefold(), f"Does not mention {want}"
+    if kind == "not_contains":
+        return want.casefold() not in text.casefold(), f"Mentions {want}"
+    count = len(text.split())
+    return count <= want, f"{count} words, the limit is {want}"
+
+
+@add(
+    "verification", "Answer checking", "around",
+    "Code tests every finished answer against your checks.",
+    "Runs each check on the answer and reports pass or fail. Tests also show how many wrong answers "
+    "were caught and how many right ones were blocked.",
+    [need("checks", "checks", "What must be true of a good answer"),
+     need("graph", "graph", "Needed for checks that look things up", False),
+     need("rules", "rules", "Needed for checks that apply the policy", False)],
+    stage="verification", order=60, proof="Good answers and deliberately broken ones.",
+)  # fmt: skip
+class Verification(Bound):
+    def after(self, case, prediction, answer=""):
+        out = []
+        for c in self.files["checks"]["checks"]:
+            ok, detail = run_check(c, answer, prediction, case, self.files)
+            out.append(dict(name=c["name"], ok=ok, detail="" if ok else detail))
+        return dict(checks=out)
+
+
+@add(
+    "counterfactual", "Matched pairs", "measure",
+    "Two questions that differ by one fact must both be right.",
+    "Scores each pair together, so one lucky answer earns nothing.",
+    [need("questions", "questions", "Questions with pair and pair_expects filled in")],
+    stage="evaluation", order=80, proof="The pairs are the proof.",
+)  # fmt: skip
+class Counterfactual(Bound):
+    pass
+
+
+@add(
+    "instructions", "Your own instructions", "around",
+    "Any behavior you can describe in words.",
+    "Adds your text to the prompt. Use it to try an idea quickly before building anything.",
+    [], [setting("text", "Instructions to add", "longtext", required=True)],
+    order=15, proof="Questions where the behavior matters, and some where it should not appear.",
+)  # fmt: skip
+class Instructions(Bound):
+    def prompt(self, case):
+        return self.settings.get("text") or None
+
+
+# --- Inside the weights. These run as pipelines, so there is no class to switch on.
+
+add("trained_skill", "Trained behavior", "inside",
+    "Teaches the model a behavior by example, so it no longer needs long instructions.",
+    "Train an adapter from your examples, then test it against the same model without the adapter.",
+    [need("training", "training", "Reviewed examples of the exact behavior"),
+     need("questions", "questions", "Separate questions to prove it learned the skill, not the examples")],
+    status="pipeline", stage="training", pipelines=["qlora", "lora", "dora", "full"],
+    proof="Questions with names, facts and wording that never appear in training.")  # fmt: skip
+add("distilled_skill", "Learned from a larger model", "inside",
+    "A small model learns from the answers of a larger one.",
+    "The larger model answers your prompts, correct answers are kept, and the small one trains on them.",
+    [need("training", "training", "Prompts with reviewed answers"),
+     need("questions", "questions", "Separate questions for the final comparison")],
+    status="pipeline", stage="training", pipelines=["distill"],
+    proof="Compare the small model before, the small model after, and the teacher.")  # fmt: skip
+
+# --- Known families that need code before the lab can run them.
+
+add("tool_use", "Tool use", "both", "The model calls a calculator, solver or search and uses the result.",
+    "Needs a plug-in that runs the tool and returns its result to the model.",
+    [need("questions", "questions", "Tasks that need the tool, and some that do not")],
+    status="code", stage="tool", proof="Right tool, right inputs, right final answer.")  # fmt: skip
+add("self_consistency", "Majority vote", "around", "Asks several times and keeps the most common answer.",
+    "Needs a plug-in that runs one question several times.",
+    [need("questions", "questions", "Normal test questions")],
+    status="code", stage="generation", proof="Accuracy gained against the extra time.")  # fmt: skip
+add("routing", "Routing", "both", "Rules choose which model or adapter answers.",
+    "Needs a plug-in that picks a model for each question.",
+    [need("questions", "questions", "Questions labelled with the right route")],
+    status="code", stage="routing", proof="Share sent to the right place, and total time saved.")  # fmt: skip
+add("steering", "Activation steering", "inside",
+    "Pushes the model toward a behavior by adding a direction to its hidden state.",
+    "Needs a plug-in that finds and applies the direction.",
+    [need("examples", "examples", "Contrasting examples of the behavior")],
+    status="code", stage="generation", proof="The behavior changes and general skill does not drop.")  # fmt: skip
+
+for module in pkgutil.iter_modules(extensions.__path__):
+    importlib.import_module(f"{extensions.__name__}.{module.name}")
+
+
+def listing():
+    return [dict(k, place=PLACES[k["where"]][0]) for k in sorted(KINDS.values(), key=lambda k: k["order"])]
+
+
+def missing(experiment, capability):
+    """What this capability still needs, in words."""
+    spec = KINDS.get(capability.kind)
+    if not spec:
+        return [f"Unknown kind of capability: {capability.kind}"]
+    out = []
+    held = {r.id: r for r in experiment.resources}
+    for n in spec["needs"]:
+        key = capability.uses.get(n["role"])
+        if key and (key not in held or held[key].kind != n["kind"]):
+            out.append(f"{resources.KINDS[n['kind']]['name']}: the chosen file is gone")
+        elif n["required"] and not key and n["kind"] != "questions":
+            out.append(f"{resources.KINDS[n['kind']]['name']}: {n['why']}")
+        elif n["required"] and n["kind"] == "questions" and not experiment.of("questions"):
+            out.append(f"Question set: {n['why']}")
+    for s in spec["settings"]:
+        if s.get("required") and not capability.settings.get(s["name"]):
+            out.append(s["label"])
+    return out
+
+
+def validate(capability):
+    """Check settings against the kind, so a pasted object cannot smuggle in anything else."""
+    spec = KINDS.get(capability.kind)
+    if not spec:
+        raise ValueError(f"Unknown kind of capability: {capability.kind}")
+    known = {s["name"]: s for s in spec["settings"]}
+    if extra := set(capability.settings) - set(known):
+        raise ValueError(f"{capability.name}: unknown setting {', '.join(sorted(extra))}")
+    if extra := set(capability.uses) - {n["role"] for n in spec["needs"]}:
+        raise ValueError(f"{capability.name}: unknown file role {', '.join(sorted(extra))}")
+    for name, value in capability.settings.items():
+        s = known[name]
+        if value is None:
+            continue
+        if s["kind"] == "number" and not (
+            isinstance(value, int | float) and s["min"] <= value <= s["max"]
+        ):
+            raise ValueError(f"{s['label']} must be from {s['min']} to {s['max']}")
+        if s["kind"] == "choice" and value not in s["options"]:
+            raise ValueError(f"{s['label']} must be one of {', '.join(s['options'])}")
+        if s["kind"] in ("text", "longtext") and not isinstance(value, str):
+            raise ValueError(f"{s['label']} must be text")

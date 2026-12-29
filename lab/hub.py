@@ -1,0 +1,146 @@
+"""Find and download original models from Hugging Face. Every file is pinned and checked.
+
+python -m lab.hub search "qwen3 0.6b"
+python -m lab.hub download --repo Qwen/Qwen3-0.6B --name qwen3-0.6b
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+from urllib.parse import quote
+
+from .download import CATALOG, download
+from .paths import MODELS
+from .store import NAME
+
+SITE = "https://huggingface.co"
+REPO = r"^[A-Za-z0-9][\w.-]{0,95}/[A-Za-z0-9][\w.-]{0,95}$"
+WANTED = re.compile(r"^(config|generation_config|tokenizer|tokenizer_config|special_tokens_map|added_tokens|vocab|"
+                    r"processor_config|preprocessor_config|model\.safetensors\.index)\.json$|^merges\.txt$|^vocab\.txt$|"
+                    r"^tokenizer\.model$|^chat_template\.jinja$|^LICENSE(\.\w+)?$|^model(-\d+-of-\d+)?\.safetensors$")  # fmt: skip
+
+
+def curl(url, *args):
+    # curl continues a partial file and retries, which large weights need.
+    head = ["-H", "Authorization: Bearer " + os.environ["HF_TOKEN"]] if os.environ.get("HF_TOKEN") else []
+    return subprocess.run(["curl", "-fsSL", "--retry", "3", *head, *args, url], capture_output=True)
+
+
+def get(path):
+    out = curl(SITE + path, "--max-time", "30")
+    if out.returncode:
+        if out.returncode == 22:
+            raise ValueError("Hugging Face refused the request. The model may not exist, or needs an accepted licence "
+                             "and an HF_TOKEN")  # fmt: skip
+        raise ValueError("Hugging Face could not be reached. Check the internet connection")
+    return json.loads(out.stdout)
+
+
+def search(words):
+    rows = get(f"/api/models?search={quote(words)}&filter=safetensors&pipeline_tag=text-generation"
+               "&sort=downloads&limit=20")  # fmt: skip
+    return [dict(repo=r["id"], downloads=r.get("downloads"), likes=r.get("likes"), gated=bool(r.get("gated")),
+                 have=bool(owned(r["id"]))) for r in rows]  # fmt: skip
+
+
+def owned(repo):
+    for file in MODELS.glob("*/source.json"):
+        if json.loads(file.read_bytes())["repo"] == repo:
+            return file.parent.name
+    return next((k for k, v in CATALOG.items() if v[0] == repo and (MODELS / k / "revision.txt").exists()), None)
+
+
+def details(repo, revision="main"):
+    """The exact files that would be downloaded, and whether the lab can run the model."""
+    if not re.fullmatch(REPO, repo):
+        raise ValueError("Write the model as owner/name, for example Qwen/Qwen3-0.6B")
+    if not re.fullmatch(r"[\w.-]{1,64}", revision):
+        raise ValueError("Unknown revision")
+    info = get(f"/api/models/{repo}/revision/{revision}?blobs=true")
+    files = [dict(name=f["rfilename"], size=f.get("size") or 0, sha256=(f.get("lfs") or {}).get("sha256"))
+             for f in info["siblings"] if WANTED.fullmatch(f["rfilename"])]  # fmt: skip
+    names = {f["name"] for f in files}
+    config = info.get("config") or {}
+    problems = []
+    if not any(n.endswith(".safetensors") for n in names):
+        problems.append("It has no safetensors weights. Other weight files can hide programs, so they are refused")
+    if "tokenizer.json" not in names:
+        problems.append("It has no tokenizer.json, which the lab needs")
+    if config.get("auto_map"):
+        problems.append("It needs its own Python code to run, which the lab never executes")
+    if info.get("gated") and not os.environ.get("HF_TOKEN"):
+        problems.append("You must accept its licence on Hugging Face and set HF_TOKEN before downloading")
+    size = sum(f["size"] for f in files)
+    free = shutil.disk_usage(MODELS if MODELS.exists() else MODELS.parent).free
+    if size > free - 5 * 2**30:
+        problems.append(f"It needs {size / 1e9:.1f} GB and only {free / 1e9:.1f} GB is free")
+    return dict(repo=repo, revision=info["sha"], files=files, bytes=size, free=free, problems=problems,
+                family=config.get("model_type"), licence=(info.get("cardData") or {}).get("license"),
+                name=re.sub(r"[^A-Za-z0-9_-]+", "-", repo.split("/")[1]).lower()[:64].strip("-"),
+                have=owned(repo))  # fmt: skip
+
+
+def fetch(repo, name, revision="main"):
+    if not re.fullmatch(NAME, name) or name in CATALOG:
+        raise ValueError("Choose another name. Use letters, numbers, - and _")
+    info = details(repo, revision)
+    if info["problems"]:
+        raise ValueError(". ".join(info["problems"]))
+    folder = MODELS / name
+    if (folder / "source.json").exists() and json.loads((folder / "source.json").read_bytes())["repo"] != repo:
+        raise ValueError(f"{name} is already used by another model")
+    if folder.exists() and not (folder / "source.json").exists():
+        raise ValueError(f"The folder models/{name} already exists")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "source.json").write_text(json.dumps(dict(
+        name=repo.split("/")[1], repo=repo, revision=info["revision"], licence=info["licence"], files=info["files"],
+    ), indent=2), "utf8")  # fmt: skip
+    for n, f in enumerate(info["files"], 1):
+        target, part = folder / f["name"], folder / (f["name"] + ".part")
+        print(f"{n}/{len(info['files'])} {f['name']} {f['size'] / 1e6:,.0f} MB", flush=True)
+        if target.exists() and target.stat().st_size == f["size"]:
+            continue
+        if not (part.exists() and part.stat().st_size == f["size"]):
+            out = curl(f"{SITE}/{repo}/resolve/{info['revision']}/{quote(f['name'])}", "-C", "-", "-o", str(part),
+                       "--speed-time", "60", "--speed-limit", "1024")  # fmt: skip
+            if out.returncode:
+                raise ValueError(f"{f['name']} did not finish. Start the download again to continue it")
+        if part.stat().st_size != f["size"]:
+            raise ValueError(f"{f['name']} has the wrong size. Delete {part} and start again")
+        if f["sha256"]:
+            with part.open("rb") as h:
+                if hashlib.file_digest(h, "sha256").hexdigest() != f["sha256"]:
+                    raise ValueError(f"{f['name']} is damaged. Delete {part} and start again")
+        part.replace(target)
+    print("Saved", folder, flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    sub = p.add_subparsers(dest="action", required=True)
+    s = sub.add_parser("search")
+    s.add_argument("words")
+    s = sub.add_parser("details")
+    s.add_argument("--repo", required=True)
+    s = sub.add_parser("download")
+    s.add_argument("--repo", default="")
+    s.add_argument("--name", default="")
+    s.add_argument("--revision", default="main")
+    s.add_argument("--catalog", choices=list(CATALOG), help="one of the lab's pinned Gemma models")
+    args = p.parse_args()
+    try:
+        if args.action == "search":
+            for r in search(args.words):
+                print(r["repo"], f"{r['downloads']:,} downloads", "needs licence" if r["gated"] else "")
+        elif args.action == "details":
+            print(json.dumps(details(args.repo), indent=2))
+        elif args.catalog:
+            download(args.catalog)
+        else:
+            fetch(args.repo, args.name or details(args.repo)["name"], args.revision)
+    except ValueError as e:
+        raise SystemExit(f"Stopped: {e}") from e

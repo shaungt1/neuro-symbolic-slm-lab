@@ -1,3 +1,4 @@
+# Experiment files keep their exact bytes, because the lab records a fingerprint of each one.
+/experiments/** -text
+# Shell scripts need Unix line ends, also on Windows.
 *.sh text eol=lf
-*.graphml text eol=lf
-*.csv text eol=lf

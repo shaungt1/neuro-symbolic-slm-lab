@@ -1,6 +1,6 @@
 """Netron, served on its own loopback port, for one known file at a time."""
 
-from .models import MODELS, manifest, registry
+from .models import homes, locate, manifest, registry
 
 PORT = 8091
 KINDS = ("*.onnx", "*.gguf", "*.safetensors")
@@ -10,10 +10,9 @@ def files(model):
     """A model's own files, after any ONNX graphs that were exported from it."""
     if model not in {m["id"] for m in registry()}:
         raise KeyError(model)
-    graphs = [
-        p for p in sorted(MODELS.glob("*/*.onnx")) if manifest(p.parent).get("base") == model
-    ]
-    return graphs + [p for kind in KINDS for p in sorted((MODELS / model).glob(kind))]
+    graphs = [p for folder, _ in homes() if manifest(folder).get("base") == model
+              for p in sorted(folder.glob("*.onnx"))]  # fmt: skip
+    return graphs + [p for kind in KINDS for p in sorted(locate(model).glob(kind))]
 
 
 def listing(model):

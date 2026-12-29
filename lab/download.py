@@ -6,8 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-MODELS = ROOT / "models"
+from .paths import MODELS
+
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
 FILES = [
     "config.json",

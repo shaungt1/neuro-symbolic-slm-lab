@@ -1,20 +1,23 @@
 """Keep both local processes attached to one terminal, with no reload workers."""
 
 import argparse
+import os
 import shutil
 import socket
 import subprocess
 import sys
 import time
 
-from .download import ROOT
 from .models import registry
+from .paths import ROOT
+
+API, UI = int(os.environ.get("LAB_API_PORT", 8000)), int(os.environ.get("LAB_UI_PORT", 5173))
 
 
 def commands(mode, open_browser=True):
     jobs = {}
     if mode in ("api", "all"):
-        jobs[8000] = (
+        jobs[API] = (
             [
                 sys.executable,
                 "-m",
@@ -23,7 +26,7 @@ def commands(mode, open_browser=True):
                 "--host",
                 "127.0.0.1",
                 "--port",
-                "8000",
+                str(API),
                 "--ws-max-size",
                 "1048576",
             ],
@@ -34,7 +37,7 @@ def commands(mode, open_browser=True):
         script = ROOT / "web/node_modules/vite/bin/vite.js"
         if not node or not script.exists():
             raise SystemExit("Install Node and run ./start.sh setup")
-        jobs[5173] = (
+        jobs[UI] = (
             [node, str(script)] + (["--open"] if open_browser else []),
             ROOT / "web",
         )

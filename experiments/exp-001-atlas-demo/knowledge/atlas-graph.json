@@ -1,0 +1,146 @@
+{
+ "nodes": [
+  {
+   "id": "atlas",
+   "label": "Atlas",
+   "kind": "Association",
+   "description": "Atlas Association",
+   "x": 165,
+   "y": 100
+  },
+  {
+   "id": "maya",
+   "label": "Maya",
+   "kind": "Member",
+   "description": "Maya Chen",
+   "x": 63,
+   "y": 43
+  },
+  {
+   "id": "leo",
+   "label": "Leo",
+   "kind": "Member",
+   "description": "Leo Park",
+   "x": 56,
+   "y": 147
+  },
+  {
+   "id": "board",
+   "label": "Board",
+   "kind": "Group",
+   "description": "Board of directors",
+   "x": 162,
+   "y": 32
+  },
+  {
+   "id": "ethics",
+   "label": "Ethics",
+   "kind": "Policy",
+   "description": "Members must disclose conflicts",
+   "x": 261,
+   "y": 51
+  },
+  {
+   "id": "dues",
+   "label": "Dues",
+   "kind": "Policy",
+   "description": "Annual dues are 120 USD",
+   "x": 277,
+   "y": 137
+  },
+  {
+   "id": "research",
+   "label": "Research",
+   "kind": "Group",
+   "description": "Research committee",
+   "x": 170,
+   "y": 173
+  },
+  {
+   "id": "nova",
+   "label": "Nova",
+   "kind": "Association",
+   "description": "Nova Association",
+   "x": 365,
+   "y": 95
+  },
+  {
+   "id": "voting",
+   "label": "Voting",
+   "kind": "Policy",
+   "description": "Only active members can vote",
+   "x": 426,
+   "y": 43
+  },
+  {
+   "id": "sam",
+   "label": "Sam",
+   "kind": "Member",
+   "description": "Sam Wu",
+   "x": 432,
+   "y": 156
+  }
+ ],
+ "edges": [
+  {
+   "source": "maya",
+   "relation": "belongs to",
+   "target": "atlas"
+  },
+  {
+   "source": "leo",
+   "relation": "belongs to",
+   "target": "atlas"
+  },
+  {
+   "source": "atlas",
+   "relation": "hosts",
+   "target": "board"
+  },
+  {
+   "source": "atlas",
+   "relation": "hosts",
+   "target": "research"
+  },
+  {
+   "source": "maya",
+   "relation": "participates in",
+   "target": "board"
+  },
+  {
+   "source": "leo",
+   "relation": "participates in",
+   "target": "research"
+  },
+  {
+   "source": "atlas",
+   "relation": "applies",
+   "target": "ethics"
+  },
+  {
+   "source": "atlas",
+   "relation": "applies",
+   "target": "dues"
+  },
+  {
+   "source": "research",
+   "relation": "governed by",
+   "target": "ethics"
+  },
+  {
+   "source": "board",
+   "relation": "governed by",
+   "target": "ethics"
+  },
+  {
+   "source": "nova",
+   "relation": "applies",
+   "target": "voting"
+  },
+  {
+   "source": "sam",
+   "relation": "belongs to",
+   "target": "nova"
+  }
+ ]
+}

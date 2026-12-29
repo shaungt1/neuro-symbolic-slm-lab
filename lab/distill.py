@@ -5,12 +5,9 @@ written, the student also learns how strongly the teacher preferred each allowed
 follows section 7 of docs/Gemma-4-Model-Engineering.md.
 """
 
+import json
 import re
-from typing import get_args
 
-from .usecases.mentor import Prediction
-
-DECISIONS = get_args(Prediction.model_fields["decision"].annotation)
 TEMPERATURE = 2.0
 
 
@@ -39,31 +36,31 @@ def encode(tokenizer, prompt, answer):
     return boundary(prefix, full)
 
 
-def site(tokenizer, prompt, answer):
+def site(tokenizer, prompt, answer, field, choices):
     """Where the decision starts: (tokens before it, first token of each option, right option)."""
-    found = re.search(r'"decision"\s*:\s*"(\w+)"', answer)
-    if not found or found[1] not in DECISIONS:
-        raise ValueError("Decision distillation needs reviewed answers with a decision field")
+    found = re.search(rf'{re.escape(json.dumps(field))}\s*:\s*"([^"\\]*)"', answer)
+    if not found or found[1] not in choices:
+        raise ValueError(f'This method needs reviewed answers in JSON with a "{field}" field')
     start, end = found.span(1)
     variants = [
         encode(tokenizer, prompt, answer[:start] + option + answer[end:])[1]
-        for option in DECISIONS
+        for option in choices
     ]
     at = next(i for i, column in enumerate(zip(*variants)) if len(set(column)) > 1)
     tokens = [v[at] for v in variants]
     if len(set(tokens)) < len(tokens):
         raise ValueError("This tokenizer does not separate the decisions at their first token")
     prefix = encode(tokenizer, prompt, answer)[0]
-    return [*prefix, *variants[0][:at]], tokens, DECISIONS.index(found[1])
+    return [*prefix, *variants[0][:at]], tokens, choices.index(found[1])
 
 
-def signals(tokenizer, model, records):
-    """The teacher's four-way distribution per record, or None where it prefers a wrong one."""
+def signals(tokenizer, model, records, field, choices):
+    """The teacher's distribution over the decisions per record, or None where it prefers a wrong one."""
     import torch
 
     out = []
     for n, record in enumerate(records, 1):
-        ids, tokens, right = site(tokenizer, record.prompt, record.answer)
+        ids, tokens, right = site(tokenizer, record.prompt, record.answer, field, choices)
         with torch.inference_mode():
             logits = model(
                 input_ids=torch.tensor([ids], device=model.device),

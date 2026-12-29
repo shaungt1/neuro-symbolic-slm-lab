@@ -13,18 +13,18 @@ from transformers import AutoModelForCausalLM, Gemma4TextConfig
 
 from lab import (
     distill,
-    experiment,
     export,
     gguf_convert,
     jobs,
     layers,
     llama,
     models,
+    operations,
     optimizations,
     pipelines,
 )
 from lab.api import app
-from lab.download import ROOT
+from lab.paths import ROOT
 
 client = TestClient(app)
 ANSWER = '{"criteria":{},"decision":"clarify","evidence":[]}'
@@ -65,8 +65,8 @@ class Letters:
 def test_mask_and_prune_silence_the_same_channels(tmp_path):
     masked, cut = tiny(), tiny()
     first, second = [], []
-    experiment.prune(masked, 0.5, ledger=first, mask=True)
-    stats = experiment.prune(cut, 0.5, ledger=second)
+    operations.prune(masked, 0.5, ledger=first, mask=True)
+    stats = operations.prune(cut, 0.5, ledger=second)
     assert first == second and len(second) == 6 and len(second[0]["removed"]) == 256
     assert masked.num_parameters() == stats["parameters_before"] > stats["parameters_after"]
     torch.testing.assert_close(logits(masked), logits(cut), atol=1e-4, rtol=1e-4)
@@ -75,7 +75,7 @@ def test_mask_and_prune_silence_the_same_channels(tmp_path):
     torch.testing.assert_close(logits(again), logits(cut))
     assert layers.describe(tmp_path)["config"]["intermediate_size"] == 256
     with pytest.raises(ValueError, match="Choose another share"):
-        experiment.prune(tiny(), 0.01)
+        operations.prune(tiny(), 0.01)
 
 
 def test_variants_of_published_files_load_again(monkeypatch, tmp_path):
@@ -101,8 +101,8 @@ def test_variants_of_published_files_load_again(monkeypatch, tmp_path):
 
     tokenizer, model = models.load(models.Selection(model="source"), cpu=True)
     torch.testing.assert_close(logits(model), logits(source), atol=0.02, rtol=0)
-    experiment.prune(model, 0.5)
-    experiment.save_checkpoint(model, tokenizer, tmp_path / "cut")
+    operations.prune(model, 0.5)
+    operations.save_checkpoint(model, tokenizer, tmp_path / "cut")
     again = models.load(models.Selection(model="cut"), cpu=True)[1]
     torch.testing.assert_close(logits(again), logits(model))
 
@@ -110,7 +110,7 @@ def test_variants_of_published_files_load_again(monkeypatch, tmp_path):
 def test_layer_removal_survives_a_reload(tmp_path):
     model = tiny()
     blocks = list(model.model.layers)
-    stats = experiment.drop_layers(model, [1, 2])
+    stats = operations.drop_layers(model, [1, 2])
     assert [blocks.index(x) for x in model.model.layers] == [0, 3, 4, 5]
     assert model.config.layer_types[1] == "full_attention"
     assert stats["parameters_after"] < stats["parameters_before"]
@@ -119,7 +119,7 @@ def test_layer_removal_survives_a_reload(tmp_path):
     torch.testing.assert_close(logits(again), logits(model))
     shared = tiny(hidden_size_per_layer_input=8, vocab_size_per_layer_input=128)
     with pytest.raises(ValueError, match="supported for 12B"):
-        experiment.drop_layers(shared, [1])
+        operations.drop_layers(shared, [1])
 
 
 def test_fused_norm_changes_nothing():
@@ -132,13 +132,14 @@ def test_fused_norm_changes_nothing():
 
 
 def test_decision_distillation_moves_the_student():
-    records = [experiment.Case(prompt="Q", answer=ANSWER)]
-    ids, tokens, right = distill.site(Letters(), "Q", ANSWER)
+    records = [operations.Case(prompt="Q", answer=ANSWER)]
+    choices = ["clarify", "eligible", "ineligible", "insufficient"]
+    ids, tokens, right = distill.site(Letters(), "Q", ANSWER, "decision", choices)
     assert ids[:5] == [2, ord("Q"), 3, 4, 5]  # The generation form, not the finished one.
-    assert ids[-1] == ord('"') and distill.DECISIONS[right] == "clarify"
+    assert ids[-1] == ord('"') and choices[right] == "clarify"
     with pytest.raises(ValueError, match="does not separate"):
-        distill.site(Clash(), "Q", ANSWER)
-    target = [0.1, 0.1, 0.7, 0.1]
+        distill.site(Clash(), "Q", ANSWER, "decision", choices)
+    target = [0.7, 0.1, 0.1, 0.1]
     model = tiny()
 
     def gap(m):
@@ -147,10 +148,11 @@ def test_decision_distillation_moves_the_student():
         return float(distill.loss(row, tokens, target))
 
     before = gap(model)
-    opts = experiment.parser().parse_args(
+    opts = operations.parser().parse_args(
         ["distill", "--epochs", "4", "--lr", "0.01", "--soft-weight", "4", "--targets", "all_linear"]
     )
-    trained, stats = experiment.fit(model, Letters(), records, opts, [target])
+    opts.choices = choices
+    trained, stats = operations.fit(model, Letters(), records, opts, [target])
     assert gap(trained.eval()) < before and stats["losses"][-1] < stats["losses"][0]
 
 
@@ -164,11 +166,11 @@ def test_adapter_merge_matches(extra, tmp_path):
 
     base = tiny()
     fresh = copy.deepcopy(base)
-    records = [experiment.Case(prompt=p, answer="ok") for p in "abcd"]
-    opts = experiment.parser().parse_args(
+    records = [operations.Case(prompt=p, answer="ok") for p in "abcd"]
+    opts = operations.parser().parse_args(
         ["lora", "--lr", "0.01", "--validation", "0.25", "--accumulate", "2", *extra]
     )
-    trained, stats = experiment.fit(base, Letters(), records, opts)
+    trained, stats = operations.fit(base, Letters(), records, opts)
     assert stats["examples"] == 3 and len(stats["validation_losses"]) == 1
     trained.save_pretrained(tmp_path)
     loaded = PeftModel.from_pretrained(fresh, tmp_path).eval()
@@ -178,9 +180,9 @@ def test_adapter_merge_matches(extra, tmp_path):
 
 
 def test_window_message_names_the_fix():
-    record = experiment.Case(prompt="x" * 50, answer="ok")
+    record = operations.Case(prompt="x" * 50, answer="ok")
     with pytest.raises(ValueError, match="Raise --window"):
-        list(experiment.examples(Letters(), [record], 10))
+        list(operations.examples(Letters(), [record], 10))
 
 
 def test_converter_gets_the_global_head_size_back():
@@ -230,7 +232,7 @@ def test_image_and_audio_parts_are_skipped_and_text_is_not():
 
 def test_pruning_ranks_by_measured_use_unless_told_otherwise():
     # Ranking the 12B by weight at 5% left a model that wrote only random text.
-    parsed = experiment.parser().parse_args(["prune", "--model", "e2b", "--out", "x"])
+    parsed = operations.parser().parse_args(["prune", "--model", "e2b", "--out", "x"])
     assert parsed.importance == "activation"
     form = {f["name"]: f for f in pipelines.BY_ID["prune"]["fields"]}
     assert form["importance"]["default"] == "activation"
@@ -243,23 +245,26 @@ def test_failed_tools_are_named():
 
 @pytest.fixture
 def ready(monkeypatch):
-    items = [dict(id=m, ready=True, adapters=["a1"] if m == "e2b" else []) for m in ("e2b", "e4b")]
+    items = [dict(id=m, ready=True, adapters=["a1"] if m == "e2b" else [], can=["train", "prune"])
+             for m in ("e2b", "e4b")]  # fmt: skip
     monkeypatch.setattr(pipelines, "registry", lambda: items)
 
 
 def test_forms_become_fixed_commands(ready):
-    _, args = pipelines.command(
-        "prune", dict(model="e2b", fraction=0.1, out="small", reason="--model=evil", mask=True)
-    )
-    assert args[:4] == [sys.executable, "-u", "-m", "lab.experiment"]
+    form = dict(model="e2b", fraction=0.1, out="small", reason="--model=evil", mask=True)
+    _, args = pipelines.command("prune", form, "EXP-000")
+    assert args[:4] == [sys.executable, "-u", "-m", "lab.operations"]
     assert "--reason=--model=evil" in args and "--mask" in args
-    parsed = experiment.parser().parse_args(args[4:])
-    assert parsed.model == "e2b" and parsed.reason == "--model=evil"
+    parsed = operations.parser().parse_args(args[4:])
+    assert parsed.model == "e2b" and parsed.reason == "--model=evil" and parsed.experiment == "EXP-000"
     for spec in pipelines.PIPELINES:
         assert {f["kind"] for f in spec["fields"]} <= {
             "text", "model", "adapter", "number", "choice", "flag", "data", "set",
             "techniques", "optimizations",
         }  # fmt: skip
+        assert all(f["help"] for f in spec["fields"])
+    with pytest.raises(ValueError, match="experiment first"):
+        pipelines.command("prune", form)
 
 
 @pytest.mark.parametrize(
@@ -272,13 +277,13 @@ def test_forms_become_fixed_commands(ready):
         ("prune", dict(model="e2b", out="x", reason="r", fraction=2)),
         ("prune", dict(model="e2b", out="x", reason="r", shell="rm")),
         ("merge", dict(model="e4b", adapter="a1", out="x")),
-        ("drop-layers", dict(model="e2b", layers="1;2", out="x", reason="r")),
-        ("benchmark", dict(model="e2b", set="mentor:demo", techniques=["bad"])),
+        ("drop-layers", dict(model="e2b", layers="1,2", out="x", reason="r")),
+        ("benchmark", dict(model="e2b", set="demo", techniques=["bad"])),
     ],
 )
 def test_bad_forms_are_refused(ready, name, values):
     with pytest.raises(ValueError):
-        pipelines.command(name, values)
+        pipelines.command(name, values, "EXP-000")
 
 
 def wait(job, until, seconds=20):
@@ -291,23 +296,26 @@ def wait(job, until, seconds=20):
     raise AssertionError(row)
 
 
-def test_jobs_run_stop_and_block_each_other(monkeypatch, tmp_path):
-    monkeypatch.setattr(jobs, "JOBS", tmp_path)
+def test_jobs_queue_run_and_stop(monkeypatch):
     monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
-    script = "print('working', flush=True); import time; time.sleep(%s)"
+    script = "print('2/4 working', flush=True); import time; time.sleep(%s)"
     seconds = {"quick": 0, "slow": 60}
-    monkeypatch.setattr(jobs, "command", lambda name, values: (
-        dict(name=name), [sys.executable, "-c", script % seconds[name]]))  # fmt: skip
+    monkeypatch.setattr(jobs, "command", lambda name, values, experiment=None: (
+        dict(id=name, name=name, module="operations"), [sys.executable, "-c", script % seconds[name]]))  # fmt: skip
 
-    def start(name):
-        return client.post("/api/jobs", json=dict(pipeline=name))
+    def start(*names):
+        body = dict(jobs=[dict(pipeline=n) for n in names])
+        return [j["id"] for j in client.post("/api/jobs", json=body).json()]
 
-    done = wait(start("quick").json()["id"], ["complete"])
+    done = wait(start("quick")[0], ["complete"])
     assert "working" in client.get(f"/api/jobs/{done['id']}/log").text
-    slow = start("slow").json()["id"]
-    assert start("quick").status_code == 409
+    slow, waiting, last = start("slow", "slow", "quick")
+    wait(slow, ["running"])
+    assert wait(waiting, ["queued"]) and jobs.runs.lock.locked()
+    assert client.delete(f"/api/jobs/{waiting}").status_code == 200
     assert client.delete(f"/api/jobs/{slow}").status_code == 200
     assert wait(slow, ["stopped"])["exit_code"] != 0
+    assert wait(waiting, ["stopped"]) and wait(last, ["complete"])
     end = time.monotonic() + 5
     while jobs.runs.lock.locked() and time.monotonic() < end:
         time.sleep(0.02)
@@ -315,26 +323,21 @@ def test_jobs_run_stop_and_block_each_other(monkeypatch, tmp_path):
 
 
 def test_other_websites_cannot_start_work():
-    body, outside = dict(pipeline="quantize"), {"origin": "https://outside.invalid"}
+    body, outside = dict(jobs=[dict(pipeline="quantize")]), {"origin": "https://outside.invalid"}
     assert client.post("/api/jobs", json=body, headers=outside).status_code == 403
     assert client.delete("/api/jobs/" + "a" * 32, headers=outside).status_code == 403
     ours = {"origin": "http://127.0.0.1:5173"}
-    assert client.post("/api/jobs", json=dict(pipeline="nope"), headers=ours).status_code == 422
+    assert client.post("/api/jobs", json=dict(jobs=[dict(pipeline="nope")]), headers=ours).status_code == 422
     assert client.get("/api/jobs/..%2f..%2fpyproject/log").status_code == 404
 
 
-def test_catalog_and_graph_endpoints():
+def test_catalog_endpoint():
     found = client.get("/api/pipelines").json()
     assert {"qlora", "dora", "distill", "prune", "gguf", "onnx"} <= {p["id"] for p in found["pipelines"]}
-    names = {g["id"] for g in client.get("/api/graphs").json()}
-    assert {"atlas", "mentor:itla", "mentor:guild"} <= names
-    assert len(client.get("/api/graph?dataset=mentor:itla").json()["nodes"]) == 19
-    assert client.get("/api/graph?dataset=mentor:nope").status_code == 422
 
 
 def test_notes_and_lineage(monkeypatch, tmp_path):
     monkeypatch.setattr(models, "MODELS", tmp_path)
-    monkeypatch.setattr("lab.api.MODELS", tmp_path)
     for name, base in (("cut", "12b"), ("cut-q4", "cut")):
         (tmp_path / name).mkdir()
         (tmp_path / name / "experiment.json").write_text(json.dumps(dict(base=base, method="x")))
@@ -349,8 +352,7 @@ def test_notes_and_lineage(monkeypatch, tmp_path):
 
 
 def test_viewer_finds_exported_graphs(monkeypatch, tmp_path):
-    for module in ("lab.models", "lab.api", "lab.viewer"):
-        monkeypatch.setattr(module + ".MODELS", tmp_path)
+    monkeypatch.setattr(models, "MODELS", tmp_path)
     (tmp_path / "e2b-graph").mkdir()
     (tmp_path / "e2b-graph/model.onnx").write_bytes(b"x")
     (tmp_path / "e2b-graph/experiment.json").write_text(json.dumps(dict(base="e2b", graph="Two layers")))

@@ -1,172 +1,369 @@
-"""Pipelines the UI can start. Each one is a form plus a fixed command, never free text."""
+"""Pipelines the UI can start. Each one is a form plus a fixed command, never free text.
 
+Every setting explains itself: what it is, and what happens when it goes up or down.
+"""
+
+import json
 import re
 import sys
 
-from . import optimizations, techniques
-from .download import ROOT
-from .experiment import TARGETS
-from .export import QUANTS
+from . import optimizations, resources, store, techniques
+from .download import CATALOG
+from .export import PARTS, QUANTS
 from .models import NAME, registry
-from .usecases import USECASES
+from .operations import TARGETS
+from .surgery import SWITCH
 
 
-def field(name, label, kind="text", **extra):
-    return dict(name=name, label=label, kind=kind, **extra)
+def field(name, label, kind="text", help="", **extra):
+    return dict(name=name, label=label, kind=kind, help=help, **extra)
 
 
-MODEL = field("model", "Model", "model", required=True)
-OUT = field("out", "New variant name", required=True, hint="Letters, numbers, - and _")
-REASON = field("reason", "Why are you making this?")
-DATA = field("data", "Training data", "data", required=True)
-CALIBRATION = field("data", "Calibration data (optional)", "data")
+MODEL = field("model", "Model", "model", "The model to start from. It is only read. The result is always a new copy.",
+              required=True)  # fmt: skip
+OUT = field("out", "Name for the result", "text", "The new model or adapter gets a folder with this name inside the "
+            "experiment. Use letters, numbers, - and _.", required=True, hint="For example e2b-lora-1")  # fmt: skip
+REASON = field("reason", "Why are you making this?", "text",
+               "Saved with the result, so you still know later why it exists.")  # fmt: skip
+MUST = {**REASON, "required": True}
+DATA = field("data", "Training examples", "data", "Questions with the exact answers you want the model to learn. "
+             "Never use test questions here, or the score will mean nothing.", accepts=["training"], required=True)  # fmt: skip
+CALIBRATION = field("data", "Calibration prompts", "data", "Typical prompts, without answers. The tool watches which "
+                    "parts of the model they use and protects those.", accepts=["calibration", "training"])  # fmt: skip
+DORA = field("dora", "Use DoRA", "flag", "Also learns how strong each weight group should be, not only its direction. "
+             "Sometimes more accurate. Always slower and uses more memory.", advanced=True)  # fmt: skip
 TUNING = [
-    field("rank", "Rank", "number", default=8, min=1, max=256),
-    field("targets", "Layers to adapt", "choice", options=list(TARGETS), default="attention"),
-    field("epochs", "Epochs", "number", default=1, min=1, max=100),
-    field("lr", "Learning rate", "number", default=0.0001, min=1e-7, max=0.1),
-    field("accumulate", "Examples per step", "number", default=1, min=1, max=256),
-    field("validation", "Validation share", "number", default=0.1, min=0, max=0.9),
-    field("window", "Max tokens per example", "number", default=1024, min=64, max=8192),
-]
+    field("rank", "Rank", "number", "The size of the adapter. Higher can learn more but uses more memory and may "
+          "memorize a small set. Lower is safer with little data. 8 to 16 is a common start.",
+          default=8, min=1, max=256, step=1),
+    field("targets", "Layers to adapt", "choice", "Which parts of each layer may change. attention: two attention "
+          "parts, the smallest. all_attention: all four. all_linear: also the feed-forward part, which learns most and "
+          "costs most.", options=list(TARGETS), default="attention"),
+    field("epochs", "Passes over the data", "number", "How often the model sees every example (epochs). More passes learn "
+          "the examples better. Too many make it repeat them instead of learning the pattern. Stop raising it when "
+          "the validation loss goes up.", default=1, min=1, max=100, step=1),
+    field("lr", "Learning rate", "number", "How far each step moves the weights. Too high makes answers unstable or "
+          "broken. Too low learns nothing. 0.0001 to 0.0002 is a common start for adapters. Use about 0.00001 for full "
+          "fine-tuning.", default=0.0001, min=1e-7, max=0.1, step="any"),
+    field("accumulate", "Examples per step", "number", "How many examples are averaged before the weights move. "
+          "Higher is smoother and does not use more memory, but gives fewer steps. 1 to 8 suits small sets.",
+          default=1, min=1, max=256, step=1),
+    field("validation", "Validation share", "number", "The part of your examples kept back to check for memorizing. "
+          "0.1 keeps one in ten. 0 uses everything for training and gives no warning.",
+          default=0.1, min=0, max=0.9, step="any"),
+    field("window", "Longest example, in tokens", "number", "A token is about three quarters of a word. Longer "
+          "examples need more memory. The run stops if an example does not fit, so nothing is cut silently.",
+          default=1024, min=64, max=8192, step=1),
+    field("alpha", "Adapter strength (alpha)", "number", "How strongly the adapter acts. 0 means twice the rank, "
+          "which is a common setting. Higher acts like a higher learning rate.",
+          default=0, min=0, max=1024, step=1, advanced=True),
+    field("dropout", "Dropout", "number", "Randomly ignores part of the adapter while training, which reduces "
+          "memorizing. 0.05 to 0.1 can help with small sets. 0 turns it off.",
+          default=0, min=0, max=0.5, step="any", advanced=True),
+    field("weight-decay", "Weight decay", "number", "Gently pulls weights back towards zero. Higher reduces "
+          "memorizing but can hold back learning.", default=0.01, min=0, max=1, step="any", advanced=True),
+    field("warmup", "Warm-up steps", "number", "Starts with small steps and grows to the full learning rate. Helps when "
+          "training is unstable at the start.", default=0, min=0, max=10000, step=1, advanced=True),
+    field("decay", "Slow down towards the end", "flag", "Lowers the learning rate during training, so the last steps "
+          "are fine corrections.", advanced=True),
+    field("seed", "Seed", "number", "Fixes every random choice. The same seed and data repeat the run closely. "
+          "Change it to see how much of a result is luck.", default=42, min=0, max=2147483647, step=1, advanced=True),
+]  # fmt: skip
+ADAPTER_ONLY = {"rank", "targets", "alpha", "dropout"}
 
 
-def pipeline(id, name, group, summary, fields, fixed=(), gpu=True, module="experiment"):
-    return dict(id=id, name=name, group=group, summary=summary, fields=fields,
-                fixed=list(fixed), gpu=gpu, module=module)  # fmt: skip
+def pipeline(id, name, group, summary, fields, fixed=(), gpu=True, module="operations", needs="", makes="", steps="",
+             presets=()):  # fmt: skip
+    """`needs` is the ability a model must have. `makes` says what appears afterwards."""
+    return dict(id=id, name=name, group=group, summary=summary, fields=fields, fixed=list(fixed), gpu=gpu,
+                module=module, needs=needs, makes=makes, steps=steps, presets=list(presets))  # fmt: skip
 
+
+def preset(name, note, **values):
+    return dict(name=name, note=note, values={k.replace("_", "-"): v for k, v in values.items()})
+
+
+STARTS = [
+    preset("Quick try", "Small and fast, to see if everything works.", rank=8, targets="attention", epochs=1),
+    preset("Standard", "A reasonable first real run for 100 or more examples.", rank=16, targets="all_attention",
+           epochs=3, lr=0.0001, accumulate=4, validation=0.1, dropout=0.05),
+    preset("Learn more", "More capacity for a harder skill. Needs more memory and data.", rank=32,
+           targets="all_linear", epochs=3, lr=0.0001, accumulate=4, validation=0.1, dropout=0.05),
+]  # fmt: skip
 
 PIPELINES = [
     pipeline(
-        "benchmark", "Benchmark", "Measure",
-        "Score a model on a question set, with any mix of techniques.",
+        "benchmark", "Test a model", "Measure",
+        "Ask a model every question in a set and score the answers.",
         [
             MODEL,
-            field("precision", "Precision", "choice", options=["bf16", "nf4", "int8", "gguf"], default="bf16"),
-            field("adapter", "Adapter", "adapter"),
-            field("set", "Question set", "set", required=True),
-            field("techniques", "Techniques", "techniques"),
-            field("optimizations", "Optimizations", "optimizations"),
-            field("limit", "Max answer tokens", "number", default=384, min=1, max=2048),
-            field("label", "Label"),
-            field("allow-draft", "Allow answers no one has reviewed", "flag"),
+            field("precision", "Precision", "choice", "How many bits store each number of the model. bf16 is the "
+                  "original. int8 and nf4 shrink it while loading, so it needs less memory but may answer a little "
+                  "worse. gguf is for models that were already converted.",
+                  options=["bf16", "int8", "nf4", "gguf"], default="bf16"),
+            field("adapter", "Adapter", "adapter", "A trained add-on for this model. Leave it empty to test the plain "
+                  "model."),
+            field("set", "Question set", "set", "The questions and right answers to score with. They belong to this "
+                  "experiment.", required=True),
+            field("techniques", "Capabilities", "techniques", "What to add around the model for this test. Run once with "
+                  "none to get the plain score, then with one, then with all."),
+            field("allow-draft", "Allow answers no one has checked", "flag", "The score is marked as unreviewed "
+                  "everywhere. Use it to try things out, not to prove them."),
+            field("limit", "Longest answer, in tokens", "number", "Answers stop here. Too low cuts them off, which "
+                  "counts as wrong. Too high only wastes time.", default=384, min=1, max=8000, step=1),
+            field("temperature", "Temperature", "number", "0 always picks the most likely word, so a test can be "
+                  "repeated. Higher adds chance. Keep 0 for comparisons.", default=0, min=0, max=2, step="any",
+                  advanced=True),
+            field("seed", "Seed", "number", "Only matters when the temperature is above 0.", default=42, min=0,
+                  max=2147483647, step=1, advanced=True),
+            field("off", "Parts switched off", "text", "Layers to skip during the test, such as layer:12,mlp:3. "
+                  "PyTorch models only. The Surgery page fills this in for you.", advanced=True),
+            field("optimizations", "Speed options", "optimizations", "Changes how the model runs, not what it knows.",
+                  advanced=True),
+            field("label", "Label", "text", "A short name to recognize this test by."),
         ],
-        ["run"], module="benchmark",
+        ["run"], module="benchmark", makes="A test with every answer, under Tests.",
+        steps="Load the model, ask each question, mark each answer, add up the scores.",
     ),
-    pipeline("qlora", "QLoRA", "Adapt", "Train a small adapter on a 4-bit copy. Lowest memory.",
-             [MODEL, DATA, OUT, field("dora", "Use DoRA", "flag"), *TUNING, REASON],
-             ["--precision", "nf4"]),
-    pipeline("lora", "LoRA", "Adapt", "Train a small adapter on full BF16 weights.",
-             [MODEL, DATA, OUT, field("rslora", "Rank-stabilized scaling", "flag"), *TUNING, REASON]),
-    pipeline("dora", "DoRA", "Adapt", "LoRA that also learns the size of each weight vector.",
-             [MODEL, DATA, OUT, *TUNING, REASON]),
-    pipeline("full", "Full fine-tuning", "Adapt",
-             "Update every weight. Needs far more than 12 GB for these models.",
-             [MODEL, DATA, OUT, *TUNING[2:], REASON]),
-    pipeline("distill", "Distillation", "Adapt",
-             "A larger teacher guides the student. Answers copies its full replies. Decisions adds "
-             "how strongly it preferred each outcome to your reviewed answers.",
-             [MODEL, field("teacher", "Teacher", "model", required=True, default="12b"),
-              field("transfer", "Learn from the teacher's", "choice",
-                    options=["decisions", "answers"], default="decisions"),
-              field("precision", "Student precision", "choice", options=["nf4", "bf16"], default="nf4"),
-              DATA, OUT, field("dora", "Use DoRA", "flag"), *TUNING, REASON]),
-    pipeline("merge", "Merge adapter", "Adapt", "Write an adapter into a new BF16 checkpoint.",
-             [MODEL, field("adapter", "Adapter", "adapter", required=True), OUT, REASON], gpu=False),
+    pipeline("qlora", "QLoRA", "Train",
+             "Train a small add-on (adapter) while the model itself stays compressed to 4 bits. Lowest memory use.",
+             [MODEL, DATA, OUT, DORA, *TUNING, REASON], ["--precision", "nf4"], needs="train", presets=STARTS,
+             makes="An adapter. The model does not change. Test the model with and without it.",
+             steps="Load the model in 4 bits, freeze it, train the adapter on your examples, save the adapter."),
+    pipeline("lora", "LoRA", "Train",
+             "Train an adapter on the full-precision model. Slightly more exact than QLoRA, needs far more memory.",
+             [MODEL, DATA, OUT, field("rslora", "Rank-stabilized scaling", "flag", "Keeps high ranks (32 and up) from "
+              "becoming unstable. No use at low ranks.", advanced=True), *TUNING, REASON], needs="train",
+             presets=STARTS, makes="An adapter.",
+             steps="Load the model, freeze it, train the adapter on your examples, save the adapter."),
+    pipeline("dora", "DoRA", "Train", "LoRA that also learns the strength of each weight group. Slower than LoRA.",
+             [MODEL, DATA, OUT, *TUNING, REASON], needs="train", presets=STARTS, makes="An adapter.",
+             steps="Like LoRA, with one extra learned value per weight group."),
+    pipeline("full", "Full fine-tuning", "Train",
+             "Change every weight. Needs several times the model's size in GPU memory, so only very small models fit here.",
+             [MODEL, DATA, OUT, *(({**f, "default": 0.00001} if f["name"] == "lr" else f)
+                                  for f in TUNING if f["name"] not in ADAPTER_ONLY), REASON],
+             needs="train", makes="A new full-size model.", steps="Load the model, train all weights, save a new copy."),
+    pipeline("distill", "Distillation", "Train",
+             "A larger model (the teacher) helps train a smaller one (the student).",
+             [{**MODEL, "label": "Student: the model that learns", "help": "The smaller model. It is trained on your "
+               "examples plus what the teacher adds. The original stays unchanged."},
+              field("teacher", "Teacher: the model that knows more", "model", "The larger model. It only answers. "
+                    "Nothing in it changes. Pick one that already does well on your questions.", required=True),
+              field("transfer", "What the student learns from the teacher", "choice", "answers: the teacher writes "
+                    "full answers, wrong ones are thrown away, and the student copies the rest. decisions: the student "
+                    "learns from your answers plus how sure the teacher was of each outcome. That needs JSON answers "
+                    "with one decision field.", options=["answers", "decisions"], default="answers"),
+              field("field", "Decision field", "text", "Only for decisions: the name of the answer field that holds "
+                    "the outcome.", default="decision", advanced=True),
+              field("soft-weight", "Weight of the teacher's opinion", "number", "Only for decisions. Higher follows the "
+                    "teacher more. Lower follows your answers more.", default=0.25, min=0, max=5, step="any",
+                    advanced=True),
+              field("teacher-precision", "Teacher precision", "choice", "nf4 fits larger teachers in memory. bf16 is "
+                    "exact.", options=["nf4", "int8", "bf16"], default="nf4", advanced=True),
+              field("precision", "Student precision", "choice", "nf4 trains on a compressed copy and needs the least "
+                    "memory. bf16 is exact.", options=["nf4", "bf16"], default="nf4"),
+              DATA, OUT, DORA, *TUNING, REASON],
+             needs="train", presets=STARTS, makes="An adapter for the student.",
+             steps="Load the teacher, collect its answers or preferences, unload it, then train the student."),
+    pipeline("merge", "Merge an adapter", "Train", "Write a trained adapter into the model for good.",
+             [MODEL, field("adapter", "Adapter", "adapter", "The adapter to build in.", required=True), OUT, REASON],
+             gpu=False, needs="train", makes="A new full-size model that needs no adapter. It can then be converted.",
+             steps="Load the model and adapter, add them together, save a new copy."),
     pipeline("prune", "Prune channels", "Shrink",
-             "Remove the least used feed-forward channels from every layer and log each one. Ranking by "
-             "weight needs no data, but it destroyed the 12B at 5%.",
-             [MODEL, field("fraction", "Share to remove", "number", default=0.05, min=0.01, max=0.9),
-              field("importance", "Rank by", "choice", options=["activation", "weight"], default="activation"),
-              field("mask", "Rehearsal: silence the channels, keep the size", "flag"),
-              field("data", "Calibration data (needed to rank by activation)", "data"),
-              OUT, {**REASON, "required": True}]),
-    pipeline("drop-layers", "Remove layers", "Shrink", "Delete whole layers. 12B family only.",
-             [MODEL, field("layers", "Layer numbers", required=True, hint="For example 20,21"),
-              OUT, {**REASON, "required": True}], gpu=False),
-    pipeline("quantize", "Quantize for PyTorch", "Shrink", "Save an NF4 or INT8 copy.",
-             [MODEL, field("precision", "Precision", "choice", options=["nf4", "int8"], default="nf4"),
-              OUT, REASON]),
-    pipeline("gguf", "Convert to GGUF", "Export",
-             "Quantize for llama.cpp, the fastest way to run a model here. Needs about three times the model size in disk space.",
-             [MODEL, field("quant", "Quantization", "choice", options=list(QUANTS), default="Q4_K_M"),
-              CALIBRATION, OUT, REASON]),
-    pipeline("onnx", "Export ONNX graph", "Export", "Create a graph to explore in the layer viewer.",
-             [MODEL, field("blocks", "First N layers (0 = whole model)", "number", default=6, min=0, max=128),
-              OUT, REASON], gpu=False),
+             "Remove the least used channels from the feed-forward part of every layer.",
+             [MODEL, field("fraction", "Share to remove", "number", "0.05 removes 5%. Higher is smaller and faster but "
+                           "loses more skill. Start at 0.05, test, then decide.", default=0.05, min=0.01, max=0.9,
+                           step="any"),
+              field("importance", "How to rank channels", "choice", "activation: measured while the model reads your "
+                    "calibration prompts. weight: by the size of the numbers alone. Ranking by weight broke the 12B "
+                    "model at 5% in an earlier check here.", options=["activation", "weight"], default="activation"),
+              {**CALIBRATION, "help": CALIBRATION["help"] + " Needed when ranking by activation."},
+              field("mask", "Rehearsal only", "flag", "Silences the same channels but keeps the size. Shows what the cut "
+                    "would do before you make it."),
+              field("window", "Longest prompt, in tokens", "number", "Longer calibration prompts are cut here.",
+                    default=1024, min=64, max=8192, step=1, advanced=True),
+              OUT, MUST],
+             needs="prune", makes="A smaller model and a list of every channel that was removed.",
+             steps="Watch the prompts, rank the channels, cut the lowest, save a new copy and a list of the cuts.",
+             presets=[preset("Rehearse 5%", "No size change. Test this first.", fraction=0.05, mask=True),
+                      preset("Cut 5%", "A careful first cut.", fraction=0.05, mask=False),
+                      preset("Cut 15%", "Expect damage that needs training to repair.", fraction=0.15, mask=False)]),
+    pipeline("drop-layers", "Remove whole layers", "Shrink",
+             "Delete complete layers. Try them on the Surgery page first, where you can switch layers off and chat.",
+             [MODEL, field("layers", "Layer numbers", "text", "Counted from 0, separated by commas. Middle layers often "
+                           "matter less than the first and last ones, but measure it.", required=True,
+                           hint="For example 20,21"), OUT, MUST],
+             gpu=False, needs="remove_layers", makes="A smaller, faster model.",
+             steps="Load the model, take the layers out, renumber the rest, save a new copy."),
+    pipeline("silence", "Save switched-off parts", "Shrink",
+             "Make the switches from the Surgery page permanent. The parts stay in the file but do nothing.",
+             [MODEL, field("off", "Parts to switch off", "text", "Such as layer:12,attention:3,mlp:3. Works for models "
+                           "whose layers cannot be deleted. The size and speed stay the same.", required=True,
+                           hint="For example layer:12,mlp:3"), OUT, MUST],
+             gpu=False, needs="prune", makes="A model of the same size that behaves like your preview.",
+             steps="Load the model, set the output of each part to zero, save a new copy."),
+    pipeline("quantize", "Compress for PyTorch", "Shrink",
+             "Save a copy with fewer bits per number (quantization) that still works in PyTorch.",
+             [MODEL, field("precision", "Precision", "choice", "nf4: 4 bits, about a third of the size. int8: 8 bits, "
+                           "about half, with less loss.", options=["nf4", "int8"], default="nf4"), OUT, REASON],
+             needs="quantize", makes="A smaller model for PyTorch.",
+             steps="Load the model compressed, save it that way."),
+    pipeline("gguf", "Compress to GGUF", "Shrink",
+             "Convert and compress for llama.cpp, the fastest way to run a model on this computer. Needs free disk space "
+             "of about three times the model while it works.",
+             [MODEL, field("quant", "Compression", "choice", "Fewer bits make a smaller, faster file that loses more "
+                           "quality. Q4_K_M is the usual start. Test it against the original.",
+                           options=list(QUANTS), notes=QUANTS, default="Q4_K_M"),
+              {**CALIBRATION, "help": CALIBRATION["help"] + " Helps most below 5 bits."},
+              field("embedding-type", "Word table precision", "choice", "Stores the word table with more bits than the "
+                    "rest. Uses more space and can protect quality. Empty follows the compression above.",
+                    options=["", *PARTS], default="", advanced=True),
+              field("output-type", "Final layer precision", "choice", "The same for the last layer. It has no effect in "
+                    "models that reuse the word table there.", options=["", *PARTS], default="", advanced=True),
+              OUT, REASON],
+             needs="convert", makes="One .gguf file that runs in llama.cpp.",
+             steps="Convert to GGUF at full precision, watch the calibration prompts if given, compress, save.",
+             presets=[preset("Balanced", "About a third of the size.", quant="Q4_K_M"),
+                      preset("Careful", "Larger, with very small loss.", quant="Q6_K"),
+                      preset("Smallest worth trying", "Use calibration prompts and test carefully.", quant="IQ3_M")]),
+    pipeline("onnx", "Export a graph to look at", "Look inside",
+             "Make an ONNX file that the graph viewer can open. It is for reading, not for chatting.",
+             [MODEL, field("blocks", "First layers to export", "number", "A few layers show the structure and open "
+                           "quickly. 0 exports the whole model with its real weights, which is very large.",
+                           default=6, min=0, max=128, step=1), OUT, REASON],
+             gpu=False, needs="convert", makes="An ONNX graph.", steps="Trace the model once and write its operations."),
+    pipeline("download", "Download a model", "Models", "Fetch an original model from Hugging Face.",
+             [field("catalog", "Known model", "choice", "One of the lab's own Gemma 4 models.",
+                    options=["", *CATALOG], default=""),
+              field("repo", "Model on Hugging Face", "text", "Owner and name, such as Qwen/Qwen3-0.6B."),
+              field("name", "Local name", "text", "The folder name in models. Made for you when empty."),
+              field("revision", "Exact version", "text", "Leave as main for the newest.", default="main", advanced=True)],
+             ["download"], gpu=False, module="hub", makes="An original model, shared by every experiment.",
+             steps="List the files, download each one, compare its size and checksum."),
 ]  # fmt: skip
 BY_ID = {p["id"]: p for p in PIPELINES}
 
 
-def datasets():
-    return sorted(p.name for p in (ROOT / "datasets").glob("*.jsonl"))
-
-
 def catalog():
-    sets = [
-        dict(id=f"{u.id}:{s}", name=f"{u.name} · {s}")
-        for u in USECASES.values()
-        for s in u.splits()
-    ]
-    return dict(
-        pipelines=PIPELINES, datasets=datasets(), sets=sets,
-        techniques=techniques.listing(), optimizations=optimizations.listing(),
-        usecases=[dict(id=u.id, name=u.name, scopes=u.scopes()) for u in USECASES.values()],
-    )  # fmt: skip
+    return dict(pipelines=PIPELINES, optimizations=optimizations.listing(),
+                splits=resources.SPLITS)  # fmt: skip
 
 
-def command(name, values):
+def sets_of(experiment):
+    """The question sets of one experiment."""
+    from .usecases import task_for
+
+    if experiment.plugin:
+        return [dict(id=s, name=f"{experiment.name}: {s}", split=s, count=None, reviewed=False)
+                for s in task_for(experiment.id).splits()]  # fmt: skip
+    return [dict(id=r.id, name=r.name, split=r.split, count=r.count, reviewed=bool(r.reviewed_by))
+            for r in experiment.of("questions")]  # fmt: skip
+
+
+def command(name, values, experiment=None):
     """Validate a submitted form and return the exact argument list to run."""
     spec = BY_ID.get(name)
     if not spec:
         raise ValueError(f"Unknown pipeline: {name}")
     known = {f["name"] for f in spec["fields"]}
     if set(values) - known:
-        raise ValueError("Unknown option: " + ", ".join(sorted(set(values) - known)))
+        raise ValueError("Unknown setting: " + ", ".join(sorted(set(values) - known)))
+    if name == "download":
+        if bool(values.get("catalog")) == bool(values.get("repo")):
+            raise ValueError("Choose one model to download")
+    elif not experiment:
+        raise ValueError("Choose or create an experiment first, so the result has a place to go")
+    about = store.load(experiment) if experiment else None
     models = {m["id"]: m for m in registry()}
     args = [sys.executable, "-u", "-m", f"lab.{spec['module']}"]
-    args += [spec["id"]] if spec["module"] == "experiment" else []
+    args += [spec["id"]] if spec["module"] == "operations" else []
     args += spec["fixed"]
+    if about and name != "download":
+        args.append(f"--experiment={experiment}")
     for f in spec["fields"]:
         key, kind, label = f["name"], f["kind"], f["label"]
         value = values.get(key, f.get("default"))
         if value in (None, "", False, []):
             if f.get("required"):
                 raise ValueError(f"{label} is required")
-            continue
+            # Zero equals False, but it is a real choice for a number.
+            if not (kind == "number" and value == 0 and value is not False):
+                continue
         if kind == "flag":
+            if value is not True:
+                raise ValueError(f"{label} must be true or false")
             args.append(f"--{key}")
             continue
         if kind == "number":
-            value = float(value)
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"{label} must be a number") from None
             if not f["min"] <= value <= f["max"]:
                 raise ValueError(f"{label} must be from {f['min']} to {f['max']}")
+            if f["step"] == 1 and not value.is_integer():
+                raise ValueError(f"{label} must be a whole number")
             value = int(value) if value.is_integer() else value
         elif kind == "choice":
             allowed = f["options"]
         elif kind == "model":
             allowed = [m for m in models if models[m]["ready"]]
+            if name == "benchmark":
+                from .benchmark import controls
+
+                allowed += controls(about)
+            need = spec["needs"]
+            if key == "model" and need and value in models and models[value]["ready"] and need not in models[value]["can"]:
+                raise ValueError(f"{value} cannot be used here. {REFUSED.get(need, 'Choose an original model')}")
         elif kind == "adapter":
             allowed = models.get(values.get("model"), {}).get("adapters", [])
         elif kind == "data":
-            allowed = datasets()
+            found = about.resource(str(value))
+            if found.kind not in f["accepts"]:
+                raise ValueError(f"{label}: {found.name} is a {resources.KINDS[found.kind]['name'].lower()}")
+            if store.digest(store.locate(about, found)) != found.sha256:
+                raise ValueError(f"{found.name} was changed after it was added. Check it in, then try again")
+            value = store.locate(about, found)
         elif kind == "set":
-            allowed = [s["id"] for s in catalog()["sets"]]
+            allowed = [s["id"] for s in sets_of(about)]
         elif kind in ("techniques", "optimizations"):
-            source = techniques if kind == "techniques" else optimizations
-            allowed = {x["id"] for x in source.listing()}
+            allowed = set(x["id"] for x in optimizations.listing())
+            if kind == "techniques":
+                from .usecases import task_for
+
+                allowed = {x["id"] for x in techniques.listing(task_for(experiment).techniques())}
             if not isinstance(value, list) or set(value) - allowed:
                 raise ValueError(f"Unknown entry in {label}")
             args.append(f"--{key}={','.join(value)}")
             continue
-        elif key == "out" and not re.fullmatch(NAME, str(value)):
+        elif key in ("out", "name") and not re.fullmatch(NAME, str(value)):
             raise ValueError(f"{label}: use letters, numbers, - and _")
         elif key == "layers" and not re.fullmatch(r"\d+(,\d+)*", str(value)):
             raise ValueError(f"{label}: use numbers separated by commas")
-        if kind in ("choice", "model", "adapter", "data", "set") and value not in allowed:
+        elif key == "off" and any(not re.fullmatch(SWITCH, x) for x in str(value).split(",")):
+            raise ValueError(f"{label}: write parts such as layer:12,attention:3,mlp:3")
+        if kind in ("choice", "model", "adapter", "set") and value not in allowed:
             raise ValueError(f"{label}: {value} is not available")
-        if kind == "data":
-            value = str(ROOT / "datasets" / value)
         # One token per option, so a value can never be read as another option.
-        args.append(f"--{key}={str(value)[:500]}")
+        text = str(value)
+        if len(text) > 4000:
+            raise ValueError(f"{label} is too long")
+        args.append(f"--{key}={text}")
     return spec, args
+
+
+REFUSED = dict(
+    train="Training needs an original or merged model that is not compressed.",
+    prune="Pruning needs a model that is not compressed.",
+    quantize="It is already compressed.",
+    convert="It is already converted or compressed.",
+    remove_layers="Its layers share information with each other, so one cannot be deleted. Use the switches on the "
+    "Surgery page, or prune channels.",
+)
+
+
+def skeleton(name):
+    """The settings of a pipeline as JSON, with every default filled in."""
+    return json.dumps({f["name"]: f.get("default", False if f["kind"] == "flag" else "")
+                       for f in BY_ID[name]["fields"]}, indent=2)  # fmt: skip

@@ -63,7 +63,7 @@ These are six experimental components. The graph is a representation, verificati
 
 ### Dataset 1. People, companies and experience
 
-Three comma-separated tables in `data/facts/` form one factual dataset. An identifier has meaning only within its organization. Use the combination of organization, record type and local identifier as the lookup key. All rows below are fictional. Each person’s years represent relevant leadership experience. The expansion table contains only events that person personally led. All cases here concern expansion leadership.
+Three comma-separated tables in `experiments/exp-000-compression-and-first-checks/data/facts/` form one factual dataset. An identifier has meaning only within its organization. Use the combination of organization, record type and local identifier as the lookup key. All rows below are fictional. Each person’s years represent relevant leadership experience. The expansion table contains only events that person personally led. All cases here concern expansion leadership.
 
 `members.csv`
 
@@ -105,9 +105,9 @@ Sarah’s records are the critical test. She led a software expansion into Franc
 
 ### Dataset 2. Vocabulary and policies
 
-`data/rules/vocabulary.json` is a small dictionary of supported concepts, display labels and relations. Use `mentoring` for ongoing support and `consultation` for one conversation, `software` and `manufacturing` for the sectors, `DE` and `FR` for the markets, and `mentor` and `expert` for the roles. Use `null` for an unresolved request field. Keep examples of synonyms in the authoring guide so the data loader cannot quietly translate the user’s request before the model sees it.
+`experiments/exp-000-compression-and-first-checks/data/rules/vocabulary.json` is a small dictionary of supported concepts, display labels and relations. Use `mentoring` for ongoing support and `consultation` for one conversation, `software` and `manufacturing` for the sectors, `DE` and `FR` for the markets, and `mentor` and `expert` for the roles. Use `null` for an unresolved request field. Keep examples of synonyms in the authoring guide so the data loader cannot quietly translate the user’s request before the model sees it.
 
-These fictional rules are in `data/rules/policies.json`. The second association uses the internal name `guild`. Treat the five-year threshold as a test fixture. It is not a company requirement.
+These fictional rules are in `experiments/exp-000-compression-and-first-checks/data/rules/policies.json`. The second association uses the internal name `guild`. Treat the five-year threshold as a test fixture. It is not a company requirement.
 
 ```json
 {
@@ -152,7 +152,7 @@ A request receives the selected member and everything that can be reached by fol
 
 Use JSON Lines, one object per line, for conversations. Separate the public input from its answer even though both belong to the same test collection. The model receives only the allowed context, the conversation and the task instructions. Filenames, grouping labels, hidden answers, scores and reviewer comments never enter the prompt.
 
-`data/cases/demo.jsonl` holds these four inputs. The final turn supersedes an earlier condition only when the user explicitly changes it.
+`experiments/exp-000-compression-and-first-checks/data/cases/demo.jsonl` holds these four inputs. The final turn supersedes an earlier condition only when the user explicitly changes it.
 
 ```jsonl
 {"id":"demo-01","org":"itla","member":"michael","turns":["Could Michael mentor me on expanding a software company into Germany?"]}
@@ -230,12 +230,12 @@ Chat and benchmarks share this path, so a result in one can be repeated in the o
 | Answer key derived separately from the graph checks | Built. A test compares both on every possible request | [test_mentor.py](../tests/test_mentor.py) |
 | Techniques that can be added and switched | Built, 8 techniques | [techniques](../lab/techniques/) |
 | Benchmarks, comparison and reports | Built | [benchmark.py](../lab/benchmark.py) |
-| LoRA, QLoRA, DoRA, full fine-tuning, merge | Built | [experiment.py](../lab/experiment.py) |
+| LoRA, QLoRA, DoRA, full fine-tuning, merge | Built | [operations.py](../lab/operations.py) |
 | Distillation by answers or by decisions | Built | [distill.py](../lab/distill.py) |
-| Channel pruning with rehearsal, layer removal | Built | [experiment.py](../lab/experiment.py), [rules](PRUNING.md) |
+| Channel pruning with rehearsal, layer removal | Built | [operations.py](../lab/operations.py), [rules](PRUNING.md) |
 | PyTorch and GGUF quantization | Built | [export.py](../lab/export.py) |
 | ONNX graph and layer viewer | Built | [viewer.py](../lab/viewer.py), [layers.py](../lab/layers.py) |
-| Versions with parent, reason, tags and notes | Built | `experiment.json` and `notes.json` in each variant |
+| Versions with parent, reason, tags and notes | Built | `model.json` and `notes.json` in each variant |
 | Reviewed training, development and test data | **Waiting for data** | [DATA.md](DATA.md) |
 | Browser and phone delivery | Planned | [plans/02](plans/02-optimizations.md) |
 | Reports written by a model | Proposed | [plans/03](plans/03-automated-reports.md) |
@@ -245,9 +245,9 @@ Full fine-tuning is available but will not fit these models on a 12 GB card. Use
 ### What differs from revision 1
 
 - The package is called `lab`, and `start.sh` replaces the separate command-line program.
-- Runs are stored as files in `runs/`. No database is needed.
+- Results are stored as files inside each experiment. A small database only speeds up lists and search, and can be deleted.
 - The text part of each model is loaded. Vision and audio parts are skipped on purpose, which is what the long "UNEXPECTED" list in earlier load reports was about.
-- The Atlas graph in `knowledge-graph/` is a separate small demo. The mentor use case has its own graph, built from the tables. Both appear on the Knowledge graph page.
+- The Atlas graph is a separate small demo in its own experiment, EXP-001. This use case is EXP-000 and has its own graph, built from the tables.
 
 ## 4. Plan of action
 

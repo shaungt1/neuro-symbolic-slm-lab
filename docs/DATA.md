@@ -1,91 +1,62 @@
-# Data guide
+# Preparing data
 
-This is what the lab needs from you, where each file goes, and how to check it. Nothing here needs a model or a GPU.
+Each experiment keeps its own data. This page explains how to make data you can trust. The exact contents of every file type are in [DATA-FORMATS.md](DATA-FORMATS.md).
+
+## What an experiment needs
+
+| You want to | You need |
+|---|---|
+| Test any model | A question set with answers |
+| Add facts, rules or a fixed answer format | The file for that capability. The page names it |
+| Train | Training examples, plus different questions for testing |
+| Prune, or guide compression | Calibration prompts. No answers needed |
+
+A small question set looks like this, one JSON object per line:
+
+```json
+{"id":"q1","prompt":"What are the annual dues?","answer":"120 USD"}
+```
 
 ## The order of work
 
-1. Edit the fact tables and policies, or keep the ones that are there.
-2. Write the questions for a split.
-3. Write what each question means.
-4. Run `./start.sh data keys SPLIT`. The lab derives the expected answers from the tables.
-5. Have a person check every answer, then run `./start.sh data approve SPLIT --reviewer "Name"`.
-6. Run `./start.sh data check`. It must end without `FAILED`.
-7. For training, run `./start.sh data render train --out my-train`. This writes `datasets/my-train.jsonl`, which then appears in the Pipelines page.
+1. **Decide what counts as right.** Write one right answer and one wrong one.
+2. **Write the facts and rules first.** Everything else depends on them. The lab can build a graph from two tables.
+3. **Write questions** that cover every possible outcome, and cases just below, at and just above each limit.
+4. **Add pairs** that differ in exactly one fact. They show whether the model noticed the fact or guessed.
+5. **Check the data** on the Data tab, and fix every problem it lists.
+6. **Have a person check the answers.** Use the sheet that hides the expected ones.
+7. **Keep a final test** that you do not open until the end.
 
-The four demo cases show every file format. Their answers are drafts that no person has approved, so benchmarks refuse them unless you tick "Allow answers no one has reviewed".
-
-## Files
-
-### Facts: `data/facts/`
-
-| File | Columns |
-|---|---|
-| `members.csv` | `org,member,name,role,available,years,history_complete` |
-| `companies.csv` | `org,company,name,industry` |
-| `expansions.csv` | `org,event,leader,company,market` |
-
-- Identifiers use lowercase letters, numbers, `-` and `_`. They only have to be unique inside one organization.
-- `available` is `true`, `false` or `unknown`. `history_complete` is `true` or `false`.
-- `leader` and `company` must exist in the other two tables.
-- Every value is required. Write `unknown` where the format allows it. Never leave a blank.
-
-### Rules: `data/rules/`
-
-`policies.json` holds each organization's allowed roles and minimum years for each kind of help. `vocabulary.json` holds the allowed words and their meanings.
-
-The allowed values for mode, industry and market are also part of the answer format in [mentor.py](../lab/usecases/mentor.py) (`Criteria`). Adding a new industry or market means changing both places.
-
-### Questions: `data/cases/SPLIT.jsonl`
-
-One JSON object per line. `turns` holds the member's messages in order, up to eight.
-
-```json
-{"id":"train-001","org":"itla","member":"robert","turns":["Can Robert mentor me on taking a software company into France?"]}
+```bash
+./start.sh formats check my-questions.jsonl    # checks a file and changes nothing
+./start.sh quality EXP-002                     # checks a whole experiment
 ```
 
-### Meanings: `data/intents/SPLIT.jsonl`
+## Rules that keep a score honest
 
-One line per question, with the same `id`. Use `null` when the member left something open.
+- Training and test questions must be about different names and facts. The lab refuses a question that is in two sets, but it cannot recognize one that was only reworded. Give rewordings the same `family`, and it can.
+- Unknown is not the same as false. Say which one you mean.
+- Do not put a hint about the answer in a question or its id.
+- Aim for a mix of outcomes. If most answers are "no", a model that always says "no" looks good.
+- Use fictional people. Data in `experiments/` is stored in Git.
+- Always say where a file came from and who made it.
 
-```json
-{"id":"train-001","mode":"mentoring","industry":"software","market":"FR","family":"robert-france"}
+As a first size, 20 to 30 development questions, 100 final test questions and 100 training examples are enough to learn something. Small sets give wide uncertainty, and the scores page shows how wide.
+
+## Getting help with it
+
+- **Another person or AI:** download the brief from the experiment's Overview. It contains the goal, the formats and the rules above. Upload the zip that comes back.
+- **The assistant in the lab:** connect one in Settings. It can draft files. You check them before they are added.
+
+## The data of EXP-000
+
+EXP-000 has its own Python code and keeps the older layout with `facts/`, `rules/`, `cases/`, `intents/` and `keys/` inside its `data/` folder. Its answers are worked out from the tables by code:
+
+```bash
+./start.sh data check                              # validate everything
+./start.sh data keys SPLIT                         # work out draft answers
+./start.sh data approve SPLIT --reviewer "Name"    # after a person checked them
+./start.sh data render train --out my-train        # make training examples
 ```
 
-| Optional field | Use |
-|---|---|
-| `family` | The base situation. All wordings of one situation share a family and must stay in one split. |
-| `pair_id` | Joins exactly two cases that differ in one thing. |
-| `pair_expects` | `change` if the answer should differ between the two, `stable` if it should not. |
-
-### Answers: `data/keys/SPLIT.jsonl`
-
-Written by `data keys`. Do not write these by hand. Each key stores a fingerprint of the source tables. If a table changes, old keys stop loading until you derive and review them again. Approved keys are never overwritten.
-
-### Changed facts: `data/snapshots/NAME/`
-
-To test "same question, one fact changed", copy `facts/` and `rules/policies.json` into a named snapshot, change one value, and add `"snapshot_id":"NAME"` to the case.
-
-## Splits
-
-| Split | Used for | Suggested first size |
-|---|---|---|
-| `train` | Fine-tuning and distillation | 100 |
-| `development` | Choosing settings | 20 |
-| `calibration` | Ranking channels for pruning, guiding GGUF quantization | 20 |
-| `test` | One final score | 100, as 50 pairs |
-
-The sizes come from the [engineering manual](Gemma-4-Model-Engineering.md). `data check` fails if a question, id or family appears in two splits. The lab refuses to turn `test` or `demo` into training data.
-
-Aim for a mix of outcomes. If most training rows are rejections, a model can learn to reject everyone.
-
-## Any other use case
-
-For plain question and answer pairs, skip everything above. Put a file in `datasets/` with one object per line:
-
-```json
-{"prompt":"What are the annual dues?","answer":"120 USD"}
-```
-
-It is available both for training and as a benchmark set, scored by exact match. Keep training and test rows in separate files, because the lab cannot tell them apart here.
-
-`datasets/` is not stored in Git. Files in `data/` are.
+Everything in it is fictional. The four demo questions have draft answers that no person has approved.

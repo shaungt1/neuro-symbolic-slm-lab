@@ -1,0 +1,268 @@
+"""Experiments. One folder each, described by experiment.yaml. The files are the record.
+
+experiments/exp-001-short-name/
+    experiment.yaml   the definition everything else reads
+    documents/ data/ knowledge/ prompts/   resources, listed in the definition
+    configs/          saved pipeline and test settings, as JSON
+    models/ adapters/ what this experiment produced
+    tests/ runs/      scored tests and chats
+    reports/
+"""
+
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+from . import paths
+
+ID = r"^EXP-\d{3,}$"
+NAME = r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+GOALS = {
+    "measure": ("Test a model as it is", "Find out what a model can already do, before changing it."),
+    "compare": ("Compare models", "Give the same questions to several models and see which does better."),
+    "capability": ("Add a capability", "Give a model something it cannot do reliably, and prove it helped."),
+    "optimize": ("Optimize a model", "Make a model smaller or faster, and measure what that costs."),
+    "train": ("Train or adapt a model", "Change the weights with your own examples."),
+    "open": ("Not sure yet", "Start with a name. Decide the rest as you go."),
+}
+guard = threading.RLock()
+
+
+def now():
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+class Part(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Task(Part):
+    """How every question is asked and how every answer is marked."""
+
+    instructions: str = Field(default="", max_length=20000)
+    scoring: Literal["exact", "contains", "number", "label", "json", "manual"] = "exact"
+    labels: list[str] = Field(default_factory=list, max_length=100)
+    fields: list[str] = Field(default_factory=list, max_length=60)
+    label_field: str = Field(default="", max_length=64)
+    positive: str = Field(default="", max_length=100)
+    tolerance: float = Field(default=0, ge=0)
+
+
+class Success(Part):
+    metric: Literal["accuracy", "precision", "recall", "f1", "macro_f1"] = "accuracy"
+    target: float | None = Field(default=None, ge=0, le=1)
+    max_loss: float | None = Field(default=None, ge=0, le=1)
+
+
+class Resource(Part):
+    id: str = Field(pattern=NAME)
+    kind: str
+    name: str = Field(max_length=200)
+    path: str
+    sha256: str
+    bytes: int
+    added: str
+    split: Literal["development", "test", "demo", "calibration"] | None = None
+    count: int | None = None
+    source: str = Field(default="", max_length=500)
+    made_by: str = Field(default="", max_length=120)
+    reviewed_by: str = Field(default="", max_length=120)
+    reviewed_at: str = ""
+    note: str = Field(default="", max_length=2000)
+    about: list[str] = Field(default_factory=list, max_length=40)  # Models a document describes.
+
+
+class Capability(Part):
+    id: str = Field(pattern=NAME)
+    kind: str
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=8000)
+    expected: str = Field(default="", max_length=4000)
+    settings: dict[str, Any] = Field(default_factory=dict)
+    uses: dict[str, str] = Field(default_factory=dict)
+
+
+class Experiment(Part):
+    id: str = Field(pattern=ID)
+    name: str = Field(min_length=1, max_length=120)
+    goal: Literal["measure", "compare", "capability", "optimize", "train", "open"] = "open"
+    status: Literal["draft", "active", "concluded", "archived"] = "draft"
+    question: str = Field(default="", max_length=4000)
+    expectation: str = Field(default="", max_length=4000)
+    created: str = ""
+    updated: str = ""
+    models: list[str] = Field(default_factory=list, max_length=40)
+    optimizations: list[str] = Field(default_factory=list, max_length=40)
+    plugin: str | None = Field(default=None, pattern=r"^[a-z_]{1,40}$")
+    task: Task = Field(default_factory=Task)
+    success: Success = Field(default_factory=Success)
+    capabilities: list[Capability] = Field(default_factory=list, max_length=60)
+    resources: list[Resource] = Field(default_factory=list, max_length=500)
+    notes: str = Field(default="", max_length=40000)
+    conclusion: str = Field(default="", max_length=20000)
+    local_only: bool = False  # Never send anything from this experiment to an outside service.
+    plan_lock: dict[str, Any] | None = None
+
+    def resource(self, key):
+        found = next((r for r in self.resources if r.id == key), None)
+        if not found:
+            raise ValueError(f"{self.id} has no resource called {key}")
+        return found
+
+    def of(self, *kinds):
+        return [r for r in self.resources if r.kind in kinds]
+
+
+class Dumper(yaml.SafeDumper):
+    pass
+
+
+Dumper.add_representer(
+    str,
+    lambda d, text: d.represent_scalar(
+        "tag:yaml.org,2002:str", text, style="|" if "\n" in text else None
+    ),
+)
+
+
+def folders():
+    """Every experiment folder, by ID."""
+    root = paths.EXPERIMENTS
+    if not root.is_dir():
+        return {}
+    found = {}
+    for file in sorted(root.glob("exp-*/experiment.yaml")):
+        number = re.match(r"exp-(\d{3,})-", file.parent.name + "-")
+        if number:
+            found[f"EXP-{number[1]}"] = file.parent
+    return found
+
+
+def folder(key):
+    found = folders().get(key)
+    if not found:
+        raise KeyError(key)
+    return found
+
+
+def load(key):
+    file = folder(key) / "experiment.yaml"
+    data = yaml.safe_load(file.read_text("utf8"))
+    return Experiment.model_validate(data)
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    temp.write_text(text, encoding="utf8", newline="\n")
+    for wait in (0.02, 0.05, 0.1, 0.2, 0.4, 0.8, None):
+        try:
+            return os.replace(temp, path)
+        except PermissionError:  # On Windows another program may hold the file for a moment.
+            if wait is None:
+                temp.unlink(missing_ok=True)
+                raise
+            time.sleep(wait)
+
+
+def save(experiment):
+    experiment.updated = now()
+    # Validate again, so an invalid change can never reach the file.
+    clean = Experiment.model_validate(experiment.model_dump())
+    text = yaml.dump(clean.model_dump(), Dumper=Dumper, sort_keys=False, allow_unicode=True, width=100)
+    write(folder(clean.id) / "experiment.yaml", text)
+    return clean
+
+
+def slug(name):
+    text = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40].strip("-")
+    return text or "experiment"
+
+
+def create(**fields):
+    """Reserve the next ID, make the folder and write the first definition."""
+    with guard:
+        taken = [int(k.split("-")[1]) for k in folders()]
+        number = max(taken, default=-1) + 1
+        fields["id"] = f"EXP-{number:03d}"
+        experiment = Experiment.model_validate({**fields, "created": now(), "updated": now()})
+        home = paths.EXPERIMENTS / f"exp-{number:03d}-{slug(experiment.name)}"
+        home.mkdir(parents=True)
+        (home / "experiment.yaml").touch()
+        return save(experiment)
+
+
+def listing():
+    rows = []
+    for key in folders():
+        try:
+            rows.append(load(key))
+        except (ValueError, yaml.YAMLError) as e:
+            rows.append(Experiment(id=key, name=f"Cannot be read: {str(e)[:80]}", status="draft"))
+    return rows
+
+
+EDITABLE = {
+    "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
+    "success", "capabilities", "notes", "conclusion", "local_only",
+}  # fmt: skip
+
+
+def update(key, changes):
+    unknown = set(changes) - EDITABLE
+    if unknown:
+        raise ValueError("Cannot be edited: " + ", ".join(sorted(unknown)))
+    with guard:
+        current = load(key).model_dump()
+        return save(Experiment.model_validate({**current, **changes}))
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def locate(experiment, resource):
+    """The resource's file, never outside its experiment."""
+    home = folder(experiment.id).resolve()
+    path = (home / resource.path).resolve()
+    if home not in path.parents:
+        raise ValueError(f"{resource.name}: path leaves the experiment folder")
+    if not path.is_file():
+        raise ValueError(f"{resource.name}: file is missing")
+    return path
+
+
+def unique(name, taken):
+    base = re.sub(r"[^a-zA-Z0-9_-]+", "-", name).strip("-_")[:48] or "item"
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}-{n}", n + 1
+    return key
+
+
+def lock_plan(key, run):
+    """Record the question and the target the first time the final test is opened."""
+    with guard:
+        experiment = load(key)
+        if experiment.plan_lock is None:
+            experiment.plan_lock = dict(at=now(), run=run, **plan(experiment))
+            save(experiment)
+
+
+def plan(experiment):
+    keep = experiment.model_dump(include={"question", "expectation", "success", "task"})
+    return dict(plan=keep, hash=hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest())
+
+
+def plan_changed(experiment):
+    lock = experiment.plan_lock
+    return bool(lock) and lock["hash"] != plan(experiment)["hash"]

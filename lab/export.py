@@ -9,11 +9,29 @@ import sys
 from pathlib import Path
 
 from .devices import llama_devices
-from .download import ROOT
 from .llama import partial_flags
+from .paths import ROOT
 
 TOOLS = ROOT / "tools" / "llama.cpp"
-QUANTS = ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "Q3_K_M")
+# Bits per weight are llama.cpp's own approximate figures. Smaller files lose more quality.
+QUANTS = {
+    "BF16": "16 bits. No loss. Four times the size of 4-bit.",
+    "Q8_0": "8 bits. Almost no loss.",
+    "Q6_K": "About 6.6 bits. Very small loss.",
+    "Q5_K_M": "About 5.7 bits. Small loss.",
+    "Q5_K_S": "About 5.5 bits. Slightly smaller than Q5_K_M.",
+    "Q4_K_M": "About 4.9 bits. The usual balance of size and quality.",
+    "Q4_K_S": "About 4.6 bits. Slightly smaller than Q4_K_M.",
+    "IQ4_NL": "4.5 bits. Better with calibration prompts.",
+    "IQ4_XS": "4.25 bits. Better with calibration prompts.",
+    "Q3_K_L": "About 4.3 bits. Quality loss starts to show.",
+    "Q3_K_M": "About 4 bits. Clear quality loss is likely.",
+    "Q3_K_S": "About 3.6 bits. Large quality loss is likely.",
+    "IQ3_M": "3.66 bits. Use calibration prompts.",
+    "Q2_K": "About 3 bits. Expect serious loss.",
+    "IQ2_M": "2.7 bits. Use calibration prompts. Expect serious loss.",
+}
+PARTS = ("BF16", "Q8_0", "Q6_K", "Q5_K", "Q4_K")
 
 
 def call(args, **kwargs):
@@ -91,6 +109,13 @@ def gguf(source, dest, opts, records):
                   "--parse-special"])  # fmt: skip
             extra = ["--imatrix", matrix]
             info["calibrated"] = len(records)
+        for flag, value in (("--output-tensor-type", opts.output_type),
+                            ("--token-embedding-type", opts.embedding_type)):  # fmt: skip
+            if value:
+                if value not in PARTS:
+                    raise ValueError(f"{flag} must be one of {', '.join(PARTS)}")
+                extra += [flag, value.lower()]
+                info[flag.strip("-").replace("-", "_")] = value
         call(["llama-quantize", *extra, full, dest / f"model-{opts.quant}.gguf", opts.quant])
         full.unlink()
     info["context"] = config.get("max_position_embeddings")

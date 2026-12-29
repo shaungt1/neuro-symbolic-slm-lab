@@ -1,0 +1,67 @@
+import { useEffect, useState, type ReactNode } from "react"
+import { Check, Copy, Eye, FlaskConical } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useLab } from "./session"
+import type { Option } from "./types"
+
+/* The small eye beside a setting. It opens an explanation and changes nothing. */
+export function Tip({ title, children }: { title?: string; children: ReactNode }) {
+  return <Popover>
+    <PopoverTrigger asChild><button type="button" className="tip" aria-label={"Explain " + (title ?? "this")} onClick={e => e.stopPropagation()}><Eye /></button></PopoverTrigger>
+    <PopoverContent className="tipText">{title && <strong>{title}</strong>}<div>{children}</div></PopoverContent>
+  </Popover>
+}
+
+export function Label({ text, tip, children, wide }: { text: string; tip?: ReactNode; children: ReactNode; wide?: boolean }) {
+  return <div className={"field" + (wide ? " wide" : "")}><span className="fieldName">{text}{tip && <Tip title={text}>{tip}</Tip>}</span>{children}</div>
+}
+
+export function CopyButton({ text, label, size = "sm" }: { text: string | (() => Promise<string>); label?: string; size?: "sm" | "xs" }) {
+  const [done, set] = useState(false)
+  useEffect(() => { if (done) { const t = setTimeout(() => set(false), 1600); return () => clearTimeout(t) } }, [done])
+  return <Button type="button" size={label ? size : size === "xs" ? "icon-xs" : "icon-sm"} variant={label ? "secondary" : "ghost"} title={label ?? "Copy"} aria-label={label ?? "Copy"}
+    onClick={async () => { try { await navigator.clipboard.writeText(typeof text === "string" ? text : await text()); set(true) } catch { set(false) } }}>
+    {done ? <Check /> : <Copy />}{label && (done ? "Copied" : label)}</Button>
+}
+
+/* Pick any number of named entries, used for capabilities and optimizations. */
+export function Toggles({ items, value, onChange }: { items: Option[]; value: string[]; onChange: (v: string[]) => void }) {
+  return <div className="toggles">{items.map(t => <label className="row toggle" key={t.id}>
+    <input type="checkbox" checked={value.includes(t.id)} onChange={e => onChange(e.target.checked ? [...value, t.id] : value.filter(x => x !== t.id))} />
+    <span><strong>{t.name}</strong><small>{t.summary}</small></span></label>)}</div>
+}
+
+export function Problem({ text }: { text?: string }) {
+  return text ? <p className="failed" role="alert">{text}</p> : null
+}
+
+/* Shown on every page that works on one experiment while none is loaded. */
+export function Gate({ what }: { what: string }) {
+  const { experiments, load, go, online } = useLab()
+  return <div className="page gate"><FlaskConical /><h1>Load an experiment first</h1>
+    <p>{what} belong to one experiment at a time. {online ? "Choose one, or create a new one." : "The lab's API is not running yet."}</p>
+    <div className="cards">{experiments.map(e => <button key={e.id} className="card" onClick={() => load(e.id)}><small>{e.id}</small><strong>{e.name}</strong><span>{e.question || "No question written yet"}</span></button>)}</div>
+    <Button onClick={() => go("Experiments")}>Create or browse experiments</Button></div>
+}
+
+/* A question before something is removed or cannot be taken back. */
+export function Confirm({ title, text, action, onDone, onClose }: { title: string; text: string; action: string; onDone: () => void; onClose: () => void }) {
+  return <Dialog open onOpenChange={v => !v && onClose()}><DialogContent><DialogTitle>{title}</DialogTitle><DialogDescription>{text}</DialogDescription>
+    <div className="row spread"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => { onClose(); onDone() }}>{action}</Button></div></DialogContent></Dialog>
+}
+
+/* Edits a copy. The page saves it when you say so. */
+export function useDraft<T>(source: T): [T, (part: Partial<T>) => void, boolean, () => void] {
+  const [draft, set] = useState(source), stamp = JSON.stringify(source)
+  useEffect(() => set(source), [stamp])
+  return [draft, part => set(d => ({ ...d, ...part })), JSON.stringify(draft) !== stamp, () => set(source)]
+}
+
+export const list = (text: string) => text.split(",").map(x => x.trim()).filter(Boolean)
+export function ListInput({ value, onChange, ...rest }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string; id?: string; "aria-label"?: string }) {
+  const [text, set] = useState(value.join(", ")), stamp = value.join("\n")
+  useEffect(() => { if (list(text).join("\n") !== stamp) set(value.join(", ")) }, [stamp])
+  return <input {...rest} value={text} onChange={e => { set(e.target.value); onChange(list(e.target.value)) }} />
+}

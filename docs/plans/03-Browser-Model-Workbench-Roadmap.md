@@ -2,6 +2,8 @@
 
 Proposal, 28 December 2026. Nothing in this document has been built yet unless it says so.
 
+> **The order of work in section 9 has been replaced by the [master plan](00-Master-Plan.md).** This document stays as the record of what was tested on models and why each method was accepted or rejected.
+
 ## 1. The short answer
 
 Yes. You can pick a model in the browser, open its graph, remove or change parts of it, train adapters, quantize, convert, and then load the result and test it, all without leaving the page.

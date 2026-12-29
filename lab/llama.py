@@ -1,5 +1,6 @@
 """Run GGUF variants through llama-server. It can use every GPU, including older ones."""
 
+import http.client
 import json
 import shutil
 import socket
@@ -9,7 +10,7 @@ import urllib.request
 
 import psutil
 
-from . import optimizations
+from . import folders, optimizations
 from .devices import llama_devices, nvidia
 from .paths import STATE
 
@@ -17,13 +18,16 @@ from .paths import STATE
 def open_model(selection):
     from transformers import AutoTokenizer
 
-    from .models import locate, manifest
+    from .models import ggufs, locate, manifest
 
-    folder = locate(selection.model)
-    meta = manifest(folder)
-    # The original tokenizer renders the prompt, so both runtimes see identical token ids.
-    tokenizer = AutoTokenizer.from_pretrained(locate(meta["root"]), local_files_only=True)
-    return tokenizer, Server(folder, meta, selection)
+    known = folders.read()["models"].get(selection.model)
+    meta = {} if known and known["file"] else manifest(locate(selection.model))
+    # The original tokenizer renders the prompt, so both runtimes see identical token ids. A file from
+    # somewhere else has no original here. llama.cpp then uses the tokenizer and chat format inside it.
+    tokenizer = None
+    if meta.get("root"):
+        tokenizer = AutoTokenizer.from_pretrained(locate(meta["root"]), local_files_only=True)
+    return tokenizer, Server(ggufs(selection.model), meta, selection, (known or {}).get("layers"))
 
 
 def room(size):
@@ -31,11 +35,14 @@ def room(size):
     return size / 2**20 * 1.05 + 1200
 
 
-def device_flags(size, gpus):
+def device_flags(size, gpus, layers=None):
     """Prefer one GPU. Splitting is far slower here, so it is only for models that need it."""
     fits = [g for g in gpus if g["free_mb"] > room(size)]
     if fits:
         return ["-dev", max(fits, key=lambda g: g["total_mb"])["id"]]
+    if layers and sum(g["free_mb"] for g in gpus) < room(size) + 1200:
+        # Too large for all cards together. The rest runs on the processor, which is slow but works.
+        return partial_flags(size, dict(num_hidden_layers=layers), gpus)
     # llama.cpp's automatic fitting crashes on Gemma 4's shared layers with two GPUs.
     return ["-fit", "off"]
 
@@ -60,7 +67,7 @@ def partial_flags(size, config, gpus):
 
 
 class Server:
-    def __init__(self, folder, meta, selection):
+    def __init__(self, files, meta, selection, layers=None):
         exe = shutil.which("llama-server")
         if not exe:
             raise ValueError("llama-server not found. Install it: winget install llama.cpp")
@@ -80,14 +87,13 @@ class Server:
                 pass  # Still open in another process.
         path = logs / f"llama-server-{port}.log"
         self.log = path.open("w", encoding="utf8")
-        file = sorted(folder.glob("*.gguf"))[0]
         gpus = llama_devices()
-        place = device_flags(file.stat().st_size, gpus)
+        place = device_flags(sum(f.stat().st_size for f in files), gpus, layers)
         # The card's name, or None when the model is spread over several.
         self.gpu = next((g["name"] for g in gpus if g["id"] == place[1]), None)
         self.process = subprocess.Popen(
-            [exe, "-m", str(file), "--host", "127.0.0.1", "--port", str(port),
-             "-c", "8192", "-np", "1", "-ngl", "99", "--no-webui", "--cache-ram", "0", *place,
+            [exe, "-m", str(files[0]), "--host", "127.0.0.1", "--port", str(port),
+             "-c", "8192", "-np", "1", *([] if "-ngl" in place else ["-ngl", "99"]), "--no-webui", "--cache-ram", "0", *place,
              *optimizations.server_flags(selection.optimizations)],
             stdout=self.log, stderr=subprocess.STDOUT,
         )  # fmt: skip
@@ -109,9 +115,9 @@ class Server:
             self.close()
             raise
 
-    def post(self, body):
+    def post(self, body, path="/completion"):
         request = urllib.request.Request(
-            self.url + "/completion",
+            self.url + path,
             json.dumps(body).encode(),
             {"Content-Type": "application/json"},
         )
@@ -135,14 +141,21 @@ class Server:
         self.log.close()
 
     def generate(self, tokenizer, messages, sampling, stop, emit, schema):
-        ids = tokenizer.apply_chat_template(
-            messages, tokenize=True, add_generation_prompt=True, return_dict=False
-        )
+        if tokenizer:
+            prompt = ids = tokenizer.apply_chat_template(
+                messages, tokenize=True, add_generation_prompt=True, return_dict=False, enable_thinking=False
+            )
+        else:
+            form = dict(messages=messages, chat_template_kwargs=dict(enable_thinking=False))
+            with self.post(form, "/apply-template") as reply:
+                prompt = json.load(reply)["prompt"]
+            with self.post(dict(content=prompt, add_special=True, parse_special=True), "/tokenize") as reply:
+                ids = json.load(reply)["tokens"]
         if len(ids) + sampling.limit > 8192:
             raise ValueError(
                 "Context exceeds lab limit. Start a new chat or shorten the prompt."
             )
-        body = dict(prompt=ids, n_predict=sampling.limit, seed=sampling.seed,
+        body = dict(prompt=prompt, n_predict=sampling.limit, seed=sampling.seed,
                     temperature=sampling.temperature, stream=True, cache_prompt=False)  # fmt: skip
         for ours, theirs in (("top_p", "top_p"), ("top_k", "top_k"), ("min_p", "min_p"),
                              ("repetition_penalty", "repeat_penalty")):  # fmt: skip
@@ -153,14 +166,17 @@ class Server:
         if schema:
             body["json_schema"] = schema
         last = {}
-        with self.post(body) as stream:
-            for line in stream:
-                if stop.is_set():
-                    break
-                if line.startswith(b"data: "):
-                    last = json.loads(line[6:])
-                    if last.get("content"):
-                        emit(last["content"])
+        try:
+            with self.post(body) as stream:
+                for line in stream:
+                    if stop.is_set():
+                        break
+                    if line.startswith(b"data: "):
+                        last = json.loads(line[6:])
+                        if last.get("content"):
+                            emit(last["content"])
+        except (OSError, http.client.HTTPException) as e:
+            raise ValueError(f"llama.cpp stopped while it was answering ({e}). See {self.log.name}") from e
         return dict(
             input_tokens=len(ids),
             output_tokens=last.get("tokens_predicted", 0),

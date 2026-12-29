@@ -15,8 +15,9 @@ from datetime import UTC, datetime
 import psutil
 
 from . import runs, store
+from .models import registry
 from .paths import ROOT, STATE
-from .pipelines import command
+from .pipelines import command, promise
 
 JOBS = STATE / "jobs"
 LIVE = ("queued", "running", "stopping")
@@ -34,17 +35,34 @@ def start(name, values, experiment=None):
     return batch([dict(pipeline=name, values=values)], experiment)[0]
 
 
+def planned(items, experiment=None):
+    """Check a list of jobs in order. A later one may use what an earlier one will make."""
+    ready, promised, makers = [], {}, {}
+    for n, item in enumerate(items):
+        values = item["values"]
+        spec, args = command(item["pipeline"], values, experiment, promised)
+        used = {values.get(k) for k in ("model", "adapter", "teacher", "teacher-adapter")}
+        ready.append((item, spec, args, sorted({makers[u] for u in used & makers.keys()})))
+        if values.get("out") and len(items) > 1:
+            models = {m["id"]: m for m in registry()} | promised
+            if made := promise(item["pipeline"], values, models):
+                promised[made["id"]] = made
+                makers[values["out"]] = n
+    return ready
+
+
 def batch(items, experiment=None):
     """Check every request first, so a mistake in one cannot leave half of them queued."""
-    ready = [(item, *command(item["pipeline"], item["values"], experiment)) for item in items]
+    ready = planned(items, experiment)
     names = [i["values"]["out"] for i in items if i["values"].get("out")]
     waiting = [q["job"]["values"].get("out") for lane in queues.values() for q in lane]
     if len(set(names)) < len(names) or set(names) & set(waiting):
         raise ValueError("Two jobs would save under the same name")
     out = []
-    for item, spec, args in ready:
+    for item, spec, args, after in ready:
         job = dict(id=uuid.uuid4().hex, pipeline=spec["id"], name=spec["name"], values=item["values"],
-                   experiment=experiment, command=args[2:], status="queued", created=datetime.now(UTC).isoformat(),
+                   experiment=experiment, command=args[2:], after=[out[i]["id"] for i in after],
+                   status="queued", created=datetime.now(UTC).isoformat(),
                    lane="download" if spec["module"] == "hub" else "model")  # fmt: skip
         save(job)
         with state:
@@ -74,7 +92,19 @@ def work(lane):
                 state.notify_all()
 
 
+def unmet(job):
+    """The first job this one waited for that did not finish."""
+    for key in job.get("after") or []:
+        before = json.loads((JOBS / f"{key}.json").read_bytes())
+        if before["status"] != "complete":
+            return before
+    return None
+
+
 def run(lane, job, args):
+    if job["status"] != "stopping" and (before := unmet(job)):
+        job.update(status="skipped", error=f"It needs the result of {before['name']}, which did not finish")
+        return save(job)
     if lane == "model":
         # A chat that is answering finishes first.
         while not runs.lock.acquire(timeout=0.5):

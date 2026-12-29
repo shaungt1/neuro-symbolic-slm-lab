@@ -6,8 +6,6 @@ import json
 import subprocess
 from pathlib import Path
 
-from .paths import MODELS
-
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text())
 FILES = [
     "config.json",
@@ -22,7 +20,12 @@ FILES = [
 
 def download(key):
     repo, revision, size, checksum, _ = CATALOG[key]
-    folder = MODELS / key
+    from . import folders, models
+
+    # Continue where an earlier copy is. Otherwise use the folder chosen for downloads.
+    folder = models.locate(key)
+    if not folder.is_dir():
+        folder = folders.downloads() / key
     folder.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         target = folder / name
@@ -64,6 +67,8 @@ def download(key):
         if source == temp:
             temp.replace(target)
     (folder / "revision.txt").write_text(revision)
+    if folder.parent != models.MODELS:
+        folders.scan(only=str(folder.parent))
     print(key, "verified", flush=True)
 
 

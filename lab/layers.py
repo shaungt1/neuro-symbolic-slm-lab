@@ -96,10 +96,9 @@ def part(name):
     return "Other"
 
 
-def read(folder):
-    """Every tensor and the text settings, whatever the file format is."""
-    files = [p for p in sorted(folder.glob("*.gguf")) if "mmproj" not in p.name]
-    if files and not any(folder.glob("*.safetensors")):
+def read(folder, files=()):
+    """Every tensor and the text settings. `files` are GGUF files. Without them safetensors are read."""
+    if files:
         meta, rows = {}, []
         for file in files:  # A large model can be split over several files.
             found, more = gguf(str(file), file.stat().st_mtime_ns)
@@ -123,7 +122,7 @@ def read(folder):
             config["layer_types"] = ["sliding_attention" if x else "full_attention" for x in mask]
         return config, [dict(t) for t in rows], "gguf"
     if not any(folder.glob("*.safetensors")):
-        raise ValueError("This folder has no safetensors or GGUF file whose layers can be read")
+        raise ValueError("This model has no file whose layers can be read")
     config = json.loads((folder / "config.json").read_bytes())
     config = config.get("text_config", config)
     rows = tensors(folder)
@@ -142,9 +141,9 @@ def read(folder):
     return config, rows, "torch"
 
 
-def describe(folder):
+def describe(folder, files=()):
     """Totals per part and per text layer, with each tensor's exact name and shape."""
-    config, rows, runtime = read(folder)
+    config, rows, runtime = read(folder, files)
     types = config.get("layer_types") or []
     count = config.get("num_hidden_layers") or 0
     shared = config.get("num_kv_shared_layers") or 0

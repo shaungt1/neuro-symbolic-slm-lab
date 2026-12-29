@@ -14,7 +14,7 @@ import re
 from collections import Counter
 
 from . import layers, surgery
-from .models import NAME, locate, registry
+from .models import LAST, ggufs, locate, registry
 
 ENTRY = re.compile(r"(?:(?P<model>[a-zA-Z0-9][a-zA-Z0-9_-]{0,63})@)?(?P<a>\d{1,4})(?:-(?P<b>\d{1,4}))?")
 LIMIT = 400
@@ -86,27 +86,45 @@ def item(model):
     return found
 
 
+def look(model):
+    """The layers of any model on this computer, also of a GGUF file on another drive."""
+    return layers.describe(locate(model), ggufs(model) if item(model).get("fixed") == "gguf" else ())
+
+
+def layer_types(model):
+    return text_config(model).get("layer_types")
+
+
+def refusal(model, order):
+    """Why this design cannot be built, or nothing."""
+    about = item(model)
+    if order == [(None, i) for i in range(about["layers"] or 0)]:
+        return None
+    if "remove_layers" not in about["can"]:
+        reason = "It is a compressed copy, so start from the original" if about.get("fixed") else (
+            about.get("cannot") or {}).get("remove_layers", "They share information. Switch them off instead")  # fmt: skip
+        return f"The layers of this model cannot be deleted, moved or repeated. {reason}."
+    known = {d["id"] for d in donors(model)} if any(d for d, _ in order) else set()
+    for donor in sorted({d for d, _ in order if d} - known):
+        return f"Layers of {donor} do not fit into {model}. The shapes or settings differ."
+    if (about.get("family") or "").startswith("gemma4"):
+        donor, i = order[-1]
+        kinds = layer_types(donor or model)
+        if kinds and kinds[i] != "full_attention":
+            return LAST + "."
+    return None
+
+
 def check(model, order):
     """Refuse a design that cannot be built, and say why."""
-    about = item(model)
-    count = about["layers"] or 0
     if not order:
         raise ValueError("Keep at least one layer")
-    for donor in {d for d, _ in order if d}:
-        if not re.fullmatch(NAME, donor) or donor not in {d["id"] for d in donors(model)}:
-            raise ValueError(f"Layers of {donor} do not fit into {model}. The shapes or settings differ")
+    tops = {d: item(d or model)["layers"] or 0 for d in {d for d, _ in order}}
     for donor, i in order:
-        top = item(donor)["layers"] if donor else count
-        if i >= top:
-            raise ValueError(f"{donor or model} has layers 0 to {top - 1}")
-    plain = order == [(None, i) for i in range(count)]
-    if not plain and "remove_layers" not in about["can"]:
-        raise ValueError(
-            "The layers of this model cannot be deleted, moved or repeated. "
-            + ("It is a compressed copy, so start from the original." if about.get("fixed")
-               else "They share information with each other. Switch them off instead.")
-        )  # fmt: skip
-    return plain
+        if i >= tops[donor]:
+            raise ValueError(f"{donor or model} has layers 0 to {tops[donor] - 1}")
+    if why := refusal(model, order):
+        raise ValueError(why)
 
 
 def width(layer, part):
@@ -235,17 +253,20 @@ def expectations(order, off, count, before, after, known, sliding):
 def estimate(model, design="", off=(), tokens=8192):
     """Before and after, in numbers, with what to expect. Reads file headers only."""
     about = item(model)
-    seen = layers.describe(locate(model))
+    seen = look(model)
     rows = {i["index"]: i for i in seen["layers"]}
     count = about["layers"] or len(rows)
     start = [(None, i) for i in range(count)]
     order = parse(design) if design else start
     surgery.check(off)
-    if about.get("layers"):
-        check(model, order)
+    for donor, i in order:
+        if donor and donor not in {d["id"] for d in donors(model)}:
+            raise ValueError(refusal(model, order) or f"Layers of {donor} do not fit into {model}")
+        if not donor and i not in rows:
+            raise ValueError(f"{model} has layers 0 to {count - 1}")
     if any(int(x.split(":")[1]) >= len(order) for x in off):
         raise ValueError(f"This design has layers 0 to {len(order) - 1}")
-    other = {d: {i["index"]: i for i in layers.describe(locate(d))["layers"]} for d in {d for d, _ in order if d}}
+    other = {d: {i["index"]: i for i in look(d)["layers"]} for d in {d for d, _ in order if d}}
     picked = [(other[d] if d else rows)[i] for d, i in order]
     config, outside = seen["config"], seen["outside"]
     before = totals(list(rows.values()), (), outside, config, tokens)
@@ -262,7 +283,7 @@ def estimate(model, design="", off=(), tokens=8192):
         if donor is None:
             named.append(f"{kind}:{was}")
     notes = expectations(order, named, count, before, after, scans(model), config.get("sliding_window"))
-    return dict(model=model, design=text(order), changed=order != start, tokens=tokens, before=before, after=after,
+    return dict(model=model, design=text(order), changed=order != start, blocked=refusal(model, order), tokens=tokens, before=before, after=after,
                 notes=notes)  # fmt: skip
 
 

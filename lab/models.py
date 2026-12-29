@@ -11,9 +11,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import optimizations, store, surgery
+from . import families, folders, optimizations, store, surgery
 from .download import CATALOG, FILES
-from .paths import MODELS, ROOT
+from .paths import MODELS, ROOT, STATE
 from .store import NAME
 
 ADAPTERS = ROOT / "adapters"
@@ -62,17 +62,48 @@ def manifest(folder: Path):
     return {}
 
 
-def homes(kind="models"):
-    """Every model or adapter folder, with the experiment that made it."""
+def own(kind="models"):
+    """Folders the lab made or downloaded itself, with the experiment that made each one."""
     shared = MODELS if kind == "models" else ADAPTERS
     places = [(shared, None), *((home / kind, key) for key, home in store.folders().items())]
     return [(p, key) for root, key in places for p in sorted(root.glob("*"))
             if p.is_dir() and re.fullmatch(NAME, p.name)]  # fmt: skip
 
 
+def recognized(folder):
+    """A folder in models/ that explains itself, so it needs no entry in the folder list."""
+    return bool(manifest(folder)) or any((folder / f).exists() for f in ("source.json", "revision.txt", "config.json"))
+
+
+def pinned(folder):
+    """The lab's own name for one of its known models, wherever the folder is."""
+    file = folder / "revision.txt"
+    text = file.read_text("utf8").strip() if file.is_file() else ""
+    return next((k for k, v in CATALOG.items() if v[1] == text), None)
+
+
+def homes(kind="models"):
+    """The same, plus whole model folders on other drives. Loose GGUF files are not folders."""
+    out = own(kind)
+    if kind == "models":
+        out += [(Path(v["path"]), None) for v in folders.read()["models"].values()
+                if not v["file"] and Path(v["path"]).is_dir()]  # fmt: skip
+    return out
+
+
 def locate(name, kind="models"):
-    found = next((p for p, _ in homes(kind) if p.name == name), None)
+    found = next((p for p, _ in own(kind) if p.name == name), None)
+    if not found and kind == "models" and (entry := folders.read()["models"].get(name)):
+        found = Path(entry["path"])
     return found or (MODELS if kind == "models" else ADAPTERS) / name
+
+
+def ggufs(name):
+    """The GGUF file of a model. A large one can be split into several."""
+    entry = folders.read()["models"].get(name)
+    if entry and entry["file"]:
+        return folders.parts(Path(entry["path"]) / entry["file"])
+    return sorted(locate(name).glob("*.gguf"))
 
 
 @lru_cache(256)
@@ -86,22 +117,18 @@ def sizes(folder, stamp):
     return dict(bf16=round(core), int8=round(core * 0.56), nf4=round(core * 0.32))
 
 
-def abilities(config, fixed):
-    """What can be done with a checkpoint, so the UI never offers something that must fail."""
-    if fixed == "gguf":
-        return ["chat", "test"]
-    if fixed:
-        return ["chat", "test", "switch"]
-    out = ["chat", "test", "switch", "train", "prune", "quantize", "convert"]
-    if not config.get("hidden_size_per_layer_input") and not config.get("num_kv_shared_layers"):
-        out.append("remove_layers")
-    return out
+@lru_cache(256)
+def names(folder, stamp):
+    """Every tensor name in a folder, from the file headers."""
+    from .layers import tensors
+
+    return tuple(t["name"] for t in tensors(folder) if not any(re.search(p, t["name"]) for p in SKIPPED))
 
 
 def registry():
     items = []
     for key, (repo, rev, size, _, context) in CATALOG.items():
-        folder = MODELS / key
+        folder = locate(key)
         weights = folder / FILES[-1]
         ready = (
             all((folder / f).is_file() for f in [*FILES, "revision.txt"])
@@ -121,8 +148,8 @@ def registry():
                 adapters=[],
             )
         )
-    seen = {i["id"]: MODELS / i["id"] for i in items}
-    for folder, owner in homes():
+    seen = {i["id"]: locate(i["id"]) for i in items}
+    for folder, owner in own():
         if folder.name in seen:
             continue
         meta, source = manifest(folder), folder / "source.json"
@@ -153,6 +180,11 @@ def registry():
             continue
         seen[folder.name] = folder
         items.append(item)
+    known = folders.read()
+    for key, entry in known["models"].items():
+        if key not in seen:
+            seen[key] = Path(entry["path"])
+            items.append(outside(key, entry))
     for folder, _ in homes("adapters"):
         if (folder / "adapter_config.json").exists() and (folder / "adapter_model.safetensors").exists():
             for item in items:
@@ -160,12 +192,16 @@ def registry():
                     item["adapters"].append(folder.name)
     for item in items:
         folder = seen[item["id"]]
-        meta, config = manifest(folder), {}
-        if (folder / "config.json").exists():
+        entry = known["models"].get(item["id"])
+        loose = bool(entry and entry["file"])  # One file among others. The folder says nothing about it.
+        meta, config = {} if loose else manifest(folder), {}
+        if not loose and (folder / "config.json").exists():
             full = json.loads((folder / "config.json").read_bytes())
             config = full.get("text_config", full)
+            if item["ready"] and not item.get("fixed") and not meta.get("precision"):
+                item.update(families.stored(full))
             item["context"] = item.get("context") or config.get("max_position_embeddings")
-        weights = sorted(folder.glob("*.safetensors"))
+        weights = [] if loose else sorted(folder.glob("*.safetensors"))
         if item["ready"] and weights and not item.get("fixed"):
             item["memory_mb"] = sizes(folder, weights[0].stat().st_mtime_ns)
         elif item.get("fixed") == "gguf":
@@ -173,25 +209,71 @@ def registry():
         elif item.get("fixed") and weights:
             item["memory_mb"] = {item["fixed"]: round(item["bytes"] / 2**20)}
         item.setdefault("experiment", None)
+        item.setdefault("problem", None)
+        can, cannot = [], {}
+        if item["ready"]:
+            inside = names(folder, weights[0].stat().st_mtime_ns) if weights and not item.get("fixed") else ()
+            can, cannot = families.abilities(config, item.get("fixed"), inside)
         item.update(
-            family=config.get("model_type"), layers=config.get("num_hidden_layers"),
-            lookup_table=bool(config.get("hidden_size_per_layer_input")), quant=meta.get("quant"),
-            can=abilities(config, item.get("fixed")) if item["ready"] else [],
+            family=config.get("model_type") or item.get("family"), layers=config.get("num_hidden_layers") or item.get("layers"),
+            lookup_table=bool(config.get("hidden_size_per_layer_input")), quant=meta.get("quant") or item.get("quant"),
+            experts=families.experts(config) or item.get("experts") or 0, can=can, cannot=cannot,
             original=item["kind"] in ("Baseline", "Reference", "Optional", "Original"),
+            folder=str(Path(entry["path"])) if entry else None, source=entry["source"] if entry else None,
         )  # fmt: skip
         item.update(
             parent=meta.get("base"),
             method=meta.get("method"),
             reason=meta.get("reason"),
             parameters=meta.get("parameters_after"),
-            **notes(folder),
+            **notes(item["id"]),
         )
     return items
 
 
-def notes(folder):
+def outside(key, entry):
+    """A model in a folder of yours. The lab reads it there and never writes to it."""
+    folder = Path(entry["path"])
+    item = dict(id=key, name=entry["name"], repo=entry["source"], revision="unversioned", adapters=[], kind="Original",
+                context=entry.get("context"), experiment=None, bytes=entry.get("bytes") or 0, ready=False, problem=None)  # fmt: skip
+    file = folder / entry["file"] if entry["file"] else None
+    if not folder.is_dir():
+        return {**item, "problem": f"{folder} is not connected. Connect the drive, then press Refresh"}
+    if file:
+        item.update(fixed="gguf", family=entry.get("family"), layers=entry.get("layers"), quant=entry.get("quant"),
+                    experts=entry.get("experts"), problem=entry.get("problem"))  # fmt: skip
+        if not item["problem"] and not entry.get("chat"):
+            item["problem"] = "This file has no chat format, so it is not a model you can talk to"
+        if not item["problem"] and not all(f.is_file() for f in folders.parts(file)):
+            item["problem"] = "The file is gone. Press Refresh to look again"
+        return {**item, "ready": not item["problem"]}
+    meta = manifest(folder)
+    item.update(bytes=sum(f.stat().st_size for f in folder.glob("*.safetensors")), fixed=meta.get("precision"),
+                kind=meta.get("method") or "Original")  # fmt: skip
+    if (folder / "source.json").exists():  # The lab downloaded it, so where it came from is known.
+        origin = json.loads((folder / "source.json").read_bytes())
+        item.update(name=origin["name"], repo=origin["repo"], revision=origin["revision"])
+        if any(not (folder / f["name"]).is_file() or (folder / f["name"]).stat().st_size != f["size"]
+               for f in origin["files"]):  # fmt: skip
+            item["problem"] = "The download did not finish. Start it again to continue"
+            return item
+    if not item["bytes"]:
+        item["problem"] = "The weights are gone. Press Refresh to look again"
+    elif not (folder / "tokenizer.json").exists():
+        item["problem"] = "It has no tokenizer.json, which the lab needs"
+    return {**item, "ready": not item["problem"]}
+
+
+def notes_file(model):
+    """Beside the lab's own models. Notes on a model in your own folder are kept in the lab instead."""
+    if model in folders.read()["models"]:
+        return STATE / "notes" / f"{model}.json"
+    return locate(model) / "notes.json"
+
+
+def notes(model):
     """Tags and a comment people can edit. Kept apart from the immutable manifest."""
-    path = folder / "notes.json"
+    path = notes_file(model)
     saved = json.loads(path.read_bytes()) if path.exists() else {}
     return dict(tags=saved.get("tags", []), note=saved.get("note", ""))
 
@@ -208,9 +290,8 @@ def lineage(model):
 def resolve(selection):
     item = next((m for m in registry() if m["id"] == selection.model), None)
     if not item or not item["ready"]:
-        raise ValueError(
-            f"{selection.model} is not available on this computer. Download it on the Models page."
-        )
+        why = (item or {}).get("problem") or "Download it on the Models page"
+        raise ValueError(f"{selection.model} is not available on this computer. {why}")
     if selection.adapter and selection.adapter not in item["adapters"]:
         raise ValueError("Adapter is missing or belongs to another model")
     if item.get("fixed") and selection.precision != item["fixed"]:
@@ -243,9 +324,14 @@ def join_layers(config, picks):
                 per[f"{new:02d}"] = old[i]
         data["per_layer_config"] = per
     data["num_hidden_layers"] = len(picks)
+    if data["model_type"].startswith("gemma4") and data["layer_types"][-1] != "full_attention":
+        raise ValueError(LAST)  # Transformers would quietly change it, and the weights would no longer fit.
     copy = type(config).from_dict(data)
     copy._attn_implementation = config._attn_implementation
     return copy
+
+
+LAST = "The last layer of this model family must be a full-attention layer. End the design with one of those"
 
 
 def core_bytes(folder, config):
@@ -443,7 +529,7 @@ class Engine:
             return
         from .llama import room
 
-        size = sum(f.stat().st_size for f in locate(selection.model).glob("*.gguf"))
+        size = sum(f.stat().st_size for f in ggufs(selection.model))
         while idle() and not any(g["free_mb"] > room(size) for g in llama_devices()):
             self.drop(idle()[0])
 
@@ -485,6 +571,7 @@ class Engine:
             add_generation_prompt=True,
             return_tensors="pt",
             return_dict=True,
+            enable_thinking=False,  # Models that can think first answer directly, as Gemma does by default.
         )
         ids = inputs["input_ids"].to(model.device)
         if ids.shape[1] + sampling.limit > min(model.config.max_position_embeddings, 8192):
@@ -544,7 +631,7 @@ class Engine:
         gpus = [(g["name"], g["total_mb"] * 0.93) for g in llama_devices()] if len(targets) > 1 else []
         for i in order:
             t = targets[i]
-            size = sum(f.stat().st_size for f in locate(t.model).glob("*.gguf"))
+            size = sum(f.stat().st_size for f in ggufs(t.model)) if t.precision == "gguf" else 0
             for group in groups:
                 if t.precision != "gguf":
                     continue  # PyTorch models take turns on the one GPU it can use.

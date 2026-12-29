@@ -65,9 +65,9 @@ def test_layers_of_a_donor_are_really_used():
         for p in donor.model.layers[3].parameters():
             p.mul_(1.5)
     wanted = donor.model.layers[3].mlp.down_proj.weight.clone()
-    operations.arrange(model, [(None, 0), ("other", 3), (None, 2)], {"other": donor})
+    operations.arrange(model, [(None, 0), ("other", 3), (None, 5)], {"other": donor})
     torch.testing.assert_close(model.model.layers[1].mlp.down_proj.weight, wanted)
-    assert model.config.layer_types == ["sliding_attention", "full_attention", "sliding_attention"]
+    assert model.config.layer_types == ["sliding_attention", "full_attention", "full_attention"]
     logits(model)
 
 
@@ -154,8 +154,9 @@ def test_only_fitting_donors_are_offered(saved):
     assert workbench.estimate("one", "0-2,two@3,4-5")["after"]["layers"] == 6
     with pytest.raises(ValueError, match="do not fit"):
         workbench.estimate("one", "0-2,wide@3")
-    with pytest.raises(ValueError, match="Switch them off"):
-        workbench.estimate("shared", "0-3")
+    assert "share information" in workbench.estimate("shared", "0-3")["blocked"]
+    with pytest.raises(ValueError, match="share information"):
+        workbench.check("shared", workbench.parse("0-3"))
     with pytest.raises(ValueError, match="layers 0 to 5"):
         workbench.estimate("one", "0-9")
     assert workbench.estimate("shared", off=["layer:1"])["after"]["bytes"] == workbench.estimate("shared")["after"]["bytes"]
@@ -187,8 +188,17 @@ def test_layers_of_a_gguf_file(tmp_path):
                                 ("blk.0.ffn_up.weight", (64, 128), 12), ("blk.1.attn_norm.weight", (64,), 0)]]  # fmt: skip
     body = b"GGUF" + struct.pack("<IQQ", 3, len(infos), len(pairs)) + b"".join(pairs) + b"".join(infos)
     (tmp_path / "toy.gguf").write_bytes(body)
-    seen = layers.describe(tmp_path)
+    seen = layers.describe(tmp_path, [tmp_path / "toy.gguf"])
     assert seen["runtime"] == "gguf" and seen["config"]["num_hidden_layers"] == 2 and seen["config"]["vocab_size"] == 100
     first = seen["layers"][0]
     assert first["parameters"] == 64 * 64 + 64 * 128 and first["bytes"] == first["parameters"] * 144 // 256
     assert [t["part"] for t in first["tensors"]] == ["Attention", "Feed-forward"] and first["tensors"][0]["dtype"] == "Q4_K"
+
+
+def test_gemma_must_end_with_full_attention(saved):
+    assert "last layer" in workbench.estimate("one", "0-4")["blocked"]
+    assert workbench.estimate("one", "0-3,5")["blocked"] is None
+    with pytest.raises(ValueError, match="last layer"):
+        operations.arrange(tiny(), [(None, i) for i in range(5)])
+    with pytest.raises(ValueError, match="last layer"):
+        operations.drop_layers(tiny(), [5])

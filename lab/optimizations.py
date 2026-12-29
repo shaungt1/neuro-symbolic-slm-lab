@@ -121,6 +121,10 @@ def coverage(model):
     full = "This copy is already compressed. Start from the original instead."
     first = "Works in llama.cpp. Compress the model to GGUF first."
 
+    def refusal(ability):
+        found = (model.get("cannot") or {}).get(ability)
+        return found + "." if found else full
+
     def answer(id):
         if id in ("quantization", "mixed_precision"):
             mixed = gguf and "_K" in (model.get("quant") or "")
@@ -151,20 +155,21 @@ def coverage(model):
         if id == "fused_dequantization":
             return ("on", "Part of llama.cpp.", None) if gguf else ("no", first, "gguf")
         if id == "pruning":
-            return ("available", "Removes the least used channels.", "prune") if "prune" in can else ("no", full, None)
+            return ("available", "Removes the least used channels.", "prune") if "prune" in can else ("no", refusal("prune"), None)
         if id == "layer_removal":
             if "remove_layers" in can:
                 return "available", "Try it with switches in the Visualizer first.", "drop-layers"
-            if "prune" in can:
-                return "no", "Its layers share information, so they cannot be deleted. They can be switched off.", "silence"
-            return "no", full, None
+            return "no", refusal("remove_layers"), "silence" if "silence" in can else None
         if id == "distillation":
-            return ("available", "A smaller model learns from a larger one.", "distill") if "train" in can else ("no", full, None)
+            return ("available", "A smaller model learns from a larger one.", "distill") if "train" in can else ("no", refusal("train"), None)
+        if id == "moe":
+            return (("on", f"Each layer already holds {model['experts']} experts.", None) if model.get("experts")
+                    else ("planned", "Turning an ordinary model into one with experts is not built.", None))  # fmt: skip
         return "planned", "Not built yet.", None
 
     out = []
     for o in OPTIMIZATIONS:
-        state, why, action = answer(o.id) if o.status != "planned" else ("planned", "Not built yet.", None)
+        state, why, action = answer(o.id) if o.status != "planned" or o.id == "moe" else ("planned", "Not built yet.", None)
         out.append(dict(id=o.id, name=o.name, summary=o.summary, state=state, why=why, action=action))
     return out
 

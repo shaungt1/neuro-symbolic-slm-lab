@@ -135,6 +135,19 @@ A folder appears when something is first saved in it. The exact folder for each 
 
 Three places can be moved with environment variables: `LAB_MODELS`, `LAB_EXPERIMENTS` and `LAB_STATE`.
 
+**Models on other drives.** Models are large, so they do not have to live in the project. On the Models page, the Folders tab adds a folder on any drive. The lab looks through it for GGUF files (also split ones), model folders with safetensors weights, and the folders of Ollama, LM Studio and Hugging Face. It reads them where they are. You can also choose where new downloads go, and move a model to another drive. The list is kept in `runs/model-folders.json`, on this computer only.
+
+```mermaid
+flowchart LR
+  Own["models/"] --> List["One list of models"]
+  Drive["Folder on another drive"] -- "scan reads only the headers" --> Map["runs/model-folders.json"]
+  Ollama["Ollama, LM Studio,<br/>Hugging Face folders"] -- "scan" --> Map
+  Map --> List
+  List --> Use["Chat, tests, pipelines"]
+```
+
+A drive that is not connected keeps its models in the list, marked as not connected, so experiments keep their names. A model the lab cannot use stays visible with the reason. Moving copies every file, compares the fingerprints, and removes the first copy only when all of them match.
+
 **The search index.** `runs/lab.db` is a SQLite database. It makes long lists and search fast. Each time a list is opened, files that changed since the last time are read again. Deleting it loses nothing.
 
 ```mermaid
@@ -205,7 +218,7 @@ A test is the exception to "nothing half-finished stays": its answers are saved 
 | Train | QLoRA, LoRA, DoRA, full fine-tuning, distillation, merge an adapter | An adapter, or a new model |
 | Shrink | Prune channels, remove whole layers, save switched-off parts, compress for PyTorch, compress to GGUF | A new model |
 | Look inside | Export a graph to look at | An ONNX file |
-| Models | Download a model | An original in `models/` |
+| Models | Download a model, move a model to another drive | An original in `models/` or in your chosen folder |
 
 Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
 
@@ -329,12 +342,12 @@ Any text model that Transformers can load without running foreign code can be do
 | Experiments | [store.py](../lab/store.py) definition, IDs, saving · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
-| Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model |
+| Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches and measuring |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
 | Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [metrics.py](../lab/metrics.py) scores and uncertainty |
-| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models |
+| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
 ### How the server files depend on each other
@@ -370,7 +383,7 @@ flowchart TB
 | [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
 | [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
-| [Models.tsx](../web/src/Models.tsx) | Models, family tree, optimization coverage, downloads |
+| [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
 | [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
 
@@ -395,6 +408,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET /runs`, `DELETE /runs/ID`, `GET /studies`, `GET /search` | Saved chats, layer measurements, search |
 | Models | `GET /models`, `/models/ID/layers`, `/optimizations`, `/documents`, `PUT /models/ID/notes` | What is here and what is inside |
 | | `GET /hub/search`, `/hub/details` | Find a model to download |
+| | `GET POST DELETE /folders`, `PUT /folders/downloads`, `GET /folders/browse` | Model folders on any drive |
 | | `GET POST /viewer` | Graph viewer |
 | Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `DELETE /jobs/ID` | Forms, start, check only, log, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
@@ -404,7 +418,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 
 ## 13. Safety rules
 
-1. **Originals are never changed.** Every operation writes a new folder and refuses a name that is already used.
+1. **Originals are never changed.** Every operation writes a new folder and refuses a name that is already used. Moving a model, which only you can start, removes the first copy after every byte was compared.
 2. **This computer only.** The server listens on `127.0.0.1`. Requests from other websites are refused.
 3. **No free commands.** A pipeline is a fixed command with checked values.
 4. **No foreign code.** Model repositories that need their own Python, or have no safetensors weights, are refused. Uploaded programs and weight files are refused.

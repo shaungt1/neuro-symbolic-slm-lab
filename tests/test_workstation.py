@@ -22,6 +22,7 @@ from lab import (
     operations,
     optimizations,
     pipelines,
+    store,
 )
 from lab.api import app
 from lab.paths import ROOT
@@ -260,7 +261,7 @@ def test_forms_become_fixed_commands(ready):
     for spec in pipelines.PIPELINES:
         assert {f["kind"] for f in spec["fields"]} <= {
             "text", "model", "adapter", "number", "choice", "flag", "data", "set",
-            "techniques", "optimizations",
+            "techniques", "optimizations", "folder",
         }  # fmt: skip
         assert all(f["help"] for f in spec["fields"])
     with pytest.raises(ValueError, match="experiment first"):
@@ -300,7 +301,7 @@ def test_jobs_queue_run_and_stop(monkeypatch):
     monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
     script = "print('2/4 working', flush=True); import time; time.sleep(%s)"
     seconds = {"quick": 0, "slow": 60}
-    monkeypatch.setattr(jobs, "command", lambda name, values, experiment=None: (
+    monkeypatch.setattr(jobs, "command", lambda name, values, experiment=None, promised=None: (
         dict(id=name, name=name, module="operations"), [sys.executable, "-c", script % seconds[name]]))  # fmt: skip
 
     def start(*names):
@@ -320,6 +321,34 @@ def test_jobs_queue_run_and_stop(monkeypatch):
     while jobs.runs.lock.locked() and time.monotonic() < end:
         time.sleep(0.02)
     assert not jobs.runs.lock.locked()
+
+
+def test_a_plan_hands_each_result_to_the_next_job(monkeypatch):
+    """The second job uses a model that the first one will make. When a job fails, what needs it is skipped."""
+    monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
+    model = dict(id="big", name="Big", ready=True, adapters=[], family="llama", layers=6, fixed=None, experiment=None,
+                 can=["chat", "test", "switch", "train", "prune", "quantize", "convert", "remove_layers", "silence"])  # fmt: skip
+    for module in (jobs, pipelines):
+        monkeypatch.setattr(module, "registry", lambda: [model])
+    from lab import workbench
+
+    monkeypatch.setattr(workbench, "registry", lambda: [model])
+    made = store.create(name="Plan").id
+    cut = dict(pipeline="arrange", values=dict(model="big", design="0-3,5", out="cut", reason="smaller"))
+    small = dict(pipeline="gguf", values=dict(model="cut", quant="Q4_K_M", out="cut-q4"))
+    test = dict(pipeline="quantize", values=dict(model="big", precision="nf4", out="alone"))
+    with pytest.raises(ValueError, match="not available"):
+        jobs.planned([small], made)
+    with pytest.raises(ValueError, match="cannot be used here"):
+        jobs.planned([cut, small, dict(pipeline="prune", values=dict(model="cut-q4", out="x", reason="y"))], made)
+    assert [after for *_, after in jobs.planned([cut, small, test], made)] == [[], [0], []]
+    real = jobs.planned
+    script = lambda code: [sys.executable, "-c", f"raise SystemExit({code})"]  # noqa: E731
+    monkeypatch.setattr(jobs, "planned", lambda items, experiment: [
+        (i, s, script(1 if n == 0 else 0), after) for n, (i, s, _, after) in enumerate(real(items, experiment))])  # fmt: skip
+    first, second, third = (j["id"] for j in jobs.batch([cut, small, test], made))
+    assert wait(first, ["failed"]) and "did not finish" in wait(second, ["skipped"])["error"]
+    assert wait(third, ["complete"])
 
 
 def test_other_websites_cannot_start_work():

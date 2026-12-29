@@ -3,17 +3,26 @@
 import asyncio
 import re
 import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
-from . import runs
+from . import folders, runs
 from .launch import API, UI
 from .routes import ROUTERS
 
-app = FastAPI(title="NeuroSymbolic Lab")
+
+@asynccontextmanager
+async def start(app):
+    """Look for model files that were copied in while the lab was closed. The pages do not wait for it."""
+    threading.Thread(target=folders.scan, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="NeuroSymbolic Lab", lifespan=start)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
 )

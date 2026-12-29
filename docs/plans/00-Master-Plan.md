@@ -4,6 +4,8 @@
 
 This is the main plan. It replaces the order of work in the [workbench roadmap](03-Browser-Model-Workbench-Roadmap.md), which stays as the record of what was tested on models. It builds on the [experiment platform proposal](04-experiment-platform-proposal.md), which defines the experiment folder, naming and success rules.
 
+The [library, testing and reports proposal](05-library-testing-and-reports.md) works out sections 6 to 8 in detail.
+
 **Contents**
 
 1. [The short version](#1-the-short-version)

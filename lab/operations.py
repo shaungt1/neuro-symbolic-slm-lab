@@ -162,17 +162,24 @@ def arrange(model, order, donors=None):
                 layers_after=len(picked))
 
 
-def prune(model, fraction, active=None, ledger=None, mask=False):
+ONE_WIDTH = ("A saved model has one feed-forward width for all its layers. In chosen layers, only a rehearsal is possible. "
+             "Turn on Rehearsal only, or leave the layers empty to cut them all")  # fmt: skip
+
+
+def prune(model, fraction, active=None, ledger=None, mask=False, only=None):
     """Rank matching gate/up/down channels and physically replace all three tensors.
 
     `active` adds measured activations to the ranking. `ledger` receives, per layer, exactly
     which channels were removed and how much of the ranking score they carried. `mask` silences
-    the same channels and keeps every shape, to test the cut before making it.
+    the same channels and keeps every shape, to test the cut before making it. `only` limits it to some
+    layers. That works with `mask` alone, because a saved model has one width for all its layers.
     """
     import torch
 
     if not 0 < fraction < 1:
         raise ValueError("Prune fraction must be between zero and one")
+    if only is not None and len(only) < len(model.model.layers) and not mask:
+        raise ValueError(ONE_WIDTH)
     old = model.config.intermediate_size
     # Block quantizers pack rows in groups of 256. Other widths would be stored less compactly.
     block = 256 if old % 256 == 0 else 1
@@ -182,6 +189,8 @@ def prune(model, fraction, active=None, ledger=None, mask=False):
     before = model.num_parameters()
     with torch.no_grad():
         for index, layer in enumerate(model.model.layers):
+            if only is not None and index not in only:
+                continue
             mlp = layer.mlp
             up, gate, down = mlp.up_proj, mlp.gate_proj, mlp.down_proj
             if up.out_features not in (old, 2 * old) or any(
@@ -228,6 +237,7 @@ def prune(model, fraction, active=None, ledger=None, mask=False):
         parameters_after=model.num_parameters(),
         width=width,
         masked=mask,
+        only=only,
     )
 
 
@@ -262,6 +272,7 @@ def fit(model, tokenizer, records, opts, soft=None):
                 use_dora=opts.method == "dora" or opts.dora,
                 use_rslora=opts.rslora,
                 task_type="CAUSAL_LM",
+                layers_to_transform=surgery.numbers(opts.only, len(surgery.blocks(model))),
             ),
         )
         model.enable_input_require_grads()
@@ -460,6 +471,8 @@ def run(opts):
         raise ValueError("--reason is required. Record why this structure is removed")
     if method == "prune" and opts.importance == "activation" and not records:
         raise ValueError("Ranking by activation needs calibration prompts. Choose a calibration file (--data)")
+    if method == "prune" and opts.only and not opts.mask:
+        raise ValueError(ONE_WIDTH)
     if adapter and manifest(locate(opts.model)).get("precision"):
         raise ValueError("Train on the unquantized parent and choose the precision here")
     staging = dest.with_name("." + info["id"])
@@ -536,10 +549,12 @@ def produce(method, target, records, opts, info, staging, adapter):
         target,
         training=adapter or method == "full",
         cpu=method in ("prune", "drop-layers", "arrange", "silence", "merge"),
+        keep=surgery.numbers(opts.keep) if method == "quantize" else None,
     )
     ledger = []
     if method == "prune":
-        info.update(prune(model, opts.fraction, active, ledger, opts.mask))
+        info.update(prune(model, opts.fraction, active, ledger, opts.mask,
+                          surgery.numbers(opts.only, len(model.model.layers))))
     elif method == "drop-layers":
         info.update(drop_layers(model, [int(x) for x in opts.layers.split(",") if x]))
     elif method == "arrange":
@@ -563,7 +578,7 @@ def produce(method, target, records, opts, info, staging, adapter):
         info["adapter"] = dict(name=opts.adapter, **manifest(locate(opts.adapter, "adapters")))
         model = model.merge_and_unload(safe_merge=True)
     elif method == "quantize":
-        info["precision"] = opts.precision
+        info.update(precision=opts.precision, kept=surgery.numbers(opts.keep))
     else:
         model, stats = fit(model, tokenizer, records, opts, soft)
         info.update(stats)
@@ -605,6 +620,9 @@ def parser():
     p.add_argument("--importance", choices=["activation", "weight"], default="activation")
     p.add_argument("--mask", action="store_true", help="prune: silence, do not remove")
     p.add_argument("--layers", default="", help="comma-separated layer numbers")
+    p.add_argument("--only", default="", help="prune and training: work on these layers only, such as 3,7-9")
+    p.add_argument("--keep", default="", help="quantize, gguf: layers to store with more bits, such as 0,1,47")
+    p.add_argument("--keep-type", default="Q8_0", help="gguf: precision of the layers in --keep")
     p.add_argument("--design", default="", help="arrange: the layers in order, such as 0-11,13,12,20-47")
     p.add_argument("--off", default="", help="silence, arrange: parts such as layer:12,attention:3,mlp:3")
     p.add_argument("--rank", type=int, default=8)

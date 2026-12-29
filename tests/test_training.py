@@ -49,3 +49,10 @@ def test_fit(method):
     assert len(stats["losses"]) == 1
     assert (stats["trainable"] == total) == (method == "full")
     assert trained.training
+
+
+def test_only_the_chosen_layers_learn():
+    trained, _ = fit(tiny(), Tokenizer(), [Case(prompt="Hi", answer="Hi")], parser().parse_args(["lora", "--only=1"]))
+    names = [n for n, p in trained.named_parameters() if p.requires_grad]
+    assert names and all(".layers.1." in n for n in names)
+

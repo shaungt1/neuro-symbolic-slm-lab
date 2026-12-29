@@ -23,6 +23,7 @@ from lab import (
     optimizations,
     pipelines,
     store,
+    surgery,
 )
 from lab.api import app
 from lab.paths import ROOT
@@ -77,6 +78,25 @@ def test_mask_and_prune_silence_the_same_channels(tmp_path):
     assert layers.describe(tmp_path)["config"]["intermediate_size"] == 256
     with pytest.raises(ValueError, match="Choose another share"):
         operations.prune(tiny(), 0.01)
+
+
+def test_only_the_chosen_layers_are_silenced():
+    masked, ledger = tiny(), []
+    operations.prune(masked, 0.5, ledger=ledger, mask=True, only=[1, 4])
+    assert [x["layer"] for x in ledger] == [1, 4]
+    zeros = [float((x.mlp.down_proj.weight == 0).all(0).float().mean()) for x in masked.model.layers]
+    assert zeros == [0, 0.5, 0, 0, 0.5, 0]
+    with pytest.raises(ValueError, match="one feed-forward width"):
+        operations.prune(tiny(), 0.5, only=[1, 4])
+
+
+def test_layer_numbers():
+    assert surgery.numbers("") is None and surgery.numbers("7-9, 3") == [3, 7, 8, 9]
+    for bad in ("a", "9-7", "3;4", "-1"):
+        with pytest.raises(ValueError):
+            surgery.numbers(bad)
+    with pytest.raises(ValueError, match="0 to 5"):
+        surgery.numbers("6", 6)
 
 
 def test_variants_of_published_files_load_again(monkeypatch, tmp_path):

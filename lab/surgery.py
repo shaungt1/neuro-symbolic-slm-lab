@@ -308,6 +308,21 @@ def trace(tokenizer, model, prompt, off=(), top=5):
     return dict(prompt=prompt, tokens=len(ids), rows=rows, answer=answer, settled=settled if settled < len(rows) else None)
 
 
+def numbers(text, count=None):
+    """Layer numbers written as 3,7-9. Empty means every layer, and gives None."""
+    if not str(text or "").strip():
+        return None
+    out = set()
+    for bit in str(text).split(","):
+        m = re.fullmatch(r"\s*(\d{1,4})(?:-(\d{1,4}))?\s*", bit)
+        if not m or int(m[2] or m[1]) < int(m[1]):
+            raise ValueError("Write layer numbers such as 3,7-9")
+        out.update(range(int(m[1]), int(m[2] or m[1]) + 1))
+    if count is not None and max(out) >= count:
+        raise ValueError(f"This model has layers 0 to {count - 1}")
+    return sorted(out)
+
+
 def check(names):
     for name in names:
         if not re.fullmatch(SWITCH, name):

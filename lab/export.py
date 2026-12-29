@@ -11,6 +11,7 @@ from pathlib import Path
 from .devices import llama_devices
 from .llama import partial_flags
 from .paths import ROOT
+from .surgery import numbers
 
 TOOLS = ROOT / "tools" / "llama.cpp"
 # Bits per weight are llama.cpp's own approximate figures. Smaller files lose more quality.
@@ -116,6 +117,12 @@ def gguf(source, dest, opts, records):
                     raise ValueError(f"{flag} must be one of {', '.join(PARTS)}")
                 extra += [flag, value.lower()]
                 info[flag.strip("-").replace("-", "_")] = value
+        if keep := numbers(opts.keep, config.get("num_hidden_layers")):
+            if opts.keep_type not in PARTS:
+                raise ValueError(f"--keep-type must be one of {', '.join(PARTS)}")
+            names = "|".join(map(str, keep))
+            extra += ["--tensor-type", rf"blk\.({names})\.={opts.keep_type.lower()}"]
+            info.update(kept=keep, kept_type=opts.keep_type)
         call(["llama-quantize", *extra, full, dest / f"model-{opts.quant}.gguf", opts.quant])
         full.unlink()
     info["context"] = config.get("max_position_embeddings")

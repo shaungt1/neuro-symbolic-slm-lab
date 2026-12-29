@@ -365,7 +365,8 @@ def pin_table(model, weight, device):
     table.forward = forward
 
 
-def load(selection, training=False, cpu=False):
+def load(selection, training=False, cpu=False, keep=None):
+    """`keep` lists layers that stay at 16 bits while the rest is compressed."""
     import torch
     from transformers import (
         AutoConfig,
@@ -412,6 +413,7 @@ def load(selection, training=False, cpu=False):
                 bnb_4bit_quant_type="nf4",
                 bnb_4bit_use_double_quant=True,
                 llm_int8_enable_fp32_cpu_offload=split,
+                llm_int8_skip_modules=["lm_head", *(rf"model\.layers\.{i}" for i in keep)] if keep else None,
             )
     elif gpu is None:
         options["device_map"] = {"": "cpu"}

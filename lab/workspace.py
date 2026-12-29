@@ -365,6 +365,9 @@ def readiness(experiment, models):
     if goal != "open":
         step("Set a target", experiment.success.target is not None,
              "The score that would count as success, decided before you see results.", "overview", True)
+    places = dict(model="models", data="data", capability="capabilities", optimization="models", other="overview")
+    for w in experiment.wanted:
+        step(w.name, w.done, w.note or "You planned this. Mark it as done on the Overview.", places[w.kind], True)
     step("Add a final test set", plugin or any(r.split == "test" for r in sets),
          "Questions you do not look at until the end.", "data", True)
     return steps
@@ -387,6 +390,7 @@ def brief(key):
         "when they come back, and then a person reviews them.", "",
         "## The experiment", "",
         f"- **Goal:** {store.GOALS[e.goal][0]}. {store.GOALS[e.goal][1]}",
+        *([f"- **What it is about:** {e.description}"] if e.description else []),
         f"- **Question to answer:** {e.question or 'Not decided yet. Ask me first.'}",
         f"- **What I expect:** {e.expectation or 'Not decided yet. Ask me first.'}",
         f"- **Models:** {', '.join(e.models) or 'Not decided yet'}", "",
@@ -415,6 +419,9 @@ def brief(key):
                 state = "already added" if c.uses.get(n["role"]) else "needed" if n["required"] else "optional"
                 lines.append(f"- {resources.KINDS[n['kind']]['name']} ({state}): {n['why']}")
             lines.append("")
+    if planned := [w for w in e.wanted if not w.done]:
+        lines += ["## Still to be found or made", "",
+                  *(f"- {w.name} ({w.kind}){': ' + w.note if w.note else ''}" for w in planned), ""]  # fmt: skip
     have = [r for r in e.resources if r.kind != "document"]
     if have:
         lines += ["## Already in the experiment", "", *(

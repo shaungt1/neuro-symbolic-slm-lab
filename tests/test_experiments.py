@@ -166,6 +166,20 @@ def test_borrowing_copies_the_files_too(fresh):
     assert (store.folder(fresh) / "knowledge/atlas-graph.json").exists()
 
 
+def test_planned_things_stay_visible_until_they_are_done(fresh):
+    plan = [dict(kind="optimization", name="EXL3 at 3 bits", note="For the 4070"), dict(kind="other", name="Ask a reviewer")]
+    made = client.post("/api/experiments", json=dict(name="Plan", description="Dues questions", wanted=plan)).json()
+    key, steps = made["experiment"]["id"], {s["label"]: s for s in made["steps"]}
+    assert steps["EXL3 at 3 bits"]["optional"] and not steps["EXL3 at 3 bits"]["done"]
+    brief = client.get(f"/api/experiments/{key}/brief").text
+    assert "Dues questions" in brief and "EXL3 at 3 bits (optimization): For the 4070" in brief
+    plan[0]["done"] = True
+    now = client.patch(f"/api/experiments/{key}", json=dict(wanted=plan)).json()
+    assert {s["label"]: s["done"] for s in now["steps"]}["EXL3 at 3 bits"]
+    assert "EXL3" not in client.get(f"/api/experiments/{key}/brief").text
+    assert client.patch(f"/api/experiments/{key}", json=dict(wanted=[dict(kind="magic", name="x")])).status_code == 422
+
+
 def test_brief_and_export_describe_the_experiment(fresh):
     store.update(fresh, dict(question="Which is better?", goal="train"))
     text = client.get(f"/api/experiments/{fresh}/brief").text

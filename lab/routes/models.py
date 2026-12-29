@@ -6,8 +6,8 @@ import re
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import hub, layers, optimizations, runs, store, viewer
-from ..models import NAME, lineage, locate, registry
+from .. import folders, hub, layers, optimizations, runs, store, viewer
+from ..models import NAME, lineage, locate, notes_file, registry
 
 router = APIRouter(prefix="/api")
 
@@ -27,7 +27,7 @@ def known(model):
 @router.get("/models/{model}/layers")
 def model_layers(model: str):
     item, folder = known(model)
-    if not list(folder.glob("*.safetensors")):
+    if item.get("fixed") == "gguf" or not list(folder.glob("*.safetensors")):
         raise ValueError("Layers can be shown for PyTorch models. Open this file in the graph viewer instead")
     ledger = folder / "pruning.json"
     return dict(**layers.describe(folder), lineage=lineage(model), can=item["can"],
@@ -57,8 +57,43 @@ class Notes(BaseModel):
 def save_notes(model: str, body: Notes):
     if any(not re.fullmatch(NAME, t) for t in body.tags):
         raise ValueError("Tags use letters, numbers, - and _")
-    store.write(known(model)[1] / "notes.json", body.model_dump_json(indent=2))
+    known(model)
+    store.write(notes_file(model), body.model_dump_json(indent=2))
     return body
+
+
+@router.get("/folders")
+def model_folders():
+    """Where models are read from, on every drive."""
+    return dict(folders=folders.listing(), suggestions=folders.suggestions())
+
+
+class Folder(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    path: str = Field(default="", max_length=1000)
+
+
+@router.post("/folders")
+def add_folder(body: Folder):
+    return folders.add(body.path)
+
+
+@router.delete("/folders")
+def forget_folder(body: Folder):
+    """Stop looking there. Nothing on the drive is touched."""
+    folders.forget(body.path)
+    return model_folders()
+
+
+@router.put("/folders/downloads")
+def download_folder(body: Folder):
+    folders.choose(body.path)
+    return model_folders()
+
+
+@router.get("/folders/browse")
+def browse(path: str = ""):
+    return folders.browse(path[:1000])
 
 
 @router.get("/viewer")

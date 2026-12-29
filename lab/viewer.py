@@ -1,6 +1,7 @@
 """Netron, served on its own loopback port, for one known file at a time."""
 
-from .models import homes, locate, manifest, registry
+from . import folders
+from .models import ggufs, homes, locate, manifest, registry
 
 PORT = 8091
 KINDS = ("*.onnx", "*.gguf", "*.safetensors")
@@ -12,6 +13,9 @@ def files(model):
         raise KeyError(model)
     graphs = [p for folder, _ in homes() if manifest(folder).get("base") == model
               for p in sorted(folder.glob("*.onnx"))]  # fmt: skip
+    entry = folders.read()["models"].get(model)
+    if entry and entry["file"]:
+        return graphs + [p for p in ggufs(model) if p.suffix == ".gguf"]  # Netron goes by the ending.
     return graphs + [p for kind in KINDS for p in sorted(locate(model).glob(kind))]
 
 

@@ -260,7 +260,7 @@ def test_forms_become_fixed_commands(ready):
     for spec in pipelines.PIPELINES:
         assert {f["kind"] for f in spec["fields"]} <= {
             "text", "model", "adapter", "number", "choice", "flag", "data", "set",
-            "techniques", "optimizations",
+            "techniques", "optimizations", "folder",
         }  # fmt: skip
         assert all(f["help"] for f in spec["fields"])
     with pytest.raises(ValueError, match="experiment first"):

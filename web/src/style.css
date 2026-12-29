@@ -258,3 +258,4 @@ form{padding:11px 12px}form textarea[data-slot]{font-size:16px;min-height:48px}.
 @media(max-width:930px){.switcher{max-width:190px;margin-left:10px}header .tools{margin-left:auto}}
 @media(max-width:620px){.switcher{max-width:130px;padding:4px 8px}.switcher>svg:first-child,.connection{font-size:0}.switcher>svg:first-child{display:none}.fileRow{flex-wrap:wrap}.docGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.page-view{padding:14px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.folderList{display:grid;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.folderList button{display:flex;gap:9px;align-items:center;text-align:left;padding:7px 9px;border-radius:7px;font-size:13px}.folderList button:hover{background:#171c24}.folderList svg{width:15px;height:15px;color:var(--soft)}

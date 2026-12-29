@@ -14,4 +14,4 @@ If the licence must be accepted, the person does that on the website and sets `H
 
 The lab refuses models without safetensors weights or with their own Python code. Do not work around that.
 
-By hand: copy `config.json`, all tokenizer files and all `.safetensors` files into `models/NAME/`.
+By hand: copy `config.json`, all tokenizer files and all `.safetensors` files into `models/NAME/`. Models on another drive can stay there: `./start.sh folders add "D:/AI models"`. To download onto another drive, choose that folder first: `./start.sh folders downloads "D:/AI models"`.

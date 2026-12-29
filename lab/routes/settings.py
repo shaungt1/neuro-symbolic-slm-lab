@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import assistant, devices, index, machine, runs
+from .. import assistant, devices, folders, index, machine, runs
 
 router = APIRouter(prefix="/api")
 
@@ -22,8 +22,9 @@ def profile():
 
 @router.post("/refresh")
 def refresh():
-    """Read every experiment and saved file again."""
-    return dict(records=index.rebuild())
+    """Read every experiment, saved file and model folder again."""
+    found = folders.scan()
+    return dict(records=index.rebuild(), models=found["found"], stopped=found["stopped"])
 
 
 @router.post("/reset")

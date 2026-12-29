@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-from . import optimizations, resources, store, techniques
+from . import folders, optimizations, resources, store, techniques
 from .download import CATALOG
 from .export import PARTS, QUANTS
 from .models import NAME, registry
@@ -201,7 +201,7 @@ PIPELINES = [
              [MODEL, field("off", "Parts to switch off", "text", "Such as layer:12,attention:3,mlp:3. Works for models "
                            "whose layers cannot be deleted. The size and speed stay the same.", required=True,
                            hint="For example layer:12,mlp:3"), OUT, MUST],
-             gpu=False, needs="prune", makes="A model of the same size that behaves like your preview.",
+             gpu=False, needs="silence", makes="A model of the same size that behaves like your preview.",
              steps="Load the model, set the output of each part to zero, save a new copy."),
     pipeline("quantize", "Compress for PyTorch", "Shrink",
              "Save a copy with fewer bits per number (quantization) that still works in PyTorch.",
@@ -241,6 +241,11 @@ PIPELINES = [
               field("revision", "Exact version", "text", "Leave as main for the newest.", default="main", advanced=True)],
              ["download"], gpu=False, module="hub", makes="An original model, shared by every experiment.",
              steps="List the files, download each one, compare its size and checksum."),
+    pipeline("move", "Move a model to another drive", "Models", "Copies the model, compares every byte, then removes the "
+             "first copy.",
+             [MODEL, field("to", "New place", "folder", "One of the model folders you added.", required=True)],
+             ["move"], gpu=False, module="folders", makes="The same model in another folder. Experiments keep using it.",
+             steps="Copy each file, compare it with the first one, remove the first one."),
 ]  # fmt: skip
 BY_ID = {p["id"]: p for p in PIPELINES}
 
@@ -269,7 +274,9 @@ def command(name, values, experiment=None):
     known = {f["name"] for f in spec["fields"]}
     if set(values) - known:
         raise ValueError("Unknown setting: " + ", ".join(sorted(set(values) - known)))
-    if name == "download":
+    if name == "move":
+        experiment = None
+    elif name == "download":
         if bool(values.get("catalog")) == bool(values.get("repo")):
             raise ValueError("Choose one model to download")
     elif not experiment:
@@ -279,7 +286,7 @@ def command(name, values, experiment=None):
     args = [sys.executable, "-u", "-m", f"lab.{spec['module']}"]
     args += [spec["id"]] if spec["module"] == "operations" else []
     args += spec["fixed"]
-    if about and name != "download":
+    if about and name not in ("download", "move"):
         args.append(f"--experiment={experiment}")
     for f in spec["fields"]:
         key, kind, label = f["name"], f["kind"], f["label"]
@@ -315,7 +322,10 @@ def command(name, values, experiment=None):
                 allowed += controls(about)
             need = spec["needs"]
             if key == "model" and need and value in models and models[value]["ready"] and need not in models[value]["can"]:
-                raise ValueError(f"{value} cannot be used here. {REFUSED.get(need, 'Choose an original model')}")
+                reason = (models[value].get("cannot") or {}).get(need) or REFUSED.get(need, "Choose an original model")
+                raise ValueError(f"{value} cannot be used here. {reason}")
+        elif kind == "folder":
+            allowed = [p["path"] for p in folders.listing() if p["connected"]]
         elif kind == "adapter":
             allowed = models.get(values.get("model"), {}).get("adapters", [])
         elif kind == "data":
@@ -343,7 +353,7 @@ def command(name, values, experiment=None):
             raise ValueError(f"{label}: use numbers separated by commas")
         elif key == "off" and any(not re.fullmatch(SWITCH, x) for x in str(value).split(",")):
             raise ValueError(f"{label}: write parts such as layer:12,attention:3,mlp:3")
-        if kind in ("choice", "model", "adapter", "set") and value not in allowed:
+        if kind in ("choice", "model", "adapter", "set", "folder") and value not in allowed:
             raise ValueError(f"{label}: {value} is not available")
         # One token per option, so a value can never be read as another option.
         text = str(value)
@@ -356,6 +366,7 @@ def command(name, values, experiment=None):
 REFUSED = dict(
     train="Training needs an original or merged model that is not compressed.",
     prune="Pruning needs a model that is not compressed.",
+    silence="This needs a model that is not compressed.",
     quantize="It is already compressed.",
     convert="It is already converted or compressed.",
     remove_layers="Its layers share information with each other, so one cannot be deleted. Use the switches on the "

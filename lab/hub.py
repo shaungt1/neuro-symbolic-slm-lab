@@ -13,6 +13,7 @@ import shutil
 import subprocess
 from urllib.parse import quote
 
+from . import folders
 from .download import CATALOG, download
 from .paths import MODELS
 from .store import NAME
@@ -48,10 +49,10 @@ def search(words):
 
 
 def owned(repo):
-    for file in MODELS.glob("*/source.json"):
-        if json.loads(file.read_bytes())["repo"] == repo:
-            return file.parent.name
-    return next((k for k, v in CATALOG.items() if v[0] == repo and (MODELS / k / "revision.txt").exists()), None)
+    from .models import registry
+
+    return next((m["id"] for m in registry() if m["repo"] == repo and (m["ready"] or m["bytes"] and m["id"] not in CATALOG)),
+                None)  # fmt: skip
 
 
 def details(repo, revision="main"):
@@ -75,13 +76,14 @@ def details(repo, revision="main"):
     if info.get("gated") and not os.environ.get("HF_TOKEN"):
         problems.append("You must accept its licence on Hugging Face and set HF_TOKEN before downloading")
     size = sum(f["size"] for f in files)
-    free = shutil.disk_usage(MODELS if MODELS.exists() else MODELS.parent).free
+    home = folders.downloads()
+    free = shutil.disk_usage(home if home.exists() else home.parent).free
     if size > free - 5 * 2**30:
         problems.append(f"It needs {size / 1e9:.1f} GB and only {free / 1e9:.1f} GB is free")
     return dict(repo=repo, revision=info["sha"], files=files, bytes=size, free=free, problems=problems,
                 family=config.get("model_type"), licence=(info.get("cardData") or {}).get("license"),
                 name=re.sub(r"[^A-Za-z0-9_-]+", "-", repo.split("/")[1]).lower()[:64].strip("-"),
-                have=owned(repo))  # fmt: skip
+                have=owned(repo), folder=str(home))  # fmt: skip
 
 
 def fetch(repo, name, revision="main"):
@@ -90,11 +92,11 @@ def fetch(repo, name, revision="main"):
     info = details(repo, revision)
     if info["problems"]:
         raise ValueError(". ".join(info["problems"]))
-    folder = MODELS / name
+    folder = folders.downloads() / name
     if (folder / "source.json").exists() and json.loads((folder / "source.json").read_bytes())["repo"] != repo:
         raise ValueError(f"{name} is already used by another model")
     if folder.exists() and not (folder / "source.json").exists():
-        raise ValueError(f"The folder models/{name} already exists")
+        raise ValueError(f"The folder {folder} already exists")
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "source.json").write_text(json.dumps(dict(
         name=repo.split("/")[1], repo=repo, revision=info["revision"], licence=info["licence"], files=info["files"],
@@ -116,6 +118,8 @@ def fetch(repo, name, revision="main"):
                 if hashlib.file_digest(h, "sha256").hexdigest() != f["sha256"]:
                     raise ValueError(f"{f['name']} is damaged. Delete {part} and start again")
         part.replace(target)
+    if folder.parent != MODELS:
+        folders.scan(only=str(folder.parent))
     print("Saved", folder, flush=True)
 
 

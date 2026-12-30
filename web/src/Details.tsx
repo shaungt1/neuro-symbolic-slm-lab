@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Dialog as Sheet } from "radix-ui"
-import { ArrowRight, Boxes, CheckCircle2, Circle, CircleSlash, Clock, GitBranch, Layers3, Plus, SlidersHorizontal, X } from "lucide-react"
+import { ArrowRight, Boxes, CheckCircle2, Circle, CircleSlash, Clock, FileText, GitBranch, Layers3, Plus, SlidersHorizontal, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useLab } from "./session"
 import { Problem, Tip } from "./parts"
@@ -39,5 +39,6 @@ export function ModelDetails({ model, close }: { model: Model; close: () => void
     <section><h3><CheckCircle2 />What you can do with it</h3><div className="chips">{Object.entries({ chat: "Chat", test: "Test", switch: "Switch layers off", train: "Train", prune: "Prune", quantize: "Compress for PyTorch", convert: "Convert to GGUF", remove_layers: "Rebuild layers", silence: "Save switched-off parts" }).map(([k, name]) => <span key={k} className={"chip" + (model.can.includes(k) ? "" : " no")} title={model.can.includes(k) ? "" : model.cannot?.[k] ?? "Not for this kind of file"}>{model.can.includes(k) ? <CheckCircle2 /> : <CircleSlash />}{name}</span>)}</div></section>
     {settings.length > 0 && <section><h3>Settings it was made with</h3><div className="facts2">{settings.slice(0, 30).map(([k, v]) => <div className="fact" key={k}><span>{k.replaceAll("_", " ")}</span><b>{typeof v === "object" ? JSON.stringify(v) : String(v)}</b></div>)}</div></section>}
     <section><h3>Tests</h3>{tests.length ? tests.slice(0, 8).map(t => <div className="fileRow" key={t.id}><div><strong>{t.set_name ?? t.set}</strong><small>{t.experiment ?? "no experiment"} · {(t.technique_names ?? t.techniques).join(", ") || "plain"}</small></div><b>{t.summary?.accuracy != null ? Math.round(t.summary.accuracy * 100) + "%" : t.status}</b></div>) : <p>Not tested yet{view ? "" : ". Tests belong to an experiment"}.</p>}{tests.length > 8 && <p className="small">And {plural(tests.length - 8, "more test")}.</p>}</section>
+    {model.ready && <section><h3><FileText />Its papers<Tip title="Papers of a model">Both are put together from the lab's own records. The card is for people. The parts list names the original, the data and every file with its checksum, in the CycloneDX format that security tools read. A large model is read once for this, which can take a minute.</Tip></h3><div className="row wrap"><Button size="sm" variant="secondary" asChild><a href={`/api/models/${model.id}/card`} download>Model card</a></Button><Button size="sm" variant="secondary" asChild><a href={`/api/models/${model.id}/parts`} download>Parts list</a></Button></div></section>}
   </Sheet.Content></Sheet.Portal></Sheet.Root>
 }

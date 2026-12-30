@@ -253,11 +253,13 @@ def examples(tokenizer, records, max_length):
         yield prefix + answer, [-100] * len(prefix) + answer
 
 
-def fit(model, tokenizer, records, opts, soft=None):
-    """Train on reviewed answers. `soft` adds the teacher's decision preference per record."""
+def fit(model, tokenizer, records, opts, soft=None, base=None, every=None):
+    """Train on reviewed answers. `soft` adds the teacher's decision preference per record. `base` says which
+    weights it starts from, so an interrupted run only continues from its own savepoint."""
     import torch
 
     from .distill import loss as decision_loss
+    from .savepoints import Savepoint
 
     if opts.method != "full":
         from peft import LoraConfig, get_peft_model
@@ -281,7 +283,8 @@ def fit(model, tokenizer, records, opts, soft=None):
         gradient_checkpointing_kwargs={"use_reentrant": False}
     )
     model.train()
-    params = [p for p in model.parameters() if p.requires_grad]
+    named = {n: p for n, p in model.named_parameters() if p.requires_grad}
+    params = list(named.values())
     optimizer = torch.optim.AdamW(params, lr=opts.lr, weight_decay=opts.weight_decay)
 
     def loss_of(ids, labels, extra=None):
@@ -318,10 +321,20 @@ def fit(model, tokenizer, records, opts, soft=None):
         lambda n: min(1.0, (n + 1) / (opts.warmup + 1))
         * (max(0.05, 1 - n / updates) if opts.decay else 1.0),
     )
-    for epoch in range(opts.epochs):
-        order.shuffle(pairs)
-        for start in range(0, len(pairs), step):
-            group = pairs[start : start + step]
+    if opts.keep_best and not held:
+        raise ValueError("Keeping the best epoch needs a validation share")
+    safe = Savepoint(opts, base, [pairs, held], named, optimizer, schedule, order, every)
+    line, first, begin, best = list(range(len(pairs))), 0, 0, None
+    if not opts.fresh and (was := safe.load()):
+        line, first, begin = was["line"], was["epoch"], was["start"]
+        losses, validation, best = was["losses"], was["validation"], was["best"]
+        print(f"Continuing an interrupted run at epoch {first + 1}, example {begin}", flush=True)
+    for epoch in range(first, opts.epochs):
+        if not begin:
+            order.shuffle(line)
+        for start in range(begin, len(line), step):
+            safe.save(dict(line=line, epoch=epoch, start=start, losses=losses, validation=validation, best=best))
+            group = [pairs[i] for i in line[start : start + step]]
             optimizer.zero_grad(set_to_none=True)
             for example in group:
                 loss = loss_of(*example)
@@ -338,15 +351,25 @@ def fit(model, tokenizer, records, opts, soft=None):
                 f"loss {losses[-1]:.4f}",
                 flush=True,
             )
+        begin = 0
         if held:
             model.eval()
             with torch.no_grad():
                 validation.append(sum(float(loss_of(*p[:2])) for p in held) / len(held))
             model.train()
             print(f"validation loss {validation[-1]:.4f}", flush=True)
+            if opts.keep_best and validation[-1] == min(validation):
+                best = dict(epoch=epoch + 1, params={n: p.detach().cpu().clone() for n, p in named.items()})
+    if best:
+        with torch.no_grad():
+            for n, p in named.items():
+                p.copy_(best["params"][n])
+        print(f"Kept epoch {best['epoch']} of {opts.epochs}, which had the lowest validation loss", flush=True)
+    model.savepoint = safe  # Removed when the result is saved.
     return model, dict(
         losses=losses,
         validation_losses=validation,
+        kept_epoch=best and best["epoch"],
         trainable=sum(p.numel() for p in params),
         examples=len(pairs),
         peak_gpu_mb=round(torch.cuda.max_memory_allocated(model.device) / 2**20)
@@ -591,7 +614,7 @@ def produce(method, target, records, opts, info, staging, adapter):
     elif method == "quantize":
         info.update(precision=opts.precision, kept=surgery.numbers(opts.keep))
     else:
-        model, stats = fit(model, tokenizer, records, opts, soft)
+        model, stats = fit(model, tokenizer, records, opts, soft, info["revision"] or info["base"])
         info.update(stats)
     print("Saving", flush=True)
     staging.mkdir(parents=True)
@@ -599,6 +622,8 @@ def produce(method, target, records, opts, info, staging, adapter):
         model.save_pretrained(staging, safe_serialization=True)
     else:
         save_checkpoint(model, tokenizer, staging, opts.shard_size)
+    if hasattr(model, "savepoint"):
+        model.savepoint.done()
     if ledger:
         (staging / "pruning.json").write_text(json.dumps(ledger), encoding="utf8")
 
@@ -649,6 +674,8 @@ def parser():
     p.add_argument("--epochs", type=int, default=1)
     p.add_argument("--accumulate", type=int, default=1)
     p.add_argument("--validation", type=float, default=0.0, help="held-out share")
+    p.add_argument("--keep-best", action="store_true", help="keep the epoch with the lowest validation loss")
+    p.add_argument("--fresh", action="store_true", help="start over, even if an interrupted run could go on")
     p.add_argument("--window", type=int, default=1024)
     p.add_argument("--shard-size", default="50GB")
     p.add_argument("--quant", default="Q4_K_M")

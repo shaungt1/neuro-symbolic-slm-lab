@@ -4,9 +4,10 @@ import json
 import re
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import folders, hub, optimizations, runs, store, viewer, workbench
+from .. import folders, hub, optimizations, passport, runs, store, viewer, workbench
 from ..models import NAME, lineage, locate, notes_file, registry
 
 router = APIRouter(prefix="/api")
@@ -22,6 +23,19 @@ def known(model):
     if not found:
         raise KeyError(model)
     return found, locate(model)
+
+
+@router.get("/models/{model}/card")
+def card(model: str):
+    known(model)
+    return PlainTextResponse(passport.card(model), media_type="text/markdown",
+                             headers={"Content-Disposition": f'attachment; filename="{model}-card.md"'})  # fmt: skip
+
+
+@router.get("/models/{model}/parts")
+def parts(model: str):
+    known(model)
+    return JSONResponse(passport.parts(model), headers={"Content-Disposition": f'attachment; filename="{model}.cdx.json"'})
 
 
 @router.get("/models/{model}/layers")

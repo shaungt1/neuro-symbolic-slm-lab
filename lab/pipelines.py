@@ -55,6 +55,9 @@ TUNING = [
     field("validation", "Validation share", "number", "The part of your examples kept back to check for memorizing. "
           "0.1 keeps one in ten. 0 uses everything for training and gives no warning.",
           default=0.1, min=0, max=0.9, step="any"),
+    field("keep-best", "Keep the best epoch", "flag", "Saves the epoch with the lowest validation loss instead of the "
+          "last one. More epochs then cannot make the result worse by memorizing. Needs a validation share.",
+          default=False),
     field("window", "Longest example, in tokens", "number", "A token is about three quarters of a word. Longer "
           "examples need more memory. The run stops if an example does not fit, so nothing is cut silently.",
           default=1024, min=64, max=8192, step=1),

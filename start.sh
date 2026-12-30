@@ -88,7 +88,7 @@ case "$action" in
     for folder in experiments/exp-*/; do
       key=$(basename "$folder"); "$python_bin" -m lab.quality "$(echo "${key:0:7}" | tr a-z A-Z)"
     done
-    "$python_bin" -m ruff check lab tests
+    "$python_bin" -m ruff check lab tests conftest.py experiments
     "$python_bin" -m pytest -q
     npm --prefix web test
     npm --prefix web run build ;;

@@ -1,12 +1,13 @@
 import { useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowLeft, ArrowRight, Boxes, Check, CircleDashed, ClipboardList, FileUp, FlaskConical, FolderInput, Gauge, Minimize2, Plus, Puzzle, X, type LucideIcon } from "lucide-react"
+import { ArrowLeft, ArrowRight, BookOpen, Boxes, Check, CircleDashed, ClipboardList, FileUp, FlaskConical, FolderInput, Gauge, Minimize2, Plus, Puzzle, X, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { useLab } from "./session"
 import { Label, Problem, Tip } from "./parts"
 import { Review } from "./Files"
+import { Lookup, MethodBrowser } from "./Explain"
 import { looks } from "./Home"
 import { enc, plural, say, send, size, upload, type CapabilityKind, type Held, type View, type Wanted } from "./types"
 
@@ -33,6 +34,7 @@ const steps: [string, LucideIcon, string][] = [
 /* The intake. It collects what defines an experiment, in the order you need it. Only the name is required. */
 export function Wizard({ close, made }: { close: () => void; made: (v: View) => void }) {
   const { kinds, models, catalog } = useLab()
+  const [browsing, browse] = useState(false)
   const [step, setStep] = useState(0), [error, setError] = useState(""), [busy, setBusy] = useState(""), [files, setFiles] = useState<File[]>([]), [ready, setReady] = useState<{ view: View; held: Held }>(), [over, setOver] = useState(false)
   const [form, set] = useState({ name: "", description: "", goal: "open", question: "", expectation: "", models: [] as string[], capabilities: [] as string[], optimizations: [] as string[], wanted: [] as Wanted[], scoring: "contains", instructions: "", target: "", local_only: false })
   const input = useRef<HTMLInputElement>(null), put = (part: Partial<typeof form>) => set(f => ({ ...f, ...part }))
@@ -70,8 +72,14 @@ export function Wizard({ close, made }: { close: () => void; made: (v: View) => 
           <Label text="What do you expect to happen?" tip="Write this before you see any result. It keeps you honest when the numbers arrive."><Textarea aria-label="Expectation" value={form.expectation} onChange={e => put({ expectation: e.target.value })} /></Label></>}
         {step === 1 && <><p>Tick every base model this experiment works with. The experiment reads them and never writes to them. Everything it makes is a new copy in its own folder.</p>
           <div className="options">{originals.map(m => <button key={m.id} aria-pressed={form.models.includes(m.id)} className={form.models.includes(m.id) ? "on" : ""} onClick={() => put({ models: flip(form.models, m.id) })}><strong>{m.name}</strong><span>{m.ready ? `${size(m.bytes)}${m.layers ? ` · ${m.layers} layers` : ""}${m.fixed ? ` · ${m.quant || m.fixed}` : ""}` : m.problem ?? "Not on this computer. Load it later under Models."}</span></button>)}</div>{planned("model", "Another model, such as Qwen3 4B")}</>}
-        {step === 2 && <><p>Skip this if you only want to test or compare.</p>{kinds?.places.map(p => <div key={p.id}><h4>{p.name}<Tip title={p.name}>{p.text}</Tip></h4><div className="options">{kinds.capabilities.filter(c => c.where === p.id).map(c => <Kind key={c.id} kind={c} on={form.capabilities.includes(c.id)} click={() => put({ capabilities: flip(form.capabilities, c.id) })} />)}</div></div>)}{planned("capability", "Another capability")}</>}
-        {step === 3 && <><p>This is a list of intentions. Nothing runs until you start it yourself.</p><div className="options">{catalog?.optimizations.map(o => <button key={o.id} aria-pressed={form.optimizations.includes(o.id)} className={form.optimizations.includes(o.id) ? "on" : ""} onClick={() => put({ optimizations: flip(form.optimizations, o.id) })}><strong>{o.name}</strong><span>{o.summary}</span></button>)}</div>{planned("optimization", "Another optimization or file format")}</>}
+        {step === 2 && <><div className="row spread wrap"><p>Skip this if you only want to test or compare. The <b>i</b> on each one explains what it is.</p>
+          <Button variant="secondary" onClick={() => browse(true)}><BookOpen />Browse every known method</Button></div>
+          {kinds?.places.map(p => <div key={p.id}><h4>{p.name}<Tip title={p.name}>{p.text}</Tip></h4><div className="options">{kinds.capabilities.filter(c => c.where === p.id).map(c =>
+            <div className="own" key={c.id}><Kind kind={c} on={form.capabilities.includes(c.id)} click={() => put({ capabilities: flip(form.capabilities, c.id) })} /><Lookup name={c.name} /></div>)}</div></div>)}
+          {planned("capability", "Another capability")}</>}
+        {step === 3 && <><p>This is a list of intentions. Nothing runs until you start it yourself.</p><div className="options">{catalog?.optimizations.map(o =>
+          <div className="own" key={o.id}><button aria-pressed={form.optimizations.includes(o.id)} className={form.optimizations.includes(o.id) ? "on" : ""} onClick={() => put({ optimizations: flip(form.optimizations, o.id) })}><strong>{o.name}</strong><span>{o.summary}</span></button><Lookup name={o.name} /></div>)}</div>
+          {planned("optimization", "Another optimization or file format")}</>}
         {step === 4 && <><button type="button" className={"drop" + (over ? " over" : "")} onClick={() => input.current?.click()} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files) }}><FileUp /><span>Drop what you have, or choose files</span><small>Single files or a zip. After the experiment is created, you say what each one is and it is checked.</small></button>
           <input ref={input} type="file" multiple hidden aria-label="Choose files" onChange={e => { take(e.target.files); e.target.value = "" }} />
           {files.map(f => <div className="fileRow" key={f.name + f.size}><div><strong>{f.name}</strong><small>{size(f.size)}</small></div><Button size="icon-xs" variant="ghost" title={"Leave out " + f.name} onClick={() => setFiles(files.filter(x => x !== f))} aria-label={"Leave out " + f.name}><X /></Button></div>)}
@@ -82,5 +90,6 @@ export function Wizard({ close, made }: { close: () => void; made: (v: View) => 
           <label className="row toggle"><input type="checkbox" checked={form.local_only} onChange={e => put({ local_only: e.target.checked })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label></>}
         {step === last && <div className="summary">{([["Question", form.question, "Not written yet"], ["Models", form.models.map(id => models.find(m => m.id === id)?.name ?? id).join(", "), "None chosen yet"], ["Capabilities", chosen.map(c => c.name).join(", "), "None. A plain test needs none"], ["Optimizations", form.optimizations.map(id => catalog?.optimizations.find(o => o.id === id)?.name ?? id).join(", "), "None planned"], ["Files", files.length ? plural(files.length, "file") + " to check after this" : "", "None yet. " + needs.map(id => kinds?.resources.find(k => k.id === id)?.name).filter(Boolean).join(", ") + " can follow later"], ["Target", form.target && form.target + "%", "Not set"], ["Still to find", form.wanted.map(w => w.name).join(", "), "Nothing"]] as const).map(([k, v, none]) => <div key={k} className={v ? "has" : ""}>{v ? <Check /> : <CircleDashed />}<strong>{k}</strong><span>{v || none}</span></div>)}</div>}
       </motion.div></AnimatePresence></div>
+    {browsing && <MethodBrowser close={() => browse(false)} />}
     <Problem text={error} /><div className="row spread"><Button variant="secondary" disabled={!step || !!busy} onClick={() => setStep(step - 1)}><ArrowLeft />Back</Button><div className="row">{busy && <small className="muted">{busy}…</small>}<Button variant={step < last ? "secondary" : "default"} disabled={!form.name.trim() || !!busy} onClick={create}>{step < last ? "Create now" : "Create experiment"}</Button>{step < last && <Button disabled={!form.name.trim()} onClick={() => setStep(step + 1)}>Next<ArrowRight /></Button>}</div></div></DialogContent></Dialog>
 }

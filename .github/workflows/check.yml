@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
           enable-cache: false # PyTorch alone would fill the space for caches.
       - run: uv sync --locked --extra ml --extra export --extra assistant --extra cloud
-      - run: uv run --no-sync ruff check lab tests
+      - run: uv run --no-sync ruff check lab tests conftest.py experiments
       - run: uv run --no-sync python -m pytest -q
   pages:
     runs-on: ubuntu-latest

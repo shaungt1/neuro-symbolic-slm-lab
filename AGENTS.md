@@ -10,7 +10,18 @@ It is a test bed for real work on real models. It is not a demo, not a chat app 
 
 ## Stop: what may be done now
 
-**No agent may build, remove or change code until the owner has approved a plan.** The built-in capabilities do not meet the requirements below. The plans are in [docs/plans/modular](docs/plans/modular/README.md). Allowed until then: reading, research and documents. When the owner approves a plan, replace this section with what was approved.
+The owner approved the separation step on 30 December 2026 and it is built. **R6, R7 and R8 are now enforced by the code and by a test.** Read [6. What is reusable](docs/plans/modular/6-WHAT-IS-REUSABLE.md) before you add anything.
+
+**Where a new thing goes, before you write a line:**
+
+| What you are adding | Where it goes |
+|---|---|
+| A capability for one use case | `experiments/<id>/extensions/*.py`. Only that experiment sees it |
+| How one experiment asks and grades | `experiments/<id>/plugins/<name>.py`, named in its `experiment.yaml` |
+| A test for either | `experiments/<id>/tests/`. `./start.sh check` runs it |
+| Something two or more experiments already need | `lab/extensions/` or `lab/`, and only then |
+
+**Still not approved, and still not built:** removing the shared capability kinds, the plug-in SDK and versioned packages of R9, and the generic data pipeline. Those plans are in [docs/plans/modular](docs/plans/modular/README.md).
 
 ## Scope: the requirements
 
@@ -26,7 +37,7 @@ Use these numbers in plans, commits and reviews.
 - **R5. Each experiment defines its use case first,** then defines or selects its capabilities, starting from a clean slate: purpose, data, properties, and how success is measured.
 - **R6. An experiment shows only what was assigned to it or made in it.** That holds for capabilities, optimizations, data, models and results. The server enforces it, not only the page.
 - **R7. Private first, shared by choice.** Whatever is made in an experiment is private to it. The owner has a switch to share it with chosen experiments and models, or to make it universal. No agent flips that switch.
-- **R8. No use case in the app.** No code, name, data or wording of one use case in the shared app. Custom code of an experiment lives in that experiment's folder.
+- **R8. No use case in the app.** No code, name, data or wording of one use case in the shared app. Custom code of an experiment lives in that experiment's folder. The lab asks the task what it offers; it never asks which use case it is. `tests/test_isolation.py` fails if shared code compares `experiment.plugin` to a name or imports an experiment's plug-in.
 
 ### Capabilities and optimizations
 - **R9. Fully modular.** Every method is a separate, versioned package. Adding, changing or removing one never needs a change to the app. There is a library, an API and an SDK for it.
@@ -68,7 +79,7 @@ If a gap means the design is wrong, **stop and tell the owner first, in plain wo
 6. **Never use test or demo questions for training,** and never open a final test to tune something.
 7. **The plain model is tested first,** then one change at a time.
 8. **Do not write keys or personal information** into files, logs or commits. An experiment marked local only stays on this computer.
-9. **Do not touch `.admin-local/`.**
+9. **Do not touch `.admin-local/`.** Read it only when the owner asks, take structure and never content, and put nothing from it in a commit. This repository is public.
 10. **Keep the look of the app,** above all the Chat page.
 
 ## Commands

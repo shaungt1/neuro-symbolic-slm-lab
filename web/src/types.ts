@@ -97,6 +97,9 @@ export type View = {
   graphs: { id: string; name: string; source: string }[]; made: string[]; adapters: string[]
   controls: { id: string; name: string }[]; counts: { chats: number; tests: number; studies: number }
   plan_changed: boolean
+  /* What belongs to this experiment alone: capability kinds in its own extensions folder, and any
+     file there the lab could not load. Nothing here is visible to another experiment. */
+  offers: CapabilityKind[]; own: string[]; own_problems: string[]
 }
 export type Summary = {
   id: string; name: string; goal: string; status: string; question: string; description: string; updated: string

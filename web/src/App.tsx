@@ -9,7 +9,7 @@ import { Gate } from "./parts"
 import { Chat } from "./Chat"
 import { Home } from "./Home"
 import { GraphPage } from "./Graph"
-import { get, modelsOf, plain, say, type Assistant, type Catalog, type Kinds, type Model, type Payload, type Settings, type Summary, type Target, type View } from "./types"
+import { enc, get, modelsOf, plain, say, type Assistant, type Catalog, type Kinds, type Model, type Payload, type Settings, type Summary, type Target, type View } from "./types"
 
 /* Pages load when they are first opened, so Chat is ready sooner. */
 const Profile = lazy(() => import("./Experiments").then(m => ({ default: m.Profile })))
@@ -80,11 +80,17 @@ export default function App() {
   useEffect(() => {
     if (!online) return
     get<Catalog>("pipelines").then(c => setCatalog(c.pipelines ? c : undefined)).catch(e => warn("The pipelines could not be read. " + say(e)))
-    get<Kinds>("kinds").then(setKinds).catch(e => warn("The kinds of capability could not be read. " + say(e)))
     get<Assistant>("assistant").then(setAssistant).catch(e => warn("The assistant settings could not be read. " + say(e)))
     if (start.key && !view) load(start.key)
   }, [online])
   useEffect(() => { if (key) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(e => warn(say(e))) }, [page])
+  /* The forms offer what THIS experiment may use: the shared kinds it allows, plus the ones in its own
+     extensions folder. Without an experiment loaded, the whole shared set. */
+  useEffect(() => {
+    if (!online) return
+    get<Kinds>("kinds" + (key ? "?experiment=" + enc(key) : ""))
+      .then(setKinds).catch(e => warn("The kinds of capability could not be read. " + say(e)))
+  }, [online, key])
 
   useEffect(() => { const soon = setTimeout(() => wizard().catch(() => undefined), 600); return () => clearTimeout(soon) }, [])  // So the first click opens it at once.
   useEffect(() => { try { sessionStorage.setItem(PLACE, JSON.stringify({ page, key, visual })) } catch { /* Only the place is lost. */ } }, [page, key, visual])

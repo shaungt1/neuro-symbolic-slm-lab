@@ -103,8 +103,7 @@ def test_a_locked_original_can_still_be_moved(small, tmp_path):
     originals.protect("tiny")
     folders.move("tiny", str(drive))
     assert not small.exists() and originals.state("tiny") == "locked"
-    for f in drive.rglob("*"):
-        f.chmod(0o666)
+    originals.unlock("tiny")  # So that the test folder can be removed.
 
 
 def test_a_changed_original_cannot_start_a_job(small):

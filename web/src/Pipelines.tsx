@@ -8,6 +8,7 @@ import { CopyButton, Label, Problem, Tip, Toggles } from "./parts"
 import { Drop, Review } from "./Files"
 import { JobRow } from "./Tests"
 import { Optimizations } from "./Details"
+import { FormatPicker, useFormats } from "./Formats"
 import { get, live, modelsOf, precision, runtimeOf, say, send, size, type Field, type Held, type Job, type Report, type View } from "./types"
 
 type Values = Record<string, unknown>
@@ -51,9 +52,9 @@ export function Pipelines() {
   useEffect(() => { refreshLab(); get<View>("experiments/" + key).then(setView).catch(() => undefined) }, [active])
   useEffect(() => { get<Saved[]>(`experiments/${key}/configs`).then(setSaved).catch(() => undefined) }, [key])
   useEffect(() => { if (prefill) { setId(prefill.pipeline); setValues(prefill.values); setTimeout(() => form.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60) } }, [prefill])
-  const p = catalog?.pipelines.find(x => x.id === id)
+  const p = catalog?.pipelines.find(x => x.id === id), picks = id === "format" || id === "handover", formats = useFormats(picks ? (values.model as string) || undefined : undefined)
   if (!catalog || !p) return <div className="page"><h1>Pipelines</h1><p>Waiting for the lab's API.</p></div>
-  const full = Object.fromEntries(p.fields.map(f => [f.name, values[f.name] ?? f.default ?? null]))
+  const full = Object.fromEntries(p.fields.map(f => [f.name, values[f.name] ?? (picks && ((f.name === "iters" && values.format !== "autoround") || (f.name === "rows" && values.format !== "exl3")) ? null : f.default) ?? null]))
   const mineOnly = Object.fromEntries(Object.entries(values).filter(([k, x]) => p.fields.some(f => f.name === k) && x != null))
   const say_ = (e: unknown) => { setNote(""); setError(say(e)) }
   function set(field: string, value: unknown) {
@@ -63,7 +64,7 @@ export function Pipelines() {
   function choose(next: string) { setId(next); setError(""); setNote(""); setCommand(""); setJson(undefined); setValues(old => old.model ? { model: old.model } : {}) }
   const body = { experiment: key, jobs: [{ pipeline: id, values: full }] }
   async function start() { setError(""); try { await send("POST", "jobs", body); setNote("Added to the queue below."); refresh(); setValues(old => ({ ...old, out: "" })) } catch (e) { say_(e) } }
-  async function check() { setError(""); try { const [args] = await send<string[][]>("POST", "jobs/check", body); setCommand("./start.sh pipeline " + args.slice(1).join(" ")); setNote("These settings are valid.") } catch (e) { say_(e) } }
+  async function check() { setError(""); try { const [args] = await send<string[][]>("POST", "jobs/check", body); setCommand(`./start.sh ${args[1] === "lab.formats" ? "compress" : "pipeline"} ` + args.slice(2).join(" ")); setNote("These settings are valid.") } catch (e) { say_(e) } }
   /* A file added from a field is meant for that field. It is checked as that type, whatever it looks like. */
   async function receive(h: Held) {
     const accepts = p!.fields.find(f => f.name === adding)!.accepts!
@@ -83,7 +84,10 @@ export function Pipelines() {
       setValues(found); setError("")
     } catch (e) { say_(e) }
   }
-  const own = saved.filter(s => s.pipeline === id), basic = p.fields.filter(f => !f.advanced), advanced = p.fields.filter(f => f.advanced)
+  const own = saved.filter(s => s.pipeline === id), way = picks ? formats.data?.formats.find(f => f.id === values.format)?.variations.find(v => v.id === values.variation) : undefined
+  /* A setting that this format does not know is not shown. */
+  const fitting = p.fields.filter(f => !picks || !(["format", "variation"].includes(f.name) || (f.name === "data" && !way?.calibration) || (f.name === "iters" && values.format !== "autoround") || (f.name === "rows" && values.format !== "exl3")))
+  const basic = fitting.filter(f => !f.advanced), advanced = fitting.filter(f => f.advanced)
   const roles = id === "distill" ? basic.filter(f => f.kind === "model") : []
   const control = (f: Field) => <Control key={id + f.name} f={f} values={{ ...full }} set={x => set(f.name, x)} view={view} upload={() => setAdding(adding === f.name ? undefined : f.name)} />
   const other = models.find(m => m.id === values.model)
@@ -96,7 +100,8 @@ export function Pipelines() {
         {(p.presets.length > 0 || own.length > 0) && <div><h4>Starting points</h4><div className="options compact">{p.presets.map(x => <button key={x.name} onClick={() => setValues(old => ({ ...old, ...x.values }))}><strong>{x.name}</strong><span>{x.note}</span></button>)}{own.map(x => <div className="own" key={x.name}><button onClick={() => setValues(old => ({ ...old, ...x.values }))}><strong>{x.name}</strong><span>Saved by you</span></button><Button size="icon-xs" variant="ghost" title={"Delete " + x.name} onClick={() => send<Saved[]>("DELETE", `experiments/${key}/configs/${id}/${x.name}`).then(setSaved).catch(say_)}><Trash2 /></Button></div>)}</div></div>}
         <Tabs value={json === undefined ? "Form" : "JSON"} onValueChange={t => { setError(""); setJson(t === "JSON" ? JSON.stringify(full, null, 2) : undefined) }} className="tabbed"><TabsList>{["Form", "JSON"].map(t => <TabsTrigger key={t} value={t}>{t}</TabsTrigger>)}</TabsList>
           <TabsContent value="Form" className="stack">{roles.length === 2 && <div className="roles"><div><GraduationCap /><strong>Teacher</strong>{control(roles.find(f => f.name === "teacher")!)}</div><ArrowRight /><div><UserRound /><strong>Student</strong>{control(roles.find(f => f.name === "model")!)}</div></div>}
-            <div className="fields">{basic.filter(f => !roles.includes(f)).map(control)}</div>{advanced.length > 0 && <details><summary>Advanced settings ({advanced.length})</summary><div className="fields">{advanced.map(control)}</div></details>}
+            {picks && <><div className="fields">{control(p.fields.find(f => f.name === "model")!)}</div><FormatPicker {...formats} format={String(values.format ?? "")} variation={String(values.variation ?? "")} set={v => { setCommand(""); setValues(old => ({ ...old, ...v })) }} making={id === "format"} switchTo={next => { const keep = { model: values.model, format: values.format, variation: values.variation }; choose(next); setValues(keep) }} /></>}
+            <div className="fields">{basic.filter(f => !roles.includes(f) && !(picks && f.name === "model")).map(control)}</div>{advanced.length > 0 && <details><summary>Advanced settings ({advanced.length})</summary><div className="fields">{advanced.map(control)}</div></details>}
             {adding && (held ? <Review view={view} held={held} setHeld={setHeld} done={(v, added) => { setView(v); const f = p.fields.find(x => x.name === adding), hit = added.find(a => f?.accepts?.includes(a.kind)); if (hit) set(adding, hit.id); setAdding(undefined) }} /> : <Drop view={view} text="Add the data for this run" onHeld={h => receive(h)} />)}</TabsContent>
           <TabsContent value="JSON" className="stack"><p>Every setting of this pipeline. Paste settings from an agent or another experiment here. The form follows.</p><Textarea className="code tall" aria-label="Settings as JSON" spellCheck={false} value={json ?? ""} onChange={e => paste(e.target.value)} /><div className="row"><CopyButton label="Copy" text={json ?? ""} /></div></TabsContent></Tabs>
         {other && p.group === "Shrink" && <p className="small">{other.name} is {size(other.bytes)} now.</p>}

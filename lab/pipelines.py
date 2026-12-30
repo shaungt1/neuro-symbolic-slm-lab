@@ -10,6 +10,7 @@ import sys
 from . import folders, optimizations, resources, store, techniques
 from .download import CATALOG
 from .export import PARTS, QUANTS
+from .formats import catalog as formats
 from .models import NAME, registry
 from .operations import ONE_WIDTH, TARGETS
 from .surgery import SWITCH, numbers
@@ -36,6 +37,11 @@ KEEP = field("keep", "Layers to protect", "text", "These layers keep more bits t
              "lose less. A scan in the Visualizer shows which ones matter.", hint="For example 0,1,47", advanced=True)  # fmt: skip
 DORA = field("dora", "Use DoRA", "flag", "Also learns how strong each weight group should be, not only its direction. "
              "Sometimes more accurate. Always slower and uses more memory.", advanced=True)  # fmt: skip
+FORMAT = field("format", "Format", "choice", "Decides which program can run the result.", options=list(formats.BY_ID),
+               notes={f["id"]: f["plain"] for f in formats.FORMATS}, required=True)  # fmt: skip
+WAY = [FORMAT, field("variation", "Variation", "choice", "The number of bits and how they are chosen. Fewer bits make a "
+                     "smaller file that loses more.", required=True,
+                     options=sorted({v["id"] for f in formats.FORMATS for v in f["variations"]}))]  # fmt: skip
 TUNING = [
     field("rank", "Rank", "number", "The size of the adapter. Higher can learn more but uses more memory and may "
           "memorize a small set. Lower is safer with little data. 8 to 16 is a common start.",
@@ -249,6 +255,37 @@ PIPELINES = [
              presets=[preset("Balanced", "About a third of the size.", quant="Q4_K_M"),
                       preset("Careful", "Larger, with very small loss.", quant="Q6_K"),
                       preset("Smallest worth trying", "Use calibration prompts and test carefully.", quant="IQ3_M")]),
+    pipeline("format", "Compress to any format", "Shrink",
+             "Choose where the model will run, then the format, then the number of bits. Every known format is here: "
+             "GPTQ, AWQ, vLLM, TensorRT-LLM, EXL3, OpenVINO, ONNX, Apple, phones, NPUs and more.",
+             [MODEL, *WAY, {**CALIBRATION, "help": "Typical texts, without answers. The tool watches the model read them and "
+                            "protects what matters. Only some variations need it. Never use test questions here."},
+              OUT, REASON,
+              field("iters", "Tuning steps per layer", "number", "AutoRound only. Fewer is faster and less exact.",
+                    default=200, min=1, max=2000, step=1, advanced=True),
+              field("rows", "Calibration rows", "number", "EXL3 only. It brings its own texts.", default=100, min=1,
+                    max=1000, step=1, advanced=True)],
+             ["make"], needs="convert", module="formats",
+             makes="A compressed copy, checked against the original. You can chat with it and test it when its program runs here.",
+             steps="Run the tool in its own environment, save the copy, then compare its files, words and answers with the "
+             "original."),
+    pipeline("handover", "Folder for another computer", "Shrink",
+             "For formats that need a Mac, Linux or an account with the maker. Writes the script, your calibration texts "
+             "and the steps. Nothing is converted here.",
+             [MODEL, *WAY, CALIBRATION, field("with-model", "Put a copy of the model in the folder", "flag",
+                                              "Makes the folder as large as the model."), OUT],
+             ["handover"], gpu=False, needs="convert", module="formats", makes="A folder in the experiment, under handovers.",
+             steps="Write the script from the tool's own pages. It was not tried in this lab."),
+    pipeline("check", "Check a compressed copy", "Shrink",
+             "Compares a copy with its original: files, layers, bits, words, answers. Works for every format.",
+             [MODEL, field("data", "Your own texts", "data", "Used for the comparison instead of the lab's six short texts. "
+                           "More texts give a better picture.", accepts=["calibration"]),
+              field("quick", "Only read the files", "flag", "Takes seconds. Nothing is loaded and no answer is compared.")],
+             ["verify"], needs="check", module="formats", makes="A list of checks on the page of the model.",
+             steps="Read the files, run both models on the same texts, compare the next word at every place."),
+    pipeline("install", "Install a format's tool", "Models", "Downloads one tool into its own folder, apart from the lab.",
+             [FORMAT], ["install"], gpu=False, module="formats", makes="The tool, in runs/toolchains.",
+             steps="Make a separate Python environment and install the exact versions that were tried here."),
     pipeline("onnx", "Export a graph to look at", "Look inside",
              "Make an ONNX file that the graph viewer can open. It is for reading, not for chatting.",
              [MODEL, field("blocks", "First layers to export", "number", "A few layers show the structure and open "
@@ -311,9 +348,13 @@ def promise(name, values, models):
     if name in ("arrange", "drop-layers", "silence", "prune", "merge", "full"):
         return dict(parent, id=out, adapters=[], ready=True)
     if name == "quantize":
-        return dict(parent, id=out, adapters=[], fixed=values.get("precision") or "nf4", can=["chat", "test", "switch"])
+        return dict(parent, id=out, adapters=[], fixed=values.get("precision") or "nf4", can=["chat", "test", "switch", "check"])
+    if name == "format":
+        id = values.get("format")
+        precision = values.get("variation") if values.get("variation") in ("nf4", "int8") and id == "bitsandbytes" else id
+        return dict(parent, id=out, adapters=[], fixed=precision, can=["chat", "test", "check"], cannot={})
     if name == "gguf":
-        return dict(parent, id=out, adapters=[], fixed="gguf", can=["chat", "test"])
+        return dict(parent, id=out, adapters=[], fixed="gguf", can=["chat", "test", "check"])
     return None
 
 
@@ -326,7 +367,7 @@ def command(name, values, experiment=None, promised=None):
     known = {f["name"] for f in spec["fields"]}
     if set(values) - known:
         raise ValueError("Unknown setting: " + ", ".join(sorted(set(values) - known)))
-    if name in ("move", "protect"):
+    if name in ("move", "protect", "install"):
         experiment = None
     elif name == "download":
         if bool(values.get("catalog")) == bool(values.get("repo")):
@@ -426,6 +467,12 @@ def command(name, values, experiment=None, promised=None):
         if len(text) > 4000:
             raise ValueError(f"{label} is too long")
         args.append(f"--{key}={text}")
+    if name in ("format", "handover"):
+        from .formats import choose, find, work
+
+        if name == "format":
+            work.fits(values["format"], values["variation"], values["model"], values.get("data"))
+        choose(find(values["format"]), values["variation"])
     return spec, args
 
 
@@ -434,6 +481,7 @@ REFUSED = dict(
     prune="Pruning needs a model that is not compressed.",
     silence="This needs a model that is not compressed.",
     quantize="It is already compressed.",
+    check="Only a compressed copy that was made in this lab can be compared with its original.",
     convert="It is already converted or compressed.",
     remove_layers="Its layers share information with each other, so one cannot be deleted. Use the switches in the "
     "Visualizer, or prune channels.",

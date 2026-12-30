@@ -7,7 +7,6 @@ import threading
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -22,13 +21,30 @@ ADAPTERS = ROOT / "adapters"
 SKIPPED = [r"vision_(tower|embedder)\.", r"audio_tower\.", r"embed_vision\.", r"embed_audio\."]
 
 
+NATIVE = ("bf16", "nf4", "int8")  # What the lab's own PyTorch loads.
+
+
+def runtime(precision):
+    """Who runs it: the lab's PyTorch, llama.cpp, or the tool that made the format."""
+    return "gguf" if precision == "gguf" else "torch" if precision in NATIVE else "format"
+
+
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str = Field(default="e4b", pattern=NAME)
-    precision: Literal["bf16", "nf4", "int8", "gguf"] = "bf16"
+    precision: str = "bf16"  # bf16, nf4, int8, gguf, or the ID of a format in lab/formats.
     adapter: str | None = Field(default=None, pattern=NAME)
     optimizations: list[str] = Field(default_factory=list, max_length=8)
     off: list[str] = Field(default_factory=list, max_length=600)
+
+    @field_validator("precision")
+    @classmethod
+    def exists(cls, value):
+        from .formats.catalog import BY_ID
+
+        if value not in (*NATIVE, "gguf") and value not in BY_ID:
+            raise ValueError(f"Unknown precision {value}")
+        return value
 
     @field_validator("off")
     @classmethod
@@ -159,7 +175,10 @@ def registry():
         config = folder / "config.json"
         item = dict(id=folder.name, name=folder.name, repo="Local", context=meta.get("context"),
                     revision=meta.get("id", "unversioned"), adapters=[], experiment=owner)  # fmt: skip
-        if files and meta:
+        if meta.get("method") == "format" and meta["format"] != "gguf":
+            item.update(bytes=meta.get("output_bytes") or 0, ready=True, fixed=meta["precision"], quant=meta.get("quant"),
+                        kind=meta.get("quant") or meta["format"])  # fmt: skip
+        elif files and meta:
             root = locate(meta.get("root", ""))
             item.update(bytes=sum(f.stat().st_size for f in files), fixed="gguf",
                         ready=(root / "tokenizer.json").exists(),
@@ -216,6 +235,13 @@ def registry():
         if item["ready"]:
             inside = names(folder, weights[0].stat().st_mtime_ns) if weights and not item.get("fixed") else ()
             can, cannot = families.abilities(config, item.get("fixed"), inside)
+            if item.get("fixed") and meta.get("format") and runtime(item["fixed"]) == "format":
+                from .formats import talk
+
+                reason = talk.cannot(meta)
+                can, cannot = ([], dict(chat=reason, test=reason)) if reason else (["chat", "test"], {})
+            if item.get("fixed") and meta.get("precision") and meta.get("base"):
+                can.append("check")
         item.update(
             family=config.get("model_type") or item.get("family"), layers=config.get("num_hidden_layers") or item.get("layers"),
             lookup_table=bool(config.get("hidden_size_per_layer_input")), quant=meta.get("quant") or item.get("quant"),
@@ -228,10 +254,20 @@ def registry():
             method=meta.get("method"),
             reason=meta.get("reason"),
             parameters=meta.get("parameters_after"),
+            checked=checked(folder) if "check" in can else None,
             guard=originals.state(item["id"]) if item["original"] and item["ready"] else None,
             **notes(item["id"]),
         )
     return items
+
+
+def checked(folder):
+    """The result of the checks after compressing: passed, look, failed or never."""
+    if not (folder / "checks.json").exists():
+        return "never"
+    from .formats.work import record
+
+    return record(folder.name)["result"]
 
 
 def outside(key, entry):
@@ -308,11 +344,11 @@ def resolve(selection):
         raise ValueError("Select the checkpoint's saved precision")
     if selection.precision == "gguf" and item.get("fixed") != "gguf":
         raise ValueError("Convert this model with the gguf pipeline first")
-    if selection.off and selection.precision == "gguf":
+    if selection.precision not in (*NATIVE, "gguf") and not item.get("fixed"):
+        raise ValueError("Make a copy in this format first, under Pipelines")
+    if selection.off and selection.precision not in NATIVE:
         raise ValueError("Layers can only be switched off in a PyTorch model. Choose the original")
-    optimizations.check(
-        selection.optimizations, "gguf" if selection.precision == "gguf" else "torch"
-    )
+    optimizations.check(selection.optimizations, runtime(selection.precision))
     return item
 
 
@@ -388,8 +424,8 @@ def load(selection, training=False, cpu=False, keep=None):
     from .devices import cuda
 
     item = resolve(selection)
-    if selection.precision == "gguf":
-        raise ValueError("GGUF models run in llama.cpp and cannot be edited or trained")
+    if selection.precision not in NATIVE:
+        raise ValueError("This copy runs in another program and cannot be edited or trained. Use the original")
     folder = locate(selection.model)
     config = AutoConfig.from_pretrained(folder, local_files_only=True)
     options = dict(
@@ -512,7 +548,7 @@ class Engine:
     def drop(self, key):
         """Unload one model and give its memory back."""
         selection, pair = self.residents.pop(key)
-        if selection.precision == "gguf":
+        if selection.precision not in NATIVE:
             pair[1].close()
         del pair
         gc.collect()
@@ -560,11 +596,15 @@ class Engine:
                     from .llama import open_model
 
                     self.residents[key] = base, open_model(base)
+                elif base.precision not in NATIVE:
+                    from .formats import talk
+
+                    self.residents[key] = base, talk.open_model(base)
                 else:
                     self.residents[key] = base, load(base)
             self.residents.move_to_end(key)
             pair = self.residents[key][1]
-            if base.precision != "gguf":
+            if base.precision in NATIVE:
                 surgery.switch(pair[1], selection.off)
             elif selection.off:
                 raise ValueError("Layers can only be switched off in a PyTorch model")
@@ -573,7 +613,7 @@ class Engine:
 
     def generate(self, selection, messages, sampling, stop, emit, schema=None):
         tokenizer, model = self.prepare(selection, self.loaded)
-        if selection.precision == "gguf":
+        if selection.precision not in NATIVE:
             return model.generate(tokenizer, messages, sampling, stop, emit, schema)
         if schema:
             raise ValueError("A fixed answer format requires a GGUF model")

@@ -7,7 +7,18 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import folders, hub, optimizations, passport, runs, store, viewer, workbench
+from .. import (
+    folders,
+    formats,
+    hub,
+    optimizations,
+    passport,
+    runs,
+    store,
+    viewer,
+    workbench,
+)
+from ..formats import work
 from ..models import NAME, lineage, locate, notes_file, registry
 
 router = APIRouter(prefix="/api")
@@ -36,6 +47,39 @@ def card(model: str):
 def parts(model: str):
     known(model)
     return JSONResponse(passport.parts(model), headers={"Content-Disposition": f'attachment; filename="{model}.cdx.json"'})
+
+
+@router.get("/formats")
+def every_format(model: str | None = None):
+    """Every format, what is possible on this computer, and what is known about this kind of model."""
+    return dict(targets=[dict(id=t, name=name, formats=ids) for t, name, ids in formats.TARGETS],
+                formats=formats.listing(known(model)[1] if model else None))  # fmt: skip
+
+
+@router.get("/models/{model}/checks")
+def checks(model: str):
+    """What was measured after compressing. `report` is the same as text."""
+    known(model)
+    found = work.record(model)
+    return dict(found=found, report=work.report(model) if found else "", command=f"./start.sh compress verify --model {model}")
+
+
+class Seen(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    ok: bool | None = None
+    note: str = Field(default="", max_length=400)
+
+
+@router.put("/models/{model}/checks/{row}")
+def look(model: str, row: str, body: Seen):
+    known(model)
+    return work.seen(model, row, body.ok, body.note)
+
+
+@router.post("/models/{model}/checks/ask")
+def ask_about_checks(model: str):
+    known(model)
+    return work.second_opinion(model)
 
 
 @router.get("/models/{model}/layers")

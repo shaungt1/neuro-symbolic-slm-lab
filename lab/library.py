@@ -467,7 +467,7 @@ def without_card():
 
 # One card can describe several entries in the code that are the same idea.
 ALSO = dict(
-    quantization=["optimization:quantization"], gguf=["optimization:mixed_precision"],
+    quantization=["optimization:quantization"], any_format=["pipeline:handover", "pipeline:check"], gguf=["optimization:mixed_precision"],
     prune_channels=["optimization:pruning"], remove_layers=["optimization:layer_removal"],
     distillation=["optimization:distillation", "capability:distilled_skill"], qlora=["capability:trained_skill"],
 )  # fmt: skip

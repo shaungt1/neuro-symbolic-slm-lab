@@ -63,9 +63,9 @@ it("compares models without an experiment and sends cancellation over the same s
 it("loads one experiment at a time and shows nothing of the others", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Chat", key: "EXP-001" }))
   render(<App />)
-  await waitFor(() => expect(screen.getByLabelText("Loaded experiment").textContent).toContain("First"))
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Loaded experiment/ }).textContent).toContain("First"))
   const names = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "Choose a model" }))
+    fireEvent.click(await screen.findByRole("button", { name: /^Choose a model/ }))
     fireEvent.click(await screen.findByRole("button", { name: /Precision, adapter/ }))
     const found = [...(await screen.findByLabelText("Model model") as HTMLSelectElement).options].map(o => o.text)
     fireEvent.click(screen.getByText("Done"))
@@ -76,9 +76,9 @@ it("loads one experiment at a time and shows nothing of the others", async () =>
   fireEvent.click(screen.getByText("Done"))
   expect(await names()).toEqual(["Gemma 4 12B", "Made in one"])
 
-  fireEvent.click(screen.getByLabelText("Loaded experiment"))
+  fireEvent.click(screen.getByRole("button", { name: /^Loaded experiment/ }))
   fireEvent.click(await screen.findByRole("button", { name: /EXP-002/ }))
-  await waitFor(() => expect(screen.getByLabelText("Loaded experiment").textContent).toContain("Second"))
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Loaded experiment/ }).textContent).toContain("Second"))
   expect(localStorage.getItem("lab.experiment")).toBe("EXP-002")
   expect(await names()).toEqual(["Gemma 4 E4B"])
   fireEvent.click(screen.getByRole("button", { name: /Capabilities/ }))

@@ -5,6 +5,7 @@ export type Model = {
   parent?: string | null; method?: string | null; experiment: string | null; family: string | null
   layers: number | null; can: string[]; original: boolean; quant: string | null; memory_mb?: Record<string, number>
   parameters?: Record<string, unknown> | null
+  checked?: "never" | "passed" | "look" | "failed" | null
   problem: string | null; folder: string | null; source: string | null; experts: number; cannot: Record<string, string>
 }
 export type Node = { id: string; label: string; kind: string; description: string; x: number; y: number }
@@ -225,7 +226,7 @@ export const display = (t: Target, models: Model[]) =>
   [title(t, models), precision(t.precision), t.adapter, ...(t.optimizations ?? []).map(o => o.replace("_", " ")), t.off?.length ? `${plural(t.off.length, "part")} off` : null]
     .filter(Boolean).join(" · ")
 export const plain = (m?: Model): Target => ({ model: m?.id ?? "e4b", precision: m?.fixed ?? "bf16", adapter: null, optimizations: [], off: [] })
-export const runtimeOf = (t: Target) => (t.precision === "gguf" ? "gguf" : "torch")
+export const runtimeOf = (t: Target) => (t.precision === "gguf" ? "gguf" : ["bf16", "nf4", "int8"].includes(t.precision) ? "torch" : "format")
 export const live = (status: string) => ["queued", "running", "stopping"].includes(status)
 /* What one experiment works with: the models it chose and the ones it made. */
 export const modelsOf = (view: View | undefined, models: Model[]) =>

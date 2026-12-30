@@ -113,9 +113,9 @@ export default function App() {
 
   return <Provider value={lab}><MotionConfig reducedMotion="user"><div className="shell">
     <header className={start_ ? "bare" : ""}>
-      <button className="brand" title="Start screen" aria-label="Start screen" disabled={start_} onClick={() => go("Start")}>{!start_ && <ArrowLeft />}<img src="./mark.svg" alt="" /><b>NeuroSLM</b> <span>LAB</span></button>
+      <button className="brand" title="Start screen" aria-label="NeuroSLM LAB, start screen" disabled={start_} onClick={() => go("Start")}>{!start_ && <ArrowLeft />}<img src="./mark.svg" alt="" /><b>NeuroSLM</b> <span>LAB</span></button>
       {!start_ && <><Popover open={switcher} onOpenChange={openSwitcher}>
-        <PopoverTrigger asChild><button className={"switcher row" + (view ? " on" : "")} disabled={busy} aria-label="Loaded experiment"><FlaskConical /><span><small>{view ? key : "No experiment"}</small>{view ? view.experiment.name : "Choose one"}</span><ChevronDown /></button></PopoverTrigger>
+        <PopoverTrigger asChild><button className={"switcher row" + (view ? " on" : "")} disabled={busy}><FlaskConical /><i className="sr-only">Loaded experiment: </i><span><small>{view ? key : "No experiment"}</small>{" "}{view ? view.experiment.name : "Choose one"}</span><ChevronDown /></button></PopoverTrigger>
         <PopoverContent align="start" className="menu"><small>Load one experiment at a time</small>
           {experiments.map(e => <button key={e.id} className={e.id === key ? "on" : ""} onClick={() => { openSwitcher(false); load(e.id).then(() => { if (!view) go("Experiment") }) }}><small>{e.id}</small>{e.name}</button>)}
           <hr />{view && <button onClick={() => { openSwitcher(false); load(null); if (!free.includes(page)) go("Start") }}><X />Close {key}</button>}

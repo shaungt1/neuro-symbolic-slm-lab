@@ -140,7 +140,12 @@ def test_dataset(tmp_path):
     assert cases(f, False)[0].prompt == "Hi"
 
 
-def test_launcher_builds_commands_only():
+def test_launcher_builds_commands_only(tmp_path, monkeypatch):
+    vite = tmp_path / "web/node_modules/vite/bin/vite.js"
+    vite.parent.mkdir(parents=True)
+    vite.touch()
+    monkeypatch.setattr(launch, "ROOT", tmp_path)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: name)
     jobs = launch.commands("all", False)
     assert set(jobs) == {8000, 5173}
     assert "--open" not in jobs[5173][0]

@@ -20,7 +20,7 @@ export function ModelMenu({ from, chosen, choose, able }: { from: string | null;
     <div className="choices"><label className="search row"><Search /><input aria-label="Find a model" placeholder="Find a model" value={find} onChange={x => setFind(x.target.value)} /></label>
       <AnimatePresence mode="wait" initial={false}><motion.div key={source ?? "originals"} className="choiceList" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={{ duration: .13 }}>
         {list.map(m => <button key={m.id} className={m.id === chosen && source === from ? "on" : ""} disabled={!m.ready || !able(m)} title={m.problem ?? (!m.ready ? "Not on this computer" : !able(m) ? "This file cannot be used here" : m.reason ?? "")} onClick={() => choose(m, source)}>
-          <span><strong>{m.name}</strong><small>{m.original ? "original" : m.method ?? "made here"} · {m.fixed ? m.quant || precision(m.fixed) : "16-bit"} · {size(m.bytes)}{m.layers ? ` · ${m.layers} layers` : ""}</small></span>{!m.ready ? <span className="tag s-no">missing</span> : <ArrowRight />}</button>)}
+          <span><strong>{m.name}</strong><small>{m.original ? "original" : m.method === "format" ? "compressed" : m.method ?? "made here"} · {m.fixed ? m.quant || precision(m.fixed) : "16-bit"} · {size(m.bytes)}{m.layers ? ` · ${m.layers} layers` : ""}</small></span>{!m.ready ? <span className="tag s-no">missing</span> : <ArrowRight />}</button>)}
         {!list.length && <p className="small">{find ? "Nothing matches." : e ? "This experiment has no models yet. Add some on its Models page." : "No models yet. Load one first."}</p>}</motion.div></AnimatePresence></div></div>
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react"
 import { Check, Copy, Eye, FlaskConical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -14,8 +14,14 @@ export function Tip({ title, children }: { title?: string; children: ReactNode }
   </Popover>
 }
 
+/* The name above a field also names it for people who use a screen reader. */
+const named = (children: ReactNode, text: string) => {
+  if (!isValidElement(children) || (children.props as Record<string, unknown>)["aria-label"] || (typeof children.type === "string" && !["input", "select", "textarea"].includes(children.type))) return children
+  return cloneElement(children as ReactElement<{ "aria-label"?: string }>, { "aria-label": text })
+}
+
 export function Label({ text, tip, children, wide }: { text: string; tip?: ReactNode; children: ReactNode; wide?: boolean }) {
-  return <div className={"field" + (wide ? " wide" : "")}><span className="fieldName">{text}{tip && <Tip title={text}>{tip}</Tip>}</span>{children}</div>
+  return <div className={"field" + (wide ? " wide" : "")}><span className="fieldName">{text}{tip && <Tip title={text}>{tip}</Tip>}</span>{named(children, text)}</div>
 }
 
 export function CopyButton({ text, label, size = "sm" }: { text: string | (() => Promise<string>); label?: string; size?: "sm" | "xs" }) {

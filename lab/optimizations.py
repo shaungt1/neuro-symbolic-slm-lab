@@ -50,7 +50,7 @@ OPTIMIZATIONS = [
         "One fused RMSNorm call instead of six operations per norm.", "torch",
     ),
     Optimization(
-        "quantization", "Quantization", "ready", "Pipelines: quantize, gguf",
+        "quantization", "Quantization", "ready", "Pipelines: format, quantize, gguf",
         "Stores each number with fewer bits, such as 4 instead of 16.",
     ),
     Optimization(
@@ -142,7 +142,7 @@ def coverage(model):
                 return "on", f"This copy is stored as {model.get('quant') or fixed}.", None
             if fixed:
                 return "no", full, None
-            return "available", "Makes a smaller copy. This model stays as it is.", "gguf"
+            return "available", "Makes a smaller copy. This model stays as it is.", "format" if id == "quantization" else "gguf"
         if id == "split_embeddings":
             if gguf:
                 return "on", "llama.cpp decides where each part goes.", None

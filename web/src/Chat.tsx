@@ -121,7 +121,7 @@ export function Chat({ shown }: { shown: boolean }) {
   return <>
     <main>
       <div className="toolbar row">
-        <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" aria-label="Choose a model" disabled={busy}><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
+        <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" disabled={busy}><i className="sr-only">Choose a model: </i><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
           <PopoverContent align="start" className="menuWide"><ModelMenu from={key} chosen={a.model} able={m => m.can.includes("chat")} choose={(m, from) => { openMenu(false); if (from === key) setTarget(0, plain(m)); else load(from, plain(m)) }} />
             <div className="row spread wrap"><Button size="sm" variant="ghost" onClick={() => { openMenu(false); open("Models") }}><SlidersHorizontal />Precision, adapter and comparison</Button><Button size="sm" variant="ghost" onClick={() => { openMenu(false); go("Models", "get") }}><Plus />Load a model</Button></div></PopoverContent></Popover>
         <Badge variant="outline" className="role">{current?.original === false ? "Made here" : "Original"}</Badge>

@@ -235,3 +235,15 @@ def test_a_folder_is_found_however_its_path_is_written(drive):
     assert folders.read()["downloads"] == folders.read()["folders"][0]
     folders.forget(written)
     assert folders.read()["folders"] == [] and folders.read()["downloads"] is None
+
+
+def test_two_changes_at_the_same_moment_are_both_seen(drive, monkeypatch):
+    """The clock of Windows moves in steps. Two quick changes can carry the same date."""
+    import os
+
+    folders.write(dict(folders=["a"], downloads=None, models={}))
+    stamp = folders.record().stat().st_mtime_ns
+    assert folders.read()["folders"] == ["a"]
+    folders.write(dict(folders=["b"], downloads=None, models={}))
+    os.utime(folders.record(), ns=(stamp, stamp))
+    assert folders.read()["folders"] == ["b"]

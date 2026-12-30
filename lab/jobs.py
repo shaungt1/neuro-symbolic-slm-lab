@@ -137,9 +137,9 @@ def again(job_id):
 
 
 def lane_of(spec):
-    if spec["module"] == "hub":
+    if spec["module"] == "hub" or spec["id"] == "install":
         return "download"
-    return "files" if spec["id"] in ("protect", "copy") else "model"
+    return "files" if spec["id"] in ("protect", "copy", "handover") else "model"
 
 
 def pick(lane):
@@ -227,6 +227,7 @@ def run(lane, job, args):
 
 
 def end(process):
+    """Stop a program and everything it started."""
     try:
         parent = psutil.Process(process.pid)
         family = [*parent.children(recursive=True), parent]
@@ -237,7 +238,13 @@ def end(process):
             p.terminate()
         except psutil.NoSuchProcess:
             pass
-    for p in psutil.wait_procs(family, timeout=5)[1]:  # It ignored the polite request.
+    late = psutil.wait_procs(family[:-1], timeout=5)[1]
+    try:
+        # Not with psutil: on Linux whoever waits first takes the exit code, and the job would record 0.
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        late.append(parent)
+    for p in late:  # It ignored the polite request.
         try:
             p.kill()
         except psutil.NoSuchProcess:

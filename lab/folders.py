@@ -40,14 +40,15 @@ def record():
 
 
 @lru_cache(4)
-def parsed(path, stamp):
+def parsed(path, stamp, size):
     return json.loads(Path(path).read_bytes())
 
 
 def read():
     """{folders: [path], downloads: path or None, models: {id: {path, file, ...}}}"""
     try:
-        data = parsed(str(record()), record().stat().st_mtime_ns)
+        now = record().stat()
+        data = parsed(str(record()), now.st_mtime_ns, now.st_size)
     except FileNotFoundError:
         data = {}
     return dict(folders=list(data.get("folders", [])), downloads=data.get("downloads"),
@@ -56,6 +57,7 @@ def read():
 
 def write(data):
     store.write(record(), json.dumps(data, indent=2, ensure_ascii=False))
+    parsed.cache_clear()  # Two changes within one tick of the clock carry the same date.
 
 
 # --- What is inside a file

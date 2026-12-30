@@ -13,7 +13,7 @@ import psutil
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import events, grading, store, surgery
-from .models import Engine, Sampling, Selection, locate, manifest, resolve
+from .models import NATIVE, Engine, Sampling, Selection, locate, manifest, resolve
 from .paths import STATE
 
 RUNS = STATE  # Chats that belong to no experiment.
@@ -161,7 +161,7 @@ def answer_together(req, group, members, facts, messages, stop, send, case):
 def study(req, stop, send):
     """Measure what the current layer switches do, or try every layer in turn."""
     target = req.targets[0]
-    if target.precision == "gguf":
+    if target.precision not in NATIVE:
         raise ValueError("Layers can only be switched off in a PyTorch model. Choose the original")
     send(dict(type="progress", done=0, total=0, label="Loading the model"))
     order = None
@@ -193,7 +193,7 @@ def study(req, stop, send):
 def follow(req, send):
     """Trace one prompt through every layer. Nothing is saved."""
     target = req.targets[0]
-    if target.precision == "gguf":
+    if target.precision not in NATIVE:
         raise ValueError("Only a PyTorch model can be followed layer by layer. Choose the original")
     if not req.prompt:
         raise ValueError("Write a prompt to follow")

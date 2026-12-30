@@ -64,7 +64,8 @@ def sync(db):
     for path, kind, key in sources():
         name = str(path)
         try:
-            stamp = path.stat().st_mtime_ns
+            now = path.stat()
+            stamp = now.st_mtime_ns + now.st_size  # Two changes within one tick of the clock carry the same date.
         except OSError:
             continue
         seen.add(name)

@@ -22,6 +22,8 @@ from lab import (
     operations,
     optimizations,
     pipelines,
+    store,
+    surgery,
 )
 from lab.api import app
 from lab.paths import ROOT
@@ -76,6 +78,25 @@ def test_mask_and_prune_silence_the_same_channels(tmp_path):
     assert layers.describe(tmp_path)["config"]["intermediate_size"] == 256
     with pytest.raises(ValueError, match="Choose another share"):
         operations.prune(tiny(), 0.01)
+
+
+def test_only_the_chosen_layers_are_silenced():
+    masked, ledger = tiny(), []
+    operations.prune(masked, 0.5, ledger=ledger, mask=True, only=[1, 4])
+    assert [x["layer"] for x in ledger] == [1, 4]
+    zeros = [float((x.mlp.down_proj.weight == 0).all(0).float().mean()) for x in masked.model.layers]
+    assert zeros == [0, 0.5, 0, 0, 0.5, 0]
+    with pytest.raises(ValueError, match="one feed-forward width"):
+        operations.prune(tiny(), 0.5, only=[1, 4])
+
+
+def test_layer_numbers():
+    assert surgery.numbers("") is None and surgery.numbers("7-9, 3") == [3, 7, 8, 9]
+    for bad in ("a", "9-7", "3;4", "-1"):
+        with pytest.raises(ValueError):
+            surgery.numbers(bad)
+    with pytest.raises(ValueError, match="0 to 5"):
+        surgery.numbers("6", 6)
 
 
 def test_variants_of_published_files_load_again(monkeypatch, tmp_path):
@@ -300,7 +321,7 @@ def test_jobs_queue_run_and_stop(monkeypatch):
     monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
     script = "print('2/4 working', flush=True); import time; time.sleep(%s)"
     seconds = {"quick": 0, "slow": 60}
-    monkeypatch.setattr(jobs, "command", lambda name, values, experiment=None: (
+    monkeypatch.setattr(jobs, "command", lambda name, values, experiment=None, promised=None: (
         dict(id=name, name=name, module="operations"), [sys.executable, "-c", script % seconds[name]]))  # fmt: skip
 
     def start(*names):
@@ -320,6 +341,34 @@ def test_jobs_queue_run_and_stop(monkeypatch):
     while jobs.runs.lock.locked() and time.monotonic() < end:
         time.sleep(0.02)
     assert not jobs.runs.lock.locked()
+
+
+def test_a_plan_hands_each_result_to_the_next_job(monkeypatch):
+    """The second job uses a model that the first one will make. When a job fails, what needs it is skipped."""
+    monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
+    model = dict(id="big", name="Big", ready=True, adapters=[], family="llama", layers=6, fixed=None, experiment=None,
+                 can=["chat", "test", "switch", "train", "prune", "quantize", "convert", "remove_layers", "silence"])  # fmt: skip
+    for module in (jobs, pipelines):
+        monkeypatch.setattr(module, "registry", lambda: [model])
+    from lab import workbench
+
+    monkeypatch.setattr(workbench, "registry", lambda: [model])
+    made = store.create(name="Plan").id
+    cut = dict(pipeline="arrange", values=dict(model="big", design="0-3,5", out="cut", reason="smaller"))
+    small = dict(pipeline="gguf", values=dict(model="cut", quant="Q4_K_M", out="cut-q4"))
+    test = dict(pipeline="quantize", values=dict(model="big", precision="nf4", out="alone"))
+    with pytest.raises(ValueError, match="not available"):
+        jobs.planned([small], made)
+    with pytest.raises(ValueError, match="cannot be used here"):
+        jobs.planned([cut, small, dict(pipeline="prune", values=dict(model="cut-q4", out="x", reason="y"))], made)
+    assert [after for *_, after in jobs.planned([cut, small, test], made)] == [[], [0], []]
+    real = jobs.planned
+    script = lambda code: [sys.executable, "-c", f"raise SystemExit({code})"]  # noqa: E731
+    monkeypatch.setattr(jobs, "planned", lambda items, experiment: [
+        (i, s, script(1 if n == 0 else 0), after) for n, (i, s, _, after) in enumerate(real(items, experiment))])  # fmt: skip
+    first, second, third = (j["id"] for j in jobs.batch([cut, small, test], made))
+    assert wait(first, ["failed"]) and "did not finish" in wait(second, ["skipped"])["error"]
+    assert wait(third, ["complete"])
 
 
 def test_other_websites_cannot_start_work():

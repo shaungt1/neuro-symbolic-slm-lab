@@ -90,11 +90,21 @@ class Capability(Part):
     uses: dict[str, str] = Field(default_factory=dict)
 
 
+class Wanted(Part):
+    """Something this experiment needs that the lab does not offer yet, or that is not here yet."""
+
+    kind: Literal["model", "data", "capability", "optimization", "other"] = "other"
+    name: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=2000)
+    done: bool = False
+
+
 class Experiment(Part):
     id: str = Field(pattern=ID)
     name: str = Field(min_length=1, max_length=120)
     goal: Literal["measure", "compare", "capability", "optimize", "train", "open"] = "open"
     status: Literal["draft", "active", "concluded", "archived"] = "draft"
+    description: str = Field(default="", max_length=8000)
     question: str = Field(default="", max_length=4000)
     expectation: str = Field(default="", max_length=4000)
     created: str = ""
@@ -106,6 +116,7 @@ class Experiment(Part):
     success: Success = Field(default_factory=Success)
     capabilities: list[Capability] = Field(default_factory=list, max_length=60)
     resources: list[Resource] = Field(default_factory=list, max_length=500)
+    wanted: list[Wanted] = Field(default_factory=list, max_length=100)
     notes: str = Field(default="", max_length=40000)
     conclusion: str = Field(default="", max_length=20000)
     local_only: bool = False  # Never send anything from this experiment to an outside service.
@@ -212,7 +223,7 @@ def listing():
 
 EDITABLE = {
     "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
-    "success", "capabilities", "notes", "conclusion", "local_only",
+    "success", "capabilities", "notes", "conclusion", "local_only", "description", "wanted",
 }  # fmt: skip
 
 

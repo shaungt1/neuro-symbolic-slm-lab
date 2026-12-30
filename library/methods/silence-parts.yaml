@@ -7,7 +7,7 @@ status: trial
 version: 1
 tags:
 - inside the model
-goal: Keep a result from the Surgery page when layers cannot be deleted.
+goal: Keep a result from the Visualizer when layers cannot be deleted.
 how: Writes zeros where a part adds its result. The size stays the same.
 changes: file
 makes: model

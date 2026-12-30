@@ -16,16 +16,17 @@ Run `./start.sh` alone for a menu, and `./start.sh check` to run every test.
 
 ## Everything is an experiment
 
-An experiment is a folder with a question, its models, data, documents, capabilities and results. **You load one at a time, and every page then shows only that one.** Create one with **New experiment**, or load one from the header.
+An experiment is a folder with a question, its models, data, documents, capabilities and results. **You load one at a time, and every page then shows only that one.** The app opens on a start screen with four tools (create an experiment, chat with a model, visualize a model, load a model) and all your experiments below them. Chat, the Visualizer, Models and the Library also work without an experiment.
 
 | Page | Use it to |
 |---|---|
-| **Experiments** | Create an experiment, add its files, and see what is still missing |
-| **Chat** | Talk to a model, compare several, switch capabilities and layers on or off |
+| **Experiment** | Its plan, files, capabilities, tests and what is still missing |
+| **Models** | Load or download models, look inside, see what can be done with each one |
+| **Visualizer** | See every layer of a model. Switch off, remove, move and copy layers, measure the effect, then build, prune, train and compress the result |
+| **Chat** | Talk to a model, compare several, or ask a whole table of questions and have every reply marked |
 | **Knowledge graph** | Look at the facts and links of this experiment |
 | **Pipelines** | Train, distill, prune, compress or convert a copy, with a live log |
 | **Benchmarks** | Run scored tests, grade answers yourself, compare, print a report |
-| **Models** | Download models, look inside, measure and remove layers |
 | **Library** | Every method, tool and measure the lab knows, what fits your model, and what worked |
 
 Two experiments come with the lab:

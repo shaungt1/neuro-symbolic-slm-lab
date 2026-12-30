@@ -22,8 +22,9 @@ export type Settings = Sampling & {
 }
 export type Turn = { role: "user" | "assistant"; content: string }
 export type Payload = Partial<Settings> & {
-  op: "chat" | "load" | "unload" | "impact" | "scan"; targets: Target[]; experiment: string | null
-  prompt?: string; expected?: string; history?: Turn[]; part?: string; texts?: string[]
+  op: "chat" | "load" | "unload" | "impact" | "scan" | "trace" | "bulk"; targets: Target[]; experiment: string | null
+  prompt?: string; expected?: string; history?: Turn[]; part?: string; texts?: string[]; design?: string
+  bulk?: string; variants?: string[][]; first?: number | null
 }
 export type Trace = { label: string; detail: string; ms: number }
 export type Check = { name: string; ok: boolean; detail: string }
@@ -79,8 +80,9 @@ export type Task = {
   instructions: string; scoring: string; labels: string[]; fields: string[]; label_field: string
   positive: string; tolerance: number
 }
+export type Wanted = { kind: string; name: string; note: string; done: boolean }
 export type Experiment = {
-  id: string; name: string; goal: string; status: string; question: string; expectation: string; created: string
+  id: string; name: string; goal: string; status: string; description: string; wanted: Wanted[]; question: string; expectation: string; created: string
   updated: string; models: string[]; optimizations: string[]; plugin: string | null; task: Task
   success: { metric: string; target: number | null; max_loss: number | null }; capabilities: Capability[]
   resources: Resource[]; notes: string; conclusion: string; local_only: boolean
@@ -96,8 +98,8 @@ export type View = {
   plan_changed: boolean
 }
 export type Summary = {
-  id: string; name: string; goal: string; status: string; question: string; updated: string
-  models: number; files: number; capabilities: number; chats: number; tests: number
+  id: string; name: string; goal: string; status: string; question: string; description: string; updated: string
+  models: number; files: number; capabilities: number; chats: number; tests: number; uses?: string[]
 }
 export type Report = { kind: string; count: number | null; errors: string[]; notes: string[]; preview: string }
 export type Held = {
@@ -136,19 +138,40 @@ export type Comparison = {
   runs: { id: string; name: string; names?: string[]; summary?: Test["summary"]; chance: number; lost: string[]; fixed: string[] }[]
   cases: { id: string; prompt: string; expected: string | null; results: (boolean | null)[]; answers: (string | null)[] }[]
 }
+export type Tensor = { name: string; shape: number[]; dtype: string; bytes: number; parameters: number; part: string }
 export type LayerReport = {
-  config: Record<string, number>; lineage: string[]; can: string[]
+  config: Record<string, number | string | null>; runtime: "torch" | "gguf"; lineage: string[]; can: string[]
   pruning: { layer: number; removed: number[]; score_share: number }[] | null
-  parts: { name: string; bytes: number; parameters: number }[]
-  layers: {
-    index: number; type: string | null; bytes: number; parameters: number
-    tensors: { name: string; shape: number[]; dtype: string; bytes: number }[]
-  }[]
+  parts: { name: string; bytes: number; parameters: number }[]; outside: Tensor[]
+  layers: { index: number; type: string | null; bytes: number; parameters: number; borrows: boolean; tensors: Tensor[] }[]
 }
+export type Totals = {
+  layers: number; parameters: number; bytes: number; core: number; work: number; cache: number; full: number
+  silenced: number; memory_mb: Record<string, number>; speed: number | null
+}
+export type Hint = { level: "ok" | "note" | "problem"; title: string; detail: string; basis: string; paper: { name: string; url: string } | null }
+export type Estimate = { model: string; design: string; changed: boolean; blocked: string | null; tokens: number; before: Totals; after: Totals; notes: Hint[] }
+export type Numbers = {
+  name: string; part: string; shape: number[]; spread: number; largest: number; near_zero: number; outliers: number
+  error_8: number; error_4: number; error_3: number; bars: number[]
+}
+export type Scan = Record<string, StudyRow & { own_texts: boolean; created: string }>
+export type BulkAnswer = { run: string; row: string; status: string; answer: string; result: "right" | "wrong" | "unclear"; why: string; scored_by: string; ms?: number | null; tokens_s?: number | null; checks: { name: string; ok: boolean; detail?: string }[]; cut?: boolean }
+export type BulkRow = { id: string; prompt: string; context: string; answer: unknown; accept: string[]; reject: string[]; intent: string }
+export type BulkRun = {
+  id: string; name: string; experiment: string | null; created: string; count: number; heads: string[]; columns: Record<string, string>
+  method: string; labels: string[]; tolerance: number; control: string; methods: Record<string, string>; rows: BulkRow[]; answers: BulkAnswer[]
+  runs: { id: string; target: Target; techniques: string[]; system: string; sampling: { temperature: number; limit: number } }[]
+  summary: { id: string; answered: number; failed: number; right: number; wrong: number; unclear: number; accuracy: number | null; range: [number, number] | null; ms: number; tokens_s: number | null; cut: number; checks: Rate
+    classes: { labels: { label: string; precision: number | null; recall: number | null; f1: number | null; support: number }[]; columns: string[]; confusion: number[][] } | null
+    versus: { lost: number; fixed: number; pairs: number; chance: number; verdict: string; same_text: Rate } | null }[]
+}
+export type Word = { word: string; share: number }
+export type Traced = { prompt: string; tokens: number; answer: Word[]; settled: number | null; rows: { layer: number; change: number; alike: number; words: Word[] }[] }
 export type StudyRow = { part: string | null; shift: number; agreement: number; loss_change: number; verdict: string }
 export type Study = {
   id: string; op: string; created: string; target: Target; off: string[]; scan: string | null; rows: StudyRow[]
-  texts: number; tokens: number; own_texts: boolean; status: string; seconds: number
+  texts: number; tokens: number; own_texts: boolean; status: string; seconds: number; design?: string
 }
 export type Coverage = { id: string; name: string; summary: string; state: string; why: string; action: string | null }
 export type Machine = {
@@ -187,7 +210,7 @@ export const upload = async <T>(path: string, data: Blob): Promise<T> =>
 
 export const enc = encodeURIComponent
 export const say = (e: unknown) => (e instanceof Error ? e.message : "Request failed")
-export const million = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : (n / 1e6).toFixed(1) + "M")
+export const million = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e5 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? (n / 1000).toFixed(0) + "K" : String(n)
 export const size = (n?: number | null) =>
   n == null ? "—" : n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB"
 export const percent = (n?: number | null) => (n == null ? "—" : Math.round(n * 100) + "%")

@@ -308,19 +308,30 @@ def resolve(selection):
 
 def keep_layers(config, keep):
     """A copy of a text config with only these layers, renumbered from zero."""
-    keep = list(keep)
-    data = config.to_dict()
+    return join_layers(config, [(config, i) for i in keep])
+
+
+def join_layers(config, picks):
+    """A text config whose layers come from (config, number) pairs, renumbered from zero."""
+    data, per = config.to_dict(), {}
+    sources = {id(c): c.to_dict() for c, _ in picks}
     if data.get("layer_types"):
-        data["layer_types"] = [data["layer_types"][i] for i in keep]
+        data["layer_types"] = [sources[id(c)]["layer_types"][i] for c, i in picks]
     if data.get("per_layer_config"):
-        old = {int(k): v for k, v in data["per_layer_config"].items()}
-        data["per_layer_config"] = {
-            f"{new:02d}": old[i] for new, i in enumerate(keep) if i in old
-        }
-    data["num_hidden_layers"] = len(keep)
+        for new, (c, i) in enumerate(picks):
+            old = {int(k): v for k, v in (sources[id(c)].get("per_layer_config") or {}).items()}
+            if i in old:
+                per[f"{new:02d}"] = old[i]
+        data["per_layer_config"] = per
+    data["num_hidden_layers"] = len(picks)
+    if data["model_type"].startswith("gemma4") and data["layer_types"][-1] != "full_attention":
+        raise ValueError(LAST)  # Transformers would quietly change it, and the weights would no longer fit.
     copy = type(config).from_dict(data)
     copy._attn_implementation = config._attn_implementation
     return copy
+
+
+LAST = "The last layer of this model family must be a full-attention layer. End the design with one of those"
 
 
 def core_bytes(folder, config):
@@ -354,7 +365,8 @@ def pin_table(model, weight, device):
     table.forward = forward
 
 
-def load(selection, training=False, cpu=False):
+def load(selection, training=False, cpu=False, keep=None):
+    """`keep` lists layers that stay at 16 bits while the rest is compressed."""
     import torch
     from transformers import (
         AutoConfig,
@@ -404,6 +416,7 @@ def load(selection, training=False, cpu=False):
                 bnb_4bit_quant_type="nf4",
                 bnb_4bit_use_double_quant=True,
                 llm_int8_enable_fp32_cpu_offload=split,
+                llm_int8_skip_modules=["lm_head", *(rf"model\.layers\.{i}" for i in keep)] if keep else None,
             )
     elif gpu is None:
         options["device_map"] = {"": "cpu"}

@@ -11,8 +11,8 @@ from . import folders, optimizations, resources, store, techniques
 from .download import CATALOG
 from .export import PARTS, QUANTS
 from .models import NAME, registry
-from .operations import TARGETS
-from .surgery import SWITCH
+from .operations import ONE_WIDTH, TARGETS
+from .surgery import SWITCH, numbers
 
 
 def field(name, label, kind="text", help="", **extra):
@@ -30,6 +30,10 @@ DATA = field("data", "Training examples", "data", "Questions with the exact answ
              "Never use test questions here, or the score will mean nothing.", accepts=["training"], required=True)  # fmt: skip
 CALIBRATION = field("data", "Calibration prompts", "data", "Typical prompts, without answers. The tool watches which "
                     "parts of the model they use and protects those.", accepts=["calibration", "training"])  # fmt: skip
+ONLY = field("only", "Only these layers", "text", "Leave empty to work on every layer. The Visualizer fills this in from "
+             "the layers you select. Counted from 0.", hint="For example 3,7-9", advanced=True)  # fmt: skip
+KEEP = field("keep", "Layers to protect", "text", "These layers keep more bits than the rest, so the most important ones "
+             "lose less. A scan in the Visualizer shows which ones matter.", hint="For example 0,1,47", advanced=True)  # fmt: skip
 DORA = field("dora", "Use DoRA", "flag", "Also learns how strong each weight group should be, not only its direction. "
              "Sometimes more accurate. Always slower and uses more memory.", advanced=True)  # fmt: skip
 TUNING = [
@@ -54,6 +58,7 @@ TUNING = [
     field("window", "Longest example, in tokens", "number", "A token is about three quarters of a word. Longer "
           "examples need more memory. The run stops if an example does not fit, so nothing is cut silently.",
           default=1024, min=64, max=8192, step=1),
+    ONLY,
     field("alpha", "Adapter strength (alpha)", "number", "How strongly the adapter acts. 0 means twice the rank, "
           "which is a common setting. Higher acts like a higher learning rate.",
           default=0, min=0, max=1024, step=1, advanced=True),
@@ -69,7 +74,7 @@ TUNING = [
     field("seed", "Seed", "number", "Fixes every random choice. The same seed and data repeat the run closely. "
           "Change it to see how much of a result is luck.", default=42, min=0, max=2147483647, step=1, advanced=True),
 ]  # fmt: skip
-ADAPTER_ONLY = {"rank", "targets", "alpha", "dropout"}
+ADAPTER_ONLY = {"rank", "targets", "alpha", "dropout", "only"}
 
 
 def pipeline(id, name, group, summary, fields, fixed=(), gpu=True, module="operations", needs="", makes="", steps="",
@@ -117,7 +122,7 @@ PIPELINES = [
             field("seed", "Seed", "number", "Only matters when the temperature is above 0.", default=42, min=0,
                   max=2147483647, step=1, advanced=True),
             field("off", "Parts switched off", "text", "Layers to skip during the test, such as layer:12,mlp:3. "
-                  "PyTorch models only. The Surgery page fills this in for you.", advanced=True),
+                  "PyTorch models only. The Visualizer fills this in for you.", advanced=True),
             field("optimizations", "Speed options", "optimizations", "Changes how the model runs, not what it knows.",
                   advanced=True),
             field("label", "Label", "text", "A short name to recognize this test by."),
@@ -183,6 +188,8 @@ PIPELINES = [
                     "would do before you make it."),
               field("window", "Longest prompt, in tokens", "number", "Longer calibration prompts are cut here.",
                     default=1024, min=64, max=8192, step=1, advanced=True),
+              {**ONLY, "help": ONLY["help"] + " Needs the rehearsal, because a saved model has one width "
+               "for all its layers."},
               OUT, MUST],
              needs="prune", makes="A smaller model and a list of every channel that was removed.",
              steps="Watch the prompts, rank the channels, cut the lowest, save a new copy and a list of the cuts.",
@@ -190,14 +197,24 @@ PIPELINES = [
                       preset("Cut 5%", "A careful first cut.", fraction=0.05, mask=False),
                       preset("Cut 15%", "Expect damage that needs training to repair.", fraction=0.15, mask=False)]),
     pipeline("drop-layers", "Remove whole layers", "Shrink",
-             "Delete complete layers. Try them on the Surgery page first, where you can switch layers off and chat.",
+             "Delete complete layers. Try them in the Visualizer first, where you can switch layers off and chat.",
              [MODEL, field("layers", "Layer numbers", "text", "Counted from 0, separated by commas. Middle layers often "
                            "matter less than the first and last ones, but measure it.", required=True,
                            hint="For example 20,21"), OUT, MUST],
              gpu=False, needs="remove_layers", makes="A smaller, faster model.",
              steps="Load the model, take the layers out, renumber the rest, save a new copy."),
+    pipeline("arrange", "Build a layer design", "Shrink",
+             "Make a model from the design you drew in the Visualizer: layers left out, moved, repeated, or taken from "
+             "another model of the same shape.",
+             [MODEL, field("design", "Layers in order", "text", "Numbers from the original, counted from 0. 0-11,13,12 "
+                           "keeps the first twelve and swaps the next two. other@5 takes layer 5 of the model other. "
+                           "The Visualizer writes this for you.", required=True, hint="For example 0-11,13,12,20-47"),
+              field("off", "Parts to switch off", "text", "Numbered in the new order, such as mlp:3.", advanced=True),
+              OUT, MUST],
+             gpu=False, needs="remove_layers", makes="A new model with exactly these layers.",
+             steps="Load the model, rebuild the list of layers, check that the shapes fit, save a new copy."),
     pipeline("silence", "Save switched-off parts", "Shrink",
-             "Make the switches from the Surgery page permanent. The parts stay in the file but do nothing.",
+             "Make the switches from the Visualizer permanent. The parts stay in the file but do nothing.",
              [MODEL, field("off", "Parts to switch off", "text", "Such as layer:12,attention:3,mlp:3. Works for models "
                            "whose layers cannot be deleted. The size and speed stay the same.", required=True,
                            hint="For example layer:12,mlp:3"), OUT, MUST],
@@ -206,7 +223,7 @@ PIPELINES = [
     pipeline("quantize", "Compress for PyTorch", "Shrink",
              "Save a copy with fewer bits per number (quantization) that still works in PyTorch.",
              [MODEL, field("precision", "Precision", "choice", "nf4: 4 bits, about a third of the size. int8: 8 bits, "
-                           "about half, with less loss.", options=["nf4", "int8"], default="nf4"), OUT, REASON],
+                           "about half, with less loss.", options=["nf4", "int8"], default="nf4"), KEEP, OUT, REASON],
              needs="quantize", makes="A smaller model for PyTorch.",
              steps="Load the model compressed, save it that way."),
     pipeline("gguf", "Compress to GGUF", "Shrink",
@@ -221,6 +238,8 @@ PIPELINES = [
                     options=["", *PARTS], default="", advanced=True),
               field("output-type", "Final layer precision", "choice", "The same for the last layer. It has no effect in "
                     "models that reuse the word table there.", options=["", *PARTS], default="", advanced=True),
+              KEEP, field("keep-type", "Precision of protected layers", "choice", "Used for the layers above only.",
+                          options=list(PARTS), default="Q8_0", advanced=True),
               OUT, REASON],
              needs="convert", makes="One .gguf file that runs in llama.cpp.",
              steps="Convert to GGUF at full precision, watch the calibration prompts if given, compress, save.",
@@ -266,8 +285,25 @@ def sets_of(experiment):
             for r in experiment.of("questions")]  # fmt: skip
 
 
-def command(name, values, experiment=None):
-    """Validate a submitted form and return the exact argument list to run."""
+def promise(name, values, models):
+    """What a job will leave behind, so that a later job of the same plan can use it before it exists."""
+    parent, out = models.get(values.get("model")), values.get("out")
+    if not parent or not out:
+        return None
+    if name in ("lora", "qlora", "distill"):
+        return dict(parent, adapters=[*parent["adapters"], out])
+    if name in ("arrange", "drop-layers", "silence", "prune", "merge", "full"):
+        return dict(parent, id=out, adapters=[], ready=True)
+    if name == "quantize":
+        return dict(parent, id=out, adapters=[], fixed=values.get("precision") or "nf4", can=["chat", "test", "switch"])
+    if name == "gguf":
+        return dict(parent, id=out, adapters=[], fixed="gguf", can=["chat", "test"])
+    return None
+
+
+def command(name, values, experiment=None, promised=None):
+    """Validate a submitted form and return the exact argument list to run. `promised` holds models
+    that earlier jobs of the same plan will have made by then."""
     spec = BY_ID.get(name)
     if not spec:
         raise ValueError(f"Unknown pipeline: {name}")
@@ -282,12 +318,14 @@ def command(name, values, experiment=None):
     elif not experiment:
         raise ValueError("Choose or create an experiment first, so the result has a place to go")
     about = store.load(experiment) if experiment else None
-    models = {m["id"]: m for m in registry()}
+    models = {m["id"]: m for m in registry()} | (promised or {})
     args = [sys.executable, "-u", "-m", f"lab.{spec['module']}"]
     args += [spec["id"]] if spec["module"] == "operations" else []
     args += spec["fixed"]
     if about and name not in ("download", "move"):
         args.append(f"--experiment={experiment}")
+    if name == "prune" and values.get("only") and not values.get("mask"):
+        raise ValueError(ONE_WIDTH)
     for f in spec["fields"]:
         key, kind, label = f["name"], f["kind"], f["label"]
         value = values.get(key, f.get("default"))
@@ -351,6 +389,14 @@ def command(name, values, experiment=None):
             raise ValueError(f"{label}: use letters, numbers, - and _")
         elif key == "layers" and not re.fullmatch(r"\d+(,\d+)*", str(value)):
             raise ValueError(f"{label}: use numbers separated by commas")
+        elif key in ("only", "keep"):
+            numbers(value, (models.get(values.get("model")) or {}).get("layers") if values.get("model") not in (promised or {}) else None)
+        elif key == "design":
+            from . import workbench
+
+            order = workbench.parse(value)
+            if values["model"] not in (promised or {}):
+                workbench.check(values["model"], order)
         elif key == "off" and any(not re.fullmatch(SWITCH, x) for x in str(value).split(",")):
             raise ValueError(f"{label}: write parts such as layer:12,attention:3,mlp:3")
         if kind in ("choice", "model", "adapter", "set", "folder") and value not in allowed:
@@ -369,8 +415,8 @@ REFUSED = dict(
     silence="This needs a model that is not compressed.",
     quantize="It is already compressed.",
     convert="It is already converted or compressed.",
-    remove_layers="Its layers share information with each other, so one cannot be deleted. Use the switches on the "
-    "Surgery page, or prune channels.",
+    remove_layers="Its layers share information with each other, so one cannot be deleted. Use the switches in the "
+    "Visualizer, or prune channels.",
 )
 
 

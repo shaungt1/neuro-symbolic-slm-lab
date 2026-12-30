@@ -158,7 +158,7 @@ def coverage(model):
             return ("available", "Removes the least used channels.", "prune") if "prune" in can else ("no", refusal("prune"), None)
         if id == "layer_removal":
             if "remove_layers" in can:
-                return "available", "Try it with switches on the Surgery page first.", "drop-layers"
+                return "available", "Try it with switches in the Visualizer first.", "drop-layers"
             return "no", refusal("remove_layers"), "silence" if "silence" in can else None
         if id == "distillation":
             return ("available", "A smaller model learns from a larger one.", "distill") if "train" in can else ("no", refusal("train"), None)

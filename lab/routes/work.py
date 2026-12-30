@@ -56,7 +56,7 @@ def start(body: Batch):
 @router.post("/jobs/check")
 def check(body: Batch):
     """What would run, without running it."""
-    return [pipelines.command(j.pipeline, j.values, body.experiment)[1][2:] for j in body.jobs]
+    return [args[2:] for _, _, args, _ in jobs.planned([j.model_dump() for j in body.jobs], body.experiment)]
 
 
 @router.get("/jobs/{job}/log")

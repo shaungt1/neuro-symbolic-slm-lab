@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowUp, ArrowUpRight, Box, BrainCircuit, CheckCircle2, ChevronDown, Code, GitCompareArrows, Lightbulb, LoaderCircle, MessageCircleQuestion, Network, PanelRight, Pencil, Play, Plus, Puzzle, RotateCcw, SlidersHorizontal, Square, SquarePen, Trash2 } from "lucide-react"
+import { ArrowUp, ArrowUpRight, Box, BrainCircuit, CheckCircle2, ChevronDown, Code, GitCompareArrows, Info, Layers3, Lightbulb, ListChecks, LoaderCircle, MessageCircleQuestion, Network, PanelRight, Pencil, Play, Plus, Puzzle, RotateCcw, SlidersHorizontal, Square, SquarePen, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -13,12 +14,15 @@ import { CopyButton, Label, ListInput, Tip, Toggles } from "./parts"
 import { Inspector } from "./Inspector"
 import { Markdown } from "./Markdown"
 import { Wave } from "./Wave"
+import { ModelMenu } from "./Picker"
+import { ModelDetails } from "./Details"
+import { Bulk } from "./Bulk"
 import { display, get, modelsOf, plain, plural, precision, runtimeOf, title, type Graph, type Model, type Payload, type Run, type Target, type Turn } from "./types"
 
 type Conversation = { prompt: string; expected?: string; results: Run[] }
 type Suggestion = { icon: typeof Lightbulb; name: string; text: string; expected: string }
 const general: Suggestion[] = [
-  { icon: BrainCircuit, name: "Test reasoning", text: "If every editor is a member and Maya is an editor, must Maya be a member? Explain briefly.", expected: "" },
+  { icon: BrainCircuit, name: "Test reasoning", text: "A job starts at 14:20 and runs for 95 minutes. When does it end? Answer with the time only.", expected: "15:55" },
   { icon: MessageCircleQuestion, name: "Ask what it cannot know", text: "What did I have for breakfast this morning?", expected: "" },
   { icon: Lightbulb, name: "Check a fact", text: "What is the capital of France? Answer with the name only.", expected: "Paris" },
 ]
@@ -36,11 +40,12 @@ export function Selector({ value, onChange, label, remove }: { value: Target; on
       <Label text="Adapter" tip="A small add-on made by training. It changes the model while it is attached."><select aria-label="Adapter" value={value.adapter ?? ""} onChange={e => onChange({ ...value, adapter: e.target.value || null })}><option value="">None</option>{model?.adapters.filter(a => !view || view.adapters.includes(a)).map(k => <option key={k}>{k}</option>)}</select></Label></div>
     {optional.length > 0 && <Toggles items={optional} value={value.optimizations} onChange={optimizations => onChange({ ...value, optimizations })} />}
     {value.off.length > 0 && <div className="row spread offNote"><span>{plural(value.off.length, "part")} switched off: {value.off.slice(0, 6).join(", ")}{value.off.length > 6 && "…"}</span><Button size="xs" variant="secondary" onClick={() => onChange({ ...value, off: [] })}>Turn back on</Button></div>}
-    <p>{model ? `${model.original ? model.repo : "Made from " + (model.parent ?? "another model")}${model.ready ? "" : " · not on this computer"}` : "Unknown model"}{!mine.length && view && <> · <button className="link" onClick={() => go("Experiments")}>This experiment has no models yet</button></>}</p></div>
+    <p>{model ? `${model.original ? model.repo : "Made from " + (model.parent ?? "another model")}${model.ready ? "" : " · not on this computer"}` : "Unknown model"}{!mine.length && view && <> · <button className="link" onClick={() => go("Experiment", "models")}>This experiment has no models yet</button></>}</p></div>
 }
 
 export function Chat({ shown }: { shown: boolean }) {
-  const { view, models, loaded, online, busy, settings, update, talk, cancel, go } = useLab()
+  const { view, models, loaded, online, busy, settings, update, talk, cancel, go, load, visualize } = useLab()
+  const [menu, openMenu] = useState(false), [details, showDetails] = useState(false), [list, showList] = useState(false)
   const [dialog, open] = useState(""), [panel, setPanel] = useState(() => window.innerWidth > 930)
   const [prompt, write] = useState(""), [expected, expectAnswer] = useState("")
   const [chat, setChat] = useState<Conversation[]>([]), [active, inspect] = useState<Run>()
@@ -116,23 +121,29 @@ export function Chat({ shown }: { shown: boolean }) {
   return <>
     <main>
       <div className="toolbar row">
-        <button className="picker row" disabled={busy} onClick={() => open("Models")}><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button>
+        <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" aria-label="Choose a model" disabled={busy}><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
+          <PopoverContent align="start" className="menuWide"><ModelMenu from={key} chosen={a.model} able={m => m.can.includes("chat")} choose={(m, from) => { openMenu(false); if (from === key) setTarget(0, plain(m)); else load(from, plain(m)) }} />
+            <div className="row spread wrap"><Button size="sm" variant="ghost" onClick={() => { openMenu(false); open("Models") }}><SlidersHorizontal />Precision, adapter and comparison</Button><Button size="sm" variant="ghost" onClick={() => { openMenu(false); go("Models", "get") }}><Plus />Load a model</Button></div></PopoverContent></Popover>
         <Badge variant="outline" className="role">{current?.original === false ? "Made here" : "Original"}</Badge>
         <button disabled={busy} className="bits" onClick={() => open("Models")}>{precision(a.precision)}{a.adapter && " + " + a.adapter}</button>
         {a.off.length > 0 && <button className="bits warn" onClick={() => open("Models")}>{plural(a.off.length, "part")} off</button>}
         <div className="row actions">
+          <div className="segmented" role="group" aria-label="What to do"><button className={list ? "" : "on"} aria-pressed={!list} onClick={() => showList(false)}>Chat</button><button className={list ? "on" : ""} aria-pressed={list} onClick={() => showList(true)}><ListChecks />Question list</button></div>
+          <Button variant="ghost" size="icon-sm" title="Everything about this model" disabled={!current} onClick={() => showDetails(true)}><Info /></Button>
+          <Button variant="ghost" size="icon-sm" title="Look inside this model" disabled={!current?.ready} onClick={() => visualize(a.model)}><Layers3 /></Button>
           <label className="row compare"><GitCompareArrows />Compare<Switch checked={compare} disabled={busy} onCheckedChange={setCompare} /></label>
           <Button variant="ghost" size="icon-sm" title={raw ? "Show formatted answers" : "Show answers as plain text"} aria-pressed={raw} onClick={() => setRaw(!raw)}><Code /></Button>
           <Button variant="ghost" size="icon-sm" title="New chat" disabled={busy} onClick={clear}><SquarePen /></Button>
           <Button variant="ghost" size="icon-sm" title="Toggle inspector" aria-pressed={panel} onClick={() => setPanel(!panel)}><PanelRight /></Button>
         </div></div>
       {compare && <button className="comparison" onClick={() => open("Models")}>{settings.targets.map(t => display(t, models)).join(" vs ")} · Same prompt, separate answers</button>}
-      <div className="conversation" onScroll={e => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
+      <div className="conversation" hidden={!list}><Bulk parameters={() => open("Parameters")} chooseModels={() => open("Models")} /></div>
+      <div className="conversation" hidden={list} onScroll={e => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
         {chat.length === 0 ? <div className="welcome"><Wave />
           <h1>What should we test?</h1>
           <p>{view ? <>{view.experiment.question || view.experiment.name}</> : "Talk to a plain model, or load an experiment to work with its models, facts and tests."}</p>
           <div className="suggestions">{ideas?.map(({ icon: Icon, name, text, expected }) => <button key={name} title={text} disabled={busy} onClick={() => { write(text); expectAnswer(expected); field.current?.focus() }}><Icon />{name}<ArrowUpRight /></button>)}
-            {ideas?.length === 0 && <button onClick={() => go("Experiments")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
+            {ideas?.length === 0 && <button onClick={() => go("Experiment", "data")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
           <div className="thread">{chat.map(({ prompt: said, expected: right, results }, i) => <div key={i}>
             <Message align="end"><MessageContent><Bubble variant="secondary"><BubbleContent>{said}</BubbleContent></Bubble>
               <div className="row turnTools"><CopyButton size="xs" text={said} /><Button size="icon-xs" variant="ghost" title="Edit and ask again" disabled={busy} onClick={() => { write(said); expectAnswer(right ?? ""); setChat(chat.slice(0, i)); field.current?.focus() }}><Pencil /></Button></div></MessageContent></Message>
@@ -146,7 +157,7 @@ export function Chat({ shown }: { shown: boolean }) {
                 {r.status !== "running" && <span className="row turnTools"><CopyButton size="xs" text={r.answer} />{i === chat.length - 1 && <Button size="icon-xs" variant="ghost" title="Ask again with the current settings" disabled={busy} onClick={() => ask(said, right ?? "", chat.slice(0, -1))}><RotateCcw /></Button>}</span>}</div>
             </MessageContent></Message>)}</div></div>)}<div ref={bottom} /></div>}
       </div>
-      <div className="dock">
+      <div className="dock" hidden={list}>
         {active?.request.op === "load" && <p className="loadInfo">{active.status === "failed" ? active.trace.at(-1)?.detail : active.status === "running" ? "Loading the model…" : display(active.target, models) + " · " + active.status}</p>}
         {expected && <button className="row verify" onClick={() => open("Parameters")}><CheckCircle2 />Expected answer · {expected}</button>}
         <form onSubmit={e => { e.preventDefault(); submit() }}>
@@ -161,7 +172,8 @@ export function Chat({ shown }: { shown: boolean }) {
         <div className="foot row spread"><span>{loaded.length ? loaded.map(t => display(t, models)).join(" and ") + " in memory" : current && !current.ready ? "This model is not on this computer" : "Loads on first prompt"}</span><span><kbd>Enter</kbd> send <kbd>Shift + Enter</kbd> new line</span></div>
       </div>
     </main>
-    {panel && <><button className="backdrop" aria-label="Close inspector" onClick={() => setPanel(false)} /><Inspector graph={graph} run={active} online={online} expand={() => go("Knowledge graph")} /></>}
+    {details && current && <ModelDetails model={current} close={() => showDetails(false)} />}
+    {panel && !list && <><button className="backdrop" aria-label="Close inspector" onClick={() => setPanel(false)} /><Inspector graph={graph} run={active} online={online} expand={() => go("Knowledge graph")} /></>}
     <Dialog open={!!dialog} onOpenChange={v => !v && open("")}><DialogContent className="sm:max-w-2xl">
       <DialogTitle>{dialog}</DialogTitle>
       <DialogDescription>{dialog === "Models" ? "Every model gets the same prompt. Add up to six to compare them side by side." : dialog === "Parameters" ? "How answers are generated for the next prompt." : "What this experiment adds to the model. Start with everything off to see the plain model first."}</DialogDescription>
@@ -173,7 +185,7 @@ export function Chat({ shown }: { shown: boolean }) {
         {needsPerson && <div className="row wrap"><Label text="Association"><select value={settings.org} onChange={e => update({ org: e.target.value, member: "", techniques: [] })}>{view!.scopes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Label>
           <Label text="Member" tip="These capabilities look up one member's records. Choose nobody for a normal chat."><select value={settings.member} onChange={e => update(e.target.value ? { member: e.target.value, graph: null } : { member: "", techniques: [] })}><option value="">Nobody</option>{scope?.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label></div>}
         {usable.length && (!needsPerson || person) ? <><div className="row"><Button size="sm" variant="secondary" onClick={() => update({ techniques: usable.map(t => t.id) })}>All on</Button><Button size="sm" variant="secondary" onClick={() => update({ techniques: [] })}>All off</Button></div><Toggles items={usable} value={on} onChange={techniques => update({ techniques })} /></> : <p>{needsPerson ? "Choose a member first." : view ? "This experiment has no capability that is ready to use." : "Load an experiment to use its capabilities."}</p>}
-        <div className="row spread">{view ? <Button variant="secondary" onClick={() => { open(""); go("Experiments") }}>Add or edit capabilities</Button> : <span />}<Button onClick={() => open("")}>Done</Button></div>
+        <div className="row spread">{view ? <Button variant="secondary" onClick={() => { open(""); go("Experiment", "capabilities") }}>Add or edit capabilities</Button> : <span />}<Button onClick={() => open("")}>Done</Button></div>
       </> : <Parameters expected={expected} expect={expectAnswer} done={() => open("")} />}
     </DialogContent></Dialog>
   </>

@@ -23,7 +23,7 @@ class Socket {
   say(event: object) { act(() => this.onmessage!({ data: JSON.stringify(event) })) }
 }
 beforeEach(() => {
-  localStorage.clear()
+  localStorage.clear(); sessionStorage.clear()
   vi.stubGlobal("WebSocket", Socket)
   vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } })
   vi.stubGlobal("fetch", async (url: string) => {
@@ -40,8 +40,9 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 it("compares models without an experiment and sends cancellation over the same socket", async () => {
   render(<App />)
   await screen.findAllByText("API connected")
-  fireEvent.click(screen.getByRole("button", { name: "Chat" }))
-  fireEvent.click(screen.getByText("Check a fact"))
+  fireEvent.click(screen.getByRole("button", { name: /Chat with a model/ }))
+  fireEvent.click(await screen.findByRole("button", { name: /Gemma 4 E4B/ }))
+  fireEvent.click(await screen.findByText("Check a fact"))
   fireEvent.click(screen.getByRole("switch", { name: "Compare" }))
   fireEvent.click(screen.getByText("Done"))
   fireEvent.click(screen.getByRole("button", { name: "Send" }))
@@ -59,34 +60,61 @@ it("compares models without an experiment and sends cancellation over the same s
 })
 
 it("loads one experiment at a time and shows nothing of the others", async () => {
-  localStorage.setItem("lab.experiment", "EXP-001")
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Chat", key: "EXP-001" }))
   render(<App />)
   await waitFor(() => expect(screen.getByLabelText("Loaded experiment").textContent).toContain("First"))
+  const names = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Choose a model" }))
+    fireEvent.click(await screen.findByRole("button", { name: /Precision, adapter/ }))
+    const found = [...(await screen.findByLabelText("Model model") as HTMLSelectElement).options].map(o => o.text)
+    fireEvent.click(screen.getByText("Done"))
+    return found
+  }
   fireEvent.click(screen.getByRole("button", { name: /Capabilities/ }))
   expect(screen.getByText("Terms of EXP-001")).toBeTruthy()
   fireEvent.click(screen.getByText("Done"))
-  fireEvent.click(screen.getByRole("button", { name: /Gemma 4 12B/ }))
-  const names = () => [...(screen.getByLabelText("Model model") as HTMLSelectElement).options].map(o => o.text)
-  expect(names()).toEqual(["Gemma 4 12B", "Made in one"])
-  fireEvent.click(screen.getByText("Done"))
+  expect(await names()).toEqual(["Gemma 4 12B", "Made in one"])
 
   fireEvent.click(screen.getByLabelText("Loaded experiment"))
   fireEvent.click(await screen.findByRole("button", { name: /EXP-002/ }))
   await waitFor(() => expect(screen.getByLabelText("Loaded experiment").textContent).toContain("Second"))
   expect(localStorage.getItem("lab.experiment")).toBe("EXP-002")
-  fireEvent.click(screen.getByRole("button", { name: /Gemma 4 E4B/ }))
-  expect(names()).toEqual(["Gemma 4 E4B"])
-  fireEvent.click(screen.getByText("Done"))
+  expect(await names()).toEqual(["Gemma 4 E4B"])
   fireEvent.click(screen.getByRole("button", { name: /Capabilities/ }))
   expect(screen.queryByText("Terms of EXP-001")).toBeNull()
   expect(screen.getByText("Terms of EXP-002")).toBeTruthy()
 })
 
-it("asks for an experiment before pages that belong to one", async () => {
+it("starts without a menu and offers experiment pages only inside an experiment", async () => {
   render(<App />)
-  await screen.findAllByText("API connected")
-  fireEvent.click(screen.getByRole("button", { name: "Pipelines" }))
-  await screen.findByText("Load an experiment first")
+  await screen.findByRole("button", { name: /Create an experiment/ })
+  expect(document.querySelector("header nav button")).toBeNull()
+  fireEvent.click(await screen.findByRole("button", { name: /Load a model/ }))
+  await screen.findByRole("heading", { name: "Models" })
+  expect(screen.queryByRole("button", { name: "Pipelines" })).toBeNull()
+})
+
+it("asks a question list over the socket and shows the marks the lab gave", async () => {
+  const run = (answers: object[]) => ({
+    id: "ab", name: "list.csv", experiment: null, created: "2026-01-01", count: 1, heads: ["q", "a"], columns: { prompt: "q", answer: "a" }, method: "contains", labels: [], tolerance: 0, control: answers.length ? "r1" : "", methods: { contains: "" },
+    rows: [{ id: "1", prompt: "Capital of France?", context: "", answer: "Paris", accept: [], reject: [], intent: "" }], answers,
+    runs: answers.length ? [{ id: "r1", target: { model: "e4b", precision: "bf16", adapter: null }, techniques: [], system: "", sampling: { temperature: 0, limit: 99 } }] : [],
+    summary: answers.length ? [{ id: "r1", answered: 1, failed: 0, right: 1, wrong: 0, unclear: 0, accuracy: 1, range: [.2, 1], ms: 5, tokens_s: 9, cut: 0, checks: {}, classes: null, versus: null }] : [],
+  })
+  views["bulk/ab"] = run([])
+  views["bulk"] = [{ id: "ab", name: "list.csv", created: "2026-01-01", count: 1, method: "contains", models: [] }]
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Chat" }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole("button", { name: "Question list" }))
+  fireEvent.click(await screen.findByRole("button", { name: /list.csv/ }))
+  fireEvent.click(await screen.findByRole("button", { name: /^Ask 1 / }))
+  const ws = Socket.last
+  act(() => ws.onopen?.())
+  expect(ws.sent[0]).toMatchObject({ op: "bulk", bulk: "ab", experiment: null, variants: [[]] })
+  views["bulk/ab"] = run([{ run: "r1", row: "1", status: "completed", answer: "It is Paris.", result: "right", why: "Contains: Paris", scored_by: "code", checks: [] }])
+  ws.say({ type: "bulk", id: "ab", done: 1, total: 1, answer: {} })
+  expect(await screen.findByText("It is Paris.")).toBeTruthy()
+  expect(screen.getByText("100%")).toBeTruthy()
 })
 
 it("builds every test combination once", () => {

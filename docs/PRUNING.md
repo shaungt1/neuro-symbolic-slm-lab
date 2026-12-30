@@ -55,7 +55,7 @@ Open the variant on the **Models** page to see removals per layer. Results are s
 
 ## Try it live first
 
-Open a model on the **Models** page and choose **Surgery**. You can switch layers off, chat with the result, and measure the change. Nothing is saved until you make it permanent.
+Open the model in the **Visualizer**. Click layers to switch them off or remove them, press **Measure** to see how much the answers change, and chat with the result. Nothing is saved until you start a job on the **Jobs** tab.
 
 ## Process
 

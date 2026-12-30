@@ -94,6 +94,11 @@ def listing(kind, experiment=None, everywhere=False, limit=100):
     return [dict(json.loads(data), experiment=key) for key, data in rows]
 
 
+def studies(model):
+    """Every saved measurement of one model, newest first, whichever experiment made it."""
+    return [s for s in listing("study", everywhere=True, limit=400) if s["target"]["model"] == model]
+
+
 def counts():
     with closing(connect()) as db:
         sync(db)

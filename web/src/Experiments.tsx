@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowLeft, ArrowRight, Bot, CheckCircle2, Circle, CircleDashed, Download, FolderOpen, Plus, Search, Send, Sparkles, Trash2, Wrench } from "lucide-react"
+import { ArrowRight, Bot, CheckCircle2, Circle, Download, FolderOpen, Layers3, Plus, Send, Sparkles, Trash2, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -9,78 +9,30 @@ import { CopyButton, Label, ListInput, Problem, Tip, useDraft } from "./parts"
 import { DataTab, DocumentsTab, Review } from "./Files"
 import { Markdown } from "./Markdown"
 import { Tests } from "./Tests"
-import { Wave } from "./Wave"
-import { display, get, plural, say, send, size, when, type Capability, type CapabilityKind, type Experiment, type Held, type Payload, type Run, type Summary, type Turn, type View } from "./types"
+import { looks } from "./Home"
+import { Kind, Planned } from "./Wizard"
+import { display, get, plural, say, send, size, when, type Capability, type Experiment, type Held, type Payload, type Run, type Summary, type Turn, type View } from "./types"
 
 const tabs = [["overview", "Overview"], ["models", "Models"], ["data", "Data"], ["documents", "Documents"], ["capabilities", "Capabilities"], ["tests", "Tests"], ["chats", "Chats"], ["notes", "Notes"]] as const
 
-export function Experiments() {
-  const { experiments, view, setView, load, go, refresh, online } = useLab()
-  const [chosen, choose] = useState<string | undefined>(view?.experiment.id), [shown, show] = useState<View>(), [tab, setTab] = useState("overview")
-  const [create, setCreate] = useState(false), [find, setFind] = useState(""), [error, setError] = useState(""), [hits, setHits] = useState<{ id: string }[]>()
-  const loadedKey = view?.experiment.id
-  useEffect(() => { if (loadedKey) choose(loadedKey) }, [loadedKey])
-  useEffect(() => { setError(""); if (!chosen) return show(undefined); get<View>("experiments/" + chosen).then(show).catch(e => setError(say(e))) }, [chosen])
-  useEffect(() => { if (find.trim().length < 2) return setHits(undefined); const t = setTimeout(() => get<{ id: string }[]>("search?q=" + encodeURIComponent(find)).then(setHits).catch(() => setHits(undefined)), 250); return () => clearTimeout(t) }, [find])
-  const done = (v: View) => { show(v); if (v.experiment.id === loadedKey) setView(v); refresh() }
-  const wanted = experiments.filter(e => !find.trim() || (e.id + e.name + e.question).toLowerCase().includes(find.toLowerCase()) || hits?.some(h => h.id === e.id))
-  return <div className="profile">
-    <div className="shelf"><Button onClick={() => setCreate(true)} disabled={!online}><Plus />New experiment</Button>
-      <label className="search row"><Search /><input aria-label="Find an experiment" placeholder="Find" value={find} onChange={e => setFind(e.target.value)} /></label>
-      <nav className="side">{wanted.map(e => <button key={e.id} className={e.id === chosen ? "on" : ""} onClick={() => choose(e.id)}><small>{e.id}{e.id === loadedKey && <b>loaded</b>}</small>{e.name}<small className="counts">{plural(e.tests, "test")} · {plural(e.chats, "chat")} · {plural(e.files, "file")}</small></button>)}</nav></div>
-    <div className="profileBody">{!shown || !chosen ? <div className="page gate"><Wave /><h1>Choose an experiment</h1><p>Each experiment keeps its own models, data, documents, capabilities, tests and chats. Loading one makes the whole lab work with that one only.</p>
-      <Problem text={error} /><div className="cards">{experiments.map(e => <button className="card" key={e.id} onClick={() => choose(e.id)}><small>{e.id}</small><strong>{e.name}</strong><span>{e.question || "No question written yet"}</span></button>)}<button className="card new" onClick={() => setCreate(true)}><Plus /><strong>New experiment</strong><span>Start with a name. Decide the rest as you go.</span></button></div></div> :
-      <div className="page wide"><div className="row spread wrap"><div><small className="mint">{shown.experiment.id} · {shown.experiment.status}</small><h1>{shown.experiment.name}</h1></div>
-        {chosen === loadedKey ? <div className="row"><span className="state complete"><i />Loaded</span><Button variant="secondary" onClick={() => go("Chat")}>Open Chat<ArrowRight /></Button></div> : <Button onClick={() => load(chosen)}>Load this experiment<ArrowRight /></Button>}</div>
-        <Problem text={error} />
-        <Tabs value={tab} onValueChange={setTab} className="tabbed"><TabsList>{tabs.map(([id, name]) => { const n = count(shown, id); return <TabsTrigger key={id} value={id}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>
-          <TabsContent value="overview"><Overview key={chosen} view={shown} done={done} open={setTab} /></TabsContent>
-          <TabsContent value="models"><ModelsTab view={shown} done={done} /></TabsContent>
-          <TabsContent value="data"><DataTab key={chosen} view={shown} done={done} /></TabsContent>
-          <TabsContent value="documents"><DocumentsTab key={chosen} view={shown} done={done} /></TabsContent>
-          <TabsContent value="capabilities"><Capabilities key={chosen} view={shown} done={done} open={setTab} /></TabsContent>
-          <TabsContent value="tests"><Tests key={chosen} view={shown} /></TabsContent>
-          <TabsContent value="chats"><Chats key={chosen} view={shown} /></TabsContent>
-          <TabsContent value="notes"><Notes key={chosen} view={shown} done={done} /></TabsContent></Tabs></div>}</div>
-    {create && <Wizard close={() => setCreate(false)} made={v => { setCreate(false); show(v); choose(v.experiment.id); setTab("overview"); refresh(); load(v.experiment.id) }} />}
-  </div>
+/* The loaded experiment: what it is about, its files, what it adds and what it found. */
+export function Profile() {
+  const { view, setView, go, refresh, tab: first, models } = useLab(), shown = view!
+  const [tab, setTab] = useState(first ?? "overview")
+  const done = (v: View) => { setView(v); refresh() }, e = shown.experiment, [Icon, look] = looks[e.goal] ?? looks.open
+  return <div className="page wide"><div className={"profileHead look-" + look}><span className="expIcon"><Icon /></span><div><small className="mint">{e.id} · {e.status}</small><h1>{e.name}</h1>{(e.description || e.question) && <p>{e.description || e.question}</p>}</div>
+      <div className="row wrap"><Button variant="secondary" onClick={() => go("Visualizer")}><Layers3 />Visualize</Button><Button onClick={() => go("Chat")}>Open Chat<ArrowRight /></Button></div></div>
+    <Tabs value={tab} onValueChange={setTab} className="tabbed"><TabsList>{tabs.map(([id, name]) => { const n = count(shown, id); return <TabsTrigger key={id} value={id}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>
+      <TabsContent value="overview"><Overview view={shown} done={done} open={setTab} /></TabsContent>
+      <TabsContent value="models"><ModelsTab view={shown} done={done} /></TabsContent>
+      <TabsContent value="data"><DataTab view={shown} done={done} /></TabsContent>
+      <TabsContent value="documents"><DocumentsTab view={shown} done={done} /></TabsContent>
+      <TabsContent value="capabilities"><Capabilities view={shown} done={done} open={setTab} /></TabsContent>
+      <TabsContent value="tests"><Tests view={shown} /></TabsContent>
+      <TabsContent value="chats"><Chats view={shown} /></TabsContent>
+      <TabsContent value="notes"><Notes view={shown} done={done} /></TabsContent></Tabs></div>
 }
 const count = (v: View, tab: string) => ({ models: v.experiment.models.length + v.made.length, data: v.experiment.resources.filter(r => r.kind !== "document").length, documents: v.experiment.resources.filter(r => r.kind === "document").length, capabilities: v.experiment.capabilities.length, tests: v.counts.tests, chats: v.counts.chats })[tab] ?? 0
-
-/* --- Creating one, a question at a time. Everything after the name may stay open. */
-function Wizard({ close, made }: { close: () => void; made: (v: View) => void }) {
-  const { kinds, models } = useLab()
-  const [step, setStep] = useState(0), [error, setError] = useState(""), [busy, setBusy] = useState(false)
-  const [form, set] = useState({ name: "", goal: "open", question: "", expectation: "", models: [] as string[], capabilities: [] as string[], scoring: "contains", target: "", local_only: false })
-  const put = (part: Partial<typeof form>) => set(f => ({ ...f, ...part }))
-  const originals = models.filter(m => !m.experiment), chosen = kinds?.capabilities.filter(c => form.capabilities.includes(c.id)) ?? []
-  const wanted = [...new Set(["questions", ...(form.goal === "train" ? ["training"] : []), ...(form.goal === "optimize" ? ["calibration"] : []), ...chosen.flatMap(c => c.needs.filter(n => n.required).map(n => n.kind))])]
-  const steps = ["Goal", "Models", "Capabilities", "Marking", "What you need"]
-  async function create() {
-    setBusy(true); setError("")
-    const { scoring, target, ...rest } = form
-    try { made(await send<View>("POST", "experiments", { ...rest, task: { scoring }, success: target === "" ? {} : { target: +target / 100 } })) } catch (e) { setError(say(e)) } finally { setBusy(false) }
-  }
-  return <Dialog open onOpenChange={v => !v && (!form.name || window.confirm("Close without creating it?")) && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>New experiment</DialogTitle><DialogDescription>Step {step + 1} of {steps.length}: {steps[step]}. Only the name is required.</DialogDescription>
-    <div className="stepper">{steps.map((s, i) => <button key={s} title={s} aria-label={s} className={i <= step ? "on" : ""} disabled={!form.name.trim()} onClick={() => setStep(i)} />)}</div>
-    {step === 0 && <><Label text="Name"><input autoFocus aria-label="Experiment name" value={form.name} onChange={e => put({ name: e.target.value })} placeholder="What will you call it?" /></Label>
-      <div className="options">{kinds?.goals.map(g => <button key={g.id} className={form.goal === g.id ? "on" : ""} onClick={() => put({ goal: g.id })}><strong>{g.name}</strong><span>{g.text}</span></button>)}</div>
-      <Label text="What do you want to find out?" tip="One sentence. It is written into the plan, so later you can tell whether the test answered it."><Textarea aria-label="Question" value={form.question} onChange={e => put({ question: e.target.value })} /></Label>
-      <Label text="What do you expect to happen?" tip="Write this before you see any result. It keeps you honest when the numbers arrive."><Textarea aria-label="Expectation" value={form.expectation} onChange={e => put({ expectation: e.target.value })} /></Label></>}
-    {step === 1 && <><p>Tick every model this experiment works with. Originals stay unchanged. Anything the experiment makes is kept in its own folder.</p>
-      <div className="options">{originals.map(m => <button key={m.id} className={form.models.includes(m.id) ? "on" : ""} onClick={() => put({ models: form.models.includes(m.id) ? form.models.filter(x => x !== m.id) : [...form.models, m.id] })}><strong>{m.name}</strong><span>{m.ready ? `${size(m.bytes)} · on this computer` : "Not downloaded yet. Get it later under Models, Download."}</span></button>)}</div>
-      <p className="small">You can find and download other models, such as Qwen, under Models, Download.</p></>}
-    {step === 2 && <><p>What should the model be able to do that it cannot do now? Skip this if you only want to test or compare.</p>{kinds?.places.map(p => <div key={p.id}><h4>{p.name}<Tip title={p.name}>{p.text}</Tip></h4><div className="options">{kinds.capabilities.filter(c => c.where === p.id).map(c => <Kind key={c.id} kind={c} on={form.capabilities.includes(c.id)} click={() => put({ capabilities: form.capabilities.includes(c.id) ? form.capabilities.filter(x => x !== c.id) : [...form.capabilities, c.id] })} />)}</div></div>)}</>}
-    {step === 3 && <><p>When is an answer right?</p><div className="options">{Object.entries(kinds?.scoring ?? {}).map(([id, text]) => <button key={id} className={form.scoring === id ? "on" : ""} onClick={() => put({ scoring: id })}><strong>{id === "label" ? "One of a few words" : id === "json" ? "JSON fields" : id[0].toUpperCase() + id.slice(1)}</strong><span>When {text}</span></button>)}</div>
-      <div className="fields"><Label text="Target score in percent (optional)" tip="The share of right answers that would count as success. Decide it before you see results."><input aria-label="Target" type="number" min={0} max={100} value={form.target} onChange={e => put({ target: e.target.value })} /></Label></div>
-      <label className="row toggle"><input type="checkbox" checked={form.local_only} onChange={e => put({ local_only: e.target.checked })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label></>}
-    {step === 4 && <><p>With these choices the experiment needs the files below. Add them on its Data tab, write them there, or hand the data brief to another person or AI.</p>
-      {wanted.map(id => kinds?.resources.find(k => k.id === id)).map(k => k && <div className="need" key={k.id}><CircleDashed /><div><strong>{k.name}</strong><p>{k.what}</p><small>{k.fields.filter(f => f.required).map(f => f.name).join(", ") || k.extensions.join(", ")}</small></div></div>)}</>}
-    <Problem text={error} /><div className="row spread"><Button variant="secondary" disabled={!step} onClick={() => setStep(step - 1)}><ArrowLeft />Back</Button><div className="row"><Button variant={step < 4 ? "secondary" : "default"} disabled={!form.name.trim() || busy} onClick={create}>{step < 4 ? "Create now" : "Create experiment"}</Button>{step < 4 && <Button disabled={!form.name.trim()} onClick={() => setStep(step + 1)}>Next<ArrowRight /></Button>}</div></div></DialogContent></Dialog>
-}
-
-const Kind = ({ kind, on, click }: { kind: CapabilityKind; on?: boolean; click: () => void }) =>
-  <button className={on ? "on" : ""} onClick={click}><strong>{kind.name}{kind.status !== "ready" && <span className={"tag " + (kind.status === "code" ? "s-planned" : "")}>{kind.status === "code" ? "needs code" : "by training"}</span>}</strong><span>{kind.summary}</span></button>
 
 /* --- Overview */
 function Overview({ view, done, open }: { view: View; done: (v: View) => void; open: (tab: string) => void }) {
@@ -88,7 +40,7 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
   const e = view.experiment, [d, set, dirty, undo] = useDraft<Experiment>(e), [error, setError] = useState(""), [help, setHelp] = useState(false)
   const task = (part: Partial<Experiment["task"]>) => set({ task: { ...d.task, ...part } })
   const open_ = view.steps.filter(s => !s.done && !s.optional).length
-  async function save() { setError(""); try { done(await send<View>("PATCH", "experiments/" + e.id, { name: d.name, goal: d.goal, status: d.status, question: d.question, expectation: d.expectation, task: d.task, success: d.success, local_only: d.local_only })) } catch (x) { setError(say(x)) } }
+  async function save() { setError(""); try { done(await send<View>("PATCH", "experiments/" + e.id, { name: d.name, description: d.description, wanted: d.wanted, goal: d.goal, status: d.status, question: d.question, expectation: d.expectation, task: d.task, success: d.success, local_only: d.local_only })) } catch (x) { setError(say(x)) } }
   return <><section><h3>{open_ ? `${plural(open_, "thing")} still missing` : "Ready to test"}<Tip title="What is missing">Worked out from the goal and the capabilities you chose. Optional steps never block anything.</Tip></h3>
     <div className="steps-list">{view.steps.map(s => <button key={s.label} className={s.done ? "done" : s.optional ? "optional" : ""} onClick={() => open(s.tab)}>{s.done ? <CheckCircle2 /> : <Circle />}<span><strong>{s.label}{s.optional && !s.done && <small>optional</small>}</strong><small>{s.why}</small></span><ArrowRight /></button>)}</div></section>
     <section><h3>The plan</h3>{view.plan_changed && <p className="failed">The plan was changed after the final test was opened on {when(e.plan_lock!.at)}. The report says so.</p>}
@@ -96,8 +48,9 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
         <Label text="Goal" tip={kinds?.goals.find(g => g.id === d.goal)?.text}><select value={d.goal} onChange={x => set({ goal: x.target.value })}>{kinds?.goals.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Label>
         <Label text="Status"><select value={d.status} onChange={x => set({ status: x.target.value })}>{["draft", "active", "concluded", "archived"].map(s => <option key={s}>{s}</option>)}</select></Label>
         <Label text="Target score in percent" tip="The share of right answers that would count as success."><input type="number" min={0} max={100} value={d.success.target == null ? "" : Math.round(d.success.target * 100)} onChange={x => set({ success: { ...d.success, target: x.target.value === "" ? null : +x.target.value / 100 } })} /></Label></div>
-      <Label text="What do you want to find out?"><Textarea value={d.question} onChange={x => set({ question: x.target.value })} /></Label><Label text="What do you expect?"><Textarea value={d.expectation} onChange={x => set({ expectation: x.target.value })} /></Label>
+      <Label text="What is it about?"><Textarea aria-label="Description" value={d.description} onChange={x => set({ description: x.target.value })} /></Label><Label text="What do you want to find out?"><Textarea value={d.question} onChange={x => set({ question: x.target.value })} /></Label><Label text="What do you expect?"><Textarea value={d.expectation} onChange={x => set({ expectation: x.target.value })} /></Label>
       <label className="row toggle"><input type="checkbox" checked={d.local_only} onChange={x => set({ local_only: x.target.checked })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label></section>
+    <section><h3>Still to find or make</h3><Planned kind="other" all value={d.wanted ?? []} onChange={wanted => set({ wanted })} hint="A model, file, format or anything else" /></section>
     <section><h3>Asking and marking<Tip title="Asking and marking">Every test question is asked with these instructions, and every answer is marked in this way. Changing it changes what a score means.</Tip></h3>
       {e.plugin ? <p>This experiment has its own code for asking and marking: <code>lab/usecases/{e.plugin}.py</code></p> : <><Label text="Instructions given with every question"><Textarea value={d.task.instructions} onChange={x => task({ instructions: x.target.value })} placeholder="For example: Answer with yes, no or ask." /></Label>
         <div className="fields"><Label text="An answer is right when" tip={kinds?.scoring[d.task.scoring]}><select value={d.task.scoring} onChange={x => task({ scoring: x.target.value })}>{Object.entries(kinds?.scoring ?? {}).map(([k, t]) => <option key={k} value={k}>{t.replace(/\.$/, "")}</option>)}</select></Label>

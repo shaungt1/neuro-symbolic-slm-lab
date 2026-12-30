@@ -4,7 +4,7 @@ An experiment is a folder that holds everything about one question: what you wan
 
 ## Create one
 
-**In the app:** open **Experiments** and press **New experiment**. The steps ask for a name, what kind of work it is, your question, what you expect, the models and the capabilities. Only the name is required. You can change the rest later.
+**In the app:** press **Create an experiment** on the start screen. The steps ask for a name and description, what kind of work it is, your question, the models, the capabilities, the optimizations you plan, your files, and how answers are marked. Anything the lists do not offer goes under **Something else**, and stays on the to-do list. Only the name is required. You can change the rest later.
 
 **From a terminal:**
 

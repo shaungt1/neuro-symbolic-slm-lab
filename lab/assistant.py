@@ -197,6 +197,13 @@ def documents(experiment, ids):
     for rid in ids:
         r = experiment.resource(rid)
         found = workspace.read(experiment.id, rid)
+        if found["type"] == "application/pdf":
+            from .intake import words_of
+
+            text = words_of("x.pdf", found["path"].read_bytes())
+            if not text.strip():
+                raise ValueError(f"{r.name} holds only pictures of text. The assistant cannot read it")
+            found = dict(type="text", text=text)
         if found["type"] != "text":
             raise ValueError(f"{r.name} has no text the assistant can read")
         if len(found["text"]) > 200_000:

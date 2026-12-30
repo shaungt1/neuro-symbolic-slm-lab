@@ -27,9 +27,9 @@ case "$1" in
   8) read -rp "Experiment, for example EXP-001: " key; set -- quality "$key"; action=quality ;;
   search) action=search ;;
   audit) action=audit ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|originals|passport) action=$1 ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals|passport) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|library ...|verdict TEST TEST|judge ...|grade ...|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
@@ -54,6 +54,8 @@ case "$action" in
   library) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.library "$@" ;;
   verdict) exec "$python_bin" -m lab.verdicts "$@" ;;
   judge) exec "$python_bin" -m lab.judges "$@" ;;
+  explore) exec "$python_bin" -m lab.explore "$@" ;;
+  import) HF_HUB_OFFLINE=0 exec "$python_bin" -m lab.importing "$@" ;;
   grade) exec "$python_bin" -m lab.grading "$@" ;;
   formats) exec "$python_bin" -m lab.resources "$@" ;;
   pipeline) exec "$python_bin" -m lab.operations "$@" ;;

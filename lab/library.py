@@ -200,6 +200,28 @@ class Family(Card):
     sources: list[str] = []
 
 
+class Recipe(Part):
+    """Which column of a table is what. A name such as `question`, or a sentence such as `{passage} Question: {question}`."""
+
+    config: str = ""  # Which part of a public set.
+    split: str = ""
+    to: Literal["questions", "training", "calibration", "examples"] = "questions"
+    prompt: str = Field(min_length=1)
+    answer: str = ""
+    after: str = ""  # Keep only what follows this mark, such as ####.
+    if_empty: str = ""  # The right answer for rows that have none, such as unknown.
+    replace: dict[str, str] = Field(default_factory=dict)
+    options: str = ""  # The choices of a multiple-choice question. The answer becomes a letter.
+    accept: str = ""
+    context: str = ""
+    group: str = ""
+    id: str = ""
+    scoring: Literal["exact", "contains", "number", "label", "json", "meaning", "manual"] = "exact"
+    labels: list[str] = Field(default_factory=list, max_length=200)  # Empty: every answer that occurs.
+    shortest: int = Field(default=0, ge=0)  # Leave out questions with fewer characters.
+    instructions: str = ""  # May contain {labels}.
+
+
 class Tool(Card):
     """Something made elsewhere that the lab uses, or could use."""
 
@@ -217,6 +239,7 @@ class Tool(Card):
     link: str = Field(pattern=r"^https://")
     released: str = ""
     checked: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")  # When these facts were last looked up.
+    recipe: Recipe | None = None  # How a public test set becomes questions of this lab.
 
 
 TYPES = dict(methods=Method, measures=Measure, rubrics=Rubric, families=Family, tools=Tool)

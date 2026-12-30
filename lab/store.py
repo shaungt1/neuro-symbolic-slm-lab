@@ -49,7 +49,7 @@ class Task(Part):
 
     instructions: str = Field(default="", max_length=20000)
     scoring: Literal["exact", "contains", "number", "label", "json", "meaning", "manual"] = "exact"
-    labels: list[str] = Field(default_factory=list, max_length=100)
+    labels: list[str] = Field(default_factory=list, max_length=200)
     fields: list[str] = Field(default_factory=list, max_length=60)
     label_field: str = Field(default="", max_length=64)
     positive: str = Field(default="", max_length=100)
@@ -78,6 +78,7 @@ class Resource(Part):
     reviewed_at: str = ""
     note: str = Field(default="", max_length=2000)
     about: list[str] = Field(default_factory=list, max_length=40)  # Models a document describes.
+    marking: Task | None = None  # How the answers of this question set are marked, if not like the rest.
 
 
 class Capability(Part):
@@ -127,6 +128,11 @@ class Experiment(Part):
         if not found:
             raise ValueError(f"{self.id} has no resource called {key}")
         return found
+
+    def marking(self, key):
+        """How a question set is asked and marked: its own way, or the way of the experiment."""
+        own = next((r.marking for r in self.resources if r.id == key), None)
+        return own or self.task
 
     def of(self, *kinds):
         return [r for r in self.resources if r.kind in kinds]
@@ -271,6 +277,9 @@ def lock_plan(key, run):
 
 def plan(experiment):
     keep = experiment.model_dump(include={"question", "expectation", "success", "task"})
+    own = {r.id: r.marking.model_dump() for r in experiment.resources if r.marking and r.split == "test"}
+    if own:
+        keep["marking"] = own
     return dict(plan=keep, hash=hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest())
 
 

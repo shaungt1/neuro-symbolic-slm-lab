@@ -91,6 +91,27 @@ export function BringIn({ view, done }: { view: View; done: () => void }) {
     <div className="row wrap"><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button><label className={"fileButton" + (model.trim() ? "" : " off")}><FileUp />Bring back the answers<input type="file" disabled={!model.trim()} accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></label></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></details></section>
 }
 
+/* The same questions by topic. Darker is better, and every cell says its number. */
+export function Topics({ topics, letters }: { topics: { name: string; rates: (Rate | null)[] }[]; letters: string[] }) {
+  if (topics.length < 2) return null
+  return <><h4>By topic<Tip title="By topic">Where each model is strong or weak. A topic with few questions says little: one answer more or less moves it a lot.</Tip></h4><div className="table"><table className="heat"><thead><tr><th>Topic</th>{letters.map(l => <th key={l}>{l}</th>)}<th>Questions</th></tr></thead><tbody>{topics.slice(0, 24).map(t => <tr key={t.name}><td>{t.name}</td>{t.rates.map((r, i) => <td key={i} style={r?.rate != null ? { background: `rgb(96 226 197 / ${(r.rate * .42).toFixed(2)})` } : undefined} title={r ? `${r.hits} of ${r.total}` : "Not tested"}>{r ? percent(r.rate) : "—"}</td>)}<td className="muted num">{Math.max(...t.rates.map(r => r?.total ?? 0))}</td></tr>)}</tbody></table></div>{topics.length > 24 && <p className="small">The 24 largest of {topics.length} topics.</p>}</>
+}
+
+/* Is the bigger or slower model worth it? Up and to the left is better for size, up and to the right for speed. */
+export function Trade({ runs, letters }: { runs: { id: string; name: string; summary?: Test["summary"]; bytes?: number | null }[]; letters: string[] }) {
+  const [by, setBy] = useState<"size" | "speed">("size"), [over, hover] = useState<string>()
+  const value = (r: typeof runs[0], k = by) => k === "size" ? r.bytes ? r.bytes / 1e9 : null : r.summary?.performance?.tokens_s_median ?? null
+  const can = (["size", "speed"] as const).filter(k => new Set(runs.map(r => value(r, k)).filter(v => v != null)).size > 1), kind = can.includes(by) ? by : can[0]
+  if (!kind) return null
+  const rows = runs.map((r, i) => ({ r, letter: letters[i], x: value(r, kind)! })).filter(d => d.x != null && d.r.summary?.accuracy != null && d.r.summary.range), top = Math.max(...rows.map(d => d.x)) * 1.12
+  const W = 720, H = 230, left = 40, y = (v: number) => 12 + (1 - v) * (H - 50), x = (v: number) => left + 14 + v / top * (W - left - 34), spot = (d: typeof rows[0]) => `${x(d.x).toFixed(0)}|${y(d.r.summary!.accuracy!).toFixed(0)}`, spots = [...new Set(rows.map(spot))].map(s => rows.filter(d => spot(d) === s)), at = spots.find(s => s[0].r.id === over), unit = kind === "size" ? "GB" : "tokens per second"
+  return <><div className="row spread wrap trade"><h4>Is it worth it?<Tip title="Is it worth it?">Right answers against {kind === "size" ? "the size of the model. High and far left is best" : "speed. High and far right is best"}. The line is the range the true value probably lies in.</Tip></h4>{can.length > 1 && <select aria-label="Compare with" value={kind} onChange={e => setBy(e.target.value as "size")}><option value="size">against size</option><option value="speed">against speed</option></select>}</div>
+    <div className="progressChart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Right answers against cost. The list above has the same numbers.">{[0, .25, .5, .75, 1].map(v => <g key={v}><line x1={left} x2={W} y1={y(v)} y2={y(v)} /><text x={left - 8} y={y(v) + 4} textAnchor="end">{v * 100}%</text></g>)}
+      {[0, .5, 1].map(v => <text key={v} x={x(v * top / 1.12)} y={H - 18} textAnchor="middle">{(v * top / 1.12).toFixed(top < 20 ? 1 : 0)}</text>)}<text x={(W + left) / 2} y={H - 2} textAnchor="middle">{unit}</text>
+      {spots.map(([d, ...same]) => <g key={d.r.id} className={"dot" + (over === d.r.id ? " on" : "")} onMouseEnter={() => hover(d.r.id)} onMouseLeave={() => hover(undefined)}><rect x={x(d.x) - 12} y={y(d.r.summary!.accuracy!) - 12} width={24} height={24} /><path d={`M${x(d.x)} ${y(d.r.summary!.range![0])}V${y(d.r.summary!.range![1])}`} /><circle cx={x(d.x)} cy={y(d.r.summary!.accuracy!)} r={4} /><text className="name" x={x(d.x) + 9} y={y(d.r.summary!.accuracy!) + 4}>{[d, ...same].map(s => s.letter).join(", ")}</text></g>)}</svg></div>
+    <p className="small">{at ? at.map(d => <span key={d.r.id}><strong>{d.letter} {d.r.name}</strong> {percent(d.r.summary!.accuracy)} right, {d.x.toFixed(1)} {unit}. </span>) : "Point at a dot to see which one it is."}</p></>
+}
+
 /* Right answers over time, one question set at a time, because different questions cannot be compared. */
 export function Progress({ tests, open }: { tests: Test[]; open: (id: string) => void }) {
   const usable = tests.filter(t => t.summary?.accuracy != null && t.summary.range), sets = [...new Map(usable.map(t => [t.set, t.set_name ?? t.set]))].filter(([id]) => usable.filter(t => t.set === id).length > 1)

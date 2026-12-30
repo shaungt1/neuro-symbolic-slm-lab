@@ -4,7 +4,7 @@ import re
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import (
@@ -134,6 +134,24 @@ class Recorded(BaseModel):
 def record(body: Recorded):
     """Write the verdict on the library card."""
     return verdicts.record(body.first, body.second, body.method).model_dump()
+
+
+def table(text, name):
+    return Response(text, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+
+
+@router.get("/tests/export")
+def export_tests(experiment: str | None = None):
+    """Every test with every measure, one row each."""
+    if experiment:
+        store.folder(experiment)
+    return table(benchmark.results_table(experiment), f"{experiment or 'all'}-tests")
+
+
+@router.get("/tests/{run}/export")
+def export_answers(run: str):
+    """Every answer of one test, one row each."""
+    return table(benchmark.answers_table(run), f"test-{run[:8]}")
 
 
 @router.get("/tests/{run}")

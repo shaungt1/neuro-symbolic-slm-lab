@@ -1,0 +1,13 @@
+type: family
+format: 1
+id: qwen35
+name: Qwen 3.5 and later
+matches:
+- qwen35
+- qwen3_5
+layout: 'Mixed: one layer in four has full attention, the others keep a running state instead of looking at every
+  word again. An extra block at the end guesses the word after next.'
+chat: Thinks before it answers, unless thinking is switched off. The template comes with the model.
+watch:
+- Methods made for normal attention, such as an 8-bit attention memory, only reach one layer in four
+- The 27B needs more than 12 GB. Look at the free memory before loading it

@@ -13,7 +13,7 @@ import io
 import json
 from collections import Counter, defaultdict
 
-from . import grading, models, resources, rules, store, workspace
+from . import explore, grading, models, resources, rules, store, workspace
 from .tasks import ExperimentTask
 from .usecases import task_for
 
@@ -219,6 +219,7 @@ def lengths(model, task, held, techniques=()):
 def cases_of(task, r, rows):
     from .tasks import Question
 
+    task = task.for_set(r.id)
     return [Question({"id": f"row {n}", **row}, task) for n, row in enumerate(rows, 1)]
 
 
@@ -241,11 +242,12 @@ def report(key):
             out.append(finding("problem", f"{r.name} is missing", str(e), (), r.id))
     for r, rows in held:
         if r.kind == "questions":
-            out += balance(task, r, rows) + pairs(r, rows) + recheck(experiment, task, r, rows) + marking(task, r, rows)
+            own = task.for_set(r.id)
+            out += balance(own, r, rows) + pairs(r, rows) + recheck(experiment, own, r, rows) + marking(own, r, rows)
             if not r.reviewed_by:
                 out.append(finding("note", f"No person has checked {r.name}",
                                    "Download the review sheet, have someone fill it in, then bring it back.", (), r.id))  # fmt: skip
-    out += families(experiment, held)
+    out += families(experiment, held) + explore.look(key)["findings"]
     meaning = next(iter(experiment.of("ontology")), None)
     if meaning:
         for g in experiment.of("graph"):
@@ -331,7 +333,7 @@ def review(key, rid, data):
 
     experiment = store.load(key)
     experiment.resource(rid)
-    task = ExperimentTask(experiment)
+    task = ExperimentTask(experiment).for_set(rid)
     rows = {row["id"]: row for row in task.read(rid)}
     seen, names, out = set(), set(), []
     for line, entry in resources.records("sheet.csv", data):

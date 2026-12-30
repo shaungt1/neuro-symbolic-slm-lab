@@ -10,8 +10,11 @@ from starlette.concurrency import run_in_threadpool
 from .. import (
     benchmark,
     capabilities,
+    explore,
     graph,
+    importing,
     index,
+    library,
     pipelines,
     quality,
     resources,
@@ -229,12 +232,57 @@ def thumbnail(key: str, rid: str):
     return FileResponse(workspace.thumbnail(key, rid), media_type="image/png")
 
 
+# --- Tables with other column names, and public test sets
+
+
+class Source(Body):
+    """Either a waiting upload (token, file) or a public set (repo, config, split)."""
+
+    token: str = ""
+    file: str = ""
+    repo: str = Field(default="", max_length=200)
+    config: str = ""
+    split: str = ""
+
+
+class Recipe(Body):
+    source: Source
+    recipe: library.Recipe
+
+
+class Bring(Recipe):
+    take: int = Field(default=100, ge=1, le=1000)
+    title: str = Field(default="", max_length=120)
+    split: Literal["development", "test", "demo", "calibration"] = "development"
+
+
+@router.post("/imports/look")
+def look_at_table(body: Source):
+    return importing.look(body.model_dump())
+
+
+@router.post("/imports/try")
+def try_recipe(body: Recipe):
+    return importing.attempt(body.source.model_dump(), body.recipe.model_dump())
+
+
+@router.post("/experiments/{key}/imports")
+def bring_table(key: str, body: Bring):
+    return importing.bring(key, body.source.model_dump(), body.recipe.model_dump(), body.take, body.title, body.split)
+
+
 # --- Data quality and review
 
 
 @router.get("/experiments/{key}/quality")
 def check_quality(key: str):
     return quality.report(key)
+
+
+@router.get("/experiments/{key}/explore")
+def explore_data(key: str):
+    """Numbers about every file: how many, how long, which answers and topics."""
+    return explore.look(key)
 
 
 @router.get("/experiments/{key}/lengths")

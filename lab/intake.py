@@ -291,6 +291,11 @@ def sheet(data):
         raise ValueError("Not a readable Excel file") from e
 
 
+def heading(name):
+    """A column name as the lab keeps it: small letters, and _ for everything that is not a letter or number."""
+    return re.sub(r"\W+", "_", str(name).strip().lower()).strip("_")
+
+
 def rows_of(name, data):
     """Rows as dictionaries, from any of the formats."""
     suffix = PurePosixPath(name.lower()).suffix
@@ -305,7 +310,7 @@ def rows_of(name, data):
         table = [r for r in table if any(str(c).strip() for c in r)]
         if len(table) < 2:
             raise ValueError("The table needs a first row with column names, and at least one more row")
-        heads = [re.sub(r"\W+", "_", str(h).strip().lower()).strip("_") for h in table[0]]
+        heads = [heading(h) for h in table[0]]
         return [{h: str(c).strip() for h, c in zip(heads, r) if h and str(c).strip()} for r in table[1:]]
     try:
         text = data.decode("utf-8-sig")

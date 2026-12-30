@@ -9,8 +9,8 @@ from . import metrics, resources
 
 # Measures that a scored test cannot give, and where they come from instead.
 ELSEWHERE = dict(
-    drift="Measure the change on the Surgery tab of the model",
-    same_next_word="Measure the change on the Surgery tab of the model",
+    drift="Measure the change on the Visualizer page",
+    same_next_word="Measure the change on the Visualizer page",
     judge_sensitivity="Comes from the exam of a judge", judge_specificity="Comes from the exam of a judge",
     judge_agreement="Comes from the exam of a judge",
 )  # fmt: skip
@@ -132,6 +132,16 @@ def single(test):
     return {k: v for k, v in found.items() if v}
 
 
+def public(test):
+    """Were these questions taken from a public set? Then they measure general skill, not the task of the experiment."""
+    from . import store
+
+    try:
+        return "huggingface.co/datasets/" in store.load(test["experiment"]).resource(test["set"]).source
+    except (KeyError, ValueError, TypeError):
+        return False
+
+
 def each(test):
     """{measure: {question: value}} for everything that has a value per question."""
     rows = test.get("rows") or []
@@ -140,6 +150,8 @@ def each(test):
     for name, get in EACH.items():
         if found := {r["id"]: float(v) for r in rows if (v := get(r, positive)) is not None}:
             out[name] = found
+    if public(test) and "accuracy" in out:
+        out["general_skill"] = out["accuracy"]
     pairs = {}
     for r in rows:
         meta = r.get("meta") or {}

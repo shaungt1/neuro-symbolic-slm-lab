@@ -49,7 +49,7 @@ def extend(key, kind, name=""):
 # --- Files
 
 
-def attach(key, name, data, kind, *, split=None, title="", source="", made_by="", about=(), note=""):
+def attach(key, name, data, kind, *, split=None, title="", source="", made_by="", about=(), note="", marking=None):
     """Check one file and add it to an experiment. A file with errors is never added."""
     if why := resources.refuse(name):
         raise ValueError(why)
@@ -77,7 +77,7 @@ def attach(key, name, data, kind, *, split=None, title="", source="", made_by=""
             id=rid, kind=kind, name=title or stem, path=path.relative_to(home).as_posix(),
             sha256=store.digest(path), bytes=len(body), added=store.now(),
             split=split if spec["split"] else None, count=report["count"], source=source,
-            made_by=made_by, about=list(about), note=note,
+            made_by=made_by, about=list(about), note=note, marking=marking if kind == "questions" else None,
         )  # fmt: skip
         experiment.resources.append(found)
         store.save(experiment)
@@ -164,6 +164,7 @@ def commit(key, token, choices, source="", made_by=""):
             added.append(attach(
                 key, row["path"], (folder / row["id"]).read_bytes(), c["kind"], split=c.get("split"),
                 title=c.get("title") or row["title"], source=source, made_by=made_by, about=c.get("about") or [],
+                marking=row.get("marking"),
             ))  # fmt: skip
         except ValueError as e:
             failed.append(dict(id=c["id"], error=str(e)))
@@ -182,7 +183,7 @@ def write_text(key, name, text, kind, split=None, about=()):
 
 def change(key, rid, changes):
     """Edit what is known about a file. Changing its text makes it unreviewed again."""
-    allowed = {"name", "note", "about", "split", "reviewed_by", "source", "text"}
+    allowed = {"name", "note", "about", "split", "reviewed_by", "source", "text", "marking"}
     if extra := set(changes) - allowed:
         raise ValueError("Cannot be edited: " + ", ".join(sorted(extra)))
     with store.guard:
@@ -204,6 +205,10 @@ def change(key, rid, changes):
             path.write_bytes(body)
             r.sha256, r.bytes, r.count = store.digest(path), len(body), report["count"]
             r.reviewed_by = r.reviewed_at = ""
+        if "marking" in changes:
+            if r.kind != "questions":
+                raise ValueError("Only a question set has a way of marking")
+            changes["marking"] = store.Task(**changes["marking"]) if changes["marking"] else None
         for name, value in changes.items():
             setattr(r, name, value)
         if "reviewed_by" in changes:

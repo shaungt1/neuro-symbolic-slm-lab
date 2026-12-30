@@ -46,6 +46,7 @@ The profile's **Overview** lists what this kind of work still needs. Steps marke
 Open the **Data** tab. Drop in files or a zip, or write a file in the page. The lab guesses each type and checks the contents. It adds nothing until you confirm.
 
 - **What must be in each file:** press the eye beside a type, or read [DATA-FORMATS.md](DATA-FORMATS.md).
+- **Your table has other column names, or you want a public question set:** press **Match the columns** or open **Take questions from a public test set**. See [DATA.md](DATA.md).
 - **You do not have the data yet:** go to **Overview** and press **Download the brief**. It gives you complete instructions to hand to another person or another AI. When the files come back, upload the zip.
 - **Have a person check the answers.** Until then, scores are marked as unreviewed. Under **Have the answers checked** you can download a sheet that hides the expected answers, fill it in, and upload it again.
 

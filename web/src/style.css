@@ -385,6 +385,9 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--mint)}in
 .progressChart{max-width:900px}.progressChart svg{display:block;width:100%}.progressChart line{stroke:#1f2731}.progressChart text{fill:#8792a2;font-size:11px}.progressChart rect{fill:transparent}.progressChart path{stroke:#37917f;stroke-width:3;stroke-linecap:round}.progressChart circle{fill:var(--mint);stroke:#12171e;stroke-width:2}.progressChart .dot{cursor:pointer;outline:none}.progressChart .on rect{fill:#ffffff0a}.progressChart .on circle{stroke:#fff}
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}.grow{flex:1}.fileButton.off{opacity:.5;cursor:default}
 .optChips+.effect{margin-top:9px}
+.countsRow{display:flex;gap:30px;flex-wrap:wrap}.counts{flex:1 1 280px;max-width:480px;display:grid;gap:5px;align-content:start}.counts>div{display:grid;grid-template-columns:minmax(80px,38%) 1fr 44px;gap:10px;align-items:center;font-size:12px}.counts span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cdd5de}.counts i{display:block;width:100%;height:8px;border-radius:0;background:none}.counts i b{display:block;height:8px;border-radius:0 4px 4px 0;background:#37917f}.counts small{font-family:inherit;font-size:12px;font-variant-numeric:tabular-nums}
+.dataFile+.dataFile{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.clamp{white-space:pre-wrap;max-width:520px;overflow-wrap:anywhere}
+.trade select{width:auto}.heat td:not(:first-child),.heat th:not(:first-child){min-width:74px;padding:9px 12px!important}.heat td:not(:first-child){text-align:center;font-variant-numeric:tabular-nums}.heat th:not(:first-child){text-align:center}.progressChart text.name{fill:#dfe5ec;font-size:12px}
 .guard-locked svg.lucide,.guard-watched svg.lucide{color:var(--mint)}.guard-changed,.guard-changed svg.lucide{color:#ff998f}
 /* A message stays in sight, however far down the page the button was. */
 .bulk .stay { position: sticky; top: 0; z-index: 5; }

@@ -8,7 +8,7 @@ import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import capabilities, resources, store
+from . import capabilities, grading, resources, store
 from .paths import STATE
 
 TOKEN = r"[a-f0-9]{32}"
@@ -446,14 +446,7 @@ def brief(key):
     return "\n".join(lines).rstrip() + "\n"
 
 
-SCORING = dict(
-    exact="it matches the expected text, ignoring case and spacing.",
-    contains="the expected text appears somewhere in it.",
-    number="the last number in it matches.",
-    label="it names the right one of the allowed answers.",
-    json="it is JSON and the listed fields match.",
-    manual="a person says so.",
-)
+SCORING = grading.METHODS
 
 
 def export(key, models=False):

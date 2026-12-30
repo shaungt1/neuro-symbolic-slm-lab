@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import metrics, resources, rules, runs, store
+from . import grading, metrics, resources, rules, runs, store
 from .models import Sampling, Selection, resolve
 from .paths import ROOT
 from .usecases import task_for
@@ -155,7 +155,7 @@ def run(opts):
                     manifest.setdefault("environment", result.get("environment"))
                     manifest.setdefault("placement", result.get("placement"))
                 failed = result["status"] == "failed"
-                verdict = case.judge(result["answer"], names)
+                verdict = grading.settle(case, result["answer"], names)
                 if failed and verdict["score"] is not None:
                     verdict["score"] = {**verdict["score"], "total": False}
                 row = dict(id=case.id, status=result["status"], prompt=question(case), messages=messages,

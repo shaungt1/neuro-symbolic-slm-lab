@@ -1,34 +1,10 @@
 """Asking and marking for any experiment that is described only by its files."""
 
 import json
-import re
 
-from . import capabilities, metrics, resources, store
+from . import capabilities, grading, metrics, resources, store
+from .grading import equal, parse_json
 from .techniques import pick
-
-
-def number(text):
-    found = re.findall(r"-?\d[\d,]*\.?\d*(?:[eE][-+]?\d+)?", text)
-    return float(found[-1].replace(",", "").rstrip(".")) if found else None
-
-
-def parse_json(text):
-    """The JSON object in an answer, and a format error if anything surrounds it."""
-    fence = re.fullmatch(r"\s*```(?:json)?\s*\n(.*?)\n?\s*```\s*", text, re.S)
-    try:
-        found = json.loads(fence[1] if fence else text.strip())
-    except (ValueError, RecursionError):
-        return None, "The answer is not valid JSON"
-    if not isinstance(found, dict):
-        return None, "The answer is not a JSON object"
-    return found, "Wrapped in a code fence" if fence else None
-
-
-def equal(said, gold):
-    """Lists match in any order, as long as nothing is repeated, missing or extra."""
-    if isinstance(said, list) and isinstance(gold, list):
-        return sorted(map(resources.as_text, said)) == sorted(map(resources.as_text, gold))
-    return said == gold
 
 
 class Question:
@@ -71,42 +47,13 @@ class Question:
         found = [t.schema(self) for t in self.select(ids) if t.stage == "generation"]
         return found[-1] if found else None
 
-    def mark(self, answer, prediction):
-        """True, False, or None when a person has to decide. Also the labels being compared."""
-        spec, said = self.task.spec, answer.strip()
-        if self.key is None or spec.scoring == "manual":
-            return None, None
-        right = [resources.as_text(a) for a in (self.key, *(self.record.get("accept") or []))]
-        plain = [resources.same(a).rstrip(".") for a in right]
-        got = resources.same(said).rstrip(".")
-        if spec.scoring == "exact":
-            return got in plain, None
-        if spec.scoring == "contains":
-            return any(p in got for p in plain), None
-        if spec.scoring == "number":
-            value, wanted = number(said), [number(a) for a in right]
-            ok = value is not None and any(w is not None and abs(value - w) <= spec.tolerance for w in wanted)
-            return ok, None
-        if spec.scoring == "label":
-            found = [x for x in spec.labels if re.search(rf"(?<!\w){re.escape(x)}(?!\w)", said, re.I)]
-            label = next((x for x in spec.labels if resources.same(x) == got), None) or (
-                found[0] if len(found) == 1 else "unclear"
-            )
-            return resources.same(label) in plain, (right[0], label)
-        golds = [a if isinstance(a, dict) else parse_json(resources.as_text(a))[0]
-                 for a in (self.key, *(self.record.get("accept") or []))]  # fmt: skip
-        gold = golds[0]
-        if None in golds:
-            raise ValueError(f"{self.id}: the expected answer is not a JSON object")
-        ok = prediction is not None and any(
-            all(equal(prediction.get(f), g.get(f)) for f in spec.fields or list(g)) for g in golds
-        )
-        labels = None
-        if spec.label_field:
-            value = (prediction or {}).get(spec.label_field)
-            labels = (resources.as_text(gold.get(spec.label_field)),
-                      resources.as_text(value) if value is not None else "unclear")  # fmt: skip
-        return ok, labels
+    def mark(self, answer):
+        """True, False, or None when a person or a judge has to decide. Also the labels being compared, and why."""
+        spec = self.task.spec
+        found = grading.grade(answer, self.key, spec.scoring, self.record.get("accept"), spec.labels, spec.fields,
+                              spec.label_field, spec.tolerance)  # fmt: skip
+        ok = {"right": True, "wrong": False}.get(found["result"])
+        return ok, found["labels"], found["why"]
 
     def judge(self, answer, ids):
         prediction, error = parse_json(answer)
@@ -118,7 +65,9 @@ class Question:
                      else t.after(self, prediction)) or {}  # fmt: skip
             result["checks"] += extra.pop("checks", [])
             result.update(extra)
-        ok, labels = self.mark(answer, prediction)
+        ok, labels, why = self.mark(answer)
+        if why:
+            result["why"] = why
         if ok is not None:
             result["score"] = dict(total=ok and not result["error"], content=ok)
             result["expected"] = self.key

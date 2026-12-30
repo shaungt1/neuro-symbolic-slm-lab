@@ -13,7 +13,7 @@ import io
 import json
 from collections import Counter, defaultdict
 
-from . import models, resources, rules, store, workspace
+from . import grading, models, resources, rules, store, workspace
 from .tasks import ExperimentTask
 from .usecases import task_for
 
@@ -122,7 +122,7 @@ def broken(case, spec):
 
 def marking(task, r, rows):
     """Give the marker the right answer and broken ones. It has to tell them apart."""
-    if task.spec.scoring == "manual":
+    if task.spec.scoring not in grading.BY_CODE:
         return []
     from .tasks import Question
 
@@ -349,7 +349,7 @@ def review(key, rid, data):
             state = "blank"
         elif case.key is None:
             state = "no stored answer"
-        elif task.spec.scoring == "manual":
+        elif task.spec.scoring not in grading.BY_CODE:
             state = "agree" if resources.same(said) == resources.same(resources.as_text(case.key)) else "differ"
         else:
             state = "agree" if case.judge(said, [])["score"]["total"] else "differ"

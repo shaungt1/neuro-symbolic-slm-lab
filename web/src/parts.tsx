@@ -3,6 +3,7 @@ import { Check, Copy, Eye, FlaskConical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Lookup } from "./Explain"
 import { useLab } from "./session"
 import type { Option } from "./types"
 
@@ -34,9 +35,13 @@ export function CopyButton({ text, label, size = "sm" }: { text: string | (() =>
 
 /* Pick any number of named entries, used for capabilities and optimizations. */
 export function Toggles({ items, value, onChange }: { items: Option[]; value: string[]; onChange: (v: string[]) => void }) {
-  return <div className="toggles">{items.map(t => <label className="row toggle" key={t.id}>
-    <input type="checkbox" checked={value.includes(t.id)} onChange={e => onChange(e.target.checked ? [...value, t.id] : value.filter(x => x !== t.id))} />
-    <span><strong>{t.name}</strong><small>{t.summary}</small></span></label>)}</div>
+  return <div className="toggles">{items.map(t => <div className="row toggle" key={t.id}>
+    <label className="row grow">
+      <input type="checkbox" checked={value.includes(t.id)} onChange={e => onChange(e.target.checked ? [...value, t.id] : value.filter(x => x !== t.id))} />
+      <span><strong>{t.name}</strong><small>{t.summary}</small></span>
+    </label>
+    <Lookup name={t.name} />
+  </div>)}</div>
 }
 
 export function Problem({ text }: { text?: string }) {

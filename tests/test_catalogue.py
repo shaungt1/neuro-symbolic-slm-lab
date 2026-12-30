@@ -2,6 +2,7 @@
 
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 
 from lab import catalogue
 from lab.paths import ROOT
@@ -84,3 +85,35 @@ def test_the_skill_table_is_up_to_date(rows):
 def test_the_data_file_stays_readable_as_yaml():
     loaded = yaml.safe_load(catalogue.FILE.read_text("utf8"))
     assert isinstance(loaded, list) and loaded and isinstance(loaded[0], dict)
+
+
+@pytest.fixture(scope="module")
+def client():
+    from lab.api import app
+
+    return TestClient(app)
+
+
+def test_the_api_serves_the_list_and_one_entry(client, rows):
+    listing = client.get("/api/catalogue", params={"find": "sql", "limit": 5})
+    assert listing.status_code == 200
+    body = listing.json()
+    assert body["found"] >= 1 and len(body["methods"]) <= 5
+    assert body["counts"]["total"] == len(rows)
+    assert set(body["methods"][0]) == {"id", "name", "family", "simple", "attaches", "template", "maturity"}
+
+    one = client.get("/api/catalogue/" + body["methods"][0]["id"])
+    assert one.status_code == 200
+    entry = one.json()
+    assert entry["place_names"] and entry["family_name"] and entry["sources"]
+    for key in catalogue.TEXT + ["customize"]:
+        assert entry[key]
+
+    assert client.get("/api/catalogue/not-a-method").status_code == 404
+    assert client.get("/api/catalogue", params={"family": "nonsense"}).status_code == 422
+
+
+def test_filters_narrow_the_list(client):
+    body = client.get("/api/catalogue", params={"family": "logic", "maturity": "established", "limit": 600}).json()
+    assert body["found"] == len(catalogue.select(family="logic", maturity="established"))
+    assert all(m["family"] == "logic" and m["maturity"] == "established" for m in body["methods"])

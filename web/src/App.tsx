@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, FlaskConical, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
+import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, CircleQuestionMark, FlaskConical, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { close, listen, open } from "./news"
@@ -21,6 +21,7 @@ const Tests = lazy(() => import("./Tests").then(m => ({ default: m.Tests })))
 const Models = lazy(() => import("./Models").then(m => ({ default: m.Models })))
 const Library = lazy(() => import("./Library").then(m => ({ default: m.Library })))
 const SettingsDialog = lazy(() => import("./Settings").then(m => ({ default: m.SettingsDialog })))
+const HelpDialog = lazy(() => import("./Help").then(m => ({ default: m.HelpDialog })))
 
 export const defaults: Settings = {
   targets: [plain()], parallel: true, system: "", graph: null, org: "", member: "", techniques: [],
@@ -46,6 +47,7 @@ export default function App() {
   const [settings, configure] = useState<Settings>(defaults)
   const [busy, setBusy] = useState(false), [assistant, setAssistant] = useState<Assistant>()
   const [prefill, setPrefill] = useState<Lab["prefill"]>(), [config, openSettings] = useState<string>()
+  const [help, openHelp] = useState(false)
   const [switcher, openSwitcher] = useState(false)
   const socket = useRef<WebSocket | null>(null), known = useRef<Model[]>([])
   const key = view?.experiment.id
@@ -123,7 +125,8 @@ export default function App() {
       </Popover>
       <nav>{offered.map(([name, Icon]) => <button key={name} className={page === name ? "selected" : ""} onClick={() => go(name)}><Icon />{name}{page === name && <motion.i layoutId="here" className="here" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}</button>)}</nav></>}
       <div className="tools row"><span className={"connection " + (online ? "online" : "")}><i />{online ? "API connected" : "API offline"}</span>
-        <Button variant="ghost" size="icon" onClick={() => openSettings("This computer")} title="Lab settings"><Settings2 /></Button></div>
+        <Button variant="ghost" size="icon" onClick={() => openHelp(true)} title="How this lab works" aria-label="How this lab works"><CircleQuestionMark /></Button>
+        <Button variant="ghost" size="icon" onClick={() => openSettings("This computer")} title="Lab settings" aria-label="Lab settings"><Settings2 /></Button></div>
     </header>
     {error && <div className="alert row" role="alert">{error}<button aria-label="Dismiss" onClick={() => warn("")}><X /></button></div>}
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}
@@ -137,5 +140,6 @@ export default function App() {
     </Suspense></div>}
     {creating && <Suspense><Wizard close={() => setCreating(false)} made={v => { setCreating(false); refresh(); load(v.experiment.id).then(() => go("Experiment")) }} /></Suspense>}
     {config && <Suspense><SettingsDialog tab={config} close={() => openSettings(undefined)} /></Suspense>}
+    {help && <Suspense><HelpDialog close={() => openHelp(false)} /></Suspense>}
   </div></MotionConfig></Provider>
 }

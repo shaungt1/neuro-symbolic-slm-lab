@@ -73,8 +73,8 @@ export function Explain({ ident, name }: { ident: string; name?: string }) {
   </>
 }
 
-/* The whole catalogue, searchable. Opened from Help, and from "find a method" on the library page. */
-export function Methods({ close, start = "" }: { close: () => void; start?: string }) {
+/* The whole catalogue, searchable. Opened from Help, from the Library and from any list of capabilities. */
+export function MethodBrowser({ close, start = "" }: { close: () => void; start?: string }) {
   const [words, write] = useState(start)
   const [family, setFamily] = useState("")
   const [data, set] = useState<Methods>()
@@ -129,6 +129,18 @@ export function Methods({ close, start = "" }: { close: () => void; start?: stri
       </div>
     </DialogContent>
   </Dialog>
+}
+
+/* Beside a capability, an optimization or a card: look this name up in the catalogue.
+   It searches by name instead of claiming that the lab's part and the described method are the same thing. */
+export function Lookup({ name, label }: { name: string; label?: string }) {
+  const [open, set] = useState(false)
+  return <>
+    <button type="button" className="tip" aria-label={"Look up " + name + " in the catalogue of methods"}
+      title={"Look up " + name + " in the catalogue of methods"}
+      onClick={e => { e.stopPropagation(); e.preventDefault(); set(true) }}><Info />{label}</button>
+    {open && <MethodBrowser start={name} close={() => set(false)} />}
+  </>
 }
 
 export type { Method }

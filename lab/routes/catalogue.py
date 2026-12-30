@@ -1,7 +1,8 @@
 """The catalogue: reference text for every method that can be added to a model. Nothing here runs."""
 
-from fastapi import APIRouter, HTTPException, Query
 from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query
 
 from .. import catalogue
 

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowLeft, ArrowRight, Bot, Check, ExternalLink, FileUp, Inbox, ListChecks, Pencil, Plus, Search, Sparkles, Trash2, Workflow } from "lucide-react"
+import { ArrowLeft, ArrowRight, BookOpen, Bot, Check, ExternalLink, FileUp, Inbox, ListChecks, Pencil, Plus, Search, Sparkles, Trash2, Workflow } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { Lookup, MethodBrowser } from "./Explain"
 import { useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
 import { enc, get, plural, say, send, type View } from "./types"
@@ -55,13 +56,17 @@ export function Library() {
 
 function Methods({ data, model, setModel, models, open }: { data: Shelf; model: string; setModel: (m: string) => void; models: { id: string; name: string }[]; open: (id: string) => void }) {
   const [find, setFind] = useState(""), [kind, setKind] = useState(""), [status, setStatus] = useState("")
+  const [browsing, browse] = useState(false)
   const q = find.trim().toLowerCase()
   const rows = data.methods.filter(m => (!kind || m.kind === kind) && (!status || m.status === status) && (!q || [m.name, m.goal, m.how, ...m.tags].join(" ").toLowerCase().includes(q)))
   return <><section><div className="fields"><Label text="Find"><div className="row"><Search /><input aria-label="Find a method" placeholder="facts, smaller, rules…" value={find} onChange={e => setFind(e.target.value)} /></div></Label>
       <Label text="Which ones fit this model" tip="Choose a model to see what can be used on it now, what is missing, and why the rest does not work."><select aria-label="Model" value={model} onChange={e => setModel(e.target.value)}><option value="">Any model</option>{models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label>
       <Label text="Status" tip={<>{Object.entries(data.status).map(([k, v]) => <p key={k}><strong>{k}</strong> {v}.</p>)}</>}><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{Object.keys(data.status).map(s => <option key={s}>{s}</option>)}</select></Label></div>
     <div className="chips"><button className={"chip pick" + (kind ? "" : " on")} onClick={() => setKind("")}>All {data.methods.length}</button>{Object.keys(data.kinds).map(k => <button key={k} title={data.kinds[k]} className={"chip pick" + (kind === k ? " on" : "")} onClick={() => setKind(kind === k ? "" : k)}>{plural2[k]} {data.methods.filter(m => m.kind === k).length}</button>)}</div></section>
-    {!rows.length && <section><p>Nothing found. Add it to the inbox if it is missing.</p></section>}
+    <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => browse(true)}><BookOpen />Browse every known method</Button>
+      <small className="quiet">The catalogue describes methods that exist in the world. The cards above are what this lab can run.</small></div>
+    {browsing && <MethodBrowser start={find} close={() => browse(false)} />}
+    {!rows.length && <section><p>Nothing found here. The catalogue above may still describe it.</p></section>}
     <div className="catalogue">{rows.map(m => <button key={m.id} className="card" onClick={() => open(m.id)}><span className="row spread"><small>{m.kind}</small><span className={look(m.status)}>{m.status}</span></span><strong>{m.name}</strong><span>{m.goal}</span>{m.fit && <span className={"fit " + m.fit.state}>{m.fit.state === "yes" ? "Can be used now" : m.fit.state === "needs" ? "Needs: " + m.fit.lacks.join(". ") : m.fit.stop[0]}</span>}</button>)}</div></>
 }
 
@@ -79,7 +84,7 @@ function MethodPage({ method: m, data, model, close, changed, openOther }: { met
   const act = async (work: () => Promise<string>) => { setBusy(true); setError(""); setNote(""); try { setNote(await work()) } catch (e) { setError(say(e)) } finally { setBusy(false) } }
   useEffect(() => { setPlan(undefined); if (key && on) get<Plan>(`library/plan?method=${m.id}&model=${enc(on)}&experiment=${key}`).then(setPlan).catch(() => undefined) }, [key, on, m.version])
   const scope = m.owner ? "?experiment=" + m.owner : ""
-  return <div className="page wide"><Button size="sm" variant="ghost" onClick={close}><ArrowLeft />Library</Button><div className="row spread wrap"><h1>{m.name}</h1><span className={look(m.status)}>{m.status}</span></div>
+  return <div className="page wide"><Button size="sm" variant="ghost" onClick={close}><ArrowLeft />Library</Button><div className="row spread wrap"><h1 className="row">{m.name}<Lookup name={m.name} /></h1><span className={look(m.status)}>{m.status}</span></div>
     <p>{m.goal}</p><Problem text={error || m.problems.join(". ")} />{note && <p className="complete">{note}</p>}
     <div className="row wrap">{area === "capability" && !m.blocked && (inside ? <Button variant="secondary" onClick={() => go(inside || key ? "Experiment" : "Start")}><Check />In {key} already</Button> : key ? <Button disabled={busy} onClick={() => act(async () => { await send("POST", "library/use", { method: m.id, experiment: key }); setView(await get<View>("experiments/" + key)); const files = m.need_names.filter(n => n.required && n.kind !== "questions").map(n => n.name.toLowerCase()); return `Added to ${view!.experiment.name}. ${files.length ? "Check on the Experiments page that it has its files (" + files.join(", ") + "). Then switch" : "Switch"} it on in Chat or in a test.` })}><Plus />Add to {key}</Button> : <Button variant="secondary" onClick={() => go(inside || key ? "Experiment" : "Start")}>Load an experiment to use it</Button>)}
       {area === "pipeline" && (key ? <Button onClick={() => openPipeline(target, { ...m.preset, ...(on ? { model: on } : {}) })}><Workflow />Open in Pipelines</Button> : <Button variant="secondary" onClick={() => go(inside || key ? "Experiment" : "Start")}>Load an experiment to use it</Button>)}

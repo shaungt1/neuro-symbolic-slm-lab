@@ -243,6 +243,9 @@ node_modules/
 /experiments/*/runs/
 /experiments/*/trash/
 /experiments/**/*.tmp
+# The line above un-ignores everything under experiments, compiled Python included. Keep it out.
+/experiments/**/__pycache__/
+/experiments/**/*.py[codz]
 
 # Raw notes that wait to become library cards can be private. The cards themselves are in Git.
 /library/inbox/

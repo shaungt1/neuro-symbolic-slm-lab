@@ -240,6 +240,30 @@ def ask(ident):
     return answer(ident, text, f"AI draft by {name}, {found['model']}")
 
 
+def work(most, send):
+    """Let the assistant draft cards for what waits in the inbox, one item after another. A person still accepts each card.
+    `send(method, path)` talks to the running lab, because only that knows the connected assistant."""
+    who = send("GET", "assistant")
+    if not who.get("connected"):
+        raise ValueError("Connect an assistant in Settings first, and leave the lab running")
+    yield f"Using {who['name']}, {who['model']}." + (" The material is sent to it." if who["leaves"] else " Nothing leaves this computer.")
+    waiting = [i for i in inbox() if i["state"] == "new"]
+    done = failed = 0
+    for i in waiting[:most]:
+        try:
+            made = send("POST", f"library/inbox/{i['id']}/draft")
+            cards = made["drafts"]
+            wrong = sum(bool(c["problems"]) for c in cards)
+            yield f"{i['title']}: {len(cards)} drafted" + (f", {wrong} with problems" if wrong else "")
+            done += 1
+        except ValueError as e:
+            yield f"{i['title']}: {e}"
+            failed += 1
+            if failed == 3 and not done:
+                raise ValueError("Three in a row failed, so this stopped") from e
+    yield f"{done} drafted, {failed} failed, {len(waiting) - done - failed} still wait. Accept or refuse the drafts under Library, Inbox"
+
+
 # --- Many at once
 
 

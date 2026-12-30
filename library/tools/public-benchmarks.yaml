@@ -7,7 +7,7 @@
   - calculation
   - reasoning
   what: School maths in words, with one number as the answer.
-  status: candidate
+  status: optional
   why: 'The easiest start: exact answers, free licence'
   licence: mit
   link: https://huggingface.co/datasets/openai/gsm8k
@@ -41,7 +41,7 @@
   use_for:
   - general skill
   what: Hard multiple-choice questions from many subjects.
-  status: candidate
+  status: optional
   why: The usual number for general knowledge
   licence: mit
   link: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
@@ -75,7 +75,7 @@
   use_for:
   - general skill
   what: School science questions with choices.
-  status: candidate
+  status: optional
   licence: cc-by-sa-4.0
   link: https://huggingface.co/datasets/allenai/ai2_arc
   checked: '2026-12-29'
@@ -102,7 +102,7 @@
   use_for:
   - facts
   what: Questions that people often answer wrongly.
-  status: candidate
+  status: optional
   licence: apache-2.0
   link: https://huggingface.co/datasets/truthfulqa/truthful_qa
   checked: '2026-12-29'
@@ -123,7 +123,7 @@
   use_for:
   - general skill
   what: Everyday knowledge with five choices.
-  status: candidate
+  status: optional
   licence: mit
   link: https://huggingface.co/datasets/tau/commonsense_qa
   checked: '2026-12-29'
@@ -164,7 +164,7 @@
   - rules
   - neuro-symbolic
   what: Does a statement follow from given facts and rules?
-  status: candidate
+  status: optional
   why: 'Fits this lab best: rules and facts in plain words'
   licence: apache-2.0
   link: https://huggingface.co/datasets/tasksource/ruletaker
@@ -196,7 +196,7 @@
   - rules
   - neuro-symbolic
   what: Chains of simple rules with invented words.
-  status: candidate
+  status: optional
   why: Invented words, so memory does not help
   licence: mit
   link: https://huggingface.co/datasets/renma/ProntoQA
@@ -277,7 +277,7 @@
   - multi-step reasoning
   - facts
   what: Questions that need two Wikipedia articles.
-  status: candidate
+  status: optional
   licence: cc-by-sa-4.0
   link: https://huggingface.co/datasets/hotpotqa/hotpot_qa
   checked: '2026-12-29'
@@ -300,7 +300,7 @@
   - multi-step reasoning
   - facts
   what: Questions with two to four steps that cannot be shortened.
-  status: candidate
+  status: optional
   licence: Not stated. Ask the authors before use
   link: https://huggingface.co/datasets/dgslibisey/MuSiQue
   checked: '2026-12-29'
@@ -322,7 +322,7 @@
   use_for:
   - facts
   what: Questions about a text, many without an answer.
-  status: candidate
+  status: optional
   why: Good for the instruction Say when it does not know
   licence: cc-by-sa-4.0
   link: https://huggingface.co/datasets/rajpurkar/squad_v2
@@ -348,7 +348,7 @@
   use_for:
   - facts
   what: Yes or no questions about a text, asked by real people.
-  status: candidate
+  status: optional
   why: Only two answers, so precision, recall and false positives are easy to read
   licence: cc-by-sa-3.0
   link: https://huggingface.co/datasets/google/boolq
@@ -397,7 +397,7 @@
   use_for:
   - intent
   what: 150 intents, and requests that fit none of them.
-  status: candidate
+  status: optional
   why: The best intent test, because it also has requests outside the list
   licence: cc-by-3.0
   link: https://huggingface.co/datasets/clinc/clinc_oos
@@ -417,7 +417,7 @@
   use_for:
   - intent
   what: 77 intents of bank customers that are easy to confuse.
-  status: candidate
+  status: optional
   licence: cc-by-4.0
   link: https://huggingface.co/datasets/PolyAI/banking77
   checked: '2026-12-29'
@@ -462,7 +462,7 @@
   use_for:
   - meaning
   what: Does one sentence follow from another? Made to be hard.
-  status: candidate
+  status: optional
   why: The licence forbids commercial use
   licence: cc-by-nc-4.0
   link: https://huggingface.co/datasets/facebook/anli
@@ -489,7 +489,7 @@
   use_for:
   - compression
   what: Plain text from Wikipedia.
-  status: candidate
+  status: optional
   why: Calibration text, and for measuring drift
   licence: cc-by-sa-3.0, gfdl
   link: https://huggingface.co/datasets/Salesforce/wikitext

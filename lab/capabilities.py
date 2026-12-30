@@ -307,8 +307,8 @@ class ConstrainedOutput(Bound):
     stage="repeat", order=55, proof="Accuracy gained against the extra time.",
 )  # fmt: skip
 class MajorityVote(Bound):
-    def ask(self, once, sampling, case, stop, trace):
-        """`once(sampling, emit)` gives one answer. Returns the chosen answer, its numbers and the count."""
+    def ask(self, once, sampling, case, stop, trace, messages=(), ids=()):
+        """`once(sampling, emit)` gives one answer. Returns the chosen answer, its numbers and what is worth keeping."""
         spec = getattr(getattr(case, "task", None), "spec", None)
         said, infos, count = [], [], int(self.settings["answers"])
         for i in range(count):
@@ -326,7 +326,7 @@ class MajorityVote(Bound):
         if found["said"]:
             trace(f"{found['top']} of {found['of']} agree", "\n".join(f"{x['times']} × {x['answer']}" for x in found["said"]))
         info = dict(infos[pick], output_tokens=sum(x["output_tokens"] for x in infos))
-        return said[pick], info, dict(found, answers=[a[:2000] for a in said])
+        return said[pick], info, dict(votes=dict(found, answers=[a[:2000] for a in said]))
 
 
 def run_check(check, answer, prediction, case, files):
@@ -384,6 +384,45 @@ class Verification(Bound):
             ok, detail = run_check(c, answer, prediction, case, self.files)
             out.append(dict(name=c["name"], ok=ok, detail="" if ok else detail))
         return dict(checks=out)
+
+
+@add(
+    "answer_repair", "Check and try again", "around",
+    "When a check fails, the model hears why and gets another try.",
+    "Runs Answer checking on each answer. If a check fails, the model sees its own answer and the reason, and answers again. "
+    "The answer with the fewest failed checks counts. The checks never know the right answer.",
+    [],
+    [setting("tries", "Most extra tries", "number", default=1, min=1, max=5),
+     setting("reason", "What the model is told", "choice", options=["the reason", "only to check again"], default="the reason")],
+    stage="repeat", order=65, proof="More right answers than when it is only asked again, and no right answer turned wrong.",
+)  # fmt: skip
+class AnswerRepair(Bound):
+    def ask(self, once, sampling, case, stop, trace, messages=(), ids=()):
+        checks = [t for t in case.select(ids) if isinstance(t, Verification)]
+        if not checks:
+            raise ValueError(f"{self.name} needs Answer checking. Switch it on too")
+        talk, tries, infos = list(messages), [], []
+        for i in range(int(self.settings["tries"]) + 1):
+            text = []
+            info = once(sampling, text.append, talk)
+            answer = "".join(text)
+            if stop.is_set() and tries:
+                break  # Half an answer replaces nothing.
+            said = grading.final(answer) or ""
+            found = [c for t in checks for c in t.after(case, grading.parse_json(said)[0], said)["checks"]]
+            bad = [c["name"] + (f": {c['detail']}" if c["detail"] else "") for c in found if not c["ok"]]
+            tries.append(dict(answer=answer, failed=bad))
+            infos.append(info)
+            if stop.is_set() or not bad or i == int(self.settings["tries"]):
+                break
+            trace(f"{len(bad)} checks failed, asking again", "\n".join(bad))
+            why = "Your answer failed these checks:\n" + "\n".join(f"- {b}" for b in bad) if self.settings["reason"] == "the reason" else (
+                "Check your answer again.")
+            talk += [dict(role="assistant", content=said), dict(role="user", content=(
+                why + "\n\nAnswer the question again, in the same form as before. Give only the answer."))]
+        best = min(range(len(tries)), key=lambda i: len(tries[i]["failed"]))  # On a tie the earlier answer stays.
+        info = dict(infos[best], output_tokens=sum(x["output_tokens"] for x in infos))
+        return tries[best]["answer"], info, dict(repair=dict(used=best, tries=[t | dict(answer=t["answer"][:2000]) for t in tries]))
 
 
 @add(

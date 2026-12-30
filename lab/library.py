@@ -717,12 +717,31 @@ def plan(ident, model, experiment):
                              if m in measures and measures[m].needs}))  # fmt: skip
 
 
+def running(method, path):
+    """Ask the lab that runs on this computer."""
+    import urllib.error
+    import urllib.request
+
+    from .launch import API
+
+    asked = urllib.request.Request(f"http://127.0.0.1:{API}/api/{path}", method=method)
+    try:
+        with urllib.request.urlopen(asked, timeout=900) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise ValueError(json.loads(e.read()).get("detail", "The lab refused this")) from e
+    except urllib.error.URLError as e:
+        raise ValueError("The lab is not running. Start it with ./start.sh") from e
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("list", help="every card")
     sub.add_parser("audit", help="what needs attention, as a work list").add_argument("--json", action="store_true")
     sub.add_parser("inbox", help="raw material that waits to become a card")
+    s = sub.add_parser("work", help="let the connected assistant draft cards for the inbox. The lab must be running")
+    s.add_argument("--most", type=int, default=5, help="how many items at most. Each one is a paid request with most assistants")
     s = sub.add_parser("note", help="put a link, an idea or a text file into the inbox")
     s.add_argument("text", nargs="?", default="")
     s.add_argument("--file", type=Path)
@@ -775,6 +794,10 @@ if __name__ == "__main__":
         if args.action == "inbox":
             for i in intake.inbox():
                 print(f"{i['id']}  {i['state']:8} {i['title']}  {i['link']}")
+            raise SystemExit
+        if args.action == "work":
+            for line in intake.work(args.most, running):
+                print(line, flush=True)
             raise SystemExit
         if args.action == "note":
             text = args.file.read_text("utf8") if args.file else args.text

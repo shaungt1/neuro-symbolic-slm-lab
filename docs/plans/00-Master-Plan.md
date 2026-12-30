@@ -643,7 +643,7 @@ Each phase is useful by itself and ends with a check you can see.
 ### Decisions for you
 
 1. **Approve this order, starting with phases 0 and 1?**
-2. **Who are the two reviewers for the 240 answers?** Training and final scoring cannot start without them. An AI must not stand in.
+2. **Settled: no reviewers are needed to start.** This question caused confusion. It was about people who check that the 240 *right answers* in the example data are really right. You can start without that. Results then say "answers not checked". One person, for example you, can check them at any time on the Data tab. A second person is only worth it before you publish a claim.
 3. **What is the plain baseline?** Your prompt already contains the rules and how to connect facts. I agree with the platform proposal: use a short prompt with only the task, records and answer format, and test your full prompt as "all prompt support on".
 
 The platform proposal has further questions about more development questions, the main small model and the allowed loss. They can wait until phase 5.

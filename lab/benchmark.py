@@ -160,7 +160,7 @@ def run(opts):
                     verdict["score"] = {**verdict["score"], "total": False}
                 row = dict(id=case.id, status=result["status"], prompt=question(case), messages=messages,
                            answer=result["answer"], error=result["trace"][-1]["detail"] if failed else verdict["error"],
-                           metrics=result["metrics"], meta=case.meta, **(dict(votes=v) if (v := result.get("votes")) else {}),
+                           metrics=result["metrics"], meta=case.meta, **{k: result[k] for k in ("votes", "repair") if k in result},
                            **{k: v for k, v in verdict.items() if k != "error"})  # fmt: skip
                 rows.append(row)
                 out.write(json.dumps(row) + "\n")
@@ -453,6 +453,22 @@ def answers_table(run_id):
     ) for r in test["rows"]])  # fmt: skip
 
 
+def answers_text(test, wrong=False):
+    """The same to read in a terminal, with the reason for every mark."""
+    rows = [r for r in test["rows"] if not wrong or (r["score"] or {}).get("total") is False]
+    lines = [f"{test['name']}: {len(rows)} of {len(test['rows'])} answers"]
+    for r in rows:
+        mark = {True: "RIGHT", False: "WRONG"}.get((r["score"] or {}).get("total"), "NOT MARKED")
+        topic = (r.get("meta") or {}).get("group")
+        lines += ["", f"--- {r['id']} {mark}" + (f" ({topic})" if topic else ""), f"Question: {short(r.get('prompt'), 1500)}",
+                  f"Right:    {short(expected(r), 400)}", f"Said:     {short(r.get('answer'), 1500)}"]  # fmt: skip
+        why = [r.get("why"), r.get("error"), r["metrics"].get("truncated") and "It was cut off",
+               *(f"Check failed: {c['name']}" for c in r.get("checks") or [] if not c["ok"])]  # fmt: skip
+        if any(why):
+            lines.append("Why:      " + ". ".join(w for w in why if w))
+    return "\n".join(lines)
+
+
 def expected(row):
     value = row.get("expected")
     return None if value is None else resources.as_text(value)
@@ -553,6 +569,10 @@ def parser():
     r.add_argument("--seed", type=int, default=42)
     r.add_argument("--label", default="")
     r.add_argument("--allow-draft", action="store_true")
+    a = sub.add_parser("answers", help="the answers of one test, to read or as CSV")
+    a.add_argument("id")
+    a.add_argument("--wrong", action="store_true", help="only the wrong ones")
+    a.add_argument("--csv", action="store_true")
     c = sub.add_parser("compare")
     c.add_argument("ids", nargs="+")
     return p
@@ -563,6 +583,10 @@ if __name__ == "__main__":
     try:
         if args.action == "run":
             run(args)
+        elif args.action == "answers" and args.csv:
+            print(answers_table(args.id).lstrip("\ufeff"), end="")
+        elif args.action == "answers":
+            print(answers_text(load(args.id, rows=True), args.wrong))
         else:
             print(markdown(compare(args.ids)))
     except (ValueError, KeyError, RuntimeError) as e:

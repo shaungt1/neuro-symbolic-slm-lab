@@ -50,7 +50,9 @@ Three parts, shared by every experiment and every model:
 
 ## 2. What exists and what is missing
 
-The other agent is building on a branch called `experiment-platform`, which is not merged yet. I read it so this plan adds to that work instead of repeating it.
+> **Update, 29 December 2026:** everything is merged, and most of this plan is built. What is left is in [the gap analysis](../vision/gaps-data-and-scoring.md). The rest of this section shows the state when the plan was written.
+
+The other agent was building on a branch called `experiment-platform`. I read it so this plan adds to that work instead of repeating it.
 
 | Area | Already on that branch | Still missing |
 |---|---|---|
@@ -681,7 +683,7 @@ Each skill is a folder with instructions, templates and a check command. The che
 
 ### Working beside the other agent
 
-The branch changes most files in `lab/` and `web/`. Steps 1 and 2 are mostly **new files**, so they can be prepared alongside it. Steps 3 to 5 should wait until that branch is merged. To make the merge easier, the other agent should:
+*Done. Kept as a record.* The branch changes most files in `lab/` and `web/`. Steps 1 and 2 are mostly **new files**, so they can be prepared alongside it. Steps 3 to 5 should wait until that branch is merged. To make the merge easier, the other agent should:
 
 - keep `KINDS` in `lab/capabilities.py` and the list in `lab/optimizations.py` as the only place for settings
 - move `techniques` and `graph` from the whole chat request to each selected model

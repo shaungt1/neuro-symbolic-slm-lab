@@ -15,7 +15,7 @@ from . import resources
 METHODS = dict(
     exact="it matches the expected text, ignoring case and spacing.",
     contains="the expected text appears somewhere in it.",
-    number="the last number in it matches.",
+    number="the last number in it matches. 8 and eight are the same.",
     label="it names the right one of the allowed answers.",
     json="it is JSON and the listed fields match.",
     meaning="it says the same in any words. A judge or a person decides.",
@@ -35,6 +35,22 @@ def final(text):
 def number(text):
     found = re.findall(r"-?\d[\d,]*\.?\d*(?:[eE][-+]?\d+)?", text)
     return float(found[-1].replace(",", "").rstrip(".")) if found else None
+
+
+SPELLED = {w: n for n, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+    "eighteen nineteen twenty".split())}  # fmt: skip
+
+
+def amount(text):
+    """The last number in an answer. A small number may also be written out, if there are no digits at all."""
+    value = number(text)
+    if value is None:
+        found = [w for w in re.findall(r"[a-z]+", text.lower()) if w in SPELLED]
+        # In "No one knows", one is not a number. It only counts when it is nearly the whole answer.
+        found = [w for w in found if w != "one" or len(text.split()) <= 3]
+        value = float(SPELLED[found[-1]]) if found else None
+    return value
 
 
 def parse_json(text):
@@ -70,7 +86,7 @@ def gist(answer, spec=None):
     if not said:
         return None
     if method == "number":
-        value = number(said)
+        value = amount(said)
         return None if value is None else repr(value).removesuffix(".0")
     if method == "label":
         label, _ = named(said, spec.labels)
@@ -129,7 +145,7 @@ def grade(answer, key, method="exact", accept=(), labels=(), fields=(), label_fi
         hit = next((a for a, p in zip(right, plain) if p in got), None)
         return result(hit is not None, f"Contains: {hit}" if hit is not None else f"Does not contain: {right[0]}")
     if method == "number":
-        value, wanted = number(said), [number(a) for a in right]
+        value, wanted = amount(said), [amount(a) for a in right]
         ok = value is not None and any(w is not None and abs(value - w) <= tolerance for w in wanted)
         return result(ok, "There is no number in the answer" if value is None else f"The last number is {value:g}")
     if method == "label":

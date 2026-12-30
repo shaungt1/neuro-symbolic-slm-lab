@@ -69,7 +69,7 @@ The lab guesses which column holds the question and which one the answer, and sh
 
 ### Each question set can have its own marking
 
-An experiment has one way of marking. A question set can have a different one, for example a number for GSM8K and a label for BoolQ. Import sets this for you, and the set shows it as a tag on the Data tab. To change it, open the file and press **How it is marked**. Existing tests keep the marking they were made with.
+An experiment has one way of marking. A question set can have a different one, for example a number for GSM8K and a label for BoolQ. Import sets this for you, and the set shows it as a tag on the Data tab. To change it, press **…** beside the file, then **How it is marked**. Existing tests keep the marking they were made with.
 
 ## What the lab finds in your data
 

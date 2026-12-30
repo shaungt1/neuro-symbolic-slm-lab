@@ -300,7 +300,7 @@ flowchart LR
   Before["<b>Before the answer</b><br/>Semantic parsing<br/>Worked examples<br/>Knowledge graph<br/>Meaning of the links<br/>Multi-step reasoning<br/>Document lookup<br/>Decision rules<br/>Your own instructions"]
   During["<b>While it answers</b><br/>Fixed answer format<br/>(GGUF models)<br/>Majority vote"]
   Inside["<b>Inside the model</b><br/>Trained behavior<br/>Learned from a larger model"]
-  After["<b>After the answer</b><br/>Answer checking<br/>Rule engine decides"]
+  After["<b>After the answer</b><br/>Answer checking<br/>Check and try again<br/>Rule engine decides"]
   Before --> Model(["Model"])
   During --> Model
   Inside -. "changes the weights" .-> Model

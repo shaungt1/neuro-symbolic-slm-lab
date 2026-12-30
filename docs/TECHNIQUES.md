@@ -17,6 +17,7 @@ A capability is something an experiment adds to a model. You can switch each one
 | Fixed answer format | While answering | Allows only answers of the right shape. GGUF models only | Answer format |
 | Majority vote | While answering | Asks several times and keeps the most common answer. Takes as many times longer | Nothing |
 | Answer checking | After | Checks an answer with separate code | Checks, graph or rules |
+| Check and try again | After | When a check fails, the model hears why and answers again | Answer checking |
 | Rule engine decides | After | Applies the rules to the facts the model found | Rules |
 | Matched pairs | In the test | Scores pairs that differ in one fact | Questions with pairs |
 | Trained behavior | Inside the model | Learns from your examples | Training examples |

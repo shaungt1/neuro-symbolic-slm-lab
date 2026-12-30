@@ -133,6 +133,7 @@ export type Test = {
     grade?: { ok: boolean; note: string; by: string }; why?: string; scored_by?: string; people?: Record<string, boolean>
     judges?: Record<string, Record<string, { ok: boolean | null; why: string }>>
     votes?: { of: number; top: number | null; said: { answer: string; times: number }[]; answers: string[] }
+    repair?: { used: number; tries: { answer: string; failed: string[] }[] }
   })[]
 }
 export type Comparison = {

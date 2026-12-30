@@ -231,3 +231,36 @@ def test_the_audit_is_a_work_list(shelf, monkeypatch):
 
 def test_how_many_questions_are_needed():
     assert metrics.needed(0.05) == 314 and metrics.needed(0.02) > 1900
+
+
+def test_the_inbox_can_be_worked_through_by_command(monkeypatch, tmp_path):
+    from lab import intake
+
+    monkeypatch.setattr(intake, "INBOX", tmp_path)
+    for n in range(4):
+        intake.receive(f"Idea number {n} about faster answers", title=f"Idea {n}")
+    asked = []
+
+    def send(method, path):
+        asked.append((method, path))
+        if path == "assistant":
+            return dict(connected=True, name="Test", model="tiny", leaves=False)
+        if len(asked) == 3:
+            raise ValueError("The answer was cut off")
+        return dict(drafts=[dict(problems=[])])
+
+    said = list(intake.work(3, send))
+    assert said[0].endswith("Nothing leaves this computer.") and "cut off" in said[2]
+    assert said[-1].startswith("2 drafted, 1 failed, 1 still wait") and len(asked) == 4
+    with pytest.raises(ValueError, match="Connect an assistant"):
+        list(intake.work(3, lambda *a: dict(connected=False)))
+
+
+def test_models_that_do_not_continue_a_text_are_refused():
+    from lab import families
+
+    assert families.abilities(dict(architectures=["BertForSequenceClassification"]), None, ())[0] == []
+    can, cannot = families.abilities(dict(architectures=["T5ForConditionalGeneration"], is_encoder_decoder=True), None, ())
+    assert can == [] and "cannot run it" in cannot["chat"]
+    assert "chat" in families.abilities(dict(architectures=["Qwen3ForCausalLM"]), None, ())[0]
+    assert "chat" in families.abilities({}, None, ())[0]  # Says nothing, so it is not refused.

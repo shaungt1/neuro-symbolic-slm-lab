@@ -285,12 +285,15 @@ def run_one(
 
             schema = case.grammar(req.techniques) if case else None
 
-            def once(sampling, emit):
-                return engine.generate(target, messages, sampling, stop, emit, **(dict(schema=schema) if schema else {}))
+            def once(sampling, emit, talk=None):
+                return engine.generate(target, talk or messages, sampling, stop, emit, **(dict(schema=schema) if schema else {}))
 
-            voter = next((t for t in case.select(req.techniques) if t.stage == "repeat"), None) if case else None
-            if voter:
-                answer, info, run["votes"] = voter.ask(once, req.sampling(), case, stop, trace)
+            repeat = [t for t in case.select(req.techniques) if t.stage == "repeat"] if case else []
+            if len(repeat) > 1:
+                raise ValueError(f"Choose one of {' and '.join(t.name for t in repeat)}. Both ask the model again")
+            if repeat:
+                answer, info, more = repeat[0].ask(once, req.sampling(), case, stop, trace, messages, req.techniques)
+                run |= more
                 emit(answer)
             else:
                 info = once(req.sampling(), emit)

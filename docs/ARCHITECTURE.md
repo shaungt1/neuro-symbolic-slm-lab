@@ -348,7 +348,7 @@ Any text model that Transformers can load without running foreign code can be do
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches and measuring |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
-| Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [metrics.py](../lab/metrics.py) scores and uncertainty |
+| Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 

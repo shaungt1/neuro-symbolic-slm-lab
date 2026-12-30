@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import benchmark, jobs, pipelines, store, workspace
+from .. import benchmark, grading, jobs, pipelines, store, workspace
 
 router = APIRouter(prefix="/api")
 
@@ -101,6 +101,24 @@ def compare(ids: str):
 @router.get("/tests/{run}")
 def detail(run: str):
     return benchmark.load(run, rows=True)
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    answer: str = Field(max_length=200_000)
+    right: Any = None
+    method: str = "exact"
+    accept: list[Any] = Field(default_factory=list, max_length=100)
+    labels: list[str] = Field(default_factory=list, max_length=100)
+    fields: list[str] = Field(default_factory=list, max_length=60)
+    label_field: str = ""
+    tolerance: float = Field(default=0, ge=0)
+
+
+@router.post("/grade")
+def mark(body: Answer):
+    """Mark one answer without an experiment. Nothing is saved."""
+    return grading.grade(body.answer, body.right, **body.model_dump(exclude={"answer", "right"}))
 
 
 class Grade(BaseModel):

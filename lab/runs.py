@@ -12,7 +12,7 @@ from typing import Literal
 import psutil
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import store, surgery
+from . import grading, store, surgery
 from .models import Engine, Sampling, Selection, locate, manifest, resolve
 from .paths import STATE
 
@@ -303,7 +303,7 @@ def run_one(
                 else None,
             )
             if case and not stop.is_set():
-                result = run["judgement"] = case.judge(run["answer"], req.techniques)
+                result = run["judgement"] = grading.settle(case, run["answer"], req.techniques)
                 if result["error"]:
                     trace("Answer format failed", result["error"])
                 if result["checks"]:

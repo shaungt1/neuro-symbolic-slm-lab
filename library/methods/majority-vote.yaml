@@ -3,7 +3,7 @@ format: 1
 id: majority_vote
 name: Majority vote
 kind: capability
-status: idea
+status: trial
 version: 1
 tags:
 - reasoning
@@ -20,7 +20,7 @@ improves:
   at_least: 0.03
 protects:
 - measure: response_ms
-  allowed_loss: 1.0
+  allowed_loss: 4.5
 check: It repeats a steady mistake just as reliably.
 controls:
 - name: The same model without it

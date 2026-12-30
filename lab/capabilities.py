@@ -13,7 +13,7 @@ from collections import Counter
 
 import networkx as nx
 
-from . import extensions, resources, rules
+from . import extensions, grading, resources, rules
 from .techniques import Technique
 
 PLACES = {
@@ -295,6 +295,40 @@ class ConstrainedOutput(Bound):
         return self.files["schema"]
 
 
+@add(
+    "self_consistency", "Majority vote", "around",
+    "Asks several times and keeps the most common answer.",
+    "Lets the model answer the same question several times with some chance in it, and counts. Two answers are the same "
+    "when they name the same number, label or fields. For free text the most typical answer is taken. "
+    "Five answers take five times as long.",
+    [],
+    [setting("answers", "How often to ask", "number", default=5, min=3, max=25),
+     setting("temperature", "How much chance", "number", default=0.7, min=0.1, max=1.5)],
+    stage="repeat", order=55, proof="Accuracy gained against the extra time.",
+)  # fmt: skip
+class MajorityVote(Bound):
+    def ask(self, once, sampling, case, stop, trace):
+        """`once(sampling, emit)` gives one answer. Returns the chosen answer, its numbers and the count."""
+        spec = getattr(getattr(case, "task", None), "spec", None)
+        said, infos, count = [], [], int(self.settings["answers"])
+        for i in range(count):
+            text, chance = [], sampling.temperature or float(self.settings["temperature"])
+            info = once(sampling.model_copy(update=dict(seed=(sampling.seed + i) % 2**31, temperature=chance)), text.append)
+            if stop.is_set() and said:
+                break  # Half an answer has no vote.
+            said.append("".join(text))
+            infos.append(info)
+            trace(f"Answer {i + 1} of {count}", said[-1][:600])
+            if stop.is_set():
+                break
+        found = grading.vote(said, spec)
+        pick = found.pop("pick")
+        if found["said"]:
+            trace(f"{found['top']} of {found['of']} agree", "\n".join(f"{x['times']} × {x['answer']}" for x in found["said"]))
+        info = dict(infos[pick], output_tokens=sum(x["output_tokens"] for x in infos))
+        return said[pick], info, dict(found, answers=[a[:2000] for a in said])
+
+
 def run_check(check, answer, prediction, case, files):
     """One declared check. Returns (passed, detail)."""
     kind, want = check["type"], check.get("value")
@@ -398,10 +432,6 @@ add("tool_use", "Tool use", "both", "The model calls a calculator, solver or sea
     "Needs a plug-in that runs the tool and returns its result to the model.",
     [need("questions", "questions", "Tasks that need the tool, and some that do not")],
     status="code", stage="tool", proof="Right tool, right inputs, right final answer.")  # fmt: skip
-add("self_consistency", "Majority vote", "around", "Asks several times and keeps the most common answer.",
-    "Needs a plug-in that runs one question several times.",
-    [need("questions", "questions", "Normal test questions")],
-    status="code", stage="generation", proof="Accuracy gained against the extra time.")  # fmt: skip
 add("routing", "Routing", "both", "Rules choose which model or adapter answers.",
     "Needs a plug-in that picks a model for each question.",
     [need("questions", "questions", "Questions labelled with the right route")],

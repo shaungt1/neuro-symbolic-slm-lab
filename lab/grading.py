@@ -8,6 +8,7 @@ Every result is right, wrong or unclear. Unclear means that code cannot decide i
 import argparse
 import json
 import re
+from collections import Counter
 
 from . import resources
 
@@ -55,6 +56,49 @@ def equal(said, gold):
     return said == gold
 
 
+def named(said, labels):
+    """The one allowed answer a text names, or unclear. Also every allowed answer in it."""
+    found = [x for x in labels if re.search(rf"(?<!\w){re.escape(x)}(?!\w)", said, re.I)]
+    whole = next((x for x in labels if resources.same(x) == resources.same(said).rstrip(".")), None)
+    return whole or (found[0] if len(found) == 1 else "unclear"), found
+
+
+def gist(answer, spec=None):
+    """What an answer comes down to, so that two answers in different words can count as the same. None is no answer.
+    `spec` says how this experiment marks answers. It is never told which answer is right."""
+    said, method = (final(answer) or "").strip(), getattr(spec, "scoring", "")
+    if not said:
+        return None
+    if method == "number":
+        value = number(said)
+        return None if value is None else repr(value).removesuffix(".0")
+    if method == "label":
+        label, _ = named(said, spec.labels)
+        return None if label == "unclear" else label
+    found, _ = parse_json(said)
+    if found is not None:
+        fields = getattr(spec, "fields", None) or sorted(found)
+        return json.dumps([[f, sorted(map(resources.as_text, v)) if isinstance(v := found.get(f), list) else v] for f in fields],
+                          sort_keys=True, ensure_ascii=False)  # fmt: skip
+    return None if method == "json" else resources.same(said).rstrip(".")
+
+
+def vote(answers, spec=None):
+    """The answer most of them give. Free text is hardly ever the same twice, so there the most typical one is taken."""
+    from .metrics import words_shared
+
+    n = len(answers)
+    if getattr(spec, "scoring", "") in ("meaning", "manual"):
+        said = [final(a) or "" for a in answers]
+        close = [sum(words_shared(x, y) for j, y in enumerate(said) if j != i) for i, x in enumerate(said)]
+        return dict(pick=close.index(max(close)), of=n, top=None, agree=None, said=[])
+    found = [gist(a, spec) for a in answers]
+    counts = Counter(g for g in found if g is not None).most_common()  # On a tie the answer that came first wins.
+    pairs = sum(c * (c - 1) for _, c in counts) / (n * (n - 1)) if n > 1 else None
+    return dict(pick=found.index(counts[0][0]) if counts else 0, of=n, top=counts[0][1] if counts else 0,
+                agree=pairs and round(pairs, 4), said=[dict(answer=g[:200], times=c) for g, c in counts])  # fmt: skip
+
+
 def grade(answer, key, method="exact", accept=(), labels=(), fields=(), label_field="", tolerance=0):
     """Marks one answer. `key` is the right answer, `accept` holds others that are also right."""
     if method not in METHODS:
@@ -89,10 +133,7 @@ def grade(answer, key, method="exact", accept=(), labels=(), fields=(), label_fi
         ok = value is not None and any(w is not None and abs(value - w) <= tolerance for w in wanted)
         return result(ok, "There is no number in the answer" if value is None else f"The last number is {value:g}")
     if method == "label":
-        found = [x for x in labels if re.search(rf"(?<!\w){re.escape(x)}(?!\w)", said, re.I)]
-        label = next((x for x in labels if resources.same(x) == got), None) or (
-            found[0] if len(found) == 1 else "unclear"
-        )
+        label, found = named(said, labels)
         why = f"It says {label}" if label != "unclear" else (
             "It names more than one of the allowed answers" if found else "It names none of the allowed answers"
         )

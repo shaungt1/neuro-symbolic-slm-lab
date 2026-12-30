@@ -298,7 +298,7 @@ A capability is something an experiment adds to a model. It has a **kind** (from
 ```mermaid
 flowchart LR
   Before["<b>Before the answer</b><br/>Semantic parsing<br/>Worked examples<br/>Knowledge graph<br/>Meaning of the links<br/>Multi-step reasoning<br/>Document lookup<br/>Decision rules<br/>Your own instructions"]
-  During["<b>While it answers</b><br/>Fixed answer format<br/>(GGUF models)"]
+  During["<b>While it answers</b><br/>Fixed answer format<br/>(GGUF models)<br/>Majority vote"]
   Inside["<b>Inside the model</b><br/>Trained behavior<br/>Learned from a larger model"]
   After["<b>After the answer</b><br/>Answer checking<br/>Rule engine decides"]
   Before --> Model(["Model"])
@@ -309,7 +309,7 @@ flowchart LR
 
 Matched pairs is one more kind. It changes only the test.
 
-Four kinds are listed but need code first: tool use, majority vote, routing and activation steering. The page marks them that way. [EXTENDING.md](EXTENDING.md) shows how to add one.
+Three kinds are listed but need code first: tool use, routing and activation steering. The page marks them that way. [EXTENDING.md](EXTENDING.md) shows how to add one.
 
 **Two ways an experiment can ask and mark:**
 

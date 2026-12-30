@@ -68,6 +68,7 @@ EACH = dict(
     cut_off=lambda r, p: bool(r["metrics"].get("truncated")) if r["metrics"] else None,
     missing_answer=lambda r, p: bool(r.get("unfinished")),
     word_overlap=overlap,
+    repeat_agreement=lambda r, p: (r.get("votes") or {}).get("agree"),
     recall=truth(True, True),
     false_negatives=truth(True, False),
     false_positives=truth(False, True),
@@ -179,12 +180,26 @@ def numbers(test):
     return out
 
 
+def confidence(test):
+    """{question: (how sure, right or wrong)}. How sure is the share of its own answers that agree (arXiv 2402.13904)."""
+    return {r["id"]: (v["top"] / v["of"], bool(total(r))) for r in test.get("rows") or []
+            if (v := r.get("votes")) and v.get("top") and total(r) is not None}  # fmt: skip
+
+
+def calibration(sure):
+    """How far the confidence is from the truth on average. Each level of confidence is compared with its own score."""
+    levels = {}
+    for share, ok in sure:
+        levels.setdefault(round(share, 4), []).append(ok)
+    return sum(abs(sum(v) - k * len(v)) for k, v in levels.items()) / len(sure)
+
+
 def values(test):
     """Every measure this test can give: its value, how many questions it rests on, and the likely range."""
     out = {}
     for name, found in each(test).items():
         got = list(found.values())
-        yes_no = set(got) <= {0.0, 1.0} and name != "word_overlap"
+        yes_no = set(got) <= {0.0, 1.0} and name not in ("word_overlap", "repeat_agreement")
         hits = sum(got)
         out[name] = dict(value=round(hits / len(got), 4), total=len(got), **(
             dict(hits=int(hits), range=metrics.wilson(int(hits), len(got))) if yes_no else {}))  # fmt: skip
@@ -196,6 +211,9 @@ def values(test):
             if (v := label_value(name, *count(everything), names, positive)) is not None:
                 edge = metrics.resample(len(pairs), lambda rows, name=name: label_value(name, *count(rows), names, positive), 1000)
                 out[name] = dict(value=round(v, 4), total=len(pairs), **(dict(range=[round(x, 4) for x in edge]) if edge else {}))
+    if sure := list(confidence(test).values()):
+        edge = metrics.resample(len(sure), lambda rows: calibration([sure[i] for i in rows]), 1000)
+        out["calibration_error"] = dict(value=round(calibration(sure), 4), total=len(sure), range=[round(x, 4) for x in edge])
     quality = (test.get("summary") or {}).get("quality") or {}
     for name in ("wrong_blocked", "correct_blocked"):
         if (r := quality.get(name)) and r["total"]:

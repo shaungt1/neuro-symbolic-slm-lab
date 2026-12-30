@@ -89,7 +89,7 @@ class Protect(Part):
     For a rate the loss is in points. For a number such as speed it is a share: 0.1 means a tenth worse."""
 
     measure: str
-    allowed_loss: float | None = Field(default=None, gt=0, le=1)
+    allowed_loss: float | None = Field(default=None, gt=0, le=30)
     at_most: float | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
@@ -329,6 +329,9 @@ def check(card, experiment=None):
     for i in card.improves:
         if i.by == "points" and i.measure in measures and measures[i.measure].shape == "number":
             out.append(f"{i.measure} is a number, so say by: share. 0.5 means better by half")
+    for p in card.protects:
+        if (p.allowed_loss or 0) > 1 and not (p.measure in measures and measures[p.measure].shape == "number"):
+            out.append(f"{p.measure} is a share, so the allowed loss cannot be more than 1, which is 100 points")
     for n in card.needs:
         if n.kind not in resources.KINDS:
             out.append(f"There is no file type called {n.kind}")

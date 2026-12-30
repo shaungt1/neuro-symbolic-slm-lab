@@ -181,6 +181,18 @@ def compared(name, a, b, card):
         return dict(change=d, range=[low, high], questions=rb["total"])
     if name in measures.LABELS:
         return label_change(name, a, b) or "Needs answers that are one of a few labels, and for some a label that matters most"
+    if name == "calibration_error":
+        sa, sb = measures.confidence(a), measures.confidence(b)
+        if not (both := sorted(sa.keys() & sb.keys())):
+            return "Both tests need the majority vote, which shows how sure the model is"
+
+        def gain(rows):
+            before, after = (measures.calibration([s[both[i]] for i in rows]) for s in (sa, sb))
+            return before - after
+
+        d, edge = gain(range(len(both))), metrics.resample(len(both), gain, 1000)
+        _, floor_low, floor_high = metrics.paired(0, 0, len(both))  # Few questions can look certain by luck.
+        return dict(change=d, range=[min(edge[0], d + floor_low), max(edge[1], d + floor_high)], questions=len(both))
     if name in measures.MIDDLE:
         na, nb = measures.numbers(a), measures.numbers(b)
         return number_change(na[name], nb[name], lower) if name in na and name in nb and (

@@ -160,7 +160,7 @@ def run(opts):
                     verdict["score"] = {**verdict["score"], "total": False}
                 row = dict(id=case.id, status=result["status"], prompt=question(case), messages=messages,
                            answer=result["answer"], error=result["trace"][-1]["detail"] if failed else verdict["error"],
-                           metrics=result["metrics"], meta=case.meta,
+                           metrics=result["metrics"], meta=case.meta, **(dict(votes=v) if (v := result.get("votes")) else {}),
                            **{k: v for k, v in verdict.items() if k != "error"})  # fmt: skip
                 rows.append(row)
                 out.write(json.dumps(row) + "\n")

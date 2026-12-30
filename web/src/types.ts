@@ -132,6 +132,7 @@ export type Test = {
     messages?: { role: string; content: string }[]; automatic?: boolean | null
     grade?: { ok: boolean; note: string; by: string }; why?: string; scored_by?: string; people?: Record<string, boolean>
     judges?: Record<string, Record<string, { ok: boolean | null; why: string }>>
+    votes?: { of: number; top: number | null; said: { answer: string; times: number }[]; answers: string[] }
   })[]
 }
 export type Comparison = {

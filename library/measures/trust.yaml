@@ -37,8 +37,8 @@
   by: code
   shape: rate
   better: higher
-  needs: A test that asks each question several times
-  status: planned
+  needs: A test with the majority vote switched on, and answers that code can compare
+  caution: A model can repeat the same mistake every time
 - type: measure
   format: 1
   id: calibration_error
@@ -48,8 +48,8 @@
   by: code
   shape: score
   better: lower
-  needs: Word probabilities from the model
-  status: planned
+  needs: A test with the majority vote switched on. How many of its answers agree counts as how sure it is
+  caution: With few questions this looks worse than it is. Use at least 100
 - type: measure
   format: 1
   id: general_skill

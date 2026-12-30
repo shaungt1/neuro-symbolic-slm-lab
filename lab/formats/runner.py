@@ -83,12 +83,11 @@ def gptqmodel(job):
 
 def llmcompressor(job):
     from compressed_tensors.quantization import preset_name_to_scheme
+    from datasets import Dataset
     from llmcompressor import oneshot
     from llmcompressor.modifiers.gptq import GPTQModifier
     from llmcompressor.modifiers.quantization import QuantizationModifier
     from llmcompressor.modifiers.transform.awq import AWQModifier
-
-    from datasets import Dataset
 
     how = job["setting"]
     final = GPTQModifier if how.get("method") == "gptq" else QuantizationModifier

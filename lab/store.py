@@ -49,7 +49,7 @@ class Task(Part):
 
     instructions: str = Field(default="", max_length=20000)
     scoring: Literal["exact", "contains", "number", "label", "json", "meaning", "manual"] = "exact"
-    labels: list[str] = Field(default_factory=list, max_length=100)
+    labels: list[str] = Field(default_factory=list, max_length=200)
     fields: list[str] = Field(default_factory=list, max_length=60)
     label_field: str = Field(default="", max_length=64)
     positive: str = Field(default="", max_length=100)

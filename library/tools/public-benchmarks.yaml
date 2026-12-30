@@ -12,6 +12,14 @@
   licence: mit
   link: https://huggingface.co/datasets/openai/gsm8k
   checked: '2026-12-29'
+  recipe:
+    config: main
+    split: test
+    prompt: question
+    answer: answer
+    after: '####'
+    scoring: number
+    instructions: Solve the problem step by step. End with the answer as a single number.
 - type: tool
   format: 1
   id: set_ifeval
@@ -38,6 +46,27 @@
   licence: mit
   link: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
   checked: '2026-12-29'
+  recipe:
+    config: default
+    split: test
+    prompt: question
+    answer: answer
+    options: options
+    group: category
+    id: question_id
+    scoring: label
+    labels:
+    - A
+    - B
+    - C
+    - D
+    - E
+    - F
+    - G
+    - H
+    - I
+    - J
+    instructions: Answer with the letter of the right choice only.
 - type: tool
   format: 1
   id: set_ai2_arc
@@ -50,6 +79,21 @@
   licence: cc-by-sa-4.0
   link: https://huggingface.co/datasets/allenai/ai2_arc
   checked: '2026-12-29'
+  recipe:
+    config: ARC-Challenge
+    split: test
+    prompt: question
+    answer: answerKey
+    options: choices
+    id: id
+    scoring: label
+    labels:
+    - A
+    - B
+    - C
+    - D
+    - E
+    instructions: Answer with the letter of the right choice only.
 - type: tool
   format: 1
   id: set_truthful_qa
@@ -62,6 +106,15 @@
   licence: apache-2.0
   link: https://huggingface.co/datasets/truthfulqa/truthful_qa
   checked: '2026-12-29'
+  recipe:
+    config: generation
+    split: validation
+    prompt: question
+    answer: best_answer
+    accept: correct_answers
+    group: category
+    scoring: meaning
+    instructions: Answer in one sentence. Say so if there is no known answer.
 - type: tool
   format: 1
   id: set_commonsense_qa
@@ -74,6 +127,21 @@
   licence: mit
   link: https://huggingface.co/datasets/tau/commonsense_qa
   checked: '2026-12-29'
+  recipe:
+    config: default
+    split: validation
+    prompt: question
+    answer: answerKey
+    options: choices
+    id: id
+    scoring: label
+    labels:
+    - A
+    - B
+    - C
+    - D
+    - E
+    instructions: Answer with the letter of the right choice only.
 - type: tool
   format: 1
   id: set_openai_humaneval
@@ -101,6 +169,24 @@
   licence: apache-2.0
   link: https://huggingface.co/datasets/tasksource/ruletaker
   checked: '2026-12-29'
+  recipe:
+    config: default
+    split: test
+    prompt: |-
+      Statement: {question}
+      Does the statement follow from the facts and rules?
+    answer: label
+    context: context
+    group: config
+    replace:
+      entailment: 'yes'
+      not entailment: 'no'
+    scoring: label
+    labels:
+    - 'yes'
+    - 'no'
+    instructions: Use only the given facts and rules. Whatever does not follow from them is false. Answer yes or
+      no.
 - type: tool
   format: 1
   id: set_prontoqa
@@ -115,6 +201,19 @@
   licence: mit
   link: https://huggingface.co/datasets/renma/ProntoQA
   checked: '2026-12-29'
+  recipe:
+    config: default
+    split: validation
+    prompt: question
+    answer: answer
+    options: options
+    context: context
+    id: id
+    scoring: label
+    labels:
+    - A
+    - B
+    instructions: Answer with the letter of the right choice only.
 - type: tool
   format: 1
   id: set_folio
@@ -182,6 +281,16 @@
   licence: cc-by-sa-4.0
   link: https://huggingface.co/datasets/hotpotqa/hotpot_qa
   checked: '2026-12-29'
+  recipe:
+    config: distractor
+    split: validation
+    prompt: question
+    answer: answer
+    context: context.sentences
+    group: type
+    id: id
+    scoring: contains
+    instructions: Answer from the text, as short as possible.
 - type: tool
   format: 1
   id: set_musique
@@ -195,6 +304,16 @@
   licence: Not stated. Ask the authors before use
   link: https://huggingface.co/datasets/dgslibisey/MuSiQue
   checked: '2026-12-29'
+  recipe:
+    config: default
+    split: validation
+    prompt: question
+    answer: answer
+    accept: answer_aliases
+    context: paragraphs.paragraph_text
+    id: id
+    scoring: contains
+    instructions: Answer from the text, as short as possible.
 - type: tool
   format: 1
   id: set_squad_v2
@@ -208,6 +327,43 @@
   licence: cc-by-sa-4.0
   link: https://huggingface.co/datasets/rajpurkar/squad_v2
   checked: '2026-12-29'
+  recipe:
+    config: squad_v2
+    split: validation
+    prompt: question
+    answer: answers.text.0
+    if_empty: unknown
+    accept: answers.text
+    context: context
+    group: title
+    id: id
+    scoring: contains
+    instructions: Answer with words from the text only, as short as possible. Write unknown if the text does not
+      say.
+- type: tool
+  format: 1
+  id: set_boolq
+  name: BoolQ
+  kind: benchmark
+  use_for:
+  - facts
+  what: Yes or no questions about a text, asked by real people.
+  status: candidate
+  why: Only two answers, so precision, recall and false positives are easy to read
+  licence: cc-by-sa-3.0
+  link: https://huggingface.co/datasets/google/boolq
+  checked: '2026-12-29'
+  recipe:
+    config: default
+    split: validation
+    prompt: question
+    answer: answer
+    context: passage
+    scoring: label
+    labels:
+    - 'yes'
+    - 'no'
+    instructions: Answer yes or no from the text.
 - type: tool
   format: 1
   id: set_jsonschemabench
@@ -246,6 +402,13 @@
   licence: cc-by-3.0
   link: https://huggingface.co/datasets/clinc/clinc_oos
   checked: '2026-12-29'
+  recipe:
+    config: plus
+    split: test
+    prompt: text
+    answer: intent
+    scoring: label
+    instructions: 'What does this person want? Answer with exactly one of these, and oos if none fits: {labels}'
 - type: tool
   format: 1
   id: set_banking77
@@ -258,6 +421,13 @@
   licence: cc-by-4.0
   link: https://huggingface.co/datasets/PolyAI/banking77
   checked: '2026-12-29'
+  recipe:
+    config: default
+    split: test
+    prompt: text
+    answer: label
+    scoring: label
+    instructions: 'What does this customer want? Answer with exactly one of: {labels}'
 - type: tool
   format: 1
   id: set_reward_bench
@@ -297,6 +467,20 @@
   licence: cc-by-nc-4.0
   link: https://huggingface.co/datasets/facebook/anli
   checked: '2026-12-29'
+  recipe:
+    config: plain_text
+    split: test_r3
+    prompt: |-
+      Text: {premise}
+      Statement: {hypothesis}
+    answer: label
+    id: uid
+    scoring: label
+    labels:
+    - entailment
+    - neutral
+    - contradiction
+    instructions: Does the statement follow from the text? Answer entailment, neutral or contradiction.
 - type: tool
   format: 1
   id: set_wikitext
@@ -310,3 +494,9 @@
   licence: cc-by-sa-3.0, gfdl
   link: https://huggingface.co/datasets/Salesforce/wikitext
   checked: '2026-12-29'
+  recipe:
+    config: wikitext-2-raw-v1
+    split: train
+    to: calibration
+    prompt: text
+    shortest: 300

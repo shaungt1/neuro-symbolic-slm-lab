@@ -9,7 +9,7 @@ tags:
 - faster
 goal: Write faster with exactly the same answers.
 how: A small model guesses the next words and the large one checks them together. llama.cpp can do this. The lab
-  does not offer it yet.
+  does not offer it yet. Guess ahead from the text works without a second model.
 changes: runtime
 makes: switch
 improves:

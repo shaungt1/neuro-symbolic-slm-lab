@@ -34,6 +34,7 @@ class Item(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pipeline: str
     values: dict[str, str | float | bool | list[str] | None] = {}
+    cloud: float | None = Field(default=None, gt=0, le=1000)  # The highest price the person agreed to, in dollars.
 
 
 class Batch(BaseModel):

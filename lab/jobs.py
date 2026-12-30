@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import events, guard, runs, savepoints, store
+from . import cloud, events, guard, runs, savepoints, store
 from .models import ADAPTERS, MODELS, registry
 from .paths import ROOT, STATE
 from .pipelines import command, promise
@@ -24,8 +24,9 @@ from .pipelines import command, promise
 JOBS = STATE / "jobs"
 LIVE = ("queued", "running", "stopping")
 state = threading.Condition()
-# How many jobs of each kind run at once. One needs the graphics card, the others only read and write files.
-LANES = dict(model=1, download=2, files=2)
+# How many jobs of each kind run at once. One needs the graphics card, the others only read and write files, or
+# wait for a rented computer.
+LANES = dict(model=1, download=2, files=2, cloud=4)
 queues = {lane: deque() for lane in LANES}
 live = {}  # job ID -> dict(job, process), for jobs a worker has taken
 workers = {}  # lane -> its threads
@@ -57,7 +58,8 @@ def recover():
         except ValueError:
             continue
         if job.get("status") in LIVE and not (job.get("lab") and psutil.pid_exists(job["lab"])):
-            job.update(status="interrupted", error="The lab was closed before this finished")
+            job.update(status="interrupted", error="The lab was closed before this finished" + (
+                ". It may still run in the cloud. Start again finds it and brings the result back" if job.get("cloud") else ""))
             store.write(file, json.dumps(job, indent=2))
     removed = []
     for root in [MODELS, ADAPTERS, *(home / kind for home in store.folders().values() for kind in ("models", "adapters"))]:
@@ -99,6 +101,9 @@ def busy_ids():
 def batch(items, experiment=None):
     """Check every request first, so a mistake in one cannot leave half of them queued."""
     ready = planned(items, experiment)
+    for item in items:
+        if item.get("cloud") is not None:
+            cloud.allow(item, experiment)
     names = [i["values"]["out"] for i in items if i["values"].get("out")]
     out, entries = [], []
     for item, spec, args, after in ready:
@@ -106,6 +111,9 @@ def batch(items, experiment=None):
                    experiment=experiment, command=args[2:], after=[out[i]["id"] for i in after],
                    status="queued", created=datetime.now(UTC).isoformat(), lab=os.getpid(),
                    lane=lane_of(spec))  # fmt: skip
+        if item.get("cloud") is not None:
+            args = [*args[:2], "-m", "lab.cloud", "run", f"--job={job['id']}"]
+            job.update(lane="cloud", cloud=item["cloud"], command=args[2:])
         entries.append(dict(job=job, args=args))
         out.append(dict(job))
     with state:
@@ -133,7 +141,7 @@ def again(job_id):
     job = read(job_id)
     if job["status"] not in ("failed", "stopped", "skipped", "interrupted"):
         raise ValueError("Only a job that did not finish can be started again")
-    return batch([dict(pipeline=job["pipeline"], values=job["values"])], job.get("experiment"))[0]
+    return batch([dict(pipeline=job["pipeline"], values=job["values"], cloud=job.get("cloud"))], job.get("experiment"))[0]
 
 
 def lane_of(spec):
@@ -220,6 +228,8 @@ def run(lane, job, args):
             code = process.wait()
         job["seconds"], job["exit_code"] = round(time.monotonic() - began), code
         job["status"] = "stopped" if job["status"] == "stopping" else "complete" if code == 0 else "failed"
+        if job["status"] == "complete" and (checks := curve(job["id"])["validation"]):
+            job["loss"] = min(p["loss"] for p in checks)  # So that several runs can be compared at a glance.
         save(job)
     finally:
         if held:
@@ -264,6 +274,11 @@ def stop(job_id):
         if job_id not in live:
             raise KeyError(job_id)
         job, process = live[job_id]["job"], live[job_id]["process"]
+    if job["lane"] == "cloud":
+        cloud.stop(job_id)  # First, and only then forget it. A rented computer that nobody watches costs money.
+    with state:
+        if job_id not in live:
+            return  # It ended by itself in the meantime.
         job["status"] = "stopping"
     events.publish("jobs", job_id, job=dict(job))
     if process:

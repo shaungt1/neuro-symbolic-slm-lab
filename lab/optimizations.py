@@ -76,6 +76,12 @@ OPTIMIZATIONS = [
         "and the history needs four times the memory.", "gguf", ("-np", "4", "-c", "32768"),
     ),
     Optimization(
+        "text_drafts", "Guess ahead from the text", "ready", "lab/llama.py",
+        "When a reply repeats words that are already in the chat, llama.cpp guesses the next ones and checks them "
+        "together. Helps with quotes, facts and JSON. Other replies take as long as before.", "gguf",
+        ("--spec-type", "ngram-simple"),
+    ),
+    Optimization(
         "memory_reuse", "Memory reuse", "built-in", "llama.cpp",
         "The runtime plans and reuses compute buffers. PyTorch reuses its allocator.",
     ),
@@ -153,7 +159,7 @@ def coverage(model):
                 return "no", "llama.cpp has its own version of this.", None
             return (("available", "Switch it on in Chat or in a test.", "switch") if gemma
                     else ("no", "Written for Gemma models.", None))  # fmt: skip
-        if id in ("kv_q8", "four_places"):
+        if id in ("kv_q8", "four_places", "text_drafts"):
             return ("available", "Switch it on in Chat or in a test.", "switch") if gguf else ("no", first, "gguf")
         if id == "conversion":
             return ("on", "Already converted.", None) if gguf else (

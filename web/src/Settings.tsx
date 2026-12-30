@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLab, usePoll } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
+import { CloudTab } from "./Cloud"
 import { get, plural, say, send, size, type Assistant, type Keys, type Machine, type SavedKey } from "./types"
 
 const gb = (mb: number) => (mb / 1024).toFixed(0) + " GB"
@@ -16,14 +17,15 @@ export function SettingsDialog({ tab, close }: { tab: string; close: () => void 
   const [now, setTab] = useState(tab), [m, setM] = useState<Machine>(), [error, setError] = useState(""), [note, setNote] = useState("")
   usePoll(() => { get<Machine>("machine").then(setM).catch(e => setError(say(e))) }, 5000, [])
   async function act(work: () => Promise<string>) { setError(""); setNote(""); try { setNote(await work()) } catch (e) { setError(say(e)) } }
-  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>Settings</DialogTitle><DialogDescription>This computer, where files are kept, the assistant, your keys and the session.</DialogDescription>
-    <Tabs value={now.replace(" ", "-")} onValueChange={t => { setTab(t.replace("-", " ")); setNote(""); setError("") }} className="tabbed"><TabsList>{["This computer", "Storage", "Assistant", "Keys", "Session"].map(t => <TabsTrigger key={t} value={t.replace(" ", "-")}>{t}</TabsTrigger>)}</TabsList>
+  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>Settings</DialogTitle><DialogDescription>This computer, where files are kept, the assistant, your keys, the cloud and the session.</DialogDescription>
+    <Tabs value={now.replace(" ", "-")} onValueChange={t => { setTab(t.replace("-", " ")); setNote(""); setError("") }} className="tabbed"><TabsList>{["This computer", "Storage", "Assistant", "Keys", "Cloud", "Session"].map(t => <TabsTrigger key={t} value={t.replace(" ", "-")}>{t}</TabsTrigger>)}</TabsList>
       <TabsContent value="This-computer" className="stack">{m ? <><div className="machine">{m.gpus.map(g => <div key={g.index}><strong><Cpu />{g.name}</strong><span>{gb(g.used_mb)} of {gb(g.total_mb)} in use · {g.load}% busy</span><Meter used={g.used_mb} total={g.total_mb} />{g.uses.length ? <div className="chips">{g.uses.map(u => <span className="chip" key={u}>{u}</span>)}</div> : <small>Not used by the lab</small>}</div>)}
         <div><strong><MemoryStick />Memory</strong><span>{gb(m.ram_mb - m.ram_free_mb)} of {gb(m.ram_mb)} in use</span><Meter used={m.ram_mb - m.ram_free_mb} total={m.ram_mb} /></div><div><strong><MonitorCog />Processor</strong><span>{m.cpu}</span><small>{m.cores} cores, {m.threads} threads · {m.system}</small></div></div>
         <div className="chips">{Object.entries(m.software).map(([k, v]) => <span className="chip" key={k}>{k} {v.replace(/^version: /, "")}</span>)}</div></> : !error && <p>Reading this computer…</p>}</TabsContent>
       <TabsContent value="Storage" className="stack">{m?.places.map(p => <div className="selection" key={p.name}><strong className="row"><HardDrive />{p.name}</strong><p>{p.what}</p><div className="row"><code>{p.path}</code><CopyButton size="xs" text={p.path} /></div></div>)}{m && <><p>{size(m.disk.free)} free of {size(m.disk.total)}.</p><Meter used={m.disk.total - m.disk.free} total={m.disk.total} /></>}<p className="small">To keep models on another drive, add a folder on the Models page. To move a whole place, set LAB_MODELS, LAB_EXPERIMENTS or LAB_STATE before starting the lab. Everything stays on this computer.</p></TabsContent>
       <TabsContent value="Assistant" className="stack"><Connect keys={() => setTab("Keys")} /></TabsContent>
       <TabsContent value="Keys" className="stack"><KeyRing /></TabsContent>
+      <TabsContent value="Cloud" className="stack"><CloudTab /></TabsContent>
       <TabsContent value="Session" className="stack"><div className="selection"><strong>Refresh local files</strong><p>Looks for models, experiments and files that were added or changed outside the lab. Use it after copying something in by hand.</p><div><Button size="sm" variant="secondary" onClick={() => act(async () => { const r = await send<{ records: number }>("POST", "refresh"); refresh(); if (view) await load(view.experiment.id); return `Read ${plural(experiments.length, "experiment")} and ${plural(r.records, "saved record")}.` })}><RefreshCw />Refresh</Button></div></div>
         <div className="selection"><strong>Reset the session</strong><p>Takes every model out of memory, clears the chat on screen and puts all settings back to normal. Saved chats, tests and files stay.</p><div><Button size="sm" disabled={busy} onClick={() => act(async () => { await send("POST", "reset"); await load(null); if (view) await load(view.experiment.id); refresh(); return "Done. The session is fresh." })}><RotateCcw />Reset</Button></div></div></TabsContent></Tabs>
     <Problem text={error} />{note && <p className="complete">{note}</p>}</DialogContent></Dialog>

@@ -31,6 +31,15 @@ A small model drafts tokens and the large one checks them. Output stays the same
 
 Neither pair has been run yet.
 
+**Built without a second model:** the switch **Guess ahead from the text** lets llama.cpp guess from words that are already in the chat. Measured on 29 December 2026 with SmolLM2-135M as GGUF on the RTX 4070, three runs each:
+
+| Task | Off | On |
+|---|---|---|
+| Repeat a list of ten JSON rows | about 560 tokens per second | about 3,770, the same words |
+| Explain why the sky is blue | about 570 | about 570, the same words |
+
+Two other guessing methods of llama.cpp changed a few words of the second answer, so the lab does not use them.
+
 ### 2. Prompt caching
 
 Every question in a benchmark repeats the same instructions. Reusing that part of the cache would shorten the wait for the first token. It is off today so that timings are independent.

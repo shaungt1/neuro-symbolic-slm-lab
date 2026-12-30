@@ -16,7 +16,7 @@ case "$1" in
   2|api) action=api ;;
   3|ui) action=ui ;;
   4|setup)
-    uv sync --locked --extra ml --extra export --extra assistant --system-certs
+    uv sync --locked --extra ml --extra export --extra assistant --extra cloud --system-certs
     npm --prefix web ci
     mkdir -p models runs experiments
     echo "Dependencies installed. Use ./start.sh all when ready."
@@ -28,9 +28,9 @@ case "$1" in
   search) action=search ;;
   audit) action=audit ;;
   parts) action=parts ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals|passport|compress) action=$1 ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals|passport|compress|cloud) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|cloud check|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
@@ -52,6 +52,7 @@ case "$action" in
   folders) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.folders "$@" ;;
   originals) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.originals "$@" ;;
   compress) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.formats "$@" ;;
+  cloud) [[ $# -gt 0 ]] || set -- check; exec "$python_bin" -m lab.cloud "$@" ;;
   passport) exec "$python_bin" -m lab.passport "$@" ;;
   library) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.library "$@" ;;
   verdict) exec "$python_bin" -m lab.verdicts "$@" ;;

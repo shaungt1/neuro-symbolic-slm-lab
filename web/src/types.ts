@@ -110,7 +110,16 @@ export type Held = {
 }
 export type Job = {
   id: string; name: string; pipeline: string; status: string; created: string; seconds?: number
-  values: Record<string, unknown>; error?: string; progress?: number | null; quiet?: number; experiment: string | null
+  values: Record<string, unknown>; error?: string; progress?: number | null; quiet?: number; loss?: number; cloud?: number; experiment: string | null
+}
+export type CloudSettings = {
+  on: boolean; region: string; computer: string; hours: number; spot: boolean; most: number; regions: string[]; pipelines: string[]
+  problem: string | null; stack: string; computers: { id: string; card: string; memory: number; price?: number | null }[]
+}
+export type CloudCheck = { ready: boolean; steps: { name: string; ok: boolean; text: string }[] }
+export type CloudPlan = {
+  computer: string; card: string; memory: number; region: string; hours: number; spot: boolean; price: number; most: number
+  sends: { name: string; bytes: number | null }[]; fetches: string[]
 }
 export type Rate = { hits: number; total: number; rate: number | null }
 export type Classes = {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowRight, FileUp, GraduationCap, LibraryBig, Play, Save, SlidersHorizontal, Trash2, UserRound } from "lucide-react"
+import { ArrowRight, CloudUpload, FileUp, GraduationCap, LibraryBig, Play, Save, SlidersHorizontal, Trash2, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -9,6 +9,7 @@ import { Drop, Review } from "./Files"
 import { JobRow } from "./Tests"
 import { Optimizations } from "./Details"
 import { FormatPicker, useFormats } from "./Formats"
+import { CloudRun, useCloud } from "./Cloud"
 import { get, live, modelsOf, precision, runtimeOf, say, send, size, type Field, type Held, type Job, type Report, type View } from "./types"
 
 type Values = Record<string, unknown>
@@ -41,10 +42,10 @@ function Control({ f, values, set, view, upload }: { f: Field; values: Values; s
 }
 
 export function Pipelines() {
-  const { catalog, models, view: v, setView, prefill, go, refresh: refreshLab } = useLab(), view = v!, key = view.experiment.id
+  const { catalog, models, view: v, setView, prefill, go, openSettings, refresh: refreshLab } = useLab(), view = v!, key = view.experiment.id
   const [id, setId] = useState(prefill?.pipeline ?? "qlora"), [values, setValues] = useState<Values>(prefill?.values ?? {})
-  const [jobs, setJobs] = useState<Job[]>([]), [error, setError] = useState(""), [note, setNote] = useState(""), [json, setJson] = useState<string>(), [saved, setSaved] = useState<Saved[]>([]), [name, setName] = useState("")
-  const [adding, setAdding] = useState<string>(), [held, setHeld] = useState<Held>(), [command, setCommand] = useState("")
+  const [jobs, setJobs] = useState<Job[]>([]), [error, setError] = useState(""), [note, setNote] = useState(""), [json, setJson] = useState<string>(), [saved, setSaved] = useState<Saved[]>([]), [name, setName] = useState(""), [vary, setVary] = useState({ field: "", text: "" })
+  const [adding, setAdding] = useState<string>(), [held, setHeld] = useState<Held>(), [command, setCommand] = useState(""), [renting, rent] = useState(false), cloud = useCloud()
   const form = useRef<HTMLDivElement>(null)
   const refresh = () => { get<Job[]>("jobs?experiment=" + key).then(setJobs).catch(() => undefined) }
   usePoll(refresh, 3000, [key], ["jobs"])
@@ -61,10 +62,13 @@ export function Pipelines() {
     setCommand("")
     setValues(old => { const next = { ...old, [field]: value }; if (field === "model") { delete next.adapter; delete next.optimizations; if (p!.fields.some(f => f.name === "precision" && f.options?.includes("gguf"))) next.precision = models.find(m => m.id === value)?.fixed ?? "bf16" } return next })
   }
-  function choose(next: string) { setId(next); setError(""); setNote(""); setCommand(""); setJson(undefined); setValues(old => old.model ? { model: old.model } : {}) }
-  const body = { experiment: key, jobs: [{ pipeline: id, values: full }] }
-  async function start() { setError(""); try { await send("POST", "jobs", body); setNote("Added to the queue below."); refresh(); setValues(old => ({ ...old, out: "" })) } catch (e) { say_(e) } }
-  async function check() { setError(""); try { const [args] = await send<string[][]>("POST", "jobs/check", body); setCommand(`./start.sh ${args[1] === "lab.formats" ? "compress" : "pipeline"} ` + args.slice(2).join(" ")); setNote("These settings are valid.") } catch (e) { say_(e) } }
+  function choose(next: string) { setId(next); setVary({ field: "", text: "" }); setError(""); setNote(""); setCommand(""); setJson(undefined); setValues(old => old.model ? { model: old.model } : {}) }
+  /* One job per value of a setting. Everything else stays the same, so a difference has one cause. */
+  const several = [...new Set(vary.field ? vary.text.split(/[\s,;]+/).filter(Boolean) : [])], numeric = p.fields.some(f => f.name === vary.field && f.kind === "number")
+  const tries = several.map(v => ({ ...full, [vary.field]: numeric ? Number(v) : v, out: full.out ? `${full.out}-${vary.field}-${v.replace(/[^a-zA-Z0-9]/g, "_")}` : "" }))
+  const body = { experiment: key, jobs: (tries.length ? tries : [full]).map(values => ({ pipeline: id, values })) }
+  async function start(cloud?: number) { setError(""); try { await send("POST", "jobs", cloud ? { ...body, jobs: body.jobs.map(j => ({ ...j, cloud })) } : body); setNote(tries.length > 1 ? `${tries.length} jobs were added to the queue below.` : "Added to the queue below."); refresh(); setValues(old => ({ ...old, out: "" })); setVary({ field: "", text: "" }) } catch (e) { say_(e) } }
+  async function check() { setError(""); try { const [args] = await send<string[][]>("POST", "jobs/check", body); setCommand(`./start.sh ${args[1] === "lab.formats" ? "compress" : "pipeline"} ` + args.slice(2).join(" ")); setNote(tries.length > 1 ? `These settings are valid. ${tries.length} jobs would run one after another. The command shows the first.` : "These settings are valid.") } catch (e) { say_(e) } }
   /* A file added from a field is meant for that field. It is checked as that type, whatever it looks like. */
   async function receive(h: Held) {
     const accepts = p!.fields.find(f => f.name === adding)!.accepts!
@@ -102,11 +106,15 @@ export function Pipelines() {
           <TabsContent value="Form" className="stack">{roles.length === 2 && <div className="roles"><div><GraduationCap /><strong>Teacher</strong>{control(roles.find(f => f.name === "teacher")!)}</div><ArrowRight /><div><UserRound /><strong>Student</strong>{control(roles.find(f => f.name === "model")!)}</div></div>}
             {picks && <><div className="fields">{control(p.fields.find(f => f.name === "model")!)}</div><FormatPicker {...formats} format={String(values.format ?? "")} variation={String(values.variation ?? "")} set={v => { setCommand(""); setValues(old => ({ ...old, ...v })) }} making={id === "format"} switchTo={next => { const keep = { model: values.model, format: values.format, variation: values.variation }; choose(next); setValues(keep) }} /></>}
             <div className="fields">{basic.filter(f => !roles.includes(f) && !(picks && f.name === "model")).map(control)}</div>{advanced.length > 0 && <details><summary>Advanced settings ({advanced.length})</summary><div className="fields">{advanced.map(control)}</div></details>}
+            {p.group === "Train" && p.fields.some(f => f.name === "out") && <details><summary>Try several values of one setting</summary><p className="small">Starts one job for each value and changes nothing else. Each finished job shows its best validation loss, so you can see which value worked. Then test the best ones on your questions, because a low loss is not yet a right answer.</p>
+              <div className="fields"><Label text="Setting"><select aria-label="Setting to vary" value={vary.field} onChange={e => setVary({ ...vary, field: e.target.value })}><option value="">None</option>{fitting.filter(f => f.kind === "number" || f.kind === "choice").map(f => <option key={f.name} value={f.name}>{f.label}</option>)}</select></Label>
+                {vary.field && <Label text="Values" tip="Separate them with commas. A learning rate is usually tried in steps of two or three times, such as 0.0001, 0.0002, 0.0005."><input aria-label="Values to try" value={vary.text} placeholder={fitting.find(f => f.name === vary.field)?.options?.join(", ") ?? "for example 0.0001, 0.0002"} onChange={e => setVary({ ...vary, text: e.target.value })} /></Label>}</div>{several.length > 1 && !!full.out && <p className="small">{several.length} jobs, saved as {tries.slice(0, 3).map(t => t.out).join(", ")}{tries.length > 3 && " and so on"}.</p>}</details>}
             {adding && (held ? <Review view={view} held={held} setHeld={setHeld} done={(v, added) => { setView(v); const f = p.fields.find(x => x.name === adding), hit = added.find(a => f?.accepts?.includes(a.kind)); if (hit) set(adding, hit.id); setAdding(undefined) }} /> : <Drop view={view} text="Add the data for this run" onHeld={h => receive(h)} />)}</TabsContent>
           <TabsContent value="JSON" className="stack"><p>Every setting of this pipeline. Paste settings from an agent or another experiment here. The form follows.</p><Textarea className="code tall" aria-label="Settings as JSON" spellCheck={false} value={json ?? ""} onChange={e => paste(e.target.value)} /><div className="row"><CopyButton label="Copy" text={json ?? ""} /></div></TabsContent></Tabs>
         {other && p.group === "Shrink" && <p className="small">{other.name} is {size(other.bytes)} now.</p>}
         <Problem text={error} />{note && <p className="complete">{note}</p>}{command && <div className="codeBlock"><div className="row spread"><small>The same in a terminal</small><CopyButton size="xs" text={command} /></div><pre>{command}</pre></div>}
-        <div className="row wrap"><Button onClick={start}><Play />{active ? "Add to queue" : "Start"}</Button><Button variant="secondary" onClick={check}>Check settings</Button>
-          <span className="row saveAs"><input aria-label="Name for these settings" placeholder="Name to save as" value={name} onChange={e => setName(e.target.value)} /><Button variant="secondary" disabled={!name.trim()} onClick={async () => { try { const { out: _, ...keep } = mineOnly; await send("POST", `experiments/${key}/configs`, { name: name.trim().replace(/\s+/g, "-"), pipeline: id, values: keep }); setSaved(await get<Saved[]>(`experiments/${key}/configs`)); setName("") } catch (e) { say_(e) } }}><Save />Save settings</Button></span></div></section></div>
+        <div className="row wrap"><Button onClick={() => start()}><Play />{tries.length > 1 ? `Start ${tries.length} jobs` : active ? "Add to queue" : "Start"}</Button><Button variant="secondary" onClick={check}>Check settings</Button>{cloud?.on && cloud.pipelines.includes(id) && <Button variant="secondary" onClick={() => rent(true)}><CloudUpload />Run in the cloud</Button>}
+          <span className="row saveAs"><input aria-label="Name for these settings" placeholder="Name to save as" value={name} onChange={e => setName(e.target.value)} /><Button variant="secondary" disabled={!name.trim()} onClick={async () => { try { const { out: _, ...keep } = mineOnly; await send("POST", `experiments/${key}/configs`, { name: name.trim().replace(/\s+/g, "-"), pipeline: id, values: keep }); setSaved(await get<Saved[]>(`experiments/${key}/configs`)); setName("") } catch (e) { say_(e) } }}><Save />Save settings</Button></span></div>{cloud && !cloud.on && cloud.pipelines.includes(id) && <p className="small">Too big for this graphics card? <button className="link" onClick={() => openSettings("Cloud")}>Rent a computer for one run</button></p>}
+        {renting && <CloudRun pipeline={id} jobs={body.jobs.map(j => j.values)} experiment={key} onClose={() => rent(false)} onDone={start} />}</section></div>
     <h2>Work in this experiment</h2><section>{jobs.length ? jobs.map(j => <JobRow key={j.id} job={j} refresh={refresh} />) : <p>Nothing has run yet. Jobs wait in a queue and run one at a time, because each one needs the graphics card.</p>}</section></div>
 }

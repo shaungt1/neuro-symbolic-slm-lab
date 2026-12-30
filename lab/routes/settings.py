@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import assistant, devices, folders, index, keys, machine, runs
+from .. import assistant, cloud, devices, folders, index, keys, machine, runs
 
 router = APIRouter(prefix="/api")
 
@@ -118,3 +118,42 @@ class Ask(BaseModel):
 @router.post("/assistant/ask")
 def ask(body: Ask):
     return assistant.ask(body.experiment, [t.model_dump() for t in body.turns], body.attached)
+
+
+@router.get("/cloud")
+def cloud_settings():
+    return cloud.overview()
+
+
+class CloudChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    on: bool | None = None
+    region: str | None = None
+    computer: str | None = None
+    hours: float | None = None
+    spot: bool | None = None
+    most: float | None = None
+
+
+@router.put("/cloud")
+def change_cloud(body: CloudChange):
+    return cloud.change(body.model_dump())
+
+
+@router.post("/cloud/check")
+def check_cloud():
+    """Asks AWS whether a run could start. Changes nothing."""
+    return cloud.check()
+
+
+class CloudPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    experiment: str
+    pipeline: str
+    values: dict[str, str | float | bool | list[str] | None] = {}
+
+
+@router.post("/cloud/plan")
+def plan_cloud(body: CloudPlan):
+    """What a run would send and cost at most. Starts nothing."""
+    return cloud.plan(body.pipeline, body.values, body.experiment)

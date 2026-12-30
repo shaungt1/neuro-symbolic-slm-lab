@@ -401,7 +401,7 @@ Any text model that Transformers can load without running foreign code can be do
 ```mermaid
 flowchart LR
   Page1["Page"] -- "POST /jobs" --> Batch["jobs.batch<br/>checks everything first"]
-  Batch --> Lanes["Queues: model 1, downloads 2, files 2"]
+  Batch --> Lanes["Queues: model 1, downloads 2, files 2, cloud 4"]
   Lanes --> Work["Worker threads.<br/>Each job is its own process"]
   Work --> Hub(("events.py"))
   Runs["Chat and question lists"] --> Hub
@@ -414,7 +414,7 @@ flowchart LR
 | Question | How it works here | Where |
 |---|---|---|
 | Who may use the models? | One request at a time holds a lock: a chat, a question list or a model job. A job waits until a chat has answered | `lock` in [runs.py](../lab/runs.py) |
-| What runs beside it? | Downloads, checking and copying originals. They need no graphics card | `LANES` in [jobs.py](../lab/jobs.py) |
+| What runs beside it? | Downloads, checking and copying originals, and waiting for a rented computer. They need no graphics card | `LANES` in [jobs.py](../lab/jobs.py) |
 | What about steps that build on each other? | A job starts when the jobs it needs are finished, also when they are in another queue. If one of them fails, the job is skipped | `pick`, `unmet` |
 | How do pages learn about changes? | Every change is published once and reaches every open page. A slow page keeps only the newest note about each thing, so it can never fill the memory | [events.py](../lab/events.py) |
 | And without that connection? | The page tries again after 1, 2, 4 seconds and so on, up to 30. Until then it asks regularly. Even with a connection it looks now and then | [news.ts](../web/src/news.ts), `usePoll` |
@@ -431,6 +431,8 @@ flowchart LR
 | The drive is nearly full | Work that makes a model is refused before it starts. So are downloads, copies and moves |
 | Power fails while a file is written | The old file is still complete, because a new one replaces it in one step. A damaged job file hides nothing else |
 | A job hangs | After five minutes without output, its row says so. You decide whether to stop it |
+| The lab is closed during a cloud run | The run goes on in AWS and ends by itself. **Start again** finds it and collects the result |
+| A cloud run cannot be stopped | The job stays on the list and is still watched, because it costs money |
 | An original changes | It is refused until you accept or replace it |
 | Training is interrupted | It saved its state every 5 minutes, or every 30 for full fine-tuning. Start it again with the same settings and it goes on from there, with the same result. In a terminal, `--fresh` starts over instead. See [savepoints.py](../lab/savepoints.py) |
 
@@ -448,7 +450,7 @@ flowchart LR
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
-| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
@@ -461,7 +463,8 @@ flowchart TB
   routes --> importing & explore & workspace & benchmark & jobs & quality & runs & assistant & hub & library & intake
   intake --> library & assistant
   library --> capabilities & pipelines & families & store
-  jobs --> pipelines & runs
+  jobs --> pipelines & runs & cloud
+  cloud --> pipelines & models & store
   pipelines -. "starts" .-> operations & benchmark & hub & formats
   models --> formats
   benchmark --> runs & usecases & metrics & grading & judges
@@ -503,7 +506,8 @@ flowchart TB
 | [Insight.tsx](../web/src/Insight.tsx) | Training curve, use of experts |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
 | [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
-| [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
+| [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, assistant, keys, refresh, reset |
+| [Cloud.tsx](../web/src/Cloud.tsx) | Settings for rented computers, and the question before money is spent |
 | [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
 
 ## 13. Web addresses the pages call
@@ -547,6 +551,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `POST /library/cards`, `GET DELETE /library/cards/KIND/ID`, `POST /library/check`, `/library/use` | Save, read, remove, check only, add to an experiment |
 | | `GET POST /library/inbox`, `/inbox/file`, `/inbox/ID/draft`, `/inbox/ID/answer`, `POST /library/import` | Raw material, AI drafts, tables |
 | Computer | `GET /machine`, `/devices`, `POST /refresh`, `/reset` | Profile, free memory, re-read files, unload everything |
+| Cloud | `GET PUT /cloud`, `POST /cloud/check`, `/cloud/plan` | Settings, can a run start, price and contents of a run. A run itself is a job with the agreed price |
 | Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask`, `/assistant/models` | Connect, disconnect, ask, what a service offers |
 | Keys | `GET POST /keys`, `PATCH DELETE /keys/ID` | Save, choose the first one, remove |
 
@@ -559,9 +564,10 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 5. **Documents cannot run anything.** Uploaded files are shown as data.
 6. **Test questions never train a model.** Test and demo sets cannot be chosen as training data, and the same question cannot be in two sets.
 7. **Nobody is invented.** A file counts as reviewed only when a person enters a name. An AI draft stays a draft.
-8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `runs/keys.db`. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service.
+8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `runs/keys.db`. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service, and the lab tells Git to leave its folder out.
 9. **Removed files go to `trash/`** inside the experiment.
 10. **The computer stays usable.** A model that would leave less than 6 GB of free memory is refused before it is loaded. A model server ends when the lab ends, even if the lab is stopped by force ([guard.py](../lab/guard.py)).
+11. **No money without a yes.** The cloud is off at first. Every run shows its highest price and what is sent, and is refused if it could cost more than you agreed to. AWS itself ends it after the hours you allowed. The lab never sees an AWS key.
 
 ### Checks of the code itself
 
@@ -577,5 +583,6 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 - Text only. The picture and sound parts of Gemma are not loaded.
 - The Netron graph viewer shows a file. It does not edit it. Editing layers happens in the Visualizer.
 - Moving, copying and borrowing layers works for models whose layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there layers can only be switched off.
-- Full fine-tuning needs much more memory than a 12 GB card. Use QLoRA.
+- Full fine-tuning needs much more memory than a 12 GB card. Use QLoRA, or [rent a computer](vision/CLOUD.md).
+- The cloud was tested with a stand-in, not yet in a real AWS account. Only training runs there.
 - Speed work that is still open is listed in [plans/02-optimizations.md](plans/02-optimizations.md).

@@ -1,0 +1,36 @@
+type: method
+format: 1
+id: text_drafts
+name: Guess ahead from the text
+kind: runtime
+status: trial
+version: 1
+tags:
+- faster
+goal: Write faster when a reply repeats words that are already in the chat.
+how: llama.cpp looks for the last twelve words in the text so far, proposes what followed them, and the model checks
+  the proposal in one step. No second model is needed. Replies that repeat nothing are not faster.
+changes: runtime
+makes: switch
+works_with:
+  start_from:
+  - gguf
+needs:
+- kind: questions
+  why: Ordinary questions, plus some whose answers quote facts or fill in JSON
+  minimum: 100
+improves:
+- measure: tokens_per_second
+  at_least: 0.2
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.01
+- measure: valid_format
+  allowed_loss: 0.01
+controls:
+- name: The original on the same questions
+undo: Switch it off.
+run: optimization:text_drafts
+sources:
+- https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md

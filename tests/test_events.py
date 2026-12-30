@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -220,3 +221,29 @@ def test_the_training_curve_is_read_from_the_log():
     assert found["validation"] == [dict(x=400, loss=0.5), dict(x=800, loss=0.4)]
     assert found["train"][-1]["loss"] == pytest.approx((0.25 + sum(1 / (2 * n) for n in range(396, 400))) / 5, abs=1e-3)
     assert client.get("/api/jobs/nothing/curve").status_code == 404
+
+
+def test_a_finished_training_keeps_its_best_validation_loss(monkeypatch):
+    lines = ["epoch 1/2 example 1/1 loss 0.9", "validation loss 0.5000", "epoch 2/2 example 1/1 loss 0.1", "validation loss 0.7000"]
+    code = f"print({chr(10).join(lines)!r})"
+    monkeypatch.setattr(jobs.runs.engine, "clear", lambda: None)
+    for text, loss in ((code, 0.5), ("print('nothing')", None)):
+        job = dict(id=uuid.uuid4().hex, pipeline="qlora", name="QLoRA", values={}, status="queued", created="2026")
+        jobs.JOBS.mkdir(parents=True, exist_ok=True)
+        jobs.live[job["id"]] = dict(job=job, process=None)
+        try:
+            jobs.run("model", job, [sys.executable, "-c", text])
+        finally:
+            jobs.live.pop(job["id"])
+        assert jobs.read(job["id"])["status"] == "complete"
+        assert jobs.read(job["id"]).get("loss") == loss
+        assert runs.lock.acquire(False)  # The next job may start.
+        runs.lock.release()
+
+
+def test_guessing_ahead_is_for_gguf_only():
+    from lab import optimizations
+
+    assert optimizations.server_flags(["text_drafts"]) == ["--spec-type", "ngram-simple"]
+    with pytest.raises(ValueError, match="not available"):
+        optimizations.check(["text_drafts"], "torch")

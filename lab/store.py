@@ -190,12 +190,21 @@ def write(path, text):
             time.sleep(wait)
 
 
+KEPT_HERE = "# This experiment is marked to stay on this computer. The lab wrote this file.\n*\n"
+
+
 def save(experiment):
     experiment.updated = now()
     # Validate again, so an invalid change can never reach the file.
     clean = Experiment.model_validate(experiment.model_dump())
     text = yaml.dump(clean.model_dump(), Dumper=Dumper, sort_keys=False, allow_unicode=True, width=100)
     write(folder(clean.id) / "experiment.yaml", text)
+    # Git leaves a folder out when it says so itself. Without this, a private experiment could be published by a push.
+    private = folder(clean.id) / ".gitignore"
+    if clean.local_only:
+        write(private, KEPT_HERE)
+    elif private.is_file() and private.read_text("utf8") == KEPT_HERE:
+        private.unlink()
     return clean
 
 

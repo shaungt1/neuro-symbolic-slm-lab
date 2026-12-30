@@ -61,7 +61,7 @@ export function GraphPage(){
  const [chosen,choose]=useState(sets[0]?.id??""),[graph,setGraph]=useState<Graph>(),[error,setError]=useState("")
  useEffect(()=>{setGraph(undefined);setError("");if(chosen)get<Graph>(`experiments/${key}/graphs/${chosen}`).then(setGraph).catch(e=>setError(say(e)))},[chosen,key])
  const set=sets.find(s=>s.id===chosen)
- if(!sets.length)return <div className="page gate"><Network/><h1>No graph in {view!.experiment.name}</h1><p>Add a graph file, or build one from a table of things and a table of links, on the experiment's Data tab.</p><Button onClick={()=>go("Experiments")}>Open the experiment</Button></div>
+ if(!sets.length)return <div className="page gate"><Network/><h1>No graph in {view!.experiment.name}</h1><p>Add a graph file, or build one from a table of things and a table of links, on the experiment's Data tab.</p><Button onClick={()=>go("Experiment","data")}>Open the experiment</Button></div>
  return <><div className="viewer picker-bar"><label>Graph of {key}<select value={chosen} onChange={e=>choose(e.target.value)}>{sets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{set&&<p>Source · <code>{set.source}</code></p>}<Problem text={error}/></div>
  <GraphView key={chosen} graph={graph}/></>
 }

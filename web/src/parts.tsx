@@ -39,11 +39,11 @@ export function Problem({ text }: { text?: string }) {
 
 /* Shown on every page that works on one experiment while none is loaded. */
 export function Gate({ what }: { what: string }) {
-  const { experiments, load, go, online } = useLab()
-  return <div className="page gate"><FlaskConical /><h1>Load an experiment first</h1>
-    <p>{what} belong to one experiment at a time. {online ? "Choose one, or create a new one." : "The lab's API is not running yet."}</p>
+  const { experiments, load, create, online } = useLab()
+  return <div className="page gate"><FlaskConical /><h1>Open an experiment first</h1>
+    <p>{what} always belongs to one experiment. {online ? "Choose one, or create a new one." : "The lab's API is not running yet."}</p>
     <div className="cards">{experiments.map(e => <button key={e.id} className="card" onClick={() => load(e.id)}><small>{e.id}</small><strong>{e.name}</strong><span>{e.question || "No question written yet"}</span></button>)}</div>
-    <Button onClick={() => go("Experiments")}>Create or browse experiments</Button></div>
+    <Button onClick={create}>New experiment</Button></div>
 }
 
 /* A question before something is removed or cannot be taken back. */

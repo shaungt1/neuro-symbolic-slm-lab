@@ -33,7 +33,7 @@ class Body(BaseModel):
 def summary(e, counts):
     n = counts.get(e.id, {})
     return dict(id=e.id, name=e.name, goal=e.goal, status=e.status, question=e.question, description=e.description, created=e.created,
-                updated=e.updated, models=len(e.models), files=len(e.resources), capabilities=len(e.capabilities),
+                updated=e.updated, models=len(e.models), uses=e.models, files=len(e.resources), capabilities=len(e.capabilities),
                 chats=n.get("run", 0), tests=n.get("test", 0))  # fmt: skip
 
 

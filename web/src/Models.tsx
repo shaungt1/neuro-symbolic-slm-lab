@@ -11,8 +11,8 @@ import { JobRow } from "./Tests"
 import { display, enc, get, live, million, modelsOf, plain, plural, say, send, size, type Coverage, type Job, type LayerReport, type Model, type View } from "./types"
 
 export function Models() {
-  const { models, view, loaded, busy, talk, update, go, setView } = useLab()
-  const [open, setOpen] = useState<string>(), [tab, setTab] = useState(view ? "mine" : "all"), [error, setError] = useState("")
+  const { models, view, loaded, busy, talk, update, go, setView } = useLab(), { tab: first } = useLab()
+  const [open, setOpen] = useState<string>(), [tab, setTab] = useState(first ?? (view ? "mine" : "all")), [error, setError] = useState("")
   const model = models.find(m => m.id === open), key = view?.experiment.id
   if (model) return <ModelPage key={model.id} model={model} close={() => setOpen(undefined)} />
   const add = async (id: string) => { setError(""); try { setView(await send<View>("PATCH", "experiments/" + key, { models: [...view!.experiment.models, id] })) } catch (e) { setError(say(e)) } }

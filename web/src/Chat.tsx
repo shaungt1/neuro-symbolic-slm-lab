@@ -36,7 +36,7 @@ export function Selector({ value, onChange, label, remove }: { value: Target; on
       <Label text="Adapter" tip="A small add-on made by training. It changes the model while it is attached."><select aria-label="Adapter" value={value.adapter ?? ""} onChange={e => onChange({ ...value, adapter: e.target.value || null })}><option value="">None</option>{model?.adapters.filter(a => !view || view.adapters.includes(a)).map(k => <option key={k}>{k}</option>)}</select></Label></div>
     {optional.length > 0 && <Toggles items={optional} value={value.optimizations} onChange={optimizations => onChange({ ...value, optimizations })} />}
     {value.off.length > 0 && <div className="row spread offNote"><span>{plural(value.off.length, "part")} switched off: {value.off.slice(0, 6).join(", ")}{value.off.length > 6 && "…"}</span><Button size="xs" variant="secondary" onClick={() => onChange({ ...value, off: [] })}>Turn back on</Button></div>}
-    <p>{model ? `${model.original ? model.repo : "Made from " + (model.parent ?? "another model")}${model.ready ? "" : " · not on this computer"}` : "Unknown model"}{!mine.length && view && <> · <button className="link" onClick={() => go("Experiments")}>This experiment has no models yet</button></>}</p></div>
+    <p>{model ? `${model.original ? model.repo : "Made from " + (model.parent ?? "another model")}${model.ready ? "" : " · not on this computer"}` : "Unknown model"}{!mine.length && view && <> · <button className="link" onClick={() => go("Experiment", "models")}>This experiment has no models yet</button></>}</p></div>
 }
 
 export function Chat({ shown }: { shown: boolean }) {
@@ -132,7 +132,7 @@ export function Chat({ shown }: { shown: boolean }) {
           <h1>What should we test?</h1>
           <p>{view ? <>{view.experiment.question || view.experiment.name}</> : "Talk to a plain model, or load an experiment to work with its models, facts and tests."}</p>
           <div className="suggestions">{ideas?.map(({ icon: Icon, name, text, expected }) => <button key={name} title={text} disabled={busy} onClick={() => { write(text); expectAnswer(expected); field.current?.focus() }}><Icon />{name}<ArrowUpRight /></button>)}
-            {ideas?.length === 0 && <button onClick={() => go("Experiments")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
+            {ideas?.length === 0 && <button onClick={() => go("Experiment", "data")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
           <div className="thread">{chat.map(({ prompt: said, expected: right, results }, i) => <div key={i}>
             <Message align="end"><MessageContent><Bubble variant="secondary"><BubbleContent>{said}</BubbleContent></Bubble>
               <div className="row turnTools"><CopyButton size="xs" text={said} /><Button size="icon-xs" variant="ghost" title="Edit and ask again" disabled={busy} onClick={() => { write(said); expectAnswer(right ?? ""); setChat(chat.slice(0, i)); field.current?.focus() }}><Pencil /></Button></div></MessageContent></Message>
@@ -173,7 +173,7 @@ export function Chat({ shown }: { shown: boolean }) {
         {needsPerson && <div className="row wrap"><Label text="Association"><select value={settings.org} onChange={e => update({ org: e.target.value, member: "", techniques: [] })}>{view!.scopes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Label>
           <Label text="Member" tip="These capabilities look up one member's records. Choose nobody for a normal chat."><select value={settings.member} onChange={e => update(e.target.value ? { member: e.target.value, graph: null } : { member: "", techniques: [] })}><option value="">Nobody</option>{scope?.members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label></div>}
         {usable.length && (!needsPerson || person) ? <><div className="row"><Button size="sm" variant="secondary" onClick={() => update({ techniques: usable.map(t => t.id) })}>All on</Button><Button size="sm" variant="secondary" onClick={() => update({ techniques: [] })}>All off</Button></div><Toggles items={usable} value={on} onChange={techniques => update({ techniques })} /></> : <p>{needsPerson ? "Choose a member first." : view ? "This experiment has no capability that is ready to use." : "Load an experiment to use its capabilities."}</p>}
-        <div className="row spread">{view ? <Button variant="secondary" onClick={() => { open(""); go("Experiments") }}>Add or edit capabilities</Button> : <span />}<Button onClick={() => open("")}>Done</Button></div>
+        <div className="row spread">{view ? <Button variant="secondary" onClick={() => { open(""); go("Experiment", "capabilities") }}>Add or edit capabilities</Button> : <span />}<Button onClick={() => open("")}>Done</Button></div>
       </> : <Parameters expected={expected} expect={expectAnswer} done={() => open("")} />}
     </DialogContent></Dialog>
   </>

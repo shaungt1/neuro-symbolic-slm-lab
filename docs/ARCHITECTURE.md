@@ -491,6 +491,7 @@ flowchart TB
 | File | What it is |
 |---|---|
 | [App.tsx](../web/src/App.tsx) | Header, page switching, loading an experiment, the live connection |
+| [Help.tsx](../web/src/Help.tsx), [Explain.tsx](../web/src/Explain.tsx) | How the lab works, and the information icon: one method of the catalogue in full, or the whole catalogue searched |
 | [session.tsx](../web/src/session.tsx), [news.ts](../web/src/news.ts) | What every page shares, and the connection for news |
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
 | [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |

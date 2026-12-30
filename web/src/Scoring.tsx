@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { BookCheck, Check, CircleDashed, FileDown, FileUp, Gavel, Minus, Play, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -80,6 +80,7 @@ export function Judge({ test, rubric, choose, changed }: { test: Test; rubric: s
 export function BringIn({ view, done }: { view: View; done: () => void }) {
   const [set, setSet] = useState(view.sets.find(s => s.split !== "test")?.id ?? view.sets[0]?.id ?? ""), [model, setModel] = useState(""), [error, setError] = useState(""), [note, setNote] = useState(""), [draft, allow] = useState(false)
   const chosen = view.sets.find(s => s.id === set), path = `experiments/${view.experiment.id}/answers/${enc(set)}`
+  const answers = useRef<HTMLInputElement>(null)
   async function upload(f: File) {
     setError(""); setNote("")
     try { const r = await fetch(`/api/${path}?file=${enc(f.name)}&model=${enc(model)}&draft=${draft}`, { method: "POST", body: f }), body = await r.json(); if (!r.ok) throw Error(body.detail); setNote(`Marked ${plural(body.summary.cases, "answer")} of ${model}. The test is in the list below.`); done() } catch (e) { setError(say(e)) }
@@ -88,7 +89,8 @@ export function BringIn({ view, done }: { view: View; done: () => void }) {
   return <section><details><summary>Test a model that does not run here</summary><div className="stack"><p>For a model in the cloud or on another computer. Download the questions, let the model answer them, fill in the column <code>answer</code>, and bring the file back. The lab marks it exactly like its own tests and labels it as brought in.</p>
     <div className="fields"><Label text="Question set"><select aria-label="Question set to take along" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} ({s.split})</option>)}</select></Label><Label text="Name of the model"><input value={model} onChange={e => setModel(e.target.value)} /></Label></div>
     {chosen && !chosen.reviewed && <label className="row toggle"><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Use although nobody has checked the right answers</strong><small>The result is marked as a draft.</small></span></label>}
-    <div className="row wrap"><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button><label className={"fileButton" + (model.trim() ? "" : " off")}><FileUp />Bring back the answers<input type="file" disabled={!model.trim()} accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></label></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></details></section>
+    <div className="row wrap"><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button><Button variant="secondary" disabled={!model.trim()} title={model.trim() ? "" : "Name the model first"} onClick={() => answers.current?.click()}><FileUp />Bring back the answers</Button>
+      <input ref={answers} type="file" hidden aria-label="Choose the file with the answers" accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></details></section>
 }
 
 /* The same questions by topic. Darker is better, and every cell says its number. */
@@ -108,8 +110,8 @@ export function Trade({ runs, letters }: { runs: { id: string; name: string; sum
   return <><div className="row spread wrap trade"><h4>Is it worth it?<Tip title="Is it worth it?">Right answers against {kind === "size" ? "the size of the model. High and far left is best" : "speed. High and far right is best"}. The line is the range the true value probably lies in.</Tip></h4>{can.length > 1 && <select aria-label="Compare with" value={kind} onChange={e => setBy(e.target.value as "size")}><option value="size">against size</option><option value="speed">against speed</option></select>}</div>
     <div className="progressChart"><svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Right answers against cost. The list above has the same numbers.">{[0, .25, .5, .75, 1].map(v => <g key={v}><line x1={left} x2={W} y1={y(v)} y2={y(v)} /><text x={left - 8} y={y(v) + 4} textAnchor="end">{v * 100}%</text></g>)}
       {[0, .5, 1].map(v => <text key={v} x={x(v * top / 1.12)} y={H - 18} textAnchor="middle">{(v * top / 1.12).toFixed(top < 20 ? 1 : 0)}</text>)}<text x={(W + left) / 2} y={H - 2} textAnchor="middle">{unit}</text>
-      {spots.map(([d, ...same]) => <g key={d.r.id} className={"dot" + (over === d.r.id ? " on" : "")} onMouseEnter={() => hover(d.r.id)} onMouseLeave={() => hover(undefined)}><rect x={x(d.x) - 12} y={y(d.r.summary!.accuracy!) - 12} width={24} height={24} /><path d={`M${x(d.x)} ${y(d.r.summary!.range![0])}V${y(d.r.summary!.range![1])}`} /><circle cx={x(d.x)} cy={y(d.r.summary!.accuracy!)} r={4} /><text className="name" x={x(d.x) + 9} y={y(d.r.summary!.accuracy!) + 4}>{[d, ...same].map(s => s.letter).join(", ")}</text></g>)}</svg></div>
-    <p className="small">{at ? at.map(d => <span key={d.r.id}><strong>{d.letter} {d.r.name}</strong> {percent(d.r.summary!.accuracy)} right, {d.x.toFixed(1)} {unit}. </span>) : "Point at a dot to see which one it is."}</p></>
+      {spots.map(([d, ...same]) => <g key={d.r.id} className={"dot" + (over === d.r.id ? " on" : "")} tabIndex={0} role="button" aria-label={`${d.r.name}: ${percent(d.r.summary!.accuracy)} right, ${d.x.toFixed(d.x < 20 ? 1 : 0)} ${unit}`} onMouseEnter={() => hover(d.r.id)} onMouseLeave={() => hover(undefined)} onFocus={() => hover(d.r.id)} onBlur={() => hover(undefined)}><rect x={x(d.x) - 12} y={y(d.r.summary!.accuracy!) - 12} width={24} height={24} /><path d={`M${x(d.x)} ${y(d.r.summary!.range![0])}V${y(d.r.summary!.range![1])}`} /><circle cx={x(d.x)} cy={y(d.r.summary!.accuracy!)} r={4} /><text className="name" x={x(d.x) + 9} y={y(d.r.summary!.accuracy!) + 4}>{[d, ...same].map(s => s.letter).join(", ")}</text></g>)}</svg></div>
+    <p className="small">{at ? at.map(d => <span key={d.r.id}><strong>{d.letter} {d.r.name}</strong> {percent(d.r.summary!.accuracy)} right, {d.x.toFixed(1)} {unit}. </span>) : "Point at a dot, or move to it with the Tab key, to see which one it is."}</p></>
 }
 
 /* Right answers over time, one question set at a time, because different questions cannot be compared. */

@@ -39,7 +39,8 @@ export default function App() {
   const [start] = useState(place), [page, setPage] = useState<Page>(start.page ?? "Start"), [tab, setTab] = useState<string>()
   const [last, setLast] = useState(remembered), [creating, setCreating] = useState(false), [visual, setVisual] = useState(start.visual)
   const [waiting, setWaiting] = useState(!!start.key)
-  const go = useCallback((to: Page, open?: string) => { setTab(open); setPage(to) }, [])
+  /* Moving to a page also says its name, for anyone who cannot see that it changed. */
+  const go = useCallback((to: Page, open?: string) => { setTab(open); setPage(to); say_(to + " page") }, [])
   const [online, setOnline] = useState(false), [error, warn] = useState("")
   const [models, setModels] = useState<Model[]>([]), [loaded, setLoaded] = useState<Target[]>([])
   const [catalog, setCatalog] = useState<Catalog>(), [kinds, setKinds] = useState<Kinds>()
@@ -47,15 +48,17 @@ export default function App() {
   const [settings, configure] = useState<Settings>(defaults)
   const [busy, setBusy] = useState(false), [assistant, setAssistant] = useState<Assistant>()
   const [prefill, setPrefill] = useState<Lab["prefill"]>(), [config, openSettings] = useState<string>()
-  const [help, openHelp] = useState(false)
+  const [help, openHelp] = useState(false), [said, say_] = useState("")
   const [switcher, openSwitcher] = useState(false)
   const socket = useRef<WebSocket | null>(null), known = useRef<Model[]>([])
   const key = view?.experiment.id
   const update = useCallback((part: Partial<Settings>) => configure(old => ({ ...old, ...part })), [])
 
   const refresh = useCallback(() => {
-    get<{ models: Model[]; loaded: Target[] }>("models").then(r => { known.current = r.models; setModels(r.models); setLoaded(r.loaded ?? []); setOnline(true) }).catch(() => setOnline(false))
-    get<Summary[]>("experiments").then(r => Array.isArray(r) && setExperiments(r)).catch(() => undefined)
+    get<{ models: Model[]; loaded: Target[] }>("models").then(r => {
+      known.current = r.models; setModels(r.models); setLoaded(r.loaded ?? []); setOnline(true)
+      get<Summary[]>("experiments").then(e => Array.isArray(e) && setExperiments(e)).catch(e => warn(say(e)))
+    }).catch(() => setOnline(false))
   }, [])
   /* A new session: this experiment's first model, its own files, and every capability off, so the plain model is seen first. */
   const load = useCallback(async (id: string | null, target?: Target) => {
@@ -72,15 +75,15 @@ export default function App() {
   useEffect(() => { open(); return close }, [])
   usePoll(refresh, 15000, [refresh], ["models", "experiments"])
   // An agent or a terminal command changed the loaded experiment. A field you are typing in is left alone.
-  useEffect(() => listen(n => { if (n.type === "experiments" && n.key === key && !document.activeElement?.matches("input, textarea")) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(() => undefined) }), [key])
+  useEffect(() => listen(n => { if (n.type === "experiments" && n.key === key && !document.activeElement?.matches("input, textarea")) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(e => warn(say(e))) }), [key])
   useEffect(() => {
     if (!online) return
-    get<Catalog>("pipelines").then(c => setCatalog(c.pipelines ? c : undefined)).catch(() => undefined)
-    get<Kinds>("kinds").then(setKinds).catch(() => undefined)
-    get<Assistant>("assistant").then(setAssistant).catch(() => undefined)
+    get<Catalog>("pipelines").then(c => setCatalog(c.pipelines ? c : undefined)).catch(e => warn("The pipelines could not be read. " + say(e)))
+    get<Kinds>("kinds").then(setKinds).catch(e => warn("The kinds of capability could not be read. " + say(e)))
+    get<Assistant>("assistant").then(setAssistant).catch(e => warn("The assistant settings could not be read. " + say(e)))
     if (start.key && !view) load(start.key)
   }, [online])
-  useEffect(() => { if (key) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(() => undefined) }, [page])
+  useEffect(() => { if (key) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(e => warn(say(e))) }, [page])
 
   useEffect(() => { const soon = setTimeout(() => wizard().catch(() => undefined), 600); return () => clearTimeout(soon) }, [])  // So the first click opens it at once.
   useEffect(() => { try { sessionStorage.setItem(PLACE, JSON.stringify({ page, key, visual })) } catch { /* Only the place is lost. */ } }, [page, key, visual])
@@ -110,11 +113,13 @@ export default function App() {
     create: () => setCreating(true), visual, visualize: id => { setVisual(id); go("Visualizer") }, update, talk, cancel,
     prefill, openPipeline: (pipeline, values = {}) => { setPrefill({ pipeline, values }); go("Pipelines") },
     assistant, setAssistant, openSettings: tab => openSettings(tab ?? "This computer"),
+    openHelp: () => openHelp(true),
   }), [online, busy, models, loaded, catalog, kinds, experiments, view, settings, prefill, assistant, last, tab, visual, load, refresh, go, update, talk, cancel])
   const offered = view ? pages : pages.filter(([name]) => free.includes(name)), start_ = page === "Start"
 
   return <Provider value={lab}><MotionConfig reducedMotion="user"><div className="shell">
     <header className={start_ ? "bare" : ""}>
+      <a className="skipLink" href="#main">Skip to the page</a>
       <button className="brand" title="Start screen" aria-label="NeuroSLM LAB, start screen" disabled={start_} onClick={() => go("Start")}>{!start_ && <ArrowLeft />}<img src="./mark.svg" alt="" /><b>NeuroSLM</b> <span>LAB</span></button>
       {!start_ && <><Popover open={switcher} onOpenChange={openSwitcher}>
         <PopoverTrigger asChild><button className={"switcher row" + (view ? " on" : "")} disabled={busy}><FlaskConical /><i className="sr-only">Loaded experiment: </i><span><small>{view ? key : "No experiment"}</small>{" "}{view ? view.experiment.name : "Choose one"}</span><ChevronDown /></button></PopoverTrigger>
@@ -123,21 +128,22 @@ export default function App() {
           <hr />{view && <button onClick={() => { openSwitcher(false); load(null); if (!free.includes(page)) go("Start") }}><X />Close {key}</button>}
           <button onClick={() => { openSwitcher(false); setCreating(true) }}><Plus />New experiment</button></PopoverContent>
       </Popover>
-      <nav>{offered.map(([name, Icon]) => <button key={name} className={page === name ? "selected" : ""} onClick={() => go(name)}><Icon />{name}{page === name && <motion.i layoutId="here" className="here" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}</button>)}</nav></>}
+      <nav aria-label="Pages">{offered.map(([name, Icon]) => <button key={name} className={page === name ? "selected" : ""} onClick={() => go(name)}><Icon />{name}{page === name && <motion.i layoutId="here" className="here" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}</button>)}</nav></>}
       <div className="tools row"><span className={"connection " + (online ? "online" : "")}><i />{online ? "API connected" : "API offline"}</span>
         <Button variant="ghost" size="icon" onClick={() => openHelp(true)} title="How this lab works" aria-label="How this lab works"><CircleQuestionMark /></Button>
         <Button variant="ghost" size="icon" onClick={() => openSettings("This computer")} title="Lab settings" aria-label="Lab settings"><Settings2 /></Button></div>
     </header>
+    <div className="sr-only" aria-live="polite">{said}</div>
     {error && <div className="alert row" role="alert">{error}<button aria-label="Dismiss" onClick={() => warn("")}><X /></button></div>}
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}
     <div className="workspace" hidden={page !== "Chat"}><Chat key={key ?? "none"} shown={page === "Chat"} /></div>
-    {start_ && <div className="scroll"><Home /></div>}
+    {start_ && <main className="scroll" id="main" tabIndex={-1}><Home /></main>}
     {page === "Visualizer" && <Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}><Visualizer key={key ?? "none"} /></Suspense>}
-    {!["Chat", "Start", "Visualizer"].includes(page) && <div className="scroll"><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
+    {!["Chat", "Start", "Visualizer"].includes(page) && <main className="scroll" id="main" tabIndex={-1}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
       {page === "Models" ? <Models key={(key ?? "none") + tab} /> : page === "Library" ? <Library /> : !view ? waiting ? <div className="page"><LoaderCircle className="spin" /></div> : <Gate what={page} /> :
         page === "Experiment" ? <Profile key={key} /> :
           page === "Knowledge graph" ? <GraphPage key={key} /> : page === "Pipelines" ? <Pipelines key={key} /> : <Tests key={key} view={view} build />}
-    </Suspense></div>}
+    </Suspense></main>}
     {creating && <Suspense><Wizard close={() => setCreating(false)} made={v => { setCreating(false); refresh(); load(v.experiment.id).then(() => go("Experiment")) }} /></Suspense>}
     {config && <Suspense><SettingsDialog tab={config} close={() => openSettings(undefined)} /></Suspense>}
     {help && <Suspense><HelpDialog close={() => openHelp(false)} /></Suspense>}

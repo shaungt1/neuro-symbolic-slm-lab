@@ -53,7 +53,7 @@ function Connect({ keys }: { keys: () => void }) {
   const { assistant, setAssistant, models } = useLab()
   const [on, setOn] = useState(!!assistant?.connected), [form, set] = useState({ provider: "claude", key: "", model: "", url: "" }), [offered, offer] = useState<string[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false)
   useEffect(() => { if (assistant?.connected) setOn(true) }, [assistant?.connected])
-  if (!assistant) return <p>Waiting for the lab's API.</p>
+  if (!assistant) return <p>Reading the assistant settings…</p>
   const spec = assistant.providers[form.provider]
   async function call(work: () => Promise<Assistant>) { setBusy(true); setError(""); try { setAssistant(await work()); set(f => ({ ...f, key: "" })) } catch (e) { setError(say(e)) } finally { setBusy(false) } }
   const last = assistant.last, ready = form.provider === "lab" || form.provider === "local" || !!form.key || spec.saved

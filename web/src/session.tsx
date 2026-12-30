@@ -15,6 +15,7 @@ export type Lab = {
   prefill?: { pipeline: string; values: Record<string, unknown> }
   openPipeline: (pipeline: string, values?: Record<string, unknown>) => void
   assistant?: Assistant; setAssistant: (a: Assistant) => void; openSettings: (tab?: string) => void
+  openHelp: () => void
 }
 export const Context = createContext<Lab>(null!)
 export const useLab = () => useContext(Context)

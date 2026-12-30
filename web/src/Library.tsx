@@ -37,10 +37,11 @@ export function Library() {
   const [data, setData] = useState<Shelf>(), [model, setModel] = useState(""), [open, setOpen] = useState<string>(), [tab, setTab] = useState("methods"), [error, setError] = useState(""), [items, setItems] = useState<Item[]>([]), [adding, add] = useState(false)
   const read = () => {
     get<Shelf>(`library?${key ? "experiment=" + key : ""}${model ? "&model=" + enc(model) : ""}`).then(d => { setData(d); setError("") }).catch(e => setError(say(e)))
-    get<Item[]>("library/inbox").then(setItems).catch(() => undefined)
+    get<Item[]>("library/inbox").then(setItems).catch(e => setError("The inbox could not be read. " + say(e)))
   }
   useEffect(read, [key, model])
-  if (!data) return <div className="page wide"><h1>Library</h1><Problem text={error} /></div>
+  if (!data) return <div className="page wide"><h1>Library</h1>
+    {error ? <><Problem text={error} /><div><Button variant="secondary" onClick={read}>Try again</Button></div></> : <p>Reading the library…</p>}</div>
   const method = data.methods.find(m => m.id === open)
   if (method) return <MethodPage key={method.id} method={method} data={data} model={model} close={() => setOpen(undefined)} changed={read} openOther={setOpen} />
   return <div className="page wide"><div className="row spread wrap"><h1>Library</h1><Button onClick={() => add(true)}><Plus />Add</Button></div><p>Everything that can be done to a model, how to prove that it worked, and the tools for it. Each card says what it needs, what must not get worse, and what happened when it was tried.</p><Problem text={error} />

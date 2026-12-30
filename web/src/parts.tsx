@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react"
-import { Check, Copy, Eye, FlaskConical } from "lucide-react"
+import { Check, CircleQuestionMark, Copy, Eye, FlaskConical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -50,11 +50,12 @@ export function Problem({ text }: { text?: string }) {
 
 /* Shown on every page that works on one experiment while none is loaded. */
 export function Gate({ what }: { what: string }) {
-  const { experiments, load, create, online } = useLab()
+  const { experiments, load, create, online, openHelp } = useLab()
   return <div className="page gate"><FlaskConical /><h1>Open an experiment first</h1>
     <p>{what} always belongs to one experiment. {online ? "Choose one, or create a new one." : "The lab's API is not running yet."}</p>
     <div className="cards">{experiments.map(e => <button key={e.id} className="card" onClick={() => load(e.id)}><small>{e.id}</small><strong>{e.name}</strong><span>{e.question || "No question written yet"}</span></button>)}</div>
-    <Button onClick={create}>New experiment</Button></div>
+    <div className="row"><Button onClick={create}>New experiment</Button>
+      <Button variant="secondary" onClick={openHelp}><CircleQuestionMark />How this lab works</Button></div></div>
 }
 
 /* A question before something is removed or cannot be taken back. */

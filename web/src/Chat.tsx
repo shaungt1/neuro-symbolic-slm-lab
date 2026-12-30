@@ -33,7 +33,7 @@ export function Selector({ value, onChange, label, remove }: { value: Target; on
   const offered = mine.length ? mine : models.filter(m => !m.experiment)
   const shown = model && !offered.includes(model) ? [model, ...offered] : offered
   const optional = (catalog?.optimizations ?? []).filter(o => o.runtime === runtimeOf(value))
-  return <div className="selection"><div className="row spread"><strong>{label}</strong>{remove && <Button size="icon-xs" variant="ghost" title={"Remove " + label} onClick={remove}><Trash2 /></Button>}</div>
+  return <div className="selection"><div className="row spread"><strong>{label}</strong>{remove && <Button size="icon-xs" variant="ghost" title={"Remove " + label} onClick={remove} aria-label={"Remove " + label}><Trash2 /></Button>}</div>
     <div className="row wrap">
       <Label text="Model" tip="The models this experiment works with, and the ones it made. Add more on its Models tab."><select aria-label={label + " model"} value={value.model} onChange={e => onChange(plain(models.find(m => m.id === e.target.value)))}>{shown.map(m => <option key={m.id} value={m.id}>{m.name}{m.ready ? "" : " · missing"}</option>)}</select></Label>
       <Label text="Precision" tip="How many bits each number is loaded with. BF16 is the original. 8-bit and 4-bit use less memory and can change answers. A compressed file has one fixed precision."><select aria-label="Precision" value={value.precision} disabled={!!model?.fixed} onChange={e => onChange({ ...value, precision: e.target.value })}>{(model?.fixed ? [model.fixed] : ["bf16", "nf4", "int8"]).map(k => <option value={k} key={k}>{precision(k)}{model?.memory_mb?.[k] ? ` · ${(model.memory_mb[k] / 1024).toFixed(1)} GB` : ""}</option>)}</select></Label>
@@ -129,12 +129,12 @@ export function Chat({ shown }: { shown: boolean }) {
         {a.off.length > 0 && <button className="bits warn" onClick={() => open("Models")}>{plural(a.off.length, "part")} off</button>}
         <div className="row actions">
           <div className="segmented" role="group" aria-label="What to do"><button className={list ? "" : "on"} aria-pressed={!list} onClick={() => showList(false)}>Chat</button><button className={list ? "on" : ""} aria-pressed={list} onClick={() => showList(true)}><ListChecks />Question list</button></div>
-          <Button variant="ghost" size="icon-sm" title="Everything about this model" disabled={!current} onClick={() => showDetails(true)}><Info /></Button>
-          <Button variant="ghost" size="icon-sm" title={current?.ready && !current.readable ? "The layers of this file type cannot be shown" : "Look inside this model"} disabled={!current?.ready || !current.readable} onClick={() => visualize(a.model)}><Layers3 /></Button>
+          <Button variant="ghost" size="icon-sm" title="Everything about this model" disabled={!current} onClick={() => showDetails(true)} aria-label="Everything about this model"><Info /></Button>
+          <Button variant="ghost" size="icon-sm" title={current?.ready && !current.readable ? "The layers of this file type cannot be shown" : "Look inside this model"} disabled={!current?.ready || !current.readable} onClick={() => visualize(a.model)} aria-label={current?.ready && !current.readable ? "The layers of this file type cannot be shown" : "Look inside this model"}><Layers3 /></Button>
           <label className="row compare"><GitCompareArrows />Compare<Switch checked={compare} disabled={busy} onCheckedChange={setCompare} /></label>
-          <Button variant="ghost" size="icon-sm" title={raw ? "Show formatted answers" : "Show answers as plain text"} aria-pressed={raw} onClick={() => setRaw(!raw)}><Code /></Button>
-          <Button variant="ghost" size="icon-sm" title="New chat" disabled={busy} onClick={clear}><SquarePen /></Button>
-          <Button variant="ghost" size="icon-sm" title="Toggle inspector" aria-pressed={panel} onClick={() => setPanel(!panel)}><PanelRight /></Button>
+          <Button variant="ghost" size="icon-sm" title={raw ? "Show formatted answers" : "Show answers as plain text"} aria-pressed={raw} onClick={() => setRaw(!raw)} aria-label={raw ? "Show formatted answers" : "Show answers as plain text"}><Code /></Button>
+          <Button variant="ghost" size="icon-sm" title="New chat" disabled={busy} onClick={clear} aria-label="New chat"><SquarePen /></Button>
+          <Button variant="ghost" size="icon-sm" title="Toggle inspector" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label="Toggle inspector"><PanelRight /></Button>
         </div></div>
       {compare && <button className="comparison" onClick={() => open("Models")}>{settings.targets.map(t => display(t, models)).join(" vs ")} · Same prompt, separate answers</button>}
       <div className="conversation" hidden={!list}><Bulk parameters={() => open("Parameters")} chooseModels={() => open("Models")} /></div>
@@ -146,7 +146,7 @@ export function Chat({ shown }: { shown: boolean }) {
             {ideas?.length === 0 && <button onClick={() => go("Experiment", "data")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
           <div className="thread">{chat.map(({ prompt: said, expected: right, results }, i) => <div key={i}>
             <Message align="end"><MessageContent><Bubble variant="secondary"><BubbleContent>{said}</BubbleContent></Bubble>
-              <div className="row turnTools"><CopyButton size="xs" text={said} /><Button size="icon-xs" variant="ghost" title="Edit and ask again" disabled={busy} onClick={() => { write(said); expectAnswer(right ?? ""); setChat(chat.slice(0, i)); field.current?.focus() }}><Pencil /></Button></div></MessageContent></Message>
+              <div className="row turnTools"><CopyButton size="xs" text={said} /><Button size="icon-xs" variant="ghost" title="Edit and ask again" disabled={busy} onClick={() => { write(said); expectAnswer(right ?? ""); setChat(chat.slice(0, i)); field.current?.focus() }} aria-label="Edit and ask again"><Pencil /></Button></div></MessageContent></Message>
             <div className={results.length > 1 ? "pair" : ""}>{results.map(r => r && <Message key={r.id}><MessageContent>
               <MessageHeader><button className={"row" + (active?.id === r.id ? " chosen" : "")} title="Show how this answer was made" onClick={() => { inspect(r); setPanel(true) }}><Box />{display(r.target, models)} <ArrowUpRight /></button></MessageHeader>
               <Bubble variant="ghost"><BubbleContent>{r.answer ? raw ? r.answer : <Markdown text={r.answer} /> : r.status === "running" ? <span className="muted">{r.trace.at(-1)?.label ?? "Starting"}…</span> : r.trace.at(-1)?.detail || r.status}</BubbleContent></Bubble>
@@ -154,7 +154,7 @@ export function Chat({ shown }: { shown: boolean }) {
                 {!!r.judgement?.checks.length && <strong className={r.judgement.checks.every(c => c.ok) ? "complete" : "failed"}>{r.judgement.checks.every(c => c.ok) ? "Checks passed" : "Checks failed"}</strong>}
                 {r.judgement?.error && <strong className="failed">{r.judgement.error}</strong>}
                 {r.judgement?.assisted && <span>Rules say {r.judgement.assisted.decision}</span>}{score(r) != null && <strong className={score(r) ? "complete" : "failed"}>{score(r) ? "Matches the expected answer" : "Differs from the expected answer"}</strong>}
-                {r.status !== "running" && <span className="row turnTools"><CopyButton size="xs" text={r.answer} />{i === chat.length - 1 && <Button size="icon-xs" variant="ghost" title="Ask again with the current settings" disabled={busy} onClick={() => ask(said, right ?? "", chat.slice(0, -1))}><RotateCcw /></Button>}</span>}</div>
+                {r.status !== "running" && <span className="row turnTools"><CopyButton size="xs" text={r.answer} />{i === chat.length - 1 && <Button size="icon-xs" variant="ghost" title="Ask again with the current settings" disabled={busy} onClick={() => ask(said, right ?? "", chat.slice(0, -1))} aria-label="Ask again with the current settings"><RotateCcw /></Button>}</span>}</div>
             </MessageContent></Message>)}</div></div>)}<div ref={bottom} /></div>}
       </div>
       <div className="dock" hidden={list}>

@@ -43,7 +43,8 @@ State of 29 December 2026. It compares what was asked for and planned with what 
 | Calculator, solver or search as a tool | **Missing.** The next neuro-symbolic step. Z3 is the first choice for logic |
 | Route easy questions to a small model | **Missing** |
 | Push a model's behavior without training (steering) | **Missing.** Research, only for original models |
-| Mixture of experts from your own models | **Missing.** An idea card. MoE models can be used and tested, not built or cut |
+| Mixture of experts from your own models | **Built, not yet tried on a real task.** Combine two to four models of the same shape, see which experts your texts use, remove the others |
+| Learn from pairs of a better and a worse answer (DPO) | **Built, not yet tried on a real task.** |
 
 ## 4. Packages: what we use, and what to add when
 

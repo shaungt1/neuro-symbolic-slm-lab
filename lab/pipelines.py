@@ -31,6 +31,15 @@ DATA = field("data", "Training examples", "data", "Questions with the exact answ
              "Never use test questions here, or the score will mean nothing.", accepts=["training"], required=True)  # fmt: skip
 CALIBRATION = field("data", "Calibration prompts", "data", "Typical prompts, without answers. The tool watches which "
                     "parts of the model they use and protects those.", accepts=["calibration", "training"])  # fmt: skip
+TEXTS = "Example texts for this expert, at least 5. The router learns from them which words belong to it."
+
+
+def expert(name, number, **extra):
+    return [field(name, f"Expert {number}: model", "model", "Its feed-forward blocks become one expert in every layer. It "
+                  "needs the same structure as the first model, such as another fine-tuned version of it.", **extra),
+            field(f"{name}-data", f"Expert {number}: its texts", "data", TEXTS, accepts=["calibration", "training"], **extra)]  # fmt: skip
+
+
 ONLY = field("only", "Only these layers", "text", "Leave empty to work on every layer. The Visualizer fills this in from "
              "the layers you select. Counted from 0.", hint="For example 3,7-9", advanced=True)  # fmt: skip
 KEEP = field("keep", "Layers to protect", "text", "These layers keep more bits than the rest, so the most important ones "
@@ -180,6 +189,46 @@ PIPELINES = [
               DATA, OUT, DORA, *TUNING, REASON],
              needs="train", presets=STARTS, makes="An adapter for the student.",
              steps="Load the teacher, collect its answers or preferences, unload it, then train the student."),
+    pipeline("dpo", "Learn from preferences (DPO)", "Train",
+             "Show the model a better and a worse answer to the same question, and it moves towards the better one.",
+             [MODEL, {**DATA, "label": "Better and worse answers", "accepts": ["preferences"], "help": "Rows with a question, "
+                      "a chosen and a rejected answer. Never use test questions here, or the score will mean nothing."},
+              OUT, field("precision", "Precision while training", "choice", "nf4 trains on a compressed copy and needs the "
+                         "least memory. bf16 is exact.", options=["nf4", "bf16"], default="nf4"),
+              field("beta", "How firmly to stay close", "number", "Higher keeps the model nearer to how it answered before. "
+                    "Lower lets it move further towards the better answers, and it may forget other things. 0.1 is "
+                    "the common choice.", default=0.1, min=0.01, max=2, step="any"),
+              *(({**f, "default": 0.00005} if f["name"] == "lr" else f) for f in TUNING), REASON],
+             needs="train", makes="An adapter. Use it after ordinary training, to correct tone, caution or typical mistakes.",
+             steps="Read both answers of every pair, note how likely the model finds them now, then train the adapter. The loss "
+                   "starts near 0.69, which means no preference. Lower is better."),
+    pipeline("combine", "Combine models into experts", "Train",
+             "Build one model whose layers hold the feed-forward blocks of two to four models (mixture of experts). A router "
+             "picks the experts for every word.",
+             [{**MODEL, "label": "Expert 1: model", "help": "Works for Llama, Mistral and Qwen 3 models. "
+               "Models that you trained from the same original fit best. Train them with Layers to adapt on all_linear."},
+              field("data", "Expert 1: its texts", "data", TEXTS, accepts=["calibration", "training"], required=True),
+              *expert("second", 2, required=True), *expert("third", 3), *expert("fourth", 4),
+              field("per-word", "Experts used for every word", "number", "1 is the fastest and keeps the experts apart. 2 mixes "
+                    "their answers, which is smoother.", default=1, min=1, max=4, step=1),
+              field("shared", "Attention and the rest", "choice", "Only the feed-forward part has experts. Everything else "
+                    "exists once. average: the mean of all models. first: taken from expert 1, which favors its subject.",
+                    options=["average", "first"], default="average"),
+              field("window", "Longest text, in tokens", "number", "Longer example texts are cut here.", default=1024, min=64,
+                    max=8192, step=1, advanced=True),
+              OUT, REASON],
+             gpu=False, needs="quantize", makes="A new model as large as all its experts together, and how often its router "
+             "found the right one. Test it against each expert alone.",
+             steps="Read the example texts, train a small router for every layer, put the blocks of all models side by side, save."),
+    pipeline("average", "Average models", "Train",
+             "Take the mean of two to four models that were trained from the same original. The result is as small and fast "
+             "as one of them.",
+             [MODEL, field("second", "Second model", "model", "Trained from the same original as the first one. Averaging "
+                           "unrelated models gives nonsense.", required=True),
+              field("third", "Third model", "model", "Optional."), field("fourth", "Fourth model", "model", "Optional."),
+              OUT, REASON],
+             gpu=False, needs="quantize", makes="One new model. Test it on what each of them could do.",
+             steps="Load one model after another, add up their weights, divide, save."),
     pipeline("merge", "Merge an adapter", "Train", "Write a trained adapter into the model for good.",
              [MODEL, field("adapter", "Adapter", "adapter", "The adapter to build in.", required=True), OUT, REASON],
              gpu=False, needs="train", makes="A new full-size model that needs no adapter. It can then be converted.",
@@ -212,6 +261,17 @@ PIPELINES = [
                            hint="For example 20,21"), OUT, MUST],
              gpu=False, needs="remove_layers", makes="A smaller, faster model.",
              steps="Load the model, take the layers out, renumber the rest, save a new copy."),
+    pipeline("trim-experts", "Remove unused experts", "Shrink",
+             "For models with experts: keep the ones your texts use most in every layer, and remove the others.",
+             [MODEL, {**CALIBRATION, "required": True},
+              field("experts", "Experts to keep in every layer", "number", "Fewer is smaller. The speed stays about the same, because "
+                    "a word uses the same number of experts as before. Measure the experts first, on the model's page.",
+                    default=4, min=1, max=512, step=1, required=True),
+              field("window", "Longest prompt, in tokens", "number", "Longer prompts are cut here.",
+                    default=1024, min=64, max=8192, step=1, advanced=True),
+              OUT, MUST],
+             needs="trim_experts", makes="A smaller model and a list of every expert that was removed.",
+             steps="Watch which experts your texts use, keep the most used ones, save a new copy."),
     pipeline("arrange", "Build a layer design", "Shrink",
              "Make a model from the design you drew in the Visualizer: layers left out, moved, repeated, or taken from "
              "another model of the same shape.",
@@ -286,6 +346,13 @@ PIPELINES = [
     pipeline("install", "Install a format's tool", "Models", "Downloads one tool into its own folder, apart from the lab.",
              [FORMAT], ["install"], gpu=False, module="formats", makes="The tool, in runs/toolchains.",
              steps="Make a separate Python environment and install the exact versions that were tried here."),
+    pipeline("look", "Measure the experts", "Look inside",
+             "For models with experts: count how often each one is chosen while the model reads your texts.",
+             [MODEL, {**CALIBRATION, "required": True},
+              field("window", "Longest text, in tokens", "number", "Longer texts are cut here.", default=1024, min=64,
+                    max=8192, step=1, advanced=True)],
+             ["look"], needs="trim_experts", module="experts", makes="A picture of every expert, on the model's page.",
+             steps="Read the texts, count the choices of every router."),
     pipeline("onnx", "Export a graph to look at", "Look inside",
              "Make an ONNX file that the graph viewer can open. It is for reading, not for chatting.",
              [MODEL, field("blocks", "First layers to export", "number", "A few layers show the structure and open "
@@ -343,9 +410,9 @@ def promise(name, values, models):
     parent, out = models.get(values.get("model")), values.get("out")
     if not parent or not out:
         return None
-    if name in ("lora", "qlora", "distill"):
+    if name in ("lora", "qlora", "dora", "dpo", "distill"):
         return dict(parent, adapters=[*parent["adapters"], out])
-    if name in ("arrange", "drop-layers", "silence", "prune", "merge", "full"):
+    if name in ("arrange", "drop-layers", "silence", "prune", "merge", "full", "trim-experts"):
         return dict(parent, id=out, adapters=[], ready=True)
     if name == "quantize":
         return dict(parent, id=out, adapters=[], fixed=values.get("precision") or "nf4", can=["chat", "test", "switch", "check"])
@@ -467,6 +534,24 @@ def command(name, values, experiment=None, promised=None):
         if len(text) > 4000:
             raise ValueError(f"{label} is too long")
         args.append(f"--{key}={text}")
+    if name == "trim-experts" and values["experts"] >= models[values["model"]]["experts"]:
+        raise ValueError(f"This model has {models[values['model']]['experts']} experts in every layer. Keep fewer")
+    if name == "average":
+        from . import experts
+
+        chosen = [values[k] for k in ("model", "second", "third", "fourth") if values.get(k)]
+        if not set(chosen) & set(promised or {}):
+            experts.alike(chosen)
+    if name == "combine":
+        from . import experts
+
+        chosen = [values["model"], *(values[k] for k in ("second", "third", "fourth") if values.get(k))]
+        if any(values.get(k) and not values.get(f"{k}-data") for k in ("third", "fourth")):
+            raise ValueError("Every expert needs its own example texts")
+        if values.get("per-word", 1) > len(chosen):
+            raise ValueError("A word cannot use more experts than there are")
+        if not set(chosen) & set(promised or {}):
+            experts.fits(chosen)
     if name in ("format", "handover"):
         from .formats import choose, find, work
 
@@ -479,6 +564,7 @@ def command(name, values, experiment=None, promised=None):
 REFUSED = dict(
     train="Training needs an original or merged model that is not compressed.",
     prune="Pruning needs a model that is not compressed.",
+    trim_experts="It has no experts, or it is compressed.",
     silence="This needs a model that is not compressed.",
     quantize="It is already compressed.",
     check="Only a compressed copy that was made in this lab can be compared with its original.",

@@ -1,15 +1,33 @@
 type: method
 format: 1
 id: model_merging
-name: Merge models
+name: Average models
 kind: architecture
-status: idea
+status: trial
 version: 1
 tags:
-- experts
-goal: Combine the skills of models that come from the same original.
-how: Adds or averages the differences between each model and the original.
+- training
+goal: Combine the skills of models that were trained from the same original, without a larger file.
+how: Takes the mean of every weight of two to four models.
 changes: weights
 makes: model
+needs:
+- kind: questions
+  why: Questions for every one of the models' subjects
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.03
+protects:
+- measure: valid_format
+  allowed_loss: 0.02
+check: Test each subject alone. A mean can lose half of what each model learned.
+controls:
+- name: Each model alone on its own subject
+- name: One model trained on all the data together
+  why: If it does as well, averaging was not needed
+undo: Use the models it was made from. They were not changed.
+run: pipeline:average
 sources:
 - https://arxiv.org/abs/2212.04089
+- https://arxiv.org/abs/2203.05482

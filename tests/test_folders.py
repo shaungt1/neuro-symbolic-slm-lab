@@ -196,11 +196,11 @@ def names(parts, layers=2):
 def test_abilities_follow_the_structure_not_the_brand():
     plain = dict(num_hidden_layers=2)
     can, cannot = families.abilities(plain, None, names(LAYER))
-    assert {"train", "prune", "silence", "remove_layers", "switch"} <= set(can) and not cannot
+    assert {"train", "prune", "silence", "remove_layers", "switch"} <= set(can) and set(cannot) == {"trim_experts"}
     # A mixture of experts: attention as usual, many small feed-forward blocks.
     experts = [*LAYER[3:], "mlp.experts.0.up_proj", "mlp.experts.0.gate_proj", "mlp.experts.0.down_proj"]
     can, cannot = families.abilities({**plain, "num_experts": 8}, None, names(experts))
-    assert "train" in can and "experts" in cannot["prune"] and "silence" in cannot
+    assert {"train", "trim_experts"} <= set(can) and "experts" in cannot["prune"] and "silence" in cannot
     # One fused attention matrix, as Phi has.
     can, cannot = families.abilities(plain, None, names(["mlp.up_proj", "mlp.down_proj", "self_attn.qkv_proj"]))
     assert {"train", "prune"} <= set(cannot) and "quantize" in can

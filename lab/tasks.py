@@ -96,7 +96,7 @@ class ExperimentTask:
     def read(self, key):
         r = self.experiment.resource(key)
         path = store.locate(self.experiment, r)
-        if r.kind in ("questions", "training", "calibration", "examples"):
+        if r.kind in resources.ROWS:
             return [row for _, row in resources.records(path.name, path.read_bytes())]
         if r.kind == "graph":
             return resources.graph_data(path.name, path.read_bytes())

@@ -42,6 +42,6 @@ The chat page and its layout, two-model comparison, live trace, model downloads,
 |---|---|
 | Reviewed data | Being prepared separately. See the [data guide](../DATA.md) |
 | Quality claims about any model | Needs that data |
-| LiteRT, ahead-of-time compilation, custom kernels, mixture of experts | [Planned](02-optimizations.md) |
+| Ahead-of-time compilation, custom kernels | [Planned](02-optimizations.md) |
 | Reports written by a model | [Proposed](03-automated-reports.md) |
 | PyTorch on the GTX 1070 Ti | The installed PyTorch build does not support the card |

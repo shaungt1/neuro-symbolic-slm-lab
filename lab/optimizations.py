@@ -108,8 +108,8 @@ OPTIMIZATIONS = [
         "torch.compile and torch.export have not been validated on this machine.",
     ),
     Optimization(
-        "moe", "Mixture of experts", "planned", "docs/plans/02",
-        "A new architecture with its own training, not a conversion of these weights.",
+        "moe", "Mixture of experts", "ready", "Pipelines: combine, look, trim-experts",
+        "Layers hold several feed-forward blocks, and a router uses only a few for every word.",
     ),
 ]
 BY_ID = {o.id: o for o in OPTIMIZATIONS}
@@ -173,13 +173,18 @@ def coverage(model):
         if id == "distillation":
             return ("available", "A smaller model learns from a larger one.", "distill") if "train" in can else ("no", refusal("train"), None)
         if id == "moe":
-            return (("on", f"Each layer already holds {model['experts']} experts.", None) if model.get("experts")
-                    else ("planned", "Turning an ordinary model into one with experts is not built.", None))  # fmt: skip
+            if model.get("experts"):
+                return "on", f"Each layer holds {model['experts']} experts.", "trim-experts" if "trim_experts" in can else None
+            from .experts import PARTNER
+
+            if "quantize" in can and model.get("family") in PARTNER:
+                return "available", "Combine it with other models of the same structure.", "combine"
+            return "no", full if fixed else "Combining works for Llama, Mistral and Qwen 3 models.", None
         return "planned", "Not built yet.", None
 
     out = []
     for o in OPTIMIZATIONS:
-        state, why, action = answer(o.id) if o.status != "planned" or o.id == "moe" else ("planned", "Not built yet.", None)
+        state, why, action = answer(o.id) if o.status != "planned" else ("planned", "Not built yet.", None)
         out.append(dict(id=o.id, name=o.name, summary=o.summary, state=state, why=why, action=action))
     return out
 

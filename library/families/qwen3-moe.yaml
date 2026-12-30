@@ -7,4 +7,5 @@ matches:
 layout: Mixture of experts. Each layer holds many small feed-forward parts and uses a few of them per word.
 chat: Like Qwen 3.
 watch:
-- Channels cannot be pruned here, because every expert has its own
+- Channels cannot be pruned here, because every expert has its own. Whole experts can be removed, after
+  measuring which ones your texts use

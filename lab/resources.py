@@ -31,6 +31,9 @@ def column(name, type, text, required=False):
     return dict(name=name, type=type, text=text, required=required)
 
 
+# Files with one row per question. The lab compares them with each other, so no test question is ever trained on.
+ROWS = ("questions", "training", "preferences", "calibration", "examples")
+
 KINDS = {
     "questions": dict(
         name="Question set", folder="data", extensions=[".jsonl", ".json", ".csv"], split=True,
@@ -81,6 +84,29 @@ KINDS = {
             "Never include a question from a test set, or one that only changes its names.",
             "Write the answer in the exact form you want back.",
             "A person checks the answers before training.",
+        ],
+    ),
+    "preferences": dict(
+        name="Better and worse answers", folder="data", extensions=[".jsonl", ".json", ".csv"], split=False,
+        what="Two answers to the same question, one better than the other. Needed for learning from preferences.",
+        shape="One JSON object per line. CSV with the same column names also works.",
+        fields=[
+            column("prompt", "text", "What the model receives.", True),
+            column("chosen", "text or JSON", "The better answer.", True),
+            column("rejected", "text or JSON", "The worse answer. A real mistake of your model teaches the most.", True),
+            column("family", "text", "The story this row belongs to. Never shared with a question set."),
+            column("source", "text", "Who decided which one is better, or where that can be looked up."),
+        ],
+        example=[
+            dict(prompt="Can a two-year member mentor?", chosen="No. Mentors need five years.",
+                 rejected="Yes, every member can mentor."),
+            dict(prompt="Who approves a mentor?", chosen="The board.", rejected="Probably someone in the office."),
+        ],
+        rules=[
+            "The two answers differ in what matters. If the better one is always longer, the model only learns to write more.",
+            "Never include a question from a test set.",
+            "A person decides which answer is better.",
+            "Take the worse answers from the model you will train.",
         ],
     ),
     "calibration": dict(
@@ -344,6 +370,8 @@ def check_rows(kind, rows):
             errors.append(f"{where}: accept must be a list")
         if row.get("pair_expects") not in (None, "change", "stable"):
             errors.append(f"{where}: pair_expects must be change or stable")
+        if kind == "preferences" and row.get("chosen") and row.get("chosen") == row.get("rejected"):
+            errors.append(f"{where}: both answers are the same")
         if kind == "questions" and row.get("pair"):
             pairs.setdefault(str(row["pair"]), []).append(row)
     if not rows:
@@ -508,7 +536,7 @@ def inspect(kind, name, data):
         report["errors"].append(f"Larger than {LIMIT // 2**20} MB")
         return report
     try:
-        if kind in ("questions", "training", "calibration", "examples"):
+        if kind in ROWS:
             rows = records(name, data)
             report["count"] = len(rows)
             report["errors"], report["notes"] = check_rows(kind, rows)
@@ -550,7 +578,7 @@ def inspect(kind, name, data):
 def clean(kind, name, data):
     """The bytes to store, in one standard form per kind. Documents are kept exactly as they are."""
     stem = PurePosixPath(name).stem
-    if kind in ("questions", "training", "calibration", "examples"):
+    if kind in ROWS:
         rows = []
         for n, (_, row) in enumerate(records(name, data), 1):
             row = dict(row)
@@ -575,6 +603,8 @@ def detect(name, data):
             keys = set().union(*(r.keys() for r in rows if isinstance(r, dict))) if rows else set()
             if {"source", "relation", "target"} <= keys:
                 return "graph"
+            if {"prompt", "chosen", "rejected"} <= keys:
+                return "preferences"
             if "prompt" in keys:
                 if "calib" in words:
                     return "calibration"

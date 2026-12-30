@@ -205,3 +205,18 @@ def test_a_cancelled_connection_says_who_cancelled_it():
         return found.value.args
 
     assert asyncio.run(main()) == ("the server",)
+
+
+def test_the_training_curve_is_read_from_the_log():
+    jobs.JOBS.mkdir(parents=True, exist_ok=True)
+    ident = "c" * 32
+    lines = [f"epoch {e}/2 example {n}/400 loss {1 / (e * n):.4f}" for e in (1, 2) for n in range(1, 401)]
+    lines.insert(400, "validation loss 0.5000")
+    lines += ["epoch 2/2 example 400/400 loss 0.2500", "validation loss 0.4000", "Saved x"]
+    (jobs.JOBS / f"{ident}.log").write_text("\n".join(lines), encoding="utf8")
+    found = client.get(f"/api/jobs/{ident}/curve").json()
+    assert len(found["train"]) <= 160 and found["averaged"] == 5
+    assert found["train"][0]["x"] == 5 and found["train"][-1]["x"] == 800
+    assert found["validation"] == [dict(x=400, loss=0.5), dict(x=800, loss=0.4)]
+    assert found["train"][-1]["loss"] == pytest.approx((0.25 + sum(1 / (2 * n) for n in range(396, 400))) / 5, abs=1e-3)
+    assert client.get("/api/jobs/nothing/curve").status_code == 404

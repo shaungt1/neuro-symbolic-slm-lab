@@ -70,6 +70,34 @@ Rules:
 - Write the answer in the exact form you want back.
 - A person checks the answers before training.
 
+## Better and worse answers (`preferences`)
+
+Two answers to the same question, one better than the other. Needed for learning from preferences.
+
+**File:** .jsonl, .json, .csv. One JSON object per line. CSV with the same column names also works.
+
+| Field | Type | Needed | Meaning |
+|---|---|---|---|
+| `prompt` | text | Yes | What the model receives. |
+| `chosen` | text or JSON | Yes | The better answer. |
+| `rejected` | text or JSON | Yes | The worse answer. A real mistake of your model teaches the most. |
+| `family` | text | No | The story this row belongs to. Never shared with a question set. |
+| `source` | text | No | Who decided which one is better, or where that can be looked up. |
+
+Example:
+
+```json
+{"prompt": "Can a two-year member mentor?", "chosen": "No. Mentors need five years.", "rejected": "Yes, every member can mentor."}
+{"prompt": "Who approves a mentor?", "chosen": "The board.", "rejected": "Probably someone in the office."}
+```
+
+Rules:
+
+- The two answers differ in what matters. If the better one is always longer, the model only learns to write more.
+- Never include a question from a test set.
+- A person decides which answer is better.
+- Take the worse answers from the model you will train.
+
 ## Calibration prompts (`calibration`)
 
 Typical prompts, without answers. Pruning and quantization watch which parts they use.

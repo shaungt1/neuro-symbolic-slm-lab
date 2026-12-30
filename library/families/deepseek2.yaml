@@ -10,7 +10,8 @@ layout: 'Mixture of experts: the first layer is a normal one, all others choose 
 chat: Plain text with User and Assistant. The lab uses the template that comes with the model.
 watch:
 - The Lite version has 27 layers and uses 6 of 64 experts, plus 2 that are always on
-- Channel pruning and layer removal in this lab are not made for experts. Use it as it is
+- Channel pruning is not made for experts. Measure which experts your texts use, then remove the others with
+  Remove unused experts
 - It is large. Look at the free memory before loading it
 sources:
 - https://arxiv.org/abs/2405.04434

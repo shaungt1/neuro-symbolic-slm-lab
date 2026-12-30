@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 from . import resources, store
 from .tasks import ExperimentTask
 
-ROWS = ("questions", "training", "calibration", "examples")
+ROWS = resources.ROWS
 ALIKE = 0.7  # Share of word groups in common. One other word in a sentence of twenty gives about this much.
 MOST = 20_000  # Rows compared with each other in one look.
 PAIRS = 50_000  # Enough to see that a set is made from one sentence pattern.

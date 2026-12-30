@@ -86,7 +86,7 @@ def attach(key, name, data, kind, *, split=None, title="", source="", made_by=""
 
 def overlap(experiment, kind, name, data, split=None):
     """The same question in two places makes a score meaningless, so it is refused."""
-    if kind not in ("questions", "training", "calibration", "examples"):
+    if kind not in resources.ROWS:
         return
 
     def questions(file, body):
@@ -98,7 +98,7 @@ def overlap(experiment, kind, name, data, split=None):
         return {str(r["family"]) for _, r in resources.records(file, body) if r.get("family")}
 
     mine, stories = questions(name, data), families(name, data)
-    for other in experiment.of("questions", "training", "calibration", "examples"):
+    for other in experiment.of(*resources.ROWS):
         if kind != "questions" and other.kind != "questions":
             continue
         body = store.locate(experiment, other).read_bytes()

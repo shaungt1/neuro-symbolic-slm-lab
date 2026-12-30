@@ -17,7 +17,7 @@ from . import explore, grading, models, resources, rules, store, workspace
 from .tasks import ExperimentTask
 from .usecases import task_for
 
-ROWS = ("questions", "training", "calibration", "examples")
+ROWS = resources.ROWS
 
 
 def finding(level, title, detail, items=(), file=None):

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import (
+    experts,
     folders,
     formats,
     hub,
@@ -54,6 +55,13 @@ def every_format(model: str | None = None):
     """Every format, what is possible on this computer, and what is known about this kind of model."""
     return dict(targets=[dict(id=t, name=name, formats=ids) for t, name, ids in formats.TARGETS],
                 formats=formats.listing(known(model)[1] if model else None))  # fmt: skip
+
+
+@router.get("/models/{model}/experts")
+def use_of_experts(model: str):
+    """How often each expert was chosen at the last measurement."""
+    known(model)
+    return experts.seen(model)
 
 
 @router.get("/models/{model}/checks")

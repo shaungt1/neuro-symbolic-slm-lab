@@ -124,3 +124,55 @@ def test_a_savepoint_belongs_to_one_run_and_may_be_damaged(monkeypatch, tmp_path
     assert "starts over" in capsys.readouterr().out
     with pytest.raises(ValueError, match="validation share"):
         run("--keep-best")
+
+
+def test_preferences_move_the_model_towards_the_better_answer(monkeypatch, tmp_path):
+    from lab.operations import Pair, examples, likelihood
+
+    tokenizer, _, _ = many(monkeypatch, tmp_path)
+    torch.manual_seed(0)
+    rows = [Pair(prompt=str(5 + n), chosen="12", rejected="20") for n in range(4)]
+    trained, stats = fit(tiny(), tokenizer, rows, parser().parse_args(["dpo", "--epochs=15", "--lr=0.01", "--beta=5"]))
+    assert stats["losses"][0] == pytest.approx(0.693, abs=0.01)  # No preference before the first step.
+    assert stats["losses"][-1] < 0.3
+
+    def gap():
+        a, b = (next(examples(tokenizer, [Case(prompt="5", answer=x)], 99)) for x in ("12", "20"))
+        return float(likelihood(trained, *a) - likelihood(trained, *b))
+
+    after = gap()
+    with trained.disable_adapter():
+        # The output layer is not trained. In this tiny random model it can put one of these words at most 0.44
+        # above the other (length of the last state times the distance of their two rows), so 0.5 is a big move.
+        assert after > gap() + 0.5
+
+
+def test_interrupted_preference_training_ends_with_the_same_weights(monkeypatch, tmp_path):
+    from lab.operations import Pair
+
+    tokenizer, _, savepoints = many(monkeypatch, tmp_path)
+    rows = [Pair(prompt=str(5 + n), chosen="12", rejected="20") for n in range(6)]
+    opts = parser().parse_args(["dpo", "--epochs=2", "--lr=0.01", "--validation=0.2"])
+
+    def train():
+        torch.manual_seed(3)
+        return fit(tiny(), tokenizer, rows, opts, base="x", every=0)
+
+    whole, _ = train()
+    save, count = savepoints.Savepoint.save, []
+
+    def stop(self, state):
+        save(self, state)
+        count.append(1)
+        if len(count) == 7:
+            raise Stop
+
+    for file in savepoints.HOME.glob("*"):
+        file.unlink()
+    monkeypatch.setattr(savepoints.Savepoint, "save", stop)
+    with pytest.raises(Stop):
+        train()
+    monkeypatch.setattr(savepoints.Savepoint, "save", save)
+    again, _ = train()
+    for a, b in zip(whole.parameters(), again.parameters(), strict=True):
+        assert torch.equal(a, b)

@@ -358,7 +358,8 @@ def check(card, experiment=None):
     return out
 
 
-ABILITIES = ("chat", "test", "quantize", "convert", "switch", "train", "prune", "silence", "remove_layers")
+ABILITIES = ("chat", "test", "quantize", "convert", "switch", "train", "prune", "silence", "remove_layers",
+             "trim_experts")  # fmt: skip
 
 
 def evidence(text):
@@ -472,6 +473,7 @@ def without_card():
 ALSO = dict(
     quantization=["optimization:quantization"], any_format=["pipeline:handover", "pipeline:check"], gguf=["optimization:mixed_precision"],
     prune_channels=["optimization:pruning"], remove_layers=["optimization:layer_removal"],
+    mixture_of_experts=["pipeline:combine", "optimization:moe"], trim_experts=["pipeline:look"],
     distillation=["optimization:distillation", "capability:distilled_skill"], qlora=["capability:trained_skill"],
 )  # fmt: skip
 

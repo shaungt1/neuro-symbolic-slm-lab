@@ -13,6 +13,7 @@ WHY = dict(
     bias="Its feed-forward layers have extra bias values, which the lab's tool does not cut yet",
     lora="Its attention parts have other names than the lab's training pipelines expect",
     shared="Its layers share information with each other, so one cannot be deleted. Switch it off instead",
+    experts="It has no experts to choose from. That is a model whose layers hold several feed-forward blocks",
     layers="The lab does not know where this model keeps its layers",
     kind="It is not a model that continues a text, such as one that sorts, compares, translates or listens. The lab cannot run it",
     silence="Its layers end differently, so a switched-off part cannot be saved yet",
@@ -77,6 +78,7 @@ def abilities(config, fixed, names):
     decide("train", where or (None if all(parts) else "lora"))
     decide("prune", where or ("moe" if experts(config) else "mlp" if not gated else
                               "bias" if "model.layers.0.mlp.down_proj.bias" in have else None))  # fmt: skip
+    decide("trim_experts", None if experts(config) else "experts")
     decide("silence", where or (None if plain and every("self_attn.o_proj.weight") else "silence"))
     decide("remove_layers", where or ("shared" if shared else None))
     return can, cannot

@@ -1,17 +1,41 @@
 type: method
 format: 1
 id: mixture_of_experts
-name: Mixture of experts
+name: Combine models into a mixture of experts
 kind: architecture
-status: idea
+status: trial
 version: 1
 tags:
 - experts
-goal: Have many specialised parts and use only a few for each word.
-how: The lab runs and tests models that already have experts. Building one needs a new architecture and its own
-  training.
+- training
+goal: Keep several trained models in one file and use the right one for each text or word.
+how: Takes two to four models with the same shape. Their feed-forward parts become the experts of every layer. A
+  router learns from example texts of each model which one to use. Everything else, such as attention, exists once
+  and is averaged, or taken from the first model.
 changes: weights
 makes: model
-run: optimization:moe
+needs:
+- kind: training
+  why: Example texts for every model, so that the router can learn who does what
+  minimum: 50
+- kind: questions
+  why: Questions for every one of the models' subjects
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.03
+protects:
+- measure: valid_format
+  allowed_loss: 0.02
+check: Train the models with Layers to adapt on all_linear, or their experts are the same. Test each subject alone.
+controls:
+- name: Each model alone on its own subject
+  why: The mixture has to hold what each one could do
+- name: The models averaged, without experts (Average models)
+  why: In a first trial with a tiny model the average did as well, in a smaller file
+- name: One model trained on all the data together
+  why: Simpler and smaller. If it does as well, no mixture is needed
+undo: Use the models it was made from. They were not changed.
+run: pipeline:combine
 sources:
 - https://arxiv.org/abs/2101.03961

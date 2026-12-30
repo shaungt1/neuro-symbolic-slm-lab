@@ -281,6 +281,27 @@ def tail(job_id, size=12000):
     return "\n".join(line.rsplit("\r", 1)[-1] for line in text.replace("\r\n", "\n").split("\n"))
 
 
+def curve(job_id, points=160):
+    """The training loss as a line to draw, read from the log. `x` counts examples over all epochs.
+
+    Long runs are averaged into `points` steps. The checks after each epoch are kept one by one.
+    """
+    path, train, held, at = JOBS / (job_id + ".log"), {}, [], 0
+    if path.exists():
+        with path.open(encoding="utf8", errors="replace") as log:
+            for line in log:
+                if m := re.match(r"epoch (\d+)/\d+ example (\d+)/(\d+) loss ([\d.]+)", line):
+                    at = (int(m[1]) - 1) * int(m[3]) + int(m[2])
+                    train[at] = float(m[4])  # A continued run repeats a few steps. The later one counts.
+                elif m := re.match(r"validation loss ([\d.]+)", line):
+                    held.append(dict(x=at, loss=float(m[1])))
+    rows = sorted(train.items())
+    size = max(1, -(-len(rows) // points))
+    groups = [rows[i : i + size] for i in range(0, len(rows), size)]
+    return dict(train=[dict(x=g[-1][0], loss=round(sum(v for _, v in g) / len(g), 4)) for g in groups],
+                validation=held, averaged=size)  # fmt: skip
+
+
 def log_size(job_id):
     try:
         return (JOBS / (job_id + ".log")).stat().st_size

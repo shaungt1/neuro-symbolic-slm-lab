@@ -66,6 +66,13 @@ def log(job: str):
     return PlainTextResponse(jobs.tail(job))
 
 
+@router.get("/jobs/{job}/curve")
+def curve(job: str):
+    if not re.fullmatch(r"[a-f0-9]{32}", job):
+        raise KeyError(job)
+    return jobs.curve(job)
+
+
 @router.post("/jobs/{job}/again")
 def again(job: str):
     """Start a job that did not finish once more."""

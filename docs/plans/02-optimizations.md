@@ -51,12 +51,28 @@ Writing kernels makes sense only when profiling shows one operation dominating a
 
 ### 6. Mixture of experts
 
-Splitting a dense model into experts is a new architecture that must be trained. It is not a conversion. There are two smaller steps to try first:
+**Built, not yet tried on a real task.** The lab can measure which experts a model uses, remove unused ones, and combine two to four models of the same shape into one with a trained router. It cannot train a new expert model from nothing.
+
+**First trial, 29 December 2026.** SmolLM2-135M was trained twice from the same original, once on small sums and once on capital cities, 60 rows each. Every score is on a third of the same training rows, so it shows what is kept, not what was learned in general.
+
+| Model | Sums | Capitals | Parameters |
+|---|---|---|---|
+| Trained on sums | 19 of 20 | 0 of 20 | 135M |
+| Trained on capitals | 0 of 20 | 20 of 20 | 135M |
+| Both combined into experts | 19 of 20 | 20 of 20 | 214M |
+| Both averaged, no experts | 20 of 20 | 20 of 20 | 135M |
+
+- **The plain average did as well, in a smaller file.** Try Average models first. Experts can only pay off when averaging loses something.
+- **Train on all_linear.** With the default, LoRA changes only attention. Both experts were then the same, and the first version of the tool lost one subject without a word. It now refuses such models.
+- The router found the right model for about 7 of 10 words. The rest are words that both subjects share.
+- As GGUF the combined model gave 10 of 10 right on reworded questions, at 71 tokens per second.
+
+There are two simpler steps to try first:
 
 1. **Routing:** send easy requests to E2B and hard ones to 12B. The symbolic checks already give a signal for "hard".
 2. **Several adapters** on one base model, chosen per request.
 
-Train a real expert model only if both fall short.
+Combine models only if both fall short.
 
 ## Using the GTX 1070 Ti
 

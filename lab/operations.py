@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import resources, store, surgery
+from . import families, resources, store, surgery
 from .distill import encode, signals, site
 from .models import (
     ADAPTERS,
@@ -32,7 +32,7 @@ from .models import (
     resolve,
 )
 
-ADAPTER_METHODS = ("lora", "qlora", "dora", "distill")
+ADAPTER_METHODS = ("lora", "qlora", "dora", "dpo", "distill")
 TARGETS = dict(
     attention=["q_proj", "v_proj"],
     all_attention=["q_proj", "k_proj", "v_proj", "o_proj"],
@@ -62,6 +62,25 @@ def cases(file, answers=True):
             "Provide nonempty JSONL with prompt and answer for every example"
         )
     return records
+
+
+class Pair(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    prompt: str = Field(min_length=1, max_length=16000)
+    chosen: str = Field(min_length=1, max_length=4096)
+    rejected: str = Field(min_length=1, max_length=4096)
+
+
+def preferences(file):
+    rows = []
+    for line, row in resources.records(file.name, file.read_bytes()):
+        try:
+            rows.append(Pair(prompt=row["prompt"], **{k: resources.as_text(row[k]) for k in ("chosen", "rejected")}))
+        except (KeyError, ValueError) as e:
+            raise ValueError(f"{file.name}, line {line}: needs prompt, chosen and rejected. {str(e)[:150]}") from e
+    if not rows:
+        raise ValueError(f"{file.name} has no rows")
+    return rows
 
 
 def activity(model, tokenizer, records, max_length):
@@ -253,6 +272,32 @@ def examples(tokenizer, records, max_length):
         yield prefix + answer, [-100] * len(prefix) + answer
 
 
+def likelihood(model, ids, labels):
+    """How likely the model finds this answer: the sum of the log-probabilities of its words."""
+    import torch
+
+    at = next(i for i, x in enumerate(labels) if x != -100)
+    logits = model(input_ids=torch.tensor([ids], device=model.device), use_cache=False).logits[0, at - 1 : -1].float()
+    want = torch.tensor(labels[at:], device=logits.device)
+    return logits.log_softmax(-1).gather(1, want[:, None]).sum()
+
+
+def compared(model, tokenizer, records, opts):
+    """Both answers of every pair, with how likely the model finds them before any training."""
+    import torch
+
+    better = examples(tokenizer, [Case(prompt=r.prompt, answer=r.chosen) for r in records], opts.window)
+    worse = examples(tokenizer, [Case(prompt=r.prompt, answer=r.rejected) for r in records], opts.window)
+    out = []
+    model.eval()
+    with torch.no_grad(), model.disable_adapter():
+        for n, (a, b) in enumerate(zip(better, worse, strict=True), 1):
+            out.append((*a, *b, float(likelihood(model, *a) - likelihood(model, *b))))
+            print(f"reading pairs {n}/{len(records)}", flush=True)
+    model.train()
+    return out
+
+
 def fit(model, tokenizer, records, opts, soft=None, base=None, every=None):
     """Train on reviewed answers. `soft` adds the teacher's decision preference per record. `base` says which
     weights it starts from, so an interrupted run only continues from its own savepoint."""
@@ -298,8 +343,18 @@ def fit(model, tokenizer, records, opts, soft=None, base=None, every=None):
         at, tokens, target = extra
         return out.loss + opts.soft_weight * decision_loss(out.logits[0, at], tokens, target)
 
+    def preference(ids, labels, other, others, before):
+        """Direct preference optimization: move towards the better answer, measured from where the model started."""
+        gap = likelihood(model, ids, labels) - likelihood(model, other, others)
+        return -torch.nn.functional.logsigmoid(opts.beta * (gap - before))
+
     order = random.Random(opts.seed)
-    pairs = list(examples(tokenizer, records, opts.window))
+    dpo = opts.method == "dpo"
+    if dpo:
+        loss_of = preference
+        pairs = compared(model, tokenizer, records, opts)
+    else:
+        pairs = list(examples(tokenizer, records, opts.window))
     if soft:
         for i, (record, target) in enumerate(zip(records, soft, strict=True)):
             if target:
@@ -323,7 +378,7 @@ def fit(model, tokenizer, records, opts, soft=None, base=None, every=None):
     )
     if opts.keep_best and not held:
         raise ValueError("Keeping the best epoch needs a validation share")
-    safe = Savepoint(opts, base, [pairs, held], named, optimizer, schedule, order, every)
+    safe = Savepoint(opts, base, [[p[:4] for p in x] if dpo else x for x in (pairs, held)], named, optimizer, schedule, order, every)
     line, first, begin, best = list(range(len(pairs))), 0, 0, None
     if not opts.fresh and (was := safe.load()):
         line, first, begin = was["line"], was["epoch"], was["start"]
@@ -355,7 +410,7 @@ def fit(model, tokenizer, records, opts, soft=None, base=None, every=None):
         if held:
             model.eval()
             with torch.no_grad():
-                validation.append(sum(float(loss_of(*p[:2])) for p in held) / len(held))
+                validation.append(sum(float(loss_of(*(p if dpo else p[:2]))) for p in held) / len(held))
             model.train()
             print(f"validation loss {validation[-1]:.4f}", flush=True)
             if opts.keep_best and validation[-1] == min(validation):
@@ -473,13 +528,13 @@ def run(opts):
         transformers=transformers.__version__,
     )
     records = None
-    needs_data = method in (*ADAPTER_METHODS, "full")
+    needs_data = method in (*ADAPTER_METHODS, "full", "combine")
     if needs_data and not opts.data:
         raise ValueError("--data is required")
     if opts.data:
-        records = cases(
+        records = preferences(opts.data) if method == "dpo" else cases(
             opts.data,
-            needs_data and not (method == "distill" and opts.transfer == "answers"),
+            needs_data and method != "combine" and not (method == "distill" and opts.transfer == "answers"),
         )
         info["data_sha256"] = hashlib.sha256(opts.data.read_bytes()).hexdigest()
     if not opts.out or not re.fullmatch(NAME, opts.out):
@@ -494,21 +549,31 @@ def run(opts):
         raise ValueError("--adapter is required for merge, and only there")
     if method == "qlora" and opts.precision != "nf4":
         raise ValueError("QLoRA requires --precision nf4")
-    if method in ("full", "lora", "prune", "drop-layers", "arrange", "silence", "merge", "onnx", "gguf") and (
+    if method in ("full", "lora", "prune", "drop-layers", "arrange", "silence", "merge", "onnx", "gguf", "combine", "average",
+                  "trim-experts") and (
         opts.precision != "bf16"
     ):
         raise ValueError("Use BF16 weights")
     if method == "quantize" and opts.precision not in ("nf4", "int8"):
         raise ValueError("Choose --precision nf4 or int8")
-    if method in ("prune", "drop-layers", "arrange", "silence") and not opts.reason.strip():
+    if method in ("prune", "drop-layers", "arrange", "silence", "trim-experts") and not opts.reason.strip():
         raise ValueError("--reason is required. Record why this structure is removed")
     if method == "prune" and opts.importance == "activation" and not records:
         raise ValueError("Ranking by activation needs calibration prompts. Choose a calibration file (--data)")
     if method == "prune" and opts.only and not opts.mask:
         raise ValueError(ONE_WIDTH)
+    if method == "trim-experts" and not records:
+        raise ValueError("Choosing experts needs typical prompts (--data)")
+    others = [(m, d) for m, d in ((opts.second, opts.second_data), (opts.third, opts.third_data),
+                                  (opts.fourth, opts.fourth_data)) if m]  # fmt: skip
+    if method == "combine":
+        if any(not d for _, d in others):
+            raise ValueError("Every expert needs its own example texts")
+        info["experts_data"] = {m: hashlib.sha256(d.read_bytes()).hexdigest() for m, d in others}
     if adapter and manifest(locate(opts.model)).get("precision"):
         raise ValueError("Train on the unquantized parent and choose the precision here")
-    check_space(dest, 0 if adapter else size_of(locate(opts.model)) * (0.6 if method == "quantize" else 1.05))
+    needed = sum(size_of(locate(m)) for m in {opts.model, *(m for m, _ in others if method == "combine")})
+    check_space(dest, 0 if adapter else needed * (0.6 if method == "quantize" else 1.05))
     staging = dest.with_name(f".{info['id']}.{os.getpid()}")  # lab/jobs.py cleans up after a crash.
     try:
         if method in ("gguf", "onnx"):
@@ -532,8 +597,10 @@ def run(opts):
 
 def save_checkpoint(model, tokenizer, folder, shard_size="50GB"):
     """Keep the text model's own tensor names. The published files use the names of the full
-    multimodal model, which would not match the text-only config saved beside them."""
-    model.save_pretrained(folder, save_original_format=False, max_shard_size=shard_size)
+    multimodal model, which would not match the text-only config saved beside them. Models with experts keep the
+    published names, one file entry per expert, because other programs expect those."""
+    own = families.experts(model.config.to_dict()) and not model.config.model_type.startswith("gemma")
+    model.save_pretrained(folder, save_original_format=bool(own), max_shard_size=shard_size)
     tokenizer.save_pretrained(folder)
 
 
@@ -575,6 +642,40 @@ def produce(method, target, records, opts, info, staging, adapter):
             records = kept
             info["pseudo_labels"] = [x.model_dump() for x in records]
         transformers.set_seed(opts.seed)
+    if method == "average":
+        from . import experts
+
+        mixed = [opts.model, *(m for m in (opts.second, opts.third, opts.fourth) if m)]
+        experts.alike(mixed)
+        tokenizer, model = experts.average(mixed)
+        info.update(averaged=mixed, parameters_before=model.num_parameters(), parameters_after=model.num_parameters())
+        print("Saving", flush=True)
+        staging.mkdir(parents=True)
+        return save_checkpoint(model, tokenizer, staging, opts.shard_size)
+    if method == "combine":
+        from . import experts
+
+        files = [(opts.model, opts.data), *((m, d) for m, d in (
+            (opts.second, opts.second_data), (opts.third, opts.third_data), (opts.fourth, opts.fourth_data)) if m)]  # fmt: skip
+        tokenizer, model, stats = experts.combine(
+            [m for m, _ in files], [[c.prompt for c in cases(d, answers=False)] for _, d in files], opts.per_word, opts.window, opts.shared)
+        info.update(stats)
+        print("Saving", flush=True)
+        staging.mkdir(parents=True)
+        return save_checkpoint(model, tokenizer, staging, opts.shard_size)
+    found = None
+    if method == "trim-experts":
+        import gc
+
+        import torch
+
+        from . import experts
+
+        tokenizer, model = load(target)
+        found = info["experts_used"] = experts.usage(model, tokenizer, [r.prompt for r in records], opts.window)
+        del model
+        gc.collect()
+        torch.cuda.empty_cache()
     active = None
     if method == "prune" and opts.importance == "activation":
         active, info["ranking"] = measure(target, records, opts)
@@ -582,13 +683,16 @@ def produce(method, target, records, opts, info, staging, adapter):
     tokenizer, model = load(
         target,
         training=adapter or method == "full",
-        cpu=method in ("prune", "drop-layers", "arrange", "silence", "merge"),
+        cpu=method in ("prune", "drop-layers", "arrange", "silence", "merge", "trim-experts"),
         keep=surgery.numbers(opts.keep) if method == "quantize" else None,
     )
     ledger = []
     if method == "prune":
         info.update(prune(model, opts.fraction, active, ledger, opts.mask,
                           surgery.numbers(opts.only, len(model.model.layers))))
+    elif method == "trim-experts":
+        stats, ledger = experts.trim(model, found, opts.experts)
+        info.update(stats)
     elif method == "drop-layers":
         info.update(drop_layers(model, [int(x) for x in opts.layers.split(",") if x]))
     elif method == "arrange":
@@ -633,7 +737,7 @@ def parser():
     p.add_argument(
         "method",
         choices=[
-            "lora", "qlora", "dora", "full", "distill", "merge", "prune",
+            "lora", "qlora", "dora", "dpo", "full", "distill", "merge", "average", "prune", "combine", "trim-experts",
             "drop-layers", "arrange", "silence", "quantize", "gguf", "onnx",
         ],
     )  # fmt: skip
@@ -670,6 +774,14 @@ def parser():
     p.add_argument("--decay", action="store_true", help="lower the learning rate towards the end")
     p.add_argument("--dora", action="store_true", help="use DoRA with qlora or distill")
     p.add_argument("--rslora", action="store_true")
+    p.add_argument("--beta", type=float, default=0.1, help="dpo: how firmly to stay near the model's own style")
+    p.add_argument("--experts", type=int, default=0, help="trim-experts: how many to keep in every layer")
+    p.add_argument("--shared", choices=["average", "first"], default="average",
+                   help="combine: where attention and the other weights come from")
+    p.add_argument("--per-word", type=int, default=1, help="combine: experts used for every word")
+    for name in ("second", "third", "fourth"):
+        p.add_argument(f"--{name}", help="combine, average: another model")
+        p.add_argument(f"--{name}-data", type=Path, help="combine: example texts for that expert")
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--epochs", type=int, default=1)
     p.add_argument("--accumulate", type=int, default=1)

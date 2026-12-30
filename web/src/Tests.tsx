@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { connected, follow } from "./news"
 import { useLab, usePoll } from "./session"
 import { CopyButton, Label, Problem, Tip, Toggles } from "./parts"
+import { Curve } from "./Insight"
 import { Markdown } from "./Markdown"
 import { AllMeasures, BringIn, Judge, Progress, Topics, Trade, Verdict } from "./Scoring"
 import { get, live, modelsOf, percent, plural, precision, say, send, when, type Comparison, type Job, type Rate, type Test, type View } from "./types"
@@ -57,6 +58,8 @@ function Builder({ view, started }: { view: View; started: () => void }) {
     <Problem text={error} /><div className="row"><Button disabled={!jobs.length || (!!chosen && !chosen.reviewed && !draft)} onClick={start}><Play />Start {plural(jobs.length, "test")}</Button>{chosen?.count && jobs.length > 0 && <span className="muted">{jobs.length * chosen.count} answers in total</span>}</div></section>
 }
 
+const trains = (j: Job) => ["lora", "qlora", "dora", "dpo", "full", "distill"].includes(j.pipeline)
+
 export function JobRow({ job, refresh }: { job: Job; refresh: () => void }) {
   const [shown, show] = useState(false), [log, setLog] = useState(""), [problem, setProblem] = useState("")
   const act = (method: string, path: string) => { setProblem(""); send(method, path).catch(e => setProblem(say(e))).finally(refresh) }
@@ -70,7 +73,7 @@ export function JobRow({ job, refresh }: { job: Job; refresh: () => void }) {
   const caps = job.values.techniques as string[] | undefined
   return <div className="job"><div className="row spread wrap"><span><strong>{job.name}</strong> {String(job.values.out ?? job.values.model ?? job.values.repo ?? job.values.catalog ?? "")}{!!caps?.length && <small> with {caps.join(", ")}</small>}</span><span className="row"><span className={"state " + job.status}>{job.status}</span>{live(job.status) && <Button size="xs" variant="outline" onClick={() => act("DELETE", "jobs/" + job.id)}><Square />Stop</Button>}{["failed", "stopped", "skipped", "interrupted"].includes(job.status) && <Button size="xs" variant="outline" title="Run it once more with the same settings" onClick={() => act("POST", `jobs/${job.id}/again`)}><RotateCcw />Start again</Button>}<Button variant="ghost" size="xs" onClick={() => show(!shown)}>{shown ? "Hide" : "Log"}</Button></span></div>
     {job.status === "running" && <div className="progress" role="progressbar" aria-valuenow={Math.round((job.progress ?? 0) * 100)}><b className={job.progress == null ? "unknown" : ""} style={job.progress == null ? undefined : { width: job.progress * 100 + "%" }} /></div>}
-    <small>{when(job.created)}{job.seconds != null && " · " + job.seconds + " s"}{job.status === "running" && (job.quiet ?? 0) >= 300 && ` · nothing new in its log for ${Math.floor(job.quiet! / 60)} minutes`}</small><Problem text={problem} />{job.error && <p className="failed">{job.error}</p>}{shown && <pre className="log">{log || "No output yet"}</pre>}</div>
+    <small>{when(job.created)}{job.seconds != null && " · " + job.seconds + " s"}{job.status === "running" && (job.quiet ?? 0) >= 300 && ` · nothing new in its log for ${Math.floor(job.quiet! / 60)} minutes`}</small><Problem text={problem} />{job.error && <p className="failed">{job.error}</p>}{shown && trains(job) && <Curve job={job} />}{shown && <pre className="log">{log || "No output yet"}</pre>}</div>
 }
 
 /* The score with the range the true value probably lies in. Few questions give a wide range. */

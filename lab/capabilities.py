@@ -1,19 +1,30 @@
 """Kinds of capability an experiment can add to a model, what each one needs, and how it works.
 
 A kind is generic. An experiment adds one by naming it, choosing settings and attaching files, so
-no code changes are needed. Kinds marked "code" need a plug-in in lab/extensions first.
+no code changes are needed.
+
+Kinds come from two places:
+
+- **Shared.** `lab/extensions/*.py`, loaded once at start. Every experiment may use them.
+- **Private.** `experiments/<id>/extensions/*.py`, loaded for that experiment only. Nothing else in
+  the lab can see them, so one experiment's own code can never appear in another.
+
+An experiment may also narrow the shared set: `allowed` in experiment.yaml lists the kinds it works
+with. Empty means every shared kind. Private kinds are always offered to their owner.
 """
 
 import importlib
+import importlib.util
 import json
 import math
 import pkgutil
 import re
+import sys
 from collections import Counter
 
 import networkx as nx
 
-from . import extensions, grading, resources, rules
+from . import extensions, grading, paths, resources, rules
 from .techniques import Technique
 
 PLACES = {
@@ -33,22 +44,26 @@ def setting(name, label, kind="text", **extra):
     return dict(name=name, label=label, kind=kind, **extra)
 
 
-KINDS, CLASSES = {}, {}
+KINDS, CLASSES = {}, {}  # The shared set. Every experiment may use these.
+OWNED = {}  # experiment id -> dict(kinds=..., classes=..., stamp=...). Loaded on demand.
+_into = None  # While an experiment's own extensions load, the pair they register into.
+_owner = None  # ... and whose experiment it is.
 
 
 def add(id, name, where, summary, how, needs=(), settings=(), status="ready", stage="prompt",
         order=50, runtime=None, proof="", pipelines=()):  # fmt: skip
     """Register a kind. Used as a decorator when the lab can run it."""
-    if id in KINDS:
+    kinds, classes = _into or (KINDS, CLASSES)
+    if id in KINDS or id in kinds:
         raise ValueError(f"Capability kind already exists: {id}")
-    KINDS[id] = dict(
+    kinds[id] = dict(
         id=id, name=name, where=where, summary=summary, how=how, needs=list(needs),
         settings=list(settings), status=status, stage=stage, order=order, runtime=runtime,
-        proof=proof, pipelines=list(pipelines),
+        proof=proof, pipelines=list(pipelines), owner=None if kinds is KINDS else _owner,
     )  # fmt: skip
 
     def keep(cls):
-        CLASSES[id] = cls
+        classes[id] = cls
         return cls
 
     return keep
@@ -485,13 +500,100 @@ for module in pkgutil.iter_modules(extensions.__path__):
     importlib.import_module(f"{extensions.__name__}.{module.name}")
 
 
-def listing():
-    return [dict(k, place=PLACES[k["where"]][0]) for k in sorted(KINDS.values(), key=lambda k: k["order"])]
+# --- What one experiment may use
+
+
+def home(key):
+    """Where an experiment keeps capabilities of its own."""
+    return paths.EXPERIMENTS / folder_name(key) / "extensions" if (folder_name(key)) else None
+
+
+def folder_name(key):
+    from . import store
+
+    try:
+        return store.folder(key).name
+    except (KeyError, OSError):
+        return None
+
+
+def owned(key):
+    """Kinds this experiment keeps for itself, loaded from its own extensions folder.
+
+    The files are read again when they change, so an engineer can edit one and see it in the app
+    without restarting the lab. A broken file is reported, never silently ignored.
+    """
+    global _into, _owner
+    if not key:
+        return {}, {}, []
+    place = home(key)
+    if not place or not place.is_dir():
+        OWNED.pop(key, None)
+        return {}, {}, []
+    files = sorted(f for f in place.glob("*.py") if not f.name.startswith("_"))
+    stamp = [(f.name, f.stat().st_mtime_ns) for f in files]
+    held = OWNED.get(key)
+    if held and held["stamp"] == stamp:
+        return held["kinds"], held["classes"], held["problems"]
+    kinds, classes, problems = {}, {}, []
+    for file in files:
+        name = f"lab.extensions._own_{key.replace('-', '_').lower()}_{file.stem}"
+        spec = importlib.util.spec_from_file_location(name, file)
+        module = importlib.util.module_from_spec(spec)
+        _into, _owner = (kinds, classes), key
+        try:
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
+        except Exception as e:  # One bad file must not take the experiment down.
+            problems.append(f"{file.name}: {type(e).__name__}: {e}")
+            sys.modules.pop(name, None)
+        finally:
+            _into, _owner = None, None
+    OWNED[key] = dict(kinds=kinds, classes=classes, problems=problems, stamp=stamp)
+    return kinds, classes, problems
+
+
+def specs(experiment=None):
+    """Every kind this experiment may use: the shared set it allows, plus its own."""
+    key, allowed = keyed(experiment)
+    kinds = {k: v for k, v in KINDS.items() if not allowed or k in allowed}
+    return kinds | owned(key)[0]
+
+
+def classes(experiment=None):
+    return CLASSES | owned(keyed(experiment)[0])[1]
+
+
+def spec_for(kind, experiment=None):
+    """One kind, private first. Falls back to the shared set so a narrowed list never breaks a
+    capability the experiment already holds."""
+    key = keyed(experiment)[0]
+    return owned(key)[0].get(kind) or KINDS.get(kind)
+
+
+def keyed(experiment):
+    """(experiment id, allowed kinds) from an id, an experiment or nothing."""
+    if experiment is None:
+        return None, ()
+    if isinstance(experiment, str):
+        from . import store
+
+        try:
+            experiment = store.load(experiment)
+        except (KeyError, OSError, ValueError):
+            return experiment, ()
+    return experiment.id, tuple(getattr(experiment, "allowed", ()) or ())
+
+
+def listing(experiment=None):
+    """The kinds to offer, in the order they apply. Private ones are marked with their owner."""
+    found = specs(experiment)
+    return [dict(k, place=PLACES[k["where"]][0]) for k in sorted(found.values(), key=lambda k: k["order"])]
 
 
 def missing(experiment, capability):
     """What this capability still needs, in words."""
-    spec = KINDS.get(capability.kind)
+    spec = spec_for(capability.kind, experiment)
     if not spec:
         return [f"Unknown kind of capability: {capability.kind}"]
     out = []
@@ -510,9 +612,9 @@ def missing(experiment, capability):
     return out
 
 
-def validate(capability):
+def validate(capability, experiment=None):
     """Check settings against the kind, so a pasted object cannot smuggle in anything else."""
-    spec = KINDS.get(capability.kind)
+    spec = spec_for(capability.kind, experiment)
     if not spec:
         raise ValueError(f"Unknown kind of capability: {capability.kind}")
     known = {s["name"]: s for s in spec["settings"]}

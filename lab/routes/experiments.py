@@ -44,14 +44,18 @@ def summary(e, counts):
 
 
 @router.get("/kinds")
-def kinds():
-    """Everything the forms are built from."""
+def kinds(experiment: str = ""):
+    """Everything the forms are built from.
+
+    With an experiment, the capability list is that experiment's: the shared kinds it allows, plus
+    the kinds kept in its own extensions folder. Without one, the whole shared set.
+    """
     return dict(
         goals=[dict(id=k, name=n, text=t) for k, (n, t) in store.GOALS.items()],
         resources=[dict(id=k, name=v["name"], what=v["what"], shape=v["shape"], extensions=v["extensions"],
                         fields=v["fields"], rules=v["rules"], split=v["split"], example=resources.example_text(k))
                    for k, v in resources.KINDS.items()],
-        splits=resources.SPLITS, capabilities=capabilities.listing(),
+        splits=resources.SPLITS, capabilities=capabilities.listing(experiment or None),
         places=[dict(id=k, name=n, text=t) for k, (n, t) in capabilities.PLACES.items()],
         scoring=workspace.SCORING,
     )  # fmt: skip
@@ -94,13 +98,15 @@ def view(key: str):
         graphs = graph.datasets(key)
     except (ValueError, OSError) as error:  # A damaged file must not make the experiment unreachable.
         offered, problems, scopes, sets, graphs = [], {"experiment": [str(error)]}, [], [], []
+    own, _, broken = capabilities.owned(key)
     return dict(
         experiment=e.model_dump(), folder=str(store.folder(key)), steps=workspace.readiness(e, models),
         techniques=offered, problems=problems, scopes=scopes, sets=sets, graphs=graphs,
+        offers=capabilities.listing(e), own=sorted(own), own_problems=broken,
         made=[m["id"] for m in models if m["experiment"] == key],
         adapters=[a for m in models for a in m["adapters"]
                   if (store.folder(key) / "adapters" / a).is_dir()],
-        controls=[dict(id=c, name=benchmark.CONTROLS[c]) for c in benchmark.controls(e)],
+        controls=[dict(id=c, name=n) for c, n in benchmark.controls(e).items()],
         counts=dict(chats=n.get("run", 0), tests=n.get("test", 0), studies=n.get("study", 0)),
         plan_changed=store.plan_changed(e),
     )  # fmt: skip
@@ -113,9 +119,10 @@ def change(key: str, body: dict[str, Any]):
         held = {r.id: r for r in current.resources}
         for raw in body["capabilities"]:
             c = store.Capability.model_validate(raw)
-            capabilities.validate(c)
+            capabilities.validate(c, current)
             for role, rid in c.uses.items():
-                want = next(n["kind"] for n in capabilities.KINDS[c.kind]["needs"] if n["role"] == role)
+                spec = capabilities.spec_for(c.kind, current)
+                want = next(n["kind"] for n in spec["needs"] if n["role"] == role)
                 if rid not in held or held[rid].kind != want:
                     raise ValueError(f"{c.name}: choose a {resources.KINDS[want]['name'].lower()} of this experiment")
         if len({c["id"] for c in body["capabilities"]}) < len(body["capabilities"]):

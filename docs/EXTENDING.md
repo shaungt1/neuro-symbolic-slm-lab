@@ -13,7 +13,16 @@ Write code only for something the lab cannot do yet.
 
 ## A new kind of capability
 
-Add one file in `lab/extensions/`. It is loaded at start and then appears in the app, in tests and in the data brief.
+Decide first **who owns it**. This is the most important choice in the lab, and it cannot be got wrong by accident.
+
+| Where the file goes | Who sees it | Use it when |
+|---|---|---|
+| `experiments/EXP-00X/extensions/*.py` | **That experiment only.** Nothing else in the lab can see it, name it or copy it | Almost always. Start here. A method written for one use case stays in that use case |
+| `lab/extensions/*.py` | **Every experiment** | Only once two or more experiments need the same mechanism, and you have proved it on one of them |
+
+The file is the same either way. Put it in the experiment's folder, prove it there, and move it to `lab/extensions/` later if a second experiment needs it. The experiment's own files are read again whenever they change, so you can edit one and see it in the app without restarting the lab. A file that will not load is reported on the experiment's page by name, never silently dropped.
+
+An experiment may also narrow the shared set: `allowed` in its `experiment.yaml` lists the shared kinds it works with, so a new engineer sees five relevant methods instead of nineteen. Leave it empty for all of them. A kind the experiment already holds keeps working even after the list narrows; it just cannot be added again.
 
 ```python
 """Restates key terms before the question."""
@@ -46,7 +55,7 @@ class Definitions(Bound):
 
 - `self.files` holds the files by role. `self.settings` holds the settings.
 - `case.text` is the question, `case.facts` its facts, `case.key` the expected answer. **Never put `case.key` in a prompt.**
-- Add a test in `tests/`. Show that the plain model and the capability give different prompts.
+- Add a test next to it. An experiment's own test goes in `experiments/EXP-00X/tests/`, which `./start.sh check` runs with the rest. Show that the plain model and the capability give different prompts.
 - Add a card to the [library](LIBRARY.md) with `run: capability:definitions`. It says when to use it, what it needs and how to prove that it helps. An automatic test fails when a building block has no card.
 
 ## A new file type
@@ -61,9 +70,29 @@ Add one entry to `KINDS` in [resources.py](../lab/resources.py), with an example
 4. Add a test with a tiny random model, like the ones in [test_training.py](../tests/test_training.py).
 5. Add a card to the [library](LIBRARY.md) with `run: pipeline:NAME`.
 
-## An experiment with its own Python
+## An experiment that asks and grades in its own way
 
-Use this only when files cannot describe how to ask or mark. Add a class in `lab/usecases/`, list it in `PLUGINS` in [usecases/\_\_init\_\_.py](../lab/usecases/__init__.py), and write its name as `plugin` in the experiment's `experiment.yaml`. [mentor.py](../lab/usecases/mentor.py) is the example.
+Use this only when files cannot describe how to ask or grade: a use case with its own records, its own answer schema or its own rules.
+
+1. Write `experiments/EXP-00X/plugins/<name>.py`. End it with `TASK = YourClass`.
+2. Write `<name>` as `plugin` in that experiment's `experiment.yaml`.
+
+That is all. The lab loads it from the experiment folder, and no other experiment can see it. [mentor.py](../experiments/exp-000-compression-and-first-checks/plugins/mentor.py) is the worked example.
+
+The class takes `(folder, experiment)` and answers the same questions as [tasks.py](../lab/tasks.py). Override only what differs; the rest is inherited behaviour the lab already has:
+
+| Hook | The lab asks it for | Leave it alone unless |
+|---|---|---|
+| `techniques()` | the capabilities that are ready | your records are not typed files |
+| `cases(set)` / `adhoc(...)` | the questions to ask | the same |
+| `splits()` / `scopes()` | what can be tested, and over what | the same |
+| `controls()` / `control(name, case)` | software that answers without a model, so the model has something to beat | you have a rule engine of your own |
+| `graphs()` / `graph(id)` | graphs it can draw that are not files | you build a graph from records |
+| `check()` | what `./start.sh data check` reports | you have records the lab cannot read |
+| `rows_for_training(set)` | prompt/answer rows for the training pipelines | your answers are not plain text |
+| `summarize(rows)` | measures beyond accuracy | you want measures of your own |
+
+**The lab never asks which plug-in an experiment uses.** It asks the task. A test fails if shared code ever compares `experiment.plugin` to a name again, because that is how one use case leaked into the whole app before.
 
 ## Before you finish
 

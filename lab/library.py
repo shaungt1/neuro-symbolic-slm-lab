@@ -295,7 +295,7 @@ def cards(kind, experiment=None):
     return found, problems
 
 
-def target(card):
+def target(card, experiment=None):
     """The code a card points to, or a reason why it cannot run."""
     from . import pipelines
 
@@ -303,7 +303,7 @@ def target(card):
         return None, "There is nothing to run yet"
     area, name = card.run.split(":", 1)
     if area == "capability":
-        spec = capabilities.KINDS.get(name)
+        spec = capabilities.spec_for(name, experiment or card._owner)
         if spec and spec["status"] == "code":
             return spec, "This kind still needs code"
     elif area == "pipeline":
@@ -446,7 +446,7 @@ def words(card, measures):
 def view(card, experiment=None):
     """A card with everything the page shows, worked out from the code it points to."""
     measures = named(experiment)
-    spec, problem = target(card)
+    spec, problem = target(card, experiment)
     fields = (spec or {}).get("fields") or (spec or {}).get("settings") or []
     return dict(
         **card.model_dump(), problems=check(card, experiment), blocked=problem, owner=card._owner, gaps=card.gaps(),
@@ -577,15 +577,15 @@ def use(ident, experiment):
     card = cards("methods", experiment)[0].get(ident)
     if not card:
         raise KeyError(ident)
-    spec, problem = target(card)
+    spec, problem = target(card, experiment)
     if problem or not card.run.startswith("capability:"):
         raise ValueError(problem or "This method makes a new model. Start it on the Pipelines page")
     with store.guard:
         e = store.load(experiment)
-        made = workspace.adopt(spec["id"], {c.id for c in e.capabilities}, card.name)
+        made = workspace.adopt(spec["id"], {c.id for c in e.capabilities}, card.name, e)
         made.settings |= card.preset
         made.description, made.expected = card.goal, " ".join(w["text"] + "." for w in words(card, named(experiment)))
-        capabilities.validate(made)
+        capabilities.validate(made, e)
         # When the experiment has exactly one fitting file for a role, that is the one.
         for n in spec["needs"]:
             fitting = e.of(n["kind"])

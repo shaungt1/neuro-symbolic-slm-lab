@@ -20,11 +20,13 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import grading, metrics, resources, rules, runs, store
+from . import grading, metrics, resources, runs, store
 from .models import Sampling, Selection, resolve
 from .paths import ROOT
 from .usecases import task_for
 
+# Controls built into the lab. A plug-in adds its own by returning them from the task's controls().
+# Kept here as well so a finished test can still be labelled when the experiment is not at hand.
 CONTROLS = dict(
     rules="Rules only, no model",
     keywords="Word matching and rules, no model",
@@ -32,20 +34,15 @@ CONTROLS = dict(
 
 
 def controls(experiment):
-    """Ordinary software that can answer the same questions. A model should beat it."""
-    if experiment.plugin == "mentor":
-        return ["rules", "keywords"]
-    return ["rules"] if experiment.of("rules") else []
+    """Ordinary software that can answer the same questions. A model should beat it.
+
+    The task says which it has. A plug-in adds its own by overriding controls() and control().
+    """
+    return task_for(experiment.id).controls()
 
 
 def control(name, case, experiment):
-    if experiment.plugin == "mentor":
-        from .usecases.mentor import keyword_criteria, reference
-
-        fields = case.key.expected.criteria if name == "rules" else keyword_criteria(case.record.turns)
-        return reference(case.tables, case.org, case.member, fields)[0].model_dump_json()
-    outcome, _ = rules.decide(case.task.read(experiment.of("rules")[0].id), case.facts)
-    return case.headline(outcome) if case.task.spec.scoring != "json" else json.dumps(outcome)
+    return task_for(experiment.id).control(name, case)
 
 
 def commit():
@@ -105,9 +102,10 @@ def run(opts):
     if not cases:
         raise ValueError("This question set is empty")
     split = opts.set if experiment.plugin else experiment.resource(opts.set).split
-    is_control = opts.model in CONTROLS
-    if is_control and opts.model not in controls(experiment):
-        raise ValueError(f"{CONTROLS[opts.model]}: this experiment has no rules file")
+    offered = controls(experiment)
+    is_control = opts.model in offered or opts.model in CONTROLS
+    if is_control and opts.model not in offered:
+        raise ValueError(f"{CONTROLS.get(opts.model, opts.model)}: this experiment does not offer that control")
     target = checkpoint = None
     if not is_control:
         target = Selection(model=opts.model, precision=opts.precision, adapter=opts.adapter, optimizations=tuned,

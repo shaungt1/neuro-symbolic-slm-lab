@@ -20,11 +20,19 @@ SEEN = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".
 # --- Experiments and their capabilities
 
 
-def adopt(kind, taken, name=""):
-    """A new capability of this kind with the kind's default settings."""
-    spec = capabilities.KINDS.get(kind)
+def adopt(kind, taken, name="", experiment=None):
+    """A new capability of this kind with the kind's default settings.
+
+    Only a kind the experiment is offered may be added. A kind it already holds keeps working even
+    after the list is narrowed, but it cannot be added again.
+    """
+    spec = capabilities.specs(experiment).get(kind) if experiment is not None else capabilities.KINDS.get(kind)
     if not spec:
-        raise ValueError(f"Unknown kind of capability: {kind}")
+        known = capabilities.spec_for(kind, experiment)
+        raise ValueError(
+            f"{kind} is not offered to this experiment. Add it to the allowed list first"
+            if known else f"Unknown kind of capability: {kind}"
+        )
     settings = {s["name"]: s["default"] for s in spec["settings"] if "default" in s}
     return store.Capability(id=store.unique((name or kind).lower().replace(" ", "-"), taken), kind=kind,
                             name=name or spec["name"], settings=settings)  # fmt: skip
@@ -42,7 +50,7 @@ def create(**fields):
 def extend(key, kind, name=""):
     with store.guard:
         e = store.load(key)
-        e.capabilities.append(adopt(kind, {c.id for c in e.capabilities}, name))
+        e.capabilities.append(adopt(kind, {c.id for c in e.capabilities}, name, e))
         return store.save(e).capabilities[-1]
 
 
@@ -311,6 +319,13 @@ def borrow(key, source, capability):
         c = next((c for c in origin.capabilities if c.id == capability), None)
         if not c:
             raise KeyError(capability)
+        if c.kind in capabilities.owned(source)[0]:
+            raise ValueError(
+                f"{c.name} runs on code that belongs to {source} alone. Copy the file in its "
+                f"extensions folder into this experiment first, or make the kind shared."
+            )
+        if not capabilities.spec_for(c.kind, mine):
+            raise ValueError(f"{c.name} is a kind this experiment does not allow. Add it to the allowed list first")
         uses = {}
         for role, rid in c.uses.items():
             r = origin.resource(rid)
@@ -412,7 +427,7 @@ def brief(key):
     if e.capabilities:
         lines += ["## Capabilities to support", ""]
         for c in e.capabilities:
-            spec = capabilities.KINDS.get(c.kind)
+            spec = capabilities.spec_for(c.kind, e)
             if not spec:
                 continue
             lines += [f"### {c.name}", "", c.description or spec["summary"], ""]
@@ -519,7 +534,8 @@ def main(words=None):
     n.add_argument("--expect", default="", help="what you think will happen")
     n.add_argument("--models", nargs="*", default=[])
     n.add_argument("--capabilities", nargs="*", default=[], help="kinds, see: ./start.sh experiment kinds")
-    sub.add_parser("kinds", help="capabilities an experiment can add")
+    kk = sub.add_parser("kinds", help="capabilities an experiment can add")
+    kk.add_argument("--experiment", default="", help="only what this experiment may use, its own included")
     s = sub.add_parser("show", help="what it holds and what is missing")
     a = sub.add_parser("add", help="check a file and copy it in")
     c = sub.add_parser("capability", help="add a capability")
@@ -533,7 +549,7 @@ def main(words=None):
     a.add_argument("--source", required=True, help="where the contents come from")
     a.add_argument("--made-by", required=True, help="who or what wrote it")
     a.add_argument("--about", nargs="*", default=[], help="models a document describes")
-    c.add_argument("kind", choices=list(capabilities.KINDS))
+    c.add_argument("kind", help="see: ./start.sh experiment kinds --experiment EXP-003")
     c.add_argument("--name", default="")
     c.add_argument("--use", nargs="*", default=[], metavar="ROLE=FILE_ID", help="files it works with")
     k = sub.add_parser("backup", help="save every experiment as a zip, without model weights")
@@ -561,7 +577,7 @@ def main(words=None):
         for e in store.listing():
             print(f"{e.id}  {e.status:<10} {e.name}")
     elif args.action == "kinds":
-        for k in capabilities.listing():
+        for k in capabilities.listing(getattr(args, "experiment", None) or None):
             print(f"{k['id']:<20} {k['place']:<18} {k['status']:<9} {k['summary']}")
     elif args.action == "create":
         from .models import registry
@@ -594,13 +610,16 @@ def main(words=None):
         uses = dict(u.partition("=")[::2] for u in args.use)
         with store.guard:
             e = store.load(args.experiment)
-            wanted = {n["role"]: n["kind"] for n in capabilities.KINDS[args.kind]["needs"]}
+            spec = capabilities.spec_for(args.kind, e)
+            if not spec:
+                raise ValueError(f"{args.experiment} cannot use {args.kind}. See: experiment kinds --experiment {args.experiment}")
+            wanted = {n["role"]: n["kind"] for n in spec["needs"]}
             for role, rid in uses.items():
                 if role not in wanted:
                     raise ValueError(f"Roles of {args.kind}: {', '.join(wanted) or 'none'}")
                 if e.resource(rid).kind != wanted[role]:
                     raise ValueError(f"{rid} is not a {wanted[role]} file")
-            c = adopt(args.kind, {x.id for x in e.capabilities}, args.name)
+            c = adopt(args.kind, {x.id for x in e.capabilities}, args.name, e)
             c.uses = uses
             e.capabilities.append(c)
             store.save(e)

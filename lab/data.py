@@ -1,6 +1,16 @@
-"""Check and prepare the data of the experiment that uses the mentor plug-in (EXP-000).
+"""Check and prepare the data of any experiment.
 
-Other experiments use typed files instead. See docs/DATA-FORMATS.md. Run: python -m lab.data ACTION
+Every action asks the experiment's task, so it works the same whether the experiment is described
+only by its files or has a plug-in of its own. A plug-in with records the lab does not know about
+extends an action by overriding the matching hook. See docs/EXTENDING.md.
+
+    python -m lab.data check    --experiment EXP-001
+    python -m lab.data graphs   --experiment EXP-001
+    python -m lab.data keys     SET --experiment EXP-001
+    python -m lab.data approve  SET --reviewer NAME --experiment EXP-001
+    python -m lab.data render   SET --out NAME --experiment EXP-001
+
+Leave --experiment out when the lab holds only one experiment.
 """
 
 import argparse
@@ -9,96 +19,117 @@ import json
 import networkx as nx
 
 from . import store
-from .techniques import REGISTRY
-from .usecases import mentor
-
-PROMPT_TECHNIQUES = [t for t in REGISTRY if REGISTRY[t].stage == "prompt"]
+from .usecases import task_for
 
 
-def check():
-    """Validate every table, snapshot, case, key and split. Returns (lines, ok)."""
-    lines, ok, seen = [], True, {}
-    home = mentor.default_home()
-    usecase, tables = mentor.Mentor(home), mentor.Tables(home)
-    lines.append(f"tables: {len(tables.members)} members, {len(tables.companies)} companies, "
-                 f"{len(tables.events)} expansions")  # fmt: skip
-    for split in mentor.SPLITS:
-        if split not in usecase.splits():
-            lines.append(f"{split}: not provided yet")
-            continue
+def only(key=""):
+    """The experiment to work on. One experiment needs no flag; several do."""
+    if key:
+        store.folder(key)  # Fails clearly when the id is unknown.
+        return key
+    found = list(store.folders())
+    if len(found) == 1:
+        return found[0]
+    raise ValueError(f"Say which experiment: --experiment {' | '.join(found) or 'EXP-001'}")
+
+
+def check(key=""):
+    """Validate the data. With no experiment, every experiment in turn. Returns (lines, ok)."""
+    keys = [key] if key else list(store.folders())
+    lines, ok = [], True
+    for one in keys:
+        lines.append(f"--- {one}" if len(keys) > 1 else f"{one}")
         try:
-            cases = usecase.cases(split, allow_draft=True)
-            drafts = sum(c.key.review_status == "draft" for c in cases)
-            pairs = len({c.key.pair_id for c in cases if c.key.pair_id})
-            lines.append(f"{split}: {len(cases)} cases, {pairs} pairs, {drafts} awaiting review")
-            for c in cases:
-                question = json.dumps([c.org, c.member, c.record.turns, c.record.snapshot_id])
-                for key in filter(None, (c.id, question, c.key.family)):
-                    if seen.setdefault(key, split) != split:
-                        raise ValueError(f"{c.id}: also used in the {seen[key]} split")
-        except ValueError as e:
-            ok = False
-            lines.append(f"{split}: FAILED {e}")
+            said, passed = task_for(one).check()
+        except (ValueError, KeyError, OSError) as e:
+            said, passed = [f"FAILED {e}"], False
+        lines += [f"  {line}" for line in said]
+        ok = ok and passed
+    if not keys:
+        lines.append("No experiments yet. Make one with ./start.sh experiment create")
     return lines, ok
 
 
-def render(split, out, techniques=None):
-    """Turn a reviewed split into prompt/answer JSONL for the training pipelines."""
-    if split in ("test", "demo"):
-        raise ValueError("Demo and test cases must never be used for training")
-    names = PROMPT_TECHNIQUES if techniques is None else techniques
-    home = mentor.default_home()
-    rows = [
-        dict(prompt=c.messages(names)[0][0]["content"], answer=c.key.expected.model_dump_json())
-        for c in mentor.Mentor(home).cases(split)
-    ]
+def graphs(key=""):
+    """Write every graph this experiment can draw into its knowledge folder, as GraphML."""
+    key = only(key)
+    task, folder = task_for(key), store.folder(key) / "knowledge"
+    folder.mkdir(exist_ok=True)
+    for row in task.graphs():
+        built = task.graph(row["id"])
+        g = nx.DiGraph()
+        for n in built["nodes"]:
+            g.add_node(n["id"], **{k: v for k, v in n.items() if k != "id"})
+        for e in built["edges"]:
+            g.add_edge(e["source"], e["target"], relation=e.get("relation", ""))
+        out = folder / f"{row['id']}.graphml"
+        nx.write_graphml(g, out)
+        yield out
+
+
+def render(split, out, key="", techniques=None):
+    """Turn a reviewed question set into prompt/answer JSONL for the training pipelines."""
     from .workspace import attach
 
-    key = next(k for k, folder in store.folders().items() if folder == home)
-    body = ("\n".join(map(json.dumps, rows)) + "\n").encode()
-    saved = attach(key, f"{out}.jsonl", body, "training", source=f"Rendered from {split}")
+    key = only(key)
+    rows = task_for(key).rows_for_training(split, techniques)
+    body = ("\n".join(json.dumps(r) for r in rows) + "\n").encode()
+    saved = attach(key, f"{out}.jsonl", body, "training", source=f"Rendered from {split}",
+                   made_by="./start.sh data render")  # fmt: skip
     return saved.path, len(rows)
 
 
-def graphs():
-    tables = mentor.Tables(mentor.default_home())
-    folder = tables.home / "knowledge"
-    folder.mkdir(exist_ok=True)
-    for org in tables.policies:
-        nx.write_graphml(tables.graph(org), folder / f"{org}.graphml")
-        yield folder / f"{org}.graphml"
+def keys(split, key=""):
+    task = task_for(only(key))
+    if not hasattr(task, "draft_keys"):
+        raise ValueError("This experiment keeps its answers in the question file. Edit it on the Files page")
+    return task.draft_keys(split)
 
 
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__)
+def approve(split, reviewer, ids=(), key=""):
+    task = task_for(only(key))
+    if not hasattr(task, "approve"):
+        raise ValueError("This experiment records its reviewer on the file itself, on the Files page")
+    return task.approve(split, reviewer, list(ids))
+
+
+def main(words=None):
+    p = argparse.ArgumentParser(prog="./start.sh data", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="action", required=True)
-    sub.add_parser("check")
-    sub.add_parser("graphs")
-    k = sub.add_parser("keys", help="derive draft answers from data/intents")
-    k.add_argument("split", choices=mentor.SPLITS)
+    c = sub.add_parser("check", help="read every question set and say what is there")
+    g = sub.add_parser("graphs", help="write the graphs this experiment can draw")
+    k = sub.add_parser("keys", help="derive draft answers, when the task can")
+    k.add_argument("split", help="the id of a question set")
     a = sub.add_parser("approve", help="record a person's review")
-    a.add_argument("split", choices=mentor.SPLITS)
+    a.add_argument("split", help="the id of a question set")
     a.add_argument("--reviewer", required=True)
-    a.add_argument("--ids", default="", help="comma-separated; default is the whole split")
+    a.add_argument("--ids", default="", help="comma-separated; the whole set when left out")
     r = sub.add_parser("render", help="add training examples to the experiment")
-    r.add_argument("split", choices=["train", "development", "calibration"])
+    r.add_argument("split", help="the id of a question set. Never a test or demo set")
     r.add_argument("--out", required=True)
-    r.add_argument("--techniques", help="comma-separated; default is every prompt technique")
-    args = p.parse_args()
+    r.add_argument("--techniques", help="comma-separated; every prompt capability when left out")
+    for x in (c, g, k, a, r):
+        x.add_argument("--experiment", default="", help="for example EXP-001")
+    args = p.parse_args(words)
     try:
         if args.action == "check":
-            report, passed = check()
+            report, passed = check(args.experiment)
             print(*report, sep="\n")
             raise SystemExit(not passed)
         if args.action == "graphs":
-            print(*graphs(), sep="\n")
+            written = list(graphs(args.experiment))
+            print(*written, sep="\n") if written else print("This experiment builds no graphs of its own")
         elif args.action == "keys":
-            print("Drafted", mentor.draft_keys(mentor.default_home(), args.split))
+            print("Drafted", keys(args.split, args.experiment))
         elif args.action == "approve":
-            ids = [i for i in args.ids.split(",") if i]
-            print("Approved", mentor.approve(mentor.default_home(), args.split, args.reviewer, ids))
+            print("Approved", approve(args.split, args.reviewer,
+                                      [i for i in args.ids.split(",") if i], args.experiment))  # fmt: skip
         else:
             chosen = None if args.techniques is None else [t for t in args.techniques.split(",") if t]
-            print(*render(args.split, args.out, chosen))
-    except ValueError as e:
+            print(*render(args.split, args.out, args.experiment, chosen))
+    except (ValueError, KeyError, OSError) as e:
         raise SystemExit(f"Stopped: {e}") from e
+
+
+if __name__ == "__main__":
+    main()

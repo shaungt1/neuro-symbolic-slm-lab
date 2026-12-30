@@ -3,7 +3,7 @@
 import copy
 import json
 
-from . import capabilities, grading, metrics, resources, store
+from . import capabilities, grading, metrics, resources, rules, store
 from .grading import equal, parse_json
 from .techniques import pick
 
@@ -111,16 +111,17 @@ class ExperimentTask:
         if self.bound is None:
             self.bound = []
             for c in self.experiment.capabilities:
-                kind = capabilities.KINDS.get(c.kind)
+                kind = capabilities.spec_for(c.kind, self.experiment)
+                runnable = capabilities.classes(self.experiment)
                 if lacks := capabilities.missing(self.experiment, c):
                     self.problems[c.id] = lacks
-                elif c.kind in capabilities.CLASSES:
+                elif c.kind in runnable:
                     try:
                         files = {role: self.read(key) for role, key in c.uses.items()}
                     except (ValueError, OSError) as e:
                         self.problems[c.id] = [str(e)]
                         continue
-                    self.bound.append(capabilities.CLASSES[c.kind](kind, c, files))
+                    self.bound.append(runnable[c.kind](kind, c, files))
         return self.bound
 
     def for_set(self, key):
@@ -134,6 +135,74 @@ class ExperimentTask:
 
     def scopes(self):
         return []
+
+    # --- Hooks a plug-in may override. The lab asks the task; it never asks which plug-in it is.
+
+    def controls(self):
+        """Ordinary software that can answer the same questions, so a model has something to beat.
+
+        Returns {id: what it is, in words}. A plug-in may add its own.
+        """
+        return {"rules": "Rules only, no model"} if self.experiment.of("rules") else {}
+
+    def control(self, name, case):
+        """What that software answers. Text, so it is graded exactly like a model's answer."""
+        if name != "rules":
+            raise ValueError(f"{self.id} has no control called {name}")
+        outcome, _ = rules.decide(self.read(self.experiment.of("rules")[0].id), case.facts)
+        return case.headline(outcome) if self.spec.scoring != "json" else json.dumps(outcome)
+
+    def graphs(self):
+        """Graphs this task can draw that are not files in the experiment, as the file rows look."""
+        return []
+
+    def graph(self, ident):
+        """One of those graphs, or None when the id is not one of its own."""
+        return None
+
+    def check(self):
+        """Read every question set and report what is there. Returns (lines, everything is sound).
+
+        This is the same check for every experiment: the files parse, the answers have been
+        reviewed, matched pairs line up, and no question appears in two splits at once. A plug-in
+        with records of its own extends it by overriding this and calling super().check().
+        """
+        lines, ok, seen = [], True, {}
+        for r in self.experiment.of("questions"):
+            try:
+                cases = self.cases(r.id, allow_draft=True)
+            except (ValueError, OSError) as e:
+                ok = False
+                lines.append(f"{r.id}: FAILED {e}")
+                continue
+            drafts = sum(c.draft or c.key is None for c in cases)
+            pairs = len({c.meta["pair_id"] for c in cases if c.meta["pair_id"]})
+            lines.append(f"{r.id} ({r.split or 'no split'}): {len(cases)} questions, {pairs} pairs, "
+                         f"{drafts} without a reviewed answer")  # fmt: skip
+            for c in cases:
+                for mark in filter(None, (c.id, c.text)):
+                    if seen.setdefault(mark, r.id) != r.id:
+                        ok = False
+                        lines.append(f"  {c.id}: the same question is also in {seen[mark]}")
+        if not self.experiment.of("questions"):
+            lines.append("No question sets yet. Add one on the Files page.")
+        return lines, ok
+
+    def rows_for_training(self, key, ids=None):
+        """Reviewed questions as prompt/answer rows, with the capabilities applied to the prompt.
+
+        Never call this on a test or demo set: those exist to grade, not to teach.
+        """
+        r = self.experiment.resource(key)
+        if r.split in ("test", "demo"):
+            raise ValueError("Demo and test questions must never be used for training")
+        names = ids if ids is not None else [t.id for t in self.techniques() if t.stage == "prompt"]
+        out = []
+        for c in self.cases(key):
+            if c.key is None:
+                raise ValueError(f"{c.id} has no answer. Every training row needs one")
+            out.append(dict(prompt=c.messages(names)[0][-1]["content"], answer=resources.as_text(c.key)))
+        return out
 
     def cases(self, key, allow_draft=False):
         r = self.experiment.resource(key)

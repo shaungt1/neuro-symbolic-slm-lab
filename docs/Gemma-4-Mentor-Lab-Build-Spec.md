@@ -126,7 +126,7 @@ These fictional rules are in `experiments/exp-000-compression-and-first-checks/d
 }
 ```
 
-The importer (`Tables` in [mentor.py](../lab/usecases/mentor.py)) rejects missing or extra columns, empty values, duplicate identifiers, unknown vocabulary and links to records that do not exist in the same organization. Treat the two Michael records as independent copies. Their matching facts create a controlled comparison.
+The importer (`Tables` in [mentor.py](../experiments/exp-000-compression-and-first-checks/plugins/mentor.py)) rejects missing or extra columns, empty values, duplicate identifiers, unknown vocabulary and links to records that do not exist in the same organization. Treat the two Michael records as independent copies. Their matching facts create a controlled comparison.
 
 ### The graph
 
@@ -172,7 +172,7 @@ The expected outcomes are below. A test checks them. Case identifiers, grouping 
 
 ### Derive the answer without asking Gemma
 
-`reference()` in [mentor.py](../lab/usecases/mentor.py) reads the original tables. A human author records the intended fields before generating alternative wording. A second reviewer reads the wording without seeing those labels, independently fills the fields and resolves mismatches. The reference code applies the following decision order to those verified fields. The graph and the model prediction are never inputs to the answer generator.
+`reference()` in [mentor.py](../experiments/exp-000-compression-and-first-checks/plugins/mentor.py) reads the original tables. A human author records the intended fields before generating alternative wording. A second reviewer reads the wording without seeing those labels, independently fills the fields and resolves mismatches. The reference code applies the following decision order to those verified fields. The graph and the model prediction are never inputs to the answer generator.
 
 1. If the member’s request leaves the mode, industry or market unresolved, return `clarify` with reason `request` and the first missing field in that order. Ask about one field. An explicit correction replaces the old value. Conflicting choices without a correction remain unresolved.
 2. Check the permitted roles first, then required years, then known unavailability. Return `ineligible` with `role`, `years` or `unavailable` at the first failure. Cite the selected member and policy. Unknown availability leaves that condition pending.
@@ -226,8 +226,8 @@ Chat and benchmarks share this path, so a result in one can be repeated in the o
 |---|---|---|
 | Local app with chat, model choice and two-model comparison | Built | [App.tsx](../web/src/App.tsx) |
 | Three pinned Gemma checkpoints | Built | [catalog.json](../lab/catalog.json), `./start.sh download` |
-| Validated tables, policies and graph | Built | [mentor.py](../lab/usecases/mentor.py) |
-| Answer key derived separately from the graph checks | Built. A test compares both on every possible request | [test_mentor.py](../tests/test_mentor.py) |
+| Validated tables, policies and graph | Built | [mentor.py](../experiments/exp-000-compression-and-first-checks/plugins/mentor.py) |
+| Answer key derived separately from the graph checks | Built. A test compares both on every possible request | [test_mentor.py](../experiments/exp-000-compression-and-first-checks/tests/test_mentor.py) |
 | Techniques that can be added and switched | Built, 8 techniques | [techniques](../lab/techniques/) |
 | Benchmarks, comparison and reports | Built | [benchmark.py](../lab/benchmark.py) |
 | LoRA, QLoRA, DoRA, full fine-tuning, merge | Built | [operations.py](../lab/operations.py) |

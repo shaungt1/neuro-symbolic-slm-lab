@@ -113,6 +113,9 @@ class Experiment(Part):
     models: list[str] = Field(default_factory=list, max_length=40)
     optimizations: list[str] = Field(default_factory=list, max_length=40)
     plugin: str | None = Field(default=None, pattern=r"^[a-z_]{1,40}$")
+    # The shared capability kinds this experiment works with. Empty means every shared kind.
+    # Kinds in the experiment's own extensions folder are always its own and are never listed here.
+    allowed: list[str] = Field(default_factory=list, max_length=200)
     task: Task = Field(default_factory=Task)
     success: Success = Field(default_factory=Success)
     capabilities: list[Capability] = Field(default_factory=list, max_length=60)
@@ -239,6 +242,7 @@ def listing():
 EDITABLE = {
     "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
     "success", "capabilities", "notes", "conclusion", "local_only", "description", "wanted",
+    "allowed",
 }  # fmt: skip
 
 

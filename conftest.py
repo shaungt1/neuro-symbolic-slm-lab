@@ -1,11 +1,16 @@
-"""Every test works on a copy, so the suite can never touch real models, experiments or chats."""
+"""Every test works on a copy, so the suite can never touch real models, experiments or chats.
+
+This sits at the root, not in tests/, because an experiment keeps its own tests in its own folder.
+A conftest only covers its own folder and below, so from tests/ it would leave those tests outside
+the copy and they would write into the real experiment.
+"""
 
 import os
 import shutil
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).parents[1]
+ROOT = Path(__file__).parent
 HOME = Path(tempfile.mkdtemp(prefix="lab-tests-"))
 os.environ.update(LAB_MODELS=str(HOME / "models"), LAB_EXPERIMENTS=str(HOME / "experiments"),
                   LAB_STATE=str(HOME / "state"), LAB_ENV_FILE=str(HOME / "none.env"))  # fmt: skip

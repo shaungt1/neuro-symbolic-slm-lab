@@ -246,6 +246,7 @@ def registry():
             family=config.get("model_type") or item.get("family"), layers=config.get("num_hidden_layers") or item.get("layers"),
             lookup_table=bool(config.get("hidden_size_per_layer_input")), quant=meta.get("quant") or item.get("quant"),
             experts=families.experts(config) or item.get("experts") or 0, can=can, cannot=cannot,
+            readable=bool(weights) or item.get("fixed") == "gguf",  # The Visualizer can show its layers.
             original=item["kind"] in ("Baseline", "Reference", "Optional", "Original"),
             folder=str(Path(entry["path"])) if entry else None, source=entry["source"] if entry else None,
         )  # fmt: skip

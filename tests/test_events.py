@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lab import bulk, events, jobs, models, runs, store
-from lab.api import app
+from lab.api import app, end_all
 
 client = TestClient(app)
 
@@ -189,3 +189,19 @@ def test_a_model_for_four_questions_needs_more_room():
     assert llama.room(0, 4) > llama.room(0)
     assert optimizations.places(["four_places"]) == 4 and optimizations.places([]) == 1
     assert models.Selection(model="m", precision="gguf", optimizations=["four_places"]).optimizations
+
+
+def test_a_cancelled_connection_says_who_cancelled_it():
+    """The server recognizes its own cancellation by this message. Otherwise closing a page looks like a crash."""
+
+    async def main():
+        helper = asyncio.create_task(asyncio.sleep(10))
+        await asyncio.sleep(0)
+        closing = asyncio.create_task(end_all(helper))
+        await asyncio.sleep(0)  # The helper is told to stop, but has not woken up yet.
+        closing.cancel("the server")
+        with pytest.raises(asyncio.CancelledError) as found:
+            await closing
+        return found.value.args
+
+    assert asyncio.run(main()) == ("the server",)

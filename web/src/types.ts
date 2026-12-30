@@ -6,7 +6,7 @@ export type Model = {
   layers: number | null; can: string[]; original: boolean; quant: string | null; memory_mb?: Record<string, number>
   parameters?: Record<string, unknown> | null
   checked?: "never" | "passed" | "look" | "failed" | null
-  problem: string | null; folder: string | null; source: string | null; experts: number; cannot: Record<string, string>
+  problem: string | null; folder: string | null; source: string | null; experts: number; cannot: Record<string, string>; readable?: boolean
 }
 export type Node = { id: string; label: string; kind: string; description: string; x: number; y: number }
 export type Graph = {

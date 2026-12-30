@@ -28,6 +28,6 @@ export function ModelPicker({ use, close, done }: { use: "Chat" | "Visualizer"; 
   const { go } = useLab()
   return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>{use === "Chat" ? "Which model do you want to talk to?" : "Which model do you want to open?"}</DialogTitle>
     <DialogDescription>Take an original by itself, or a model of an experiment together with everything that experiment adds to it.</DialogDescription>
-    <ModelMenu from={null} able={m => use === "Visualizer" ? m.fixed !== "onnx" : m.can.includes("chat")} choose={(m, from) => done(plain(m), from)} />
+    <ModelMenu from={null} able={m => use === "Visualizer" ? !!m.readable : m.can.includes("chat")} choose={(m, from) => done(plain(m), from)} />
     <div className="row spread"><Button variant="secondary" onClick={() => { close(); go("Models", "get") }}>Load another model</Button><Button variant="ghost" onClick={close}>Cancel</Button></div></DialogContent></Dialog>
 }

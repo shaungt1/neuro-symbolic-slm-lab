@@ -52,14 +52,14 @@ function Get() {
 function ModelPage({ model, close }: { model: Model; close: () => void }) {
   const { visualize, refresh } = useLab()
   const [data, setData] = useState<LayerReport>(), [error, setError] = useState(""), [open, setOpen] = useState(-1), [notes, setNotes] = useState({ tags: model.tags, note: model.note }), [saved, setSaved] = useState(false)
-  const torch = model.ready && model.fixed !== "gguf" && model.layers != null
+  const torch = model.ready && model.fixed !== "gguf" && !!model.readable
   useEffect(() => {
     if (torch) get<LayerReport>(`models/${model.id}/layers`).then(setData).catch(e => setError(say(e)))
   }, [model.id])
   const total = data?.parts.reduce((n, p) => n + p.bytes, 0) ?? 1
   return <div className="page wide"><Button size="sm" variant="ghost" onClick={close}><ArrowLeft />All models</Button><h1>{model.name}</h1>
     <p>{data ? <>{data.config.num_hidden_layers} layers · width {data.config.hidden_size} · feed-forward {data.config.intermediate_size} · {data.config.num_attention_heads} attention heads{data.lineage.length > 1 && " · made from " + data.lineage.slice(1).join(" from ")}</> : `${size(model.bytes)}${model.quant ? " · " + model.quant : ""}`}</p><Problem text={error} />
-    {model.ready && <div className="row"><Button size="sm" onClick={() => visualize(model.id)}><Layers3 />Open in the Visualizer</Button></div>}
+    {model.ready && model.readable && <div className="row"><Button size="sm" onClick={() => visualize(model.id)}><Layers3 />Open in the Visualizer</Button></div>}
     <Tabs defaultValue={torch ? "inside" : "fit"} className="tabbed"><TabsList>{torch && <TabsTrigger value="inside">Layers and sizes</TabsTrigger>}<TabsTrigger value="viewer">Graph viewer</TabsTrigger>{model.can.includes("check") && <TabsTrigger value="checks">Checks</TabsTrigger>}<TabsTrigger value="fit">Optimizations</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="place">Place and protection</TabsTrigger><TabsTrigger value="notes">Notes</TabsTrigger></TabsList>
       {torch && <TabsContent value="inside">{data && <><section><h3><Layers3 />Where the size is</h3>{data.parts.map(p => <div className="bar" key={p.name}><span>{p.name}</span><i><b style={{ width: Math.max(.5, 100 * p.bytes / total) + "%" }} /></i><code>{size(p.bytes)} · {million(p.parameters)}</code></div>)}</section>
         <section><h3>Layers</h3><div className="table"><table><thead><tr><th>Layer</th><th>Attention</th><th>Parameters</th><th>Size</th>{data.pruning && <th>Removed</th>}<th /></tr></thead><tbody>{data.layers.map(l => { const cut = data.pruning?.find(p => p.layer === l.index); return [<tr key={l.index}><td>{l.index}</td><td>{l.type?.replace("_attention", "") ?? "—"}</td><td>{million(l.parameters)}</td><td>{size(l.bytes)}</td>{data.pruning && <td>{cut ? `${cut.removed.length} channels, ${(cut.score_share * 100).toFixed(1)}% of score` : "—"}</td>}<td><Button size="sm" variant="ghost" onClick={() => setOpen(open === l.index ? -1 : l.index)}>{open === l.index ? "Hide" : "Tensors"}</Button></td></tr>, open === l.index && <tr key={l.index + "t"}><td colSpan={6}><pre>{l.tensors.map(t => `${t.name}  [${t.shape.join(" × ")}]  ${t.dtype}  ${size(t.bytes)}`).join("\n")}</pre></td></tr>] })}</tbody></table></div></section></>}</TabsContent>}

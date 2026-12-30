@@ -94,6 +94,16 @@ async def welcome(ws):
 BEAT = 20  # Seconds between signs of life, so a page notices a connection that died silently.
 
 
+async def end_all(*tasks):
+    """End helper tasks. Not with `gather`: if this connection is cancelled too, it would raise a cancellation that
+    looks like theirs, and the server could not tell that it was its own."""
+    for task in tasks:
+        task.cancel()
+    for task in (await asyncio.wait(tasks))[0]:
+        if not task.cancelled():
+            task.exception()  # A page that closed is nothing to report.
+
+
 @app.websocket("/api/events")
 async def news(ws: WebSocket):
     """Everything that changes, sent as it happens. The page can ask for the log of a job in return."""
@@ -125,9 +135,7 @@ async def news(ws: WebSocket):
         await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
     finally:
         events.close(listener)
-        for task in both:
-            task.cancel()
-        await asyncio.gather(*both, return_exceptions=True)
+        await end_all(*both)
 
 
 @app.websocket("/api/ws")
@@ -174,7 +182,6 @@ async def socket(ws: WebSocket):
     finally:
         stop.set()
         if reader:
-            reader.cancel()
-            await asyncio.gather(reader, return_exceptions=True)
+            await end_all(reader)
         if ws.client_state.name == "CONNECTED":
             await ws.close()

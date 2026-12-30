@@ -130,7 +130,7 @@ export function Chat({ shown }: { shown: boolean }) {
         <div className="row actions">
           <div className="segmented" role="group" aria-label="What to do"><button className={list ? "" : "on"} aria-pressed={!list} onClick={() => showList(false)}>Chat</button><button className={list ? "on" : ""} aria-pressed={list} onClick={() => showList(true)}><ListChecks />Question list</button></div>
           <Button variant="ghost" size="icon-sm" title="Everything about this model" disabled={!current} onClick={() => showDetails(true)}><Info /></Button>
-          <Button variant="ghost" size="icon-sm" title="Look inside this model" disabled={!current?.ready} onClick={() => visualize(a.model)}><Layers3 /></Button>
+          <Button variant="ghost" size="icon-sm" title={current?.ready && !current.readable ? "The layers of this file type cannot be shown" : "Look inside this model"} disabled={!current?.ready || !current.readable} onClick={() => visualize(a.model)}><Layers3 /></Button>
           <label className="row compare"><GitCompareArrows />Compare<Switch checked={compare} disabled={busy} onCheckedChange={setCompare} /></label>
           <Button variant="ghost" size="icon-sm" title={raw ? "Show formatted answers" : "Show answers as plain text"} aria-pressed={raw} onClick={() => setRaw(!raw)}><Code /></Button>
           <Button variant="ghost" size="icon-sm" title="New chat" disabled={busy} onClick={clear}><SquarePen /></Button>

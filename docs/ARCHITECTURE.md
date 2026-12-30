@@ -121,9 +121,11 @@ neuro-symbolic-slm-lab/
 │       ├── adapters/            adapters this experiment trained  (not in Git)
 │       ├── tests/<id>/          every scored test, with every answer
 │       ├── surgery/             saved layer measurements
+│       ├── handovers/           folders for another computer
 │       ├── runs/                chats, and question lists in bulk/ (not in Git)
 │       └── trash/               files you removed                 (not in Git)
-├── runs/                        job logs, uploads waiting for review, lab.db (not in Git)
+├── runs/                        job logs, uploads waiting for review, savepoints,
+│                                tools for other formats, lab.db   (not in Git)
 ├── library/                     one card per method, tool, measure and model family
 ├── lab/                         the server
 ├── web/                         the pages
@@ -219,11 +221,11 @@ flowchart TB
   Check --> Queue{"Which queue?"}
   Queue -- "uses a model" --> M["Model queue<br/>one at a time"]
   Queue -- "download" --> D["Download queue<br/>two at a time"]
-  Queue -- "only reads files" --> F["File queue<br/>two at a time"]
+  Queue -- "only reads and copies files" --> F["File queue<br/>two at a time"]
   M --> Free["Unload chat models"]
-  Free --> P["New process:<br/>lab.operations or lab.benchmark"]
+  Free --> P["New process: lab.operations,<br/>lab.benchmark or lab.formats"]
   D --> H["New process: lab.hub or lab.download"]
-  F --> O["New process: lab.originals"]
+  F --> O["New process: lab.originals or lab.formats"]
   P --> Temp["Hidden folder while it works"]
   Temp -- "finished" --> Out["experiment/models, adapters or tests"]
   Temp -- "failed or stopped" --> Gone["Removed. Nothing half-finished stays"]
@@ -237,11 +239,34 @@ A test is the exception to "nothing half-finished stays": its answers are saved 
 |---|---|---|
 | Measure | Test a model | A test with every answer |
 | Train | QLoRA, LoRA, DoRA, full fine-tuning, distillation, merge an adapter | An adapter, or a new model |
-| Shrink | Prune channels, remove whole layers, build a layer design, save switched-off parts, compress for PyTorch, compress to GGUF | A new model |
+| Shrink | Prune channels, remove whole layers, build a layer design, save switched-off parts, compress for PyTorch, compress to GGUF, compress to any format | A new model. For a format this computer cannot make: a hand-over folder |
+| Check | Check a compressed copy against its parent | `checks.json` beside the copy |
 | Look inside | Export a graph to look at | An ONNX file |
 | Models | Download a model, move a model to another drive, protect an original, make a full copy | An original in `models/` or in your chosen folder, or a copy in the experiment |
 
 Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
+
+### Other formats
+
+Most formats need a tool whose packages would clash with the lab's own. So each tool gets its own Python environment, and the lab talks to it as a separate program. The full list, what was tried, and the rules for checking are in [FORMATS.md](FORMATS.md).
+
+```mermaid
+flowchart LR
+  subgraph Lab["Lab server"]
+    Work["work.py<br/>names, folders, report"]
+    Talk["talk.py<br/>starts and stops the helper"]
+  end
+  subgraph Tool["runs/toolchains/TOOL, its own Python"]
+    Make["runner.py make"]
+    Serve["runner.py serve<br/>model stays loaded"]
+  end
+  Work --> Make -- "hidden folder, then renamed" --> Copy["experiment/models/NAME"]
+  Copy --> Check["checks.py<br/>compare with the parent"] --> Report["checks.json"]
+  Chat["Chat, question lists, tests"] --> Talk
+  Talk -- "word numbers, one line of JSON each" --> Serve
+  Serve -- "next words" --> Talk
+  Work -- "cannot be made here" --> Hand["experiment/handovers/NAME<br/>script, texts, steps, checks"]
+```
 
 ## 6. A test
 
@@ -407,8 +432,7 @@ flowchart LR
 | Power fails while a file is written | The old file is still complete, because a new one replaces it in one step. A damaged job file hides nothing else |
 | A job hangs | After five minutes without output, its row says so. You decide whether to stop it |
 | An original changes | It is refused until you accept or replace it |
-
-**Not covered yet:** training that is interrupted starts from the beginning, because no checkpoints are saved on the way.
+| Training is interrupted | It saved its state every 5 minutes, or every 30 for full fine-tuning. Start it again with the same settings and it goes on from there, with the same result. In a terminal, `--fresh` starts over instead. See [savepoints.py](../lab/savepoints.py) |
 
 ## 12. Code map
 
@@ -422,11 +446,11 @@ flowchart LR
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
-| Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
+| Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
-| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [events.py](../lab/events.py) news for the pages |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
-| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals |
+| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
 ### How the server files depend on each other
@@ -437,7 +461,8 @@ flowchart TB
   intake --> library & assistant
   library --> capabilities & pipelines & families & store
   jobs --> pipelines & runs
-  pipelines -. "starts" .-> operations & benchmark & hub
+  pipelines -. "starts" .-> operations & benchmark & hub & formats
+  models --> formats
   benchmark --> runs & usecases & metrics & grading & judges
   verdicts --> benchmark & measures & library
   judges --> assistant & library
@@ -471,7 +496,7 @@ flowchart TB
 | [design.ts](../web/src/design.ts), [Services.tsx](../web/src/Services.tsx) | The layer design as data with undo, and turning it into a list of jobs |
 | [Details.tsx](../web/src/Details.tsx) | Everything about one model, and its optimization panel |
 | [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
-| [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
+| [Pipelines.tsx](../web/src/Pipelines.tsx), [Formats.tsx](../web/src/Formats.tsx) | Forms, JSON, saved settings, job log. Choosing a format, and the checks of a copy |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
 | [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, topics, score against size, judges, answers from outside, progress |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
@@ -505,6 +530,9 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET /hub/search`, `/hub/details` | Find a model to download |
 | | `GET POST DELETE /folders`, `PUT /folders/downloads`, `GET /folders/browse` | Model folders on any drive |
 | | `GET /models/ID/layers/N`, `/donors`, `/scans`, `POST /models/ID/design` | One layer in detail, models to borrow layers from, saved scans, estimate of a design |
+| | `GET /formats` | Every format, whether its tool is installed, and whether it fits a model |
+| | `GET /models/ID/checks`, `PUT …/checks/ROW`, `POST …/checks/ask` | The checks of a compressed copy, your decision on one point, the assistant's opinion |
+| | `GET /models/ID/card`, `/parts` | Model card and parts list to download |
 | | `GET POST /viewer` | Graph viewer |
 | Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `POST /jobs/ID/again`, `DELETE /jobs/ID` | Forms, start, check only, log, start again, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
@@ -530,6 +558,14 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `runs/keys.db`. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service.
 9. **Removed files go to `trash/`** inside the experiment.
 10. **The computer stays usable.** A model that would leave less than 6 GB of free memory is refused before it is loaded. A model server ends when the lab ends, even if the lab is stopped by force ([guard.py](../lab/guard.py)).
+
+### Checks of the code itself
+
+| Check | When |
+|---|---|
+| All tests on Windows and Linux, the pages, and known security problems in the packages | At every push and pull request on GitHub, without models or keys ([check.yml](../.github/workflows/check.yml)) |
+| `./start.sh check` | Before you say that you are done |
+| `./start.sh audit` | Known security problems, on your computer |
 
 ## 15. Known limits
 

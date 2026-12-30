@@ -25,7 +25,7 @@ An experiment is a folder with a question, its models, data, documents, capabili
 | **Visualizer** | See every layer of a model. Switch off, remove, move and copy layers, measure the effect, then build, prune, train and compress the result |
 | **Chat** | Talk to a model, compare several, or ask a whole table of questions and have every reply marked |
 | **Knowledge graph** | Look at the facts and links of this experiment |
-| **Pipelines** | Train, distill, prune, compress or convert a copy, with a live log |
+| **Pipelines** | Train, distill, prune, compress or convert a copy, with a live log. Choose from 21 file formats |
 | **Benchmarks** | Run scored tests, grade answers yourself, compare, print a report |
 | **Library** | Every method, tool and measure the lab knows, what fits your model, and what worked |
 
@@ -44,6 +44,7 @@ Two experiments come with the lab:
 | [The library](docs/LIBRARY.md) | Add methods, tools and results, by hand, with an AI or from a table |
 | [Scoring](docs/SCORING.md) | How answers are marked, when an AI judge counts, how sure a score is, whether a change worked |
 | [Pruning rules](docs/PRUNING.md) | Remove parts of a model safely |
+| [File formats](docs/FORMATS.md) | Choose a format for your hardware, and check that a compressed copy is right |
 | [Architecture](docs/ARCHITECTURE.md) | See how every part of the lab fits together, with diagrams |
 | [Adding to the lab](docs/EXTENDING.md) | Add a capability, file type or pipeline |
 | [Model engineering manual](docs/Gemma-4-Model-Engineering.md) | Understand the methods in depth |
@@ -55,7 +56,9 @@ Coding agents start with [AGENTS.md](AGENTS.md).
 ## Good to know
 
 - Original models are never changed. Every operation makes a new copy inside the experiment. New downloads are locked and fingerprinted, and you can do the same for models you already have.
-- One model job runs at a time. Chat waits while it runs.
+- One model job runs at a time. Chat waits while it runs. Training that is interrupted goes on where it was.
+- Every model has papers: a model card and a parts list, on its page or with `./start.sh passport card MODEL`.
+- `./start.sh audit` looks for known security problems in the packages.
 - Git stores each experiment's definition, data, documents and test results. It does not store models, adapters, chats or `runs/`. Back those up yourself.
 - The people, companies and policies in both experiments are fictional.
 - The app only accepts connections from this computer.

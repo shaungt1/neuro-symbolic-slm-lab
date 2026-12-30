@@ -215,7 +215,11 @@ export type MethodEntry = Method & {
 export type Methods = {
   found: number; methods: Method[]
   families: Record<string, string>; places: Record<string, string>; templates: string[]
-  counts: { total: number; neuro_symbolic: number; universal: number; optimizations: number; on_the_model: number; sources: number }
+  counts: {
+    total: number; neuro_symbolic: number; universal: number; optimizations: number; on_the_model: number
+    sources: number; by_family: Record<string, number>; by_maturity: Record<string, number>
+    by_place: Record<string, number>; by_template: Record<string, number>
+  }
 }
 
 async function problem(res: Response) {

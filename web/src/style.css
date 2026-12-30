@@ -432,3 +432,24 @@ ol.helpSteps{list-style:decimal}ul.helpSteps{list-style:disc}
 .helpSteps code{font-family:var(--mono);font-size:12.5px;color:var(--mint)}
 .skipLink{position:absolute;left:-9999px;top:8px;z-index:60;border:1px solid var(--mint);border-radius:9px;background:#0d1117;color:var(--mint);padding:9px 13px;font-size:13px}
 .skipLink:focus{left:12px}
+
+/* The Methods page: the catalogue of described methods, browsable by two axes. */
+.methods{display:grid;gap:16px;align-content:start}
+.methods h2{font-size:17px;font-weight:570;letter-spacing:-.01em}
+.methods .find.wide{align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 11px;background:#0d1117}
+.methods .find.wide svg{width:15px;height:15px;color:var(--soft);flex:none}
+.methods .find.wide input{flex:1;border:0;background:none;padding:10px 0;color:#ecf0f5;font-size:13.5px;outline:none}
+.methods .methodList{max-height:none}
+.methods .methodRow .chipRow{margin-top:6px}
+.axis{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px 13px;background:#0b0f15;min-width:0}
+.axis legend{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:550;color:#dfe5ec;padding:0 4px}
+.axis>.quiet{margin:-2px 0 2px}
+.tile{display:grid;gap:2px;text-align:left;border:1px solid var(--line);border-radius:9px;background:#0d1117;color:#cdd5de;padding:7px 11px;font-size:12.5px}
+.tile strong{font-weight:530;color:inherit}
+.tile small{font-family:inherit;color:var(--soft);font-size:11px;font-variant-numeric:tabular-nums}
+.tile:hover{border-color:#505c6c;color:#ecf0f5}
+.tile.strong{border-color:#2c5a53}
+.tile[aria-pressed=true],.tile.selected{color:var(--mint);background:#112b29;border-color:#1d4a44}
+.chip.strong{color:var(--mint);border-color:#1d4a44;background:#101f1d}
+.notice{font-size:12.5px;line-height:1.6;color:#ebba75;background:#1d1912;border:1px solid #3d3424;border-radius:10px;padding:10px 13px}
+.tile strong em{font-style:normal;color:var(--soft);font-weight:450;margin-left:7px;font-variant-numeric:tabular-nums}

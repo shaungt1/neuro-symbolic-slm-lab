@@ -116,6 +116,8 @@ def counts() -> dict:
         ),
         "sources": len({s["url"] for e in rows for s in e["sources"]}),
         "by_family": {f: len(select(family=f)) for f in FAMILIES},
+        "by_place": {p: len(select(place=p)) for p in PLACES},
+        "by_template": {t: len(select(template=t)) for t in TEMPLATES},
         "by_maturity": {m: sum(e["maturity"] == m for e in neuro)
                         for m in ("established", "emerging", "research")},
     }

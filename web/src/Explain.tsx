@@ -13,7 +13,7 @@ const PLAIN: Record<string, string> = {
   research: "Research: mostly papers, often no maintained code",
 }
 
-function Entry({ ident, onPick }: { ident: string; onPick?: (id: string) => void }) {
+export function Entry({ ident, onPick }: { ident: string; onPick?: (id: string) => void }) {
   const [entry, set] = useState<MethodEntry>()
   const [error, fail] = useState("")
   useEffect(() => {

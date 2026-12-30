@@ -75,10 +75,10 @@ def reply(folder, ids=(3, 4, 5, 6, 7)):
 def test_only_the_used_experts_stay_and_the_model_loads_again(kind, home, tmp_path):
     make(home / "big", kind)
     data = texts(tmp_path, "d", list("abcdef"))
-    out = go("trim-experts", "--model=big", f"--data={data}", "--experts=2", "--out=small", "--reason=test")
+    out = go("trim-experts", "--model=big", f"--data={data}", "--experts=2", "--out=fewer-experts", "--reason=test")
     info, cuts = json.loads((out / "model.json").read_bytes()), json.loads((out / "pruning.json").read_bytes())
     assert info["parameters_after"] < info["parameters_before"] and info["experts_after"] == 2
-    old, new = (AutoModelForCausalLM.from_pretrained(home / n) for n in ("big", "small"))
+    old, new = (AutoModelForCausalLM.from_pretrained(home / n) for n in ("big", "fewer-experts"))
     used = {r["layer"]: r["weight"] for r in info["experts_used"]["layers"]}
     for (layer, a, _), (_, b, gate) in zip(experts.blocks(old), experts.blocks(new), strict=True):
         cut = next(c["removed"] for c in cuts if c["layer"] == layer)

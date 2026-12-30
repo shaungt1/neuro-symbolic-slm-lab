@@ -1,5 +1,6 @@
 """Experiments: their definition, files, documents, graphs and capabilities."""
 
+import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from .. import (
+    backup,
     benchmark,
     capabilities,
     explore,
@@ -15,6 +17,7 @@ from .. import (
     importing,
     index,
     library,
+    paths,
     pipelines,
     quality,
     resources,
@@ -322,6 +325,22 @@ def build_graph(key: str, body: Build):
 @router.get("/experiments/{key}/graphs/{name}")
 def one_graph(key: str, name: str):
     return graph.query(key, name)
+
+
+@router.post("/experiments/restore")
+async def restore(request: Request):
+    """The bytes of a zip from Export. They go to a file first, because old experiments can be large."""
+    file = paths.STATE / "uploads" / f"{uuid.uuid4().hex}.zip"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with file.open("wb") as out:
+            async for part in request.stream():
+                if out.tell() + len(part) > backup.BYTES:
+                    raise ValueError("The zip is too large for one experiment")
+                out.write(part)
+        return await run_in_threadpool(backup.restore, file)
+    finally:
+        file.unlink(missing_ok=True)
 
 
 @router.get("/experiments/{key}/brief")

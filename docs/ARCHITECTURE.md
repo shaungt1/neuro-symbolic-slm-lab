@@ -450,6 +450,7 @@ flowchart LR
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
+| Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
@@ -499,6 +500,7 @@ flowchart TB
 | [Pipelines.tsx](../web/src/Pipelines.tsx), [Formats.tsx](../web/src/Formats.tsx) | Forms, JSON, saved settings, job log. Choosing a format, and the checks of a copy |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
 | [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, topics, score against size, judges, answers from outside, progress |
+| [Insight.tsx](../web/src/Insight.tsx) | Training curve, use of experts |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
 | [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
@@ -513,6 +515,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | Experiments | `GET POST /experiments`, `GET PATCH /experiments/EXP` | List, create, load, change |
 | | `POST /experiments/EXP/capabilities` | Add one, or copy one from another experiment |
 | | `GET /experiments/EXP/brief`, `/export` | Data brief, zip of the experiment |
+| | `POST /experiments/restore` | Bring an experiment back from its zip |
 | | `GET /kinds` | Goals, file types and capability kinds that forms are built from |
 | Files | `POST /experiments/EXP/uploads`, `/uploads/TOKEN` | Upload to the waiting area, then accept |
 | | `GET /uploads/TOKEN/FILE` | Look at a waiting file |
@@ -524,7 +527,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
 | Chats | `WebSocket /ws` | Chat, load, unload, measure, scan and trace layers |
 | News | `WebSocket /events` | Everything that changes. The page can ask for the log of a job |
-| | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `POST DELETE /bulk/ID/run`, `PUT /bulk/ID/mark`, `GET /bulk/ID/export` | Question lists: upload, set up, ask, stop, results, your marks, download |
+| | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `POST DELETE /bulk/ID/run`, `PUT /bulk/ID/mark`, `POST /bulk/ID/keep`, `GET /bulk/ID/export` | Question lists: upload, set up, ask, stop, results, your marks, download |
 | | `GET /runs`, `DELETE /runs/ID`, `GET /studies`, `GET /search` | Saved chats, layer measurements, search |
 | Models | `GET /models`, `/models/ID/layers`, `/optimizations`, `/documents`, `PUT /models/ID/notes` | What is here and what is inside |
 | | `GET /hub/search`, `/hub/details` | Find a model to download |

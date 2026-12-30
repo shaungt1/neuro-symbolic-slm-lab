@@ -27,14 +27,15 @@ case "$1" in
   8) read -rp "Experiment, for example EXP-001: " key; set -- quality "$key"; action=quality ;;
   search) action=search ;;
   audit) action=audit ;;
+  parts) action=parts ;;
   data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals|passport|compress) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
 [[ -f "$python_bin" ]] || python_bin=.venv/bin/python
-if [[ ! -f "$python_bin" && "$action" != audit ]]; then echo "Run ./start.sh setup first." >&2; exit 1; fi
+if [[ ! -f "$python_bin" && "$action" != audit && "$action" != parts ]]; then echo "Run ./start.sh setup first." >&2; exit 1; fi
 case "$action" in
   all|ui|api) exec "$python_bin" -m lab.launch "$action" "$@" ;;
   download)
@@ -72,6 +73,12 @@ case "$action" in
     uvx pip-audit -r runs/packages.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
       --ignore-vuln PYSEC-2026-139 --ignore-vuln PYSEC-2025-194
     npm --prefix web audit ;;
+  parts)
+    # The lab's own parts lists (CycloneDX), for programs that check where software comes from.
+    mkdir -p runs
+    uv export --no-dev --all-extras --format cyclonedx1.5 -q -o runs/parts-python.cdx.json
+    npm --prefix web sbom --omit dev --sbom-format cyclonedx > runs/parts-web.cdx.json
+    echo "Written: runs/parts-python.cdx.json and runs/parts-web.cdx.json" ;;
   check)
     uv lock --check
     "$python_bin" -m lab.launch status

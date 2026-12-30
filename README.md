@@ -58,8 +58,8 @@ Coding agents start with [AGENTS.md](AGENTS.md).
 - Original models are never changed. Every operation makes a new copy inside the experiment. New downloads are locked and fingerprinted, and you can do the same for models you already have.
 - One model job runs at a time. Chat waits while it runs. Training that is interrupted goes on where it was.
 - Every model has papers: a model card and a parts list, on its page or with `./start.sh passport card MODEL`.
-- `./start.sh audit` looks for known security problems in the packages.
-- Git stores each experiment's definition, data, documents and test results. It does not store models, adapters, chats or `runs/`. Back those up yourself.
+- `./start.sh audit` looks for known security problems in the packages. `./start.sh parts` writes the lab's own parts lists.
+- Git stores each experiment's definition, data, documents and test results. It does not store models, adapters, chats or `runs/`. `./start.sh experiment backup FOLDER` saves every experiment with its chats as a zip and names the models it left out. Bring one back on the start screen, or with `./start.sh experiment restore FILE`.
 - The people, companies and policies in both experiments are fictional.
 - The app only accepts connections from this computer.
 - Each model has its own licence. Read it before you share a changed copy.

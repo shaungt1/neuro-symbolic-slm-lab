@@ -536,8 +536,28 @@ def main(words=None):
     c.add_argument("kind", choices=list(capabilities.KINDS))
     c.add_argument("--name", default="")
     c.add_argument("--use", nargs="*", default=[], metavar="ROLE=FILE_ID", help="files it works with")
+    k = sub.add_parser("backup", help="save every experiment as a zip, without model weights")
+    k.add_argument("folder", help="best on another drive")
+    r = sub.add_parser("restore", help="bring back an experiment from its zip")
+    r.add_argument("zip", type=Path)
     args = p.parse_args(words)
-    if args.action == "list":
+    if args.action == "backup":
+        from .backup import save_all
+
+        rows = save_all(args.folder)
+        for x in rows:
+            print(f"{x['id']}  {x['bytes'] / 1e6:8.1f} MB  {x['file']}")
+        if left := [f"{x['id']} {m}" for x in rows for m in x["left_out"]]:
+            print("\nNot saved, because weights are large. Copy these folders yourself if you cannot make them again:")
+            print("\n".join("  " + m for m in left))
+    elif args.action == "restore":
+        from .backup import restore
+
+        x = restore(args.zip)
+        print(f"{x['id']}  {x['name']}  {x['files']} files" + (f". It was {x['was']}, which is taken here" if x["was"] != x["id"] else ""))
+        for name in x["changed"]:
+            print(f"  Changed since it was added: {name}")
+    elif args.action == "list":
         for e in store.listing():
             print(f"{e.id}  {e.status:<10} {e.name}")
     elif args.action == "kinds":

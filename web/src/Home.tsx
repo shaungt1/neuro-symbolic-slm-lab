@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type PointerEvent } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowRight, Boxes, CircleHelp, FlaskConical, FolderInput, Gauge, GitCompareArrows, GraduationCap, HardDriveDownload, Layers3, MessageSquare, Minimize2, Plus, Puzzle, Search, type LucideIcon } from "lucide-react"
+import { ArrowRight, Boxes, CircleHelp, FlaskConical, FolderInput, Gauge, GitCompareArrows, GraduationCap, ArchiveRestore, HardDriveDownload, Layers3, MessageSquare, Minimize2, Plus, Puzzle, Search, type LucideIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { useLab } from "./session"
 import { ModelPicker } from "./Picker"
 import { Wave } from "./Wave"
-import { get, plural, when, type Summary } from "./types"
+import { Problem } from "./parts"
+import { get, plural, say, upload, when, type Summary } from "./types"
 
 /* Every goal has its own colours and icon, here and wherever an experiment is shown. */
 export const looks: Record<string, [LucideIcon, string]> = {
@@ -24,10 +26,19 @@ const art = {
 }
 
 export function Home() {
-  const { experiments, load, go, create, visualize, last, online, busy, models } = useLab()
+  const { experiments, refresh, load, go, create, visualize, last, online, busy, models } = useLab()
   const [picking, pick] = useState<"Chat" | "Visualizer">(), [find, setFind] = useState(""), [hits, setHits] = useState<string[]>([])
   useEffect(() => { setHits([]); if (find.trim().length < 2) return; const t = setTimeout(() => get<{ id: string }[]>("search?q=" + encodeURIComponent(find)).then(h => setHits(h.map(x => x.id))).catch(() => undefined), 250); return () => clearTimeout(t) }, [find])
   const shown = useMemo(() => experiments.filter(e => !find.trim() || (e.id + e.name + e.question + e.description).toLowerCase().includes(find.trim().toLowerCase()) || hits.includes(e.id)).sort((a, b) => +(b.id === last) - +(a.id === last) || b.updated.localeCompare(a.updated)), [experiments, find, hits, last])
+  const [back, setBack] = useState(""), [problem, setProblem] = useState("")
+  const restore = async (file?: File) => {
+    if (!file) return
+    setProblem(""); setBack("Bringing it back …")
+    try {
+      const r = await upload<{ id: string; was: string; name: string; changed: string[] }>("experiments/restore", file)
+      setBack(`${r.name} is back as ${r.id}.${r.id !== r.was ? ` Its old number ${r.was} is taken here.` : ""}${r.changed.length ? ` Not the same as when they were added: ${r.changed.join(", ")}.` : ""}`); refresh()
+    } catch (e) { setBack(""); setProblem(say(e)) }
+  }
   const open = async (id: string) => { await load(id); go("Experiment") }
   const ready = models.filter(m => m.ready && !m.experiment).length
   const tools = [
@@ -44,7 +55,9 @@ export function Home() {
     </motion.div>
     <motion.div className="divide" initial={{ scaleX: .2, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ duration: .7, ease: "easeOut" }} />
     <div className="row spread wrap homeHead"><h2>Experiments<small>{experiments.length}</small></h2>
-      {experiments.length > 0 && <label className="search row"><Search /><input aria-label="Find an experiment" placeholder="Find by name, question or notes" value={find} onChange={e => setFind(e.target.value)} /></label>}</div>
+      {experiments.length > 0 && <label className="search row"><Search /><input aria-label="Find an experiment" placeholder="Find by name, question or notes" value={find} onChange={e => setFind(e.target.value)} /></label>}
+      <Button size="sm" variant="secondary" asChild><label title="The zip from Export on an experiment page. It never replaces an experiment that is here."><ArchiveRestore />Bring back a saved one<input type="file" accept=".zip" hidden aria-label="Choose the zip of an experiment" disabled={!online} onChange={e => { restore(e.target.files?.[0]); e.target.value = "" }} /></label></Button></div>
+    {back && <p className="small" role="status">{back}</p>}<Problem text={problem} />
     {busy && <p className="note small">A model is answering. Opening another experiment is possible again when it has finished.</p>}
     <motion.div className="exps" initial="hidden" animate="shown" variants={{ shown: { transition: { staggerChildren: .045, delayChildren: .2 } } }}>
       <AnimatePresence mode="popLayout">{shown.map(e => <Tile key={e.id} e={e} last={e.id === last} disabled={busy} open={() => open(e.id)} />)}</AnimatePresence>

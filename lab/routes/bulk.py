@@ -50,6 +50,18 @@ def setup(ident: str, body: bulk.Setup):
     return bulk.setup(ident, body)
 
 
+class Keep(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    experiment: str
+    split: Literal["development", "test", "demo"] = "development"
+
+
+@router.post("/{ident}/keep")
+def keep(ident: str, body: Keep):
+    """Make the list a question set of an experiment."""
+    return bulk.keep(ident, body.experiment, body.split)
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     run: str

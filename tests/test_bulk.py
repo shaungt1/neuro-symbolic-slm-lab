@@ -161,3 +161,27 @@ def test_refuses_bad_tables():
     assert client.post("/api/bulk", params=dict(name="x.csv"), content=b"only a header\n").status_code == 422
     assert client.post("/api/bulk", params=dict(name="x.exe"), content=b"MZ").status_code == 422
     assert client.get("/api/bulk/..%2f..").status_code == 404
+
+
+def test_a_list_becomes_a_question_set_that_is_marked_the_same_way(model, fresh):
+    run = add(experiment=fresh)
+    kept = client.post(f"/api/bulk/{run['id']}/keep", json=dict(experiment=fresh)).json()
+    e = store.load(fresh)
+    r = e.resource(kept["id"])
+    assert r.count == len(run["rows"]) and r.split == "development" and not r.reviewed_by
+    assert e.marking(r.id).scoring == run["method"]
+    again = client.post("/api/bulk/set", json=dict(experiment=fresh, set=r.id)).json()
+    same = ("prompt", "answer", "accept")
+    assert [[x[k] for k in same] for x in again["rows"]] == [[x[k] for k in same] for x in run["rows"]]
+    # The same questions twice would count twice.
+    r = client.post(f"/api/bulk/{run['id']}/keep", json=dict(experiment=fresh, split="test"))
+    assert r.status_code == 422, r.text
+
+
+def test_intents_become_labels(model, fresh):
+    text = "question,intent\nWhere is my parcel?,delivery\nI want my money back,refund\nIs it on its way?,delivery\n"
+    run = add(text, "intents.csv", fresh)
+    assert run["method"] == "intent"
+    kept = client.post(f"/api/bulk/{run['id']}/keep", json=dict(experiment=fresh)).json()
+    task = store.load(fresh).marking(kept["id"])
+    assert task.scoring == "label" and sorted(task.labels) == ["delivery", "refund"]

@@ -190,6 +190,25 @@ def from_set(experiment, key):
     return create(r.name, table, experiment, method=method, labels=spec.labels, tolerance=spec.tolerance)
 
 
+def keep(ident, experiment, split="development"):
+    """Make this list a question set of an experiment, so that it can be used for scored tests again and again."""
+    from . import workspace
+
+    meta = read(ident)
+    intent, table = meta["method"] == "intent", []
+    for r in rows(meta):
+        answer = r["intent"] if intent else r["answer"]
+        row = dict(id=r["id"], prompt=r["prompt"], answer=answer, accept=r["accept"], context=r["context"], group="" if intent else r["intent"])
+        table.append({k: v for k, v in row.items() if v not in (None, "", [])})
+    marking = store.Task(scoring={"intent": "label", "none": "manual"}.get(meta["method"], meta["method"]),
+                         labels=meta["labels"], tolerance=meta["tolerance"])  # fmt: skip
+    data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in table).encode()
+    name = (re.sub(r"[^a-zA-Z0-9_-]+", "-", meta["name"].rsplit(".", 1)[0]).strip("-") or "questions")[:40]
+    lost = "The list also named false answers. Scored tests do not use them." if meta["columns"].get("reject") else ""
+    return workspace.attach(experiment, f"{name}.jsonl", data, "questions", split=split, title=meta["name"],
+                            source=f"Question list from Chat, {meta['source']}"[:500], marking=marking, note=lost)  # fmt: skip
+
+
 def rows(meta, place=None):
     """The table with the meaning of its columns applied."""
     table = json.loads(((place or home(meta["id"])) / "source.json").read_text("utf8"))

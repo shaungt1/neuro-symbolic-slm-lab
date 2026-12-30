@@ -184,7 +184,7 @@ class Rubric(Card):
     passes: str = Field(min_length=8)
     fails: str = Field(min_length=8)
     needs_answer: bool = False  # The judge also sees the right answer.
-    needs_facts: bool = False  # The judge also sees the facts the model was given.
+    needs_facts: bool = False  # The judge also sees the whole prompt, with the facts and instructions the model was given.
 
 
 class Family(Card):

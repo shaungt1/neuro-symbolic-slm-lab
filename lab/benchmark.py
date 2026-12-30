@@ -5,7 +5,9 @@ python -m lab.benchmark compare RUN_ID RUN_ID
 """
 
 import argparse
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -116,7 +118,6 @@ def run(opts):
     home = store.folder(opts.experiment) / "tests" / run_id
     home.mkdir(parents=True)
     asked = [c.messages(names)[0] for c in cases]
-    questions = json.dumps(asked, sort_keys=True)
     manifest = dict(
         id=run_id, experiment=opts.experiment, pid=os.getpid(), label=opts.label or "",
         created=datetime.now(UTC).isoformat(), status="running", model=opts.model,
@@ -125,8 +126,7 @@ def run(opts):
         techniques=names, technique_names=[t.name for t in cases[0].select(names)],
         cases=len(cases), draft_keys=sum(c.draft for c in cases), limit=opts.limit, seed=opts.seed,
         sampling=sampling.model_dump(), task=experiment.task.model_dump(), code=commit(),
-        case_hash=hashlib.sha256(json.dumps([c.id for c in cases]).encode()).hexdigest(),
-        prompt_hash=hashlib.sha256(questions.encode()).hexdigest(),
+        **fingerprints(cases, asked),
         lock_hash=hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
     )  # fmt: skip
     write(home / "manifest.json", manifest)
@@ -183,6 +183,70 @@ def run(opts):
     return run_id
 
 
+def ask_elsewhere(key, rid, techniques=()):
+    """The questions as a table, exactly as the lab would ask them, for a model the lab cannot run."""
+    cases = task_for(key).cases(rid, True)
+    out = io.StringIO()
+    table = csv.writer(out)
+    table.writerow(["id", "prompt", "answer"])
+    for c in cases:
+        messages = c.messages(list(techniques))[0]
+        talk = messages[0]["content"] if len(messages) == 1 else "\n\n".join(f"[{m['role']}]\n{m['content']}" for m in messages)
+        table.writerow([c.id, talk, ""])
+    return "\ufeff" + out.getvalue()
+
+
+def bring(key, rid, name, answers, by="", allow_draft=False, techniques=()):
+    """Mark answers that were made outside the lab. They are scored like any other test and labelled as brought in."""
+    experiment = store.load(key)
+    task, techniques = task_for(key), list(techniques)
+    cases = task.cases(rid, allow_draft)
+    if not name.strip():
+        raise ValueError("Write which model gave these answers")
+    given = {}
+    for row in answers:
+        row = {str(k).strip().lower(): v for k, v in row.items()}
+        ident, said = row.get("id"), row.get("answer") or row.get("output") or ""
+        if ident is None:
+            raise ValueError("Every row needs an id. The column with the answers is called answer")
+        if str(ident) in given:
+            raise ValueError(f"{ident} appears twice")
+        given[str(ident)] = str(said)
+    if unknown := sorted(given.keys() - {c.id for c in cases}):
+        raise ValueError(f"This question set has no question {', '.join(unknown[:5])}")
+    if not any(a.strip() for a in given.values()):
+        raise ValueError("There are no answers in this file")
+    run_id, asked = uuid.uuid4().hex, [c.messages(techniques)[0] for c in cases]
+    split = rid if experiment.plugin else experiment.resource(rid).split
+    rows = []
+    for case, messages in zip(cases, asked):
+        answer = given.get(case.id, "")
+        verdict = grading.settle(case, answer, techniques)
+        rows.append(dict(id=case.id, status="complete" if answer.strip() else "failed", prompt=question(case), messages=messages,
+                         answer=answer, error=verdict["error"] if answer.strip() else "No answer in the file", metrics={},
+                         meta=case.meta, **{k: v for k, v in verdict.items() if k != "error"}))  # fmt: skip
+    home = store.folder(key) / "tests" / run_id
+    home.mkdir(parents=True)
+    write(home / "manifest.json", dict(
+        id=run_id, experiment=key, label="", created=datetime.now(UTC).isoformat(), status="complete",
+        model=name.strip()[:120], brought=dict(by=by.strip()[:120]), target=None, checkpoint=None, set=rid, split=split,
+        set_name=rid if experiment.plugin else experiment.resource(rid).name, techniques=techniques,
+        technique_names=[t.name for t in cases[0].select(techniques)], cases=len(cases), draft_keys=sum(c.draft for c in cases),
+        limit=None, seed=None, sampling=None, task=experiment.task.model_dump(), code=commit(), **fingerprints(cases, asked),
+    ))  # fmt: skip
+    (home / "predictions.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf8")
+    write(home / "summary.json", summarize(task, rows, len(cases)))
+    if split == "test":
+        store.lock_plan(key, run_id)
+    return load(run_id)
+
+
+def fingerprints(cases, asked):
+    """Two tests are comparable when these are the same."""
+    return dict(case_hash=hashlib.sha256(json.dumps([c.id for c in cases]).encode()).hexdigest(),
+                prompt_hash=hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest())  # fmt: skip
+
+
 def question(case):
     record = case.record
     return record["prompt"] if isinstance(record, dict) else record.turns[-1]
@@ -235,6 +299,8 @@ def grade(run_id, case, ok, note="", by=""):
 
 def load(run_id, rows=False, place=None):
     home, key = place or find(run_id)
+    from . import judges
+
     data = json.loads((home / "manifest.json").read_bytes())
     data["experiment"] = key
     if data["status"] == "running" and not psutil.pid_exists(data.get("pid", -1)):
@@ -248,7 +314,15 @@ def load(run_id, rows=False, place=None):
             task = task_for(key) if key else None
         except (KeyError, ValueError):
             task = None
-        data["summary"] = summarize(task, graded(home, found), total)
+        for r in found:
+            r["code"] = (r["score"] or {}).get("total")  # What code decided, before any person or judge.
+        graded(home, found)
+        trusted = judges.apply(home, key, found)
+        data["summary"] = summarize(task, found, total)
+        if (best := trusted.get("same_meaning")) and (mine := [r for r in found if r.get("scored_by") == "judge"]):
+            hits = sum(bool(r["score"]["total"]) for r in mine)
+            data["summary"]["judge"] = dict(name=best["name"], marks=len(mine), right=hits, corrected=metrics.corrected(
+                hits, len(mine), best["good"], best["bad"]))  # fmt: skip
     if rows:
         data["rows"] = found
     data["name"] = name_of(data)
@@ -268,7 +342,7 @@ def name_of(r):
     off = t.get("off") or []
     parts = [CONTROLS.get(r["model"], r["model"]), t.get("precision"), t.get("adapter"),
              *(t.get("optimizations") or []), f"{len(off)} parts off" if off else None]  # fmt: skip
-    title = " + ".join(p for p in parts if p)
+    title = " + ".join(p for p in parts if p) + (" (answers brought in)" if r.get("brought") else "")
     return f"{r['label']} ({title})" if r["label"] else title
 
 
@@ -281,7 +355,7 @@ def compare(ids):
     warnings = []
     for key, text in (("set", "question sets"), ("case_hash", "cases"),
                       ("prompt_hash", "prompts or capabilities"), ("limit", "answer limits")):  # fmt: skip
-        if len({r[key] for r in found}) > 1:
+        if len({r[key] for r in found if r[key] is not None}) > 1:
             warnings.append(f"These tests used different {text}.")
     if any(r["status"] != "complete" for r in found):
         warnings.append("At least one test did not finish.")
@@ -336,6 +410,8 @@ def short(text, size=600):
 
 
 def markdown(c):
+    from . import verdicts  # It reads tests through this module.
+
     """A plain report to read, copy or print."""
     names = [r["name"] for r in c["runs"]]
     lines = [f"# Model comparison: {c['set']}", "", f"Created {c['created'][:19]} UTC", ""]
@@ -377,9 +453,16 @@ def markdown(c):
     row("Median response", lambda r: f"{r['summary']['performance']['latency_ms_median']:,} ms")
     lines += ["", "## Changes against the first test", ""]
     for r in c["runs"][1:]:
+        luck = "under 1%" if r["chance"] < .01 else f"{r['chance']:.0%}"
         lines += [f"- **{r['name']}** lost: {', '.join(r['lost']) or 'none'}. "
                   f"Fixed: {', '.join(r['fixed']) or 'none'}. "
-                  f"Chance of a difference this uneven between equal models: {r['chance']:.0%}."]  # fmt: skip
+                  f"Chance of a difference this uneven between equal models: {luck}."]  # fmt: skip
+    judged = [(r["name"], verdicts.verdict(c["runs"][0]["id"], r["id"])) for r in c["runs"][1:]]
+    if any(v["targets"] for _, v in judged):
+        lines += ["", "## Did it work?", "", "Targets come from the library card of each method.", ""]
+        for name, v in judged:
+            lines += [f"- **{name}**, {v['name'] or 'no single method'}: {v['text']}.",
+                      *(f"  - {t['state']}: {verdicts.sentence(t)}" for t in v["targets"]), *(f"  - Note: {n}" for n in v["notes"])]  # fmt: skip
     lines += ["", "## Answers side by side", ""]
     for case in c["cases"]:
         lines += [f"### {case['id']}", "", *(f"> {x}" for x in case["prompt"].splitlines()), "",

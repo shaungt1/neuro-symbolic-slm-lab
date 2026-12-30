@@ -5,3 +5,4 @@ name: Instructions followed
 question: Did the answer follow every instruction about form, length, language and content?
 passes: Every instruction was followed.
 fails: At least one instruction was ignored or only partly followed.
+needs_facts: true

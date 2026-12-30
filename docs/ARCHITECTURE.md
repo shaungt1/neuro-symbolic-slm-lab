@@ -11,12 +11,12 @@ Contents: [the whole system](#1-the-whole-system) · [an experiment](#2-an-exper
 ```mermaid
 flowchart TB
   subgraph Browser["Your browser"]
-    UI["Pages: Experiments, Chat, Knowledge graph,<br/>Pipelines, Benchmarks, Models, Library, Settings"]
+    UI["Pages: Start screen, Experiment, Models, Visualizer,<br/>Knowledge graph, Pipelines, Chat, Benchmarks, Library"]
   end
   subgraph Server["Lab server (Python), this computer only"]
     Routes["Routes<br/>lab/routes, lab/api.py"]
-    Services["Services<br/>store, workspace, quality, benchmark,<br/>pipelines, jobs, index, hub, assistant"]
-    Engine["Model engine<br/>runs, models, llama, surgery"]
+    Services["Services<br/>store, workspace, quality, benchmark, bulk,<br/>pipelines, jobs, index, hub, assistant"]
+    Engine["Model engine<br/>runs, models, llama, surgery, workbench"]
   end
   subgraph Work["Separate processes, one per job"]
     Ops["Train, shrink, convert, test, download<br/>lab/operations, lab/benchmark, lab/hub"]
@@ -91,12 +91,12 @@ All of this is in one readable file, `experiment.yaml`. The classes that define 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> None: open the lab
+  [*] --> None: start screen
   None --> Loaded: load or create an experiment
   Loaded --> Loaded: load another one, everything is swapped
   Loaded --> None: close it
   state None {
-    [*] --> PlainChat: chat with original models only
+    [*] --> Free: Chat, Visualizer, Models and Library with the original models
   }
   state Loaded {
     [*] --> OwnThings: its models, files, graphs, capabilities, pipelines, tests and chats
@@ -121,7 +121,7 @@ neuro-symbolic-slm-lab/
 │       ├── adapters/            adapters this experiment trained  (not in Git)
 │       ├── tests/<id>/          every scored test, with every answer
 │       ├── surgery/             saved layer measurements
-│       ├── runs/                chats                             (not in Git)
+│       ├── runs/                chats, and question lists in bulk/ (not in Git)
 │       └── trash/               files you removed                 (not in Git)
 ├── runs/                        job logs, uploads waiting for review, lab.db (not in Git)
 ├── library/                     one card per method, tool, measure and model family
@@ -192,6 +192,22 @@ sequenceDiagram
 
 **How the prompt is put together**, in this order: the experiment's instructions, each chosen capability's text, the facts, the question's own context, the question.
 
+### A whole list of questions
+
+Chat has a second mode, **Question list**. It asks a table of questions, for a quick comparison without setting up a scored test.
+
+```mermaid
+flowchart LR
+  Table["Excel, CSV, JSON"] --> Guess["Guess what each column is"]
+  Guess --> You["You check the columns<br/>and how to mark"]
+  You --> Ask["Ask each question<br/>for every model and capability choice"]
+  Ask --> Line["Save the reply at once<br/>answers.jsonl"]
+  Line --> Mark["Mark it with grading.py"]
+  Mark --> Sum["Score, likely range,<br/>what changed against the control"]
+```
+
+The table and all replies stay in `runs/bulk/ID/` of the experiment, or of the lab when none is loaded. A stopped run continues where it ended. Marks are worked out again when you change the columns, so nothing has to be asked twice. Questions of a final test are refused here.
+
 ## 5. One pipeline
 
 ```mermaid
@@ -217,7 +233,7 @@ A test is the exception to "nothing half-finished stays": its answers are saved 
 |---|---|---|
 | Measure | Test a model | A test with every answer |
 | Train | QLoRA, LoRA, DoRA, full fine-tuning, distillation, merge an adapter | An adapter, or a new model |
-| Shrink | Prune channels, remove whole layers, save switched-off parts, compress for PyTorch, compress to GGUF | A new model |
+| Shrink | Prune channels, remove whole layers, build a layer design, save switched-off parts, compress for PyTorch, compress to GGUF | A new model |
 | Look inside | Export a graph to look at | An ONNX file |
 | Models | Download a model, move a model to another drive | An original in `models/` or in your chosen folder |
 
@@ -244,6 +260,7 @@ flowchart LR
 | `predictions.jsonl` | One line per question: exact prompt, answer, marks, timing |
 | `summary.json` | Scores as they were when the test ended |
 | `grades.json` | Marks given by a person. They count over the automatic ones, and both are kept |
+| `judgements.json` | Marks given by AI judges, per rubric and model, and a person's marks per rubric. They change a score only after the exam |
 
 Scores on the page are always worked out again from the raw answers.
 
@@ -310,6 +327,22 @@ flowchart LR
   Perm --> Copy["A new model<br/>the original stays"]
 ```
 
+**The Visualizer** is the page for this. It draws every layer of a model as a block you can click, drag, copy, switch off or remove.
+
+```mermaid
+flowchart LR
+  Read["Read the file headers<br/>lab/layers.py"] --> Draw["Blocks for every layer,<br/>its parts and its tensors"]
+  Draw --> Design["Your design<br/>order, copies, gaps, switches"]
+  Design -- "on every change" --> Est["Estimate: size, parameters,<br/>limits. lab/workbench.py"]
+  Design -- "only switched off or removed" --> Live2["Measure or trace now<br/>on the loaded model"]
+  Design --> Plan["Jobs tab: build, prune,<br/>train, compress, test"]
+  Plan -- "checked as one list" --> Jobs["Job queue. Each step uses<br/>the result of the step before"]
+```
+
+- The size and the number of parameters are counted from the file. Memory and speed are marked as estimates.
+- Moved, copied and borrowed layers cannot be tried live. The model has to be built first, and the page says so.
+- Pruning chosen layers only is possible as a rehearsal. A smaller file needs the same cut in all layers, because every layer has to keep the same width.
+
 - **Measure** compares the next-token predictions of the model with and without the parts, on short sample texts. It shows damage quickly. It does not replace a test.
 - **Remove whole layers** makes a smaller, faster model. It works where layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there you use **Save switched-off parts**, which keeps the size.
 - Switches work on PyTorch models. A GGUF file cannot be changed this way, so start from the original.
@@ -345,10 +378,10 @@ Any text model that Transformers can load without running foreign code can be do
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
-| Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches and measuring |
+| Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
-| Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty |
+| Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
@@ -361,14 +394,17 @@ flowchart TB
   library --> capabilities & pipelines & families & store
   jobs --> pipelines & runs
   pipelines -. "starts" .-> operations & benchmark & hub
-  benchmark --> runs & usecases & metrics
-  runs --> usecases & models & surgery & graphs["graph"]
+  benchmark --> runs & usecases & metrics & grading & judges
+  verdicts --> benchmark & measures & library
+  judges --> assistant & library
+  runs --> usecases & models & surgery & bulk & graphs["graph"]
+  bulk --> intake & grading & metrics
   usecases --> tasks
   tasks --> capabilities & resources
   workspace --> capabilities & resources & store
   quality --> tasks & workspace & rules
   capabilities --> resources & rules & techniques & extensions
-  operations --> models & export & distill & surgery
+  operations --> models & workbench & export & distill & surgery
   models --> llama & devices & surgery & store
   index --> store
   store --> paths
@@ -380,13 +416,18 @@ flowchart TB
 |---|---|
 | [App.tsx](../web/src/App.tsx) | Header, page switching, loading an experiment, the live connection |
 | [session.tsx](../web/src/session.tsx) | What every page shares |
-| [Experiments.tsx](../web/src/Experiments.tsx) | List, step-by-step creation, and the profile with its tabs |
+| [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
+| [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
 | [Files.tsx](../web/src/Files.tsx), [Reader.tsx](../web/src/Reader.tsx) | Data and Documents tabs, upload and review, thumbnails and readers |
 | [Chat.tsx](../web/src/Chat.tsx), [Inspector.tsx](../web/src/Inspector.tsx), [Markdown.tsx](../web/src/Markdown.tsx) | Chat, its settings, the step list, formatted answers |
-| [Surgery.tsx](../web/src/Surgery.tsx) | Layer switches, measuring and scanning |
+| [Bulk.tsx](../web/src/Bulk.tsx) | Question lists in Chat |
+| [Visualizer.tsx](../web/src/Visualizer.tsx), [Nodes.tsx](../web/src/Nodes.tsx), [Panels.tsx](../web/src/Panels.tsx) | The layer canvas, its blocks, and the panels for a layer, the result and measuring |
+| [design.ts](../web/src/design.ts), [Services.tsx](../web/src/Services.tsx) | The layer design as data with undo, and turning it into a list of jobs |
+| [Details.tsx](../web/src/Details.tsx) | Everything about one model, and its optimization panel |
 | [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
 | [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
+| [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, judges, answers from outside, progress |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
 | [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
@@ -409,15 +450,19 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET POST /experiments/EXP/files/FILE/sheet` | Blind review sheet: download, then upload when filled in |
 | | `GET /experiments/EXP/quality`, `/lengths` | Quality checks |
 | | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
-| Chats | `WebSocket /ws` | Chat, load, unload, measure and scan layers |
+| Chats | `WebSocket /ws` | Chat, question lists, load, unload, measure, scan and trace layers |
+| | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `PUT /bulk/ID/mark`, `GET /bulk/ID/export` | Question lists: upload, set up, results, your marks, download |
 | | `GET /runs`, `DELETE /runs/ID`, `GET /studies`, `GET /search` | Saved chats, layer measurements, search |
 | Models | `GET /models`, `/models/ID/layers`, `/optimizations`, `/documents`, `PUT /models/ID/notes` | What is here and what is inside |
 | | `GET /hub/search`, `/hub/details` | Find a model to download |
 | | `GET POST DELETE /folders`, `PUT /folders/downloads`, `GET /folders/browse` | Model folders on any drive |
+| | `GET /models/ID/layers/N`, `/donors`, `/scans`, `POST /models/ID/design` | One layer in detail, models to borrow layers from, saved scans, estimate of a design |
 | | `GET POST /viewer` | Graph viewer |
 | Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `DELETE /jobs/ID` | Forms, start, check only, log, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
 | Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
+| Verdicts and judges | `GET, POST /tests/verdict`, `GET /tests/ID/measures`, `/tests/ID/judge/RUBRIC` with `/sheet` and `/marks` | See [SCORING.md](SCORING.md) |
+| Answers from outside | `GET, POST /experiments/KEY/answers/SET` | Questions as a file, answers back |
 | Library | `GET /library`, `/library/audit`, `/library/plan`, `/library/brief`, `/library/templates/KIND` | Cards, upkeep list, a fair test, instructions for an AI, templates |
 | | `POST /library/cards`, `GET DELETE /library/cards/KIND/ID`, `POST /library/check`, `/library/use` | Save, read, remove, check only, add to an experiment |
 | | `GET POST /library/inbox`, `/inbox/file`, `/inbox/ID/draft`, `/inbox/ID/answer`, `POST /library/import` | Raw material, AI drafts, tables |
@@ -442,6 +487,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 
 - One model job runs at a time.
 - Text only. The picture and sound parts of Gemma are not loaded.
-- The layer viewer and ONNX graph show a model. They do not edit it.
+- The Netron graph viewer shows a file. It does not edit it. Editing layers happens in the Visualizer.
+- Moving, copying and borrowing layers works for models whose layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there layers can only be switched off.
 - Full fine-tuning needs much more memory than a 12 GB card. Use QLoRA.
 - Speed work that is still open is listed in [plans/02-optimizations.md](plans/02-optimizations.md).

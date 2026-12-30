@@ -16,7 +16,7 @@ Get permission first. Tests use the GPU and block chat.
 
    Add `--precision gguf` for a GGUF model. Add `--allow-draft` only if the person accepts unreviewed answers, and say so in the result.
 3. Run the same questions with one capability: `--techniques ID`. Then combinations: `--techniques ID1,ID2`.
-4. Compare: `./start.sh benchmark compare ID1 ID2`.
+4. Compare: `./start.sh benchmark compare ID1 ID2`. Then `./start.sh verdict ID1 ID2` says whether the change met the targets on its library card. Report "not enough evidence" as exactly that.
 5. Leave the final test set until everything is decided. Opening it locks the plan.
 
 While the app is open, start tests from its Benchmarks page instead, so that they wait their turn for the GPU.

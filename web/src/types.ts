@@ -124,11 +124,13 @@ export type Test = {
     range: [number, number] | null; quality: Record<string, Rate | Record<string, Rate>>
     groups?: Record<string, Rate>; classes?: Classes | null
     performance?: { tokens_s_median: number; peak_gpu_mb: number; latency_ms_median: number }
+    judge?: { name: string; marks: number; right: number; corrected: { rate: number; range: [number, number] } | null }
   }
   rows?: (Verdict & {
     id: string; answer: string; prompt?: string; expected?: unknown; status: string
     messages?: { role: string; content: string }[]; automatic?: boolean | null
-    grade?: { ok: boolean; note: string; by: string }
+    grade?: { ok: boolean; note: string; by: string }; why?: string; scored_by?: string; people?: Record<string, boolean>
+    judges?: Record<string, Record<string, { ok: boolean | null; why: string }>>
   })[]
 }
 export type Comparison = {

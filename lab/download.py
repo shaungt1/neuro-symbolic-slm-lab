@@ -20,13 +20,14 @@ FILES = [
 
 def download(key):
     repo, revision, size, checksum, _ = CATALOG[key]
-    from . import folders, models
+    from . import folders, models, originals
 
     # Continue where an earlier copy is. Otherwise use the folder chosen for downloads.
     folder = models.locate(key)
     if not folder.is_dir():
         folder = folders.downloads() / key
     folder.mkdir(parents=True, exist_ok=True)
+    originals.forget(key)
     for name in FILES:
         target = folder / name
         temp = folder / (name + ".part")
@@ -69,6 +70,7 @@ def download(key):
     (folder / "revision.txt").write_text(revision)
     if folder.parent != models.MODELS:
         folders.scan(only=str(folder.parent))
+    originals.protect(key, {FILES[-1]: checksum})
     print(key, "verified", flush=True)
 
 

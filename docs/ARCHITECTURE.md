@@ -147,6 +147,8 @@ flowchart LR
   List --> Use["Chat, tests, pipelines"]
 ```
 
+**Protecting originals.** Nothing in the lab writes to an original. Protecting one ([originals.py](../lab/originals.py)) goes further: it records the checksum of every file in `runs/originals/` and makes the files read-only. New downloads are protected at once. For models you already had, press **Protect it** on the model's page. If a file changes later, the lab marks the model and refuses to chat, test or build from it until you download it again or accept the new files. An experiment points to its originals, and every operation makes its own copy. **Make a full copy** puts a complete second copy in the experiment, for when you want to edit files yourself.
+
 A drive that is not connected keeps its models in the list, marked as not connected, so experiments keep their names. A model the lab cannot use stays visible with the reason. Moving copies every file, compares the fingerprints, and removes the first copy only when all of them match.
 
 **The search index.** `runs/lab.db` is a SQLite database. It makes long lists and search fast. Each time a list is opened, files that changed since the last time are read again. Deleting it loses nothing.
@@ -235,7 +237,7 @@ A test is the exception to "nothing half-finished stays": its answers are saved 
 | Train | QLoRA, LoRA, DoRA, full fine-tuning, distillation, merge an adapter | An adapter, or a new model |
 | Shrink | Prune channels, remove whole layers, build a layer design, save switched-off parts, compress for PyTorch, compress to GGUF | A new model |
 | Look inside | Export a graph to look at | An ONNX file |
-| Models | Download a model, move a model to another drive | An original in `models/` or in your chosen folder |
+| Models | Download a model, move a model to another drive, protect an original, make a full copy | An original in `models/` or in your chosen folder, or a copy in the experiment |
 
 Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
 
@@ -382,7 +384,7 @@ Any text model that Transformers can load without running foreign code can be do
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
-| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
+| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
 ### How the server files depend on each other
@@ -472,7 +474,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 
 ## 13. Safety rules
 
-1. **Originals are never changed.** Every operation writes a new folder and refuses a name that is already used. Moving a model, which only you can start, removes the first copy after every byte was compared.
+1. **Originals are never changed.** Every operation writes a new folder and refuses a name that is already used. A protected original is read-only, and a change to it is noticed before any work starts. Moving a model, which only you can start, removes the first copy after every byte was compared.
 2. **This computer only.** The server listens on `127.0.0.1`. Requests from other websites are refused.
 3. **No free commands.** A pipeline is a fixed command with checked values.
 4. **No foreign code.** Model repositories that need their own Python, or have no safetensors weights, are refused. Uploaded programs and weight files are refused.

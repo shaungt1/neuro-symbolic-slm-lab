@@ -376,7 +376,7 @@ def browse(text=""):
 
 def move(model, target):
     """Copy a model to another folder, compare every byte, and only then remove the first copy."""
-    from . import models
+    from . import models, originals
 
     places = {p["path"] for p in listing() if p["connected"]}
     if target not in places:
@@ -399,6 +399,7 @@ def move(model, target):
     size = sum(f.stat().st_size for f in files)
     if size > shutil.disk_usage(target).free - 2 * 2**30:
         raise ValueError(f"{target} does not have {size / 1e9:.1f} GB free")
+    originals.require(model)
     dest, temp = Path(target) / model, Path(target) / f".{model}.moving"
     if dest.exists():
         raise ValueError(f"{dest} already exists")
@@ -409,6 +410,7 @@ def move(model, target):
             copy.parent.mkdir(parents=True, exist_ok=True)
             print(f"{n}/{len(files)} copying {f.name} {f.stat().st_size / 1e6:,.0f} MB", flush=True)
             shutil.copy2(f, copy)
+            originals.writable([copy], True)  # A read-only file could not be cleaned up after a failure.
             if store.digest(copy) != store.digest(f):
                 raise ValueError(f"{f.name} was not copied correctly. Nothing was removed")
         temp.rename(dest)
@@ -422,12 +424,16 @@ def move(model, target):
         if Path(target) == models.MODELS and not single:
             data["models"].pop(model)  # Back home, where the lab finds it by its name.
         write(data)
+    locked = bool((known_ := originals.record(model)) and known_["locked"])
+    originals.writable(files, True)
     for f in files:  # Only the files that were copied and compared.
         f.unlink()
     if not single:
         for folder in sorted((p for p in source.rglob("*") if p.is_dir()), reverse=True):
             folder.rmdir()
         source.rmdir()
+    if locked:
+        originals.writable(originals.files(model).values(), False)
     print("Moved to", dest, flush=True)
 
 

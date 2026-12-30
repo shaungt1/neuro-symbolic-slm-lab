@@ -54,7 +54,7 @@ Coding agents start with [AGENTS.md](AGENTS.md).
 
 ## Good to know
 
-- Original models are never changed. Every operation makes a new copy inside the experiment.
+- Original models are never changed. Every operation makes a new copy inside the experiment. New downloads are locked and fingerprinted, and you can do the same for models you already have.
 - One model job runs at a time. Chat waits while it runs.
 - Git stores each experiment's definition, data, documents and test results. It does not store models, adapters, chats or `runs/`. Back those up yourself.
 - The people, companies and policies in both experiments are fictional.

@@ -126,6 +126,8 @@ def names(folder, stamp):
 
 
 def registry():
+    from . import originals
+
     items = []
     for key, (repo, rev, size, _, context) in CATALOG.items():
         folder = locate(key)
@@ -226,6 +228,7 @@ def registry():
             method=meta.get("method"),
             reason=meta.get("reason"),
             parameters=meta.get("parameters_after"),
+            guard=originals.state(item["id"]) if item["original"] and item["ready"] else None,
             **notes(item["id"]),
         )
     return items
@@ -265,15 +268,18 @@ def outside(key, entry):
 
 
 def notes_file(model):
-    """Beside the lab's own models. Notes on a model in your own folder are kept in the lab instead."""
-    if model in folders.read()["models"]:
+    """Beside the models the lab made. Notes on an original are kept in the lab, so its folder is never written to."""
+    folder = locate(model)
+    if model in folders.read()["models"] or not manifest(folder):
         return STATE / "notes" / f"{model}.json"
-    return locate(model) / "notes.json"
+    return folder / "notes.json"
 
 
 def notes(model):
     """Tags and a comment people can edit. Kept apart from the immutable manifest."""
     path = notes_file(model)
+    if not path.exists():
+        path = locate(model) / "notes.json"  # Where older versions kept the notes of an original.
     saved = json.loads(path.read_bytes()) if path.exists() else {}
     return dict(tags=saved.get("tags", []), note=saved.get("note", ""))
 
@@ -292,6 +298,10 @@ def resolve(selection):
     if not item or not item["ready"]:
         why = (item or {}).get("problem") or "Download it on the Models page"
         raise ValueError(f"{selection.model} is not available on this computer. {why}")
+    if item.get("guard") == "changed":
+        from . import originals
+
+        originals.require(selection.model)
     if selection.adapter and selection.adapter not in item["adapters"]:
         raise ValueError("Adapter is missing or belongs to another model")
     if item.get("fixed") and selection.precision != item["fixed"]:

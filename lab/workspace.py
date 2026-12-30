@@ -552,6 +552,15 @@ def main(words=None):
     c.add_argument("kind", help="see: ./start.sh experiment kinds --experiment EXP-003")
     c.add_argument("--name", default="")
     c.add_argument("--use", nargs="*", default=[], metavar="ROLE=FILE_ID", help="files it works with")
+    g = sub.add_parser("plugin", help="choose how this experiment asks and grades")
+    g.add_argument("experiment", help="for example EXP-003")
+    g.add_argument("name", nargs="?", default=None,
+                   help="a file in its plugins/ folder, without .py. Leave it out to list them, or "
+                        "give 'none' to go back to the lab's own task")  # fmt: skip
+    o = sub.add_parser("offers", help="which shared capabilities this experiment offers")
+    o.add_argument("experiment", help="for example EXP-003")
+    o.add_argument("--only", nargs="*", default=None, metavar="KIND",
+                   help="narrow it to these shared kinds. Give nothing after --only to offer them all")  # fmt: skip
     k = sub.add_parser("backup", help="save every experiment as a zip, without model weights")
     k.add_argument("folder", help="best on another drive")
     r = sub.add_parser("restore", help="bring back an experiment from its zip")
@@ -625,6 +634,40 @@ def main(words=None):
             store.save(e)
         lacks = capabilities.missing(e, c)
         print(f"Added {c.id}." + (f" Still needs {'; '.join(lacks)}" if lacks else " Ready to test."))
+    elif args.action == "plugin":
+        from .usecases import classes as plugin_names
+
+        mine, shared_plugins = plugin_names(args.experiment)
+        if args.name is None:
+            held = store.load(args.experiment).plugin
+            print("Now: " + (held or "the lab's own task, which reads this experiment's files"))
+            for name in mine:
+                print(f"  {name:<24} {store.folder(args.experiment).name}/plugins/{name}.py")
+            for name in shared_plugins:
+                print(f"  {name:<24} shared by every experiment")
+            if not mine and not shared_plugins:
+                print(f"  No plug-in yet. Write {store.folder(args.experiment).name}/plugins/<name>.py, "
+                      "ending with TASK = YourClass. See docs/EXTENDING.md")  # fmt: skip
+            return
+        chosen = None if args.name.lower() in ("none", "off", "-") else args.name
+        if chosen and chosen not in mine + shared_plugins:
+            raise ValueError(f"{args.experiment} has no plug-in called {chosen}. Put it in "
+                             f"{store.folder(args.experiment).name}/plugins/{chosen}.py first")  # fmt: skip
+        store.update(args.experiment, {"plugin": chosen})
+        print(f"{args.experiment} now asks and grades through "
+              + (f"plugins/{chosen}.py" if chosen else "the lab's own task"))  # fmt: skip
+    elif args.action == "offers":
+        e = store.load(args.experiment)
+        if args.only is None:
+            for spec in capabilities.listing(e):
+                print(f"{spec['id']:<20} {'its own' if spec['owner'] else 'shared':<9} {spec['summary']}")
+            return
+        if gone := set(args.only) - set(capabilities.KINDS):
+            raise ValueError(f"Not a shared kind of capability: {', '.join(sorted(gone))}")
+        store.update(args.experiment, {"allowed": sorted(dict.fromkeys(args.only))})
+        print(f"{args.experiment} offers "
+              + (", ".join(sorted(args.only)) if args.only else f"all {len(capabilities.KINDS)} shared kinds")
+              + ". Its own kinds are always offered.")  # fmt: skip
     else:
         print(brief(args.experiment))
 

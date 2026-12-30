@@ -53,7 +53,7 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
       <label className="row toggle"><input type="checkbox" checked={d.local_only} onChange={x => set({ local_only: x.target.checked })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label></section>
     <section><h3>Still to find or make</h3><Planned kind="other" all value={d.wanted ?? []} onChange={wanted => set({ wanted })} hint="A model, file, format or anything else" /></section>
     <section><h3>Asking and marking<Tip title="Asking and marking">Every test question is asked with these instructions, and every answer is marked in this way. Changing it changes what a score means.</Tip></h3>
-      {e.plugin ? <p>This experiment has its own code for asking and marking: <code>lab/usecases/{e.plugin}.py</code></p> : <><Label text="Instructions given with every question"><Textarea value={d.task.instructions} onChange={x => task({ instructions: x.target.value })} placeholder="For example: Answer with yes, no or ask." /></Label>
+      {e.plugin ? <p>This experiment has its own code for asking and grading: <code>plugins/{e.plugin}.py</code>, in its own folder. Change it on the Capabilities tab.</p> : <><Label text="Instructions given with every question"><Textarea value={d.task.instructions} onChange={x => task({ instructions: x.target.value })} placeholder="For example: Answer with yes, no or ask." /></Label>
         <div className="fields"><Label text="An answer is right when" tip={kinds?.scoring[d.task.scoring]}><select value={d.task.scoring} onChange={x => task({ scoring: x.target.value })}>{Object.entries(kinds?.scoring ?? {}).map(([k, t]) => <option key={k} value={k}>{t.replace(/\.$/, "")}</option>)}</select></Label>
           {d.task.scoring === "label" && <Label text="Allowed answers" tip="Separate them with commas. Precision, recall and F1 are worked out for each one."><ListInput value={d.task.labels} onChange={labels => task({ labels })} /></Label>}
           {d.task.scoring === "json" && <><Label text="Fields that must match" tip="Leave this empty to compare every field of the right answer."><ListInput value={d.task.fields} onChange={fields => task({ fields })} /></Label><Label text="Field that names the decision" tip="Precision, recall and F1 are worked out for its values."><input value={d.task.label_field} onChange={x => task({ label_field: x.target.value })} /></Label></>}
@@ -84,13 +84,15 @@ function Helper({ view, done, close }: { view: View; done: (v: View) => void; cl
       <Problem text={error} /><div className="row"><Textarea aria-label="Message to the assistant" value={text} onChange={x => write(x.target.value)} /><Button disabled={busy || !text.trim()} onClick={ask}><Send />Send</Button></div></>}</DialogContent></Dialog>
 }
 
+/* Add or remove one entry of a list of choices. */
+const flip = (l: string[], x: string) => l.includes(x) ? l.filter(y => y !== x) : [...l, x]
+
 /* --- Which models belong to it */
 function ModelsTab({ view, done }: { view: View; done: (v: View) => void }) {
   const { models, go, openPipeline, catalog, view: loaded } = useLab()
   const [error, setError] = useState(""), e = view.experiment
   const change = async (body: Partial<Experiment>) => { setError(""); try { done(await send<View>("PATCH", "experiments/" + e.id, body)) } catch (x) { setError(say(x)) } }
   const made = models.filter(m => m.experiment === e.id)
-  const flip = (l: string[], x: string) => l.includes(x) ? l.filter(y => y !== x) : [...l, x]
   return <><section><div className="row spread"><h3>Originals it works with<Tip title="Originals">These files are shared by every experiment and never change. An experiment only points to them.</Tip></h3><Button size="sm" variant="secondary" onClick={() => go("Models")}>Download or inspect models</Button></div><Problem text={error} />
     <div className="options">{models.filter(m => !m.experiment).map(m => <button key={m.id} className={e.models.includes(m.id) ? "on" : ""} aria-pressed={e.models.includes(m.id)} onClick={() => change({ models: flip(e.models, m.id) })}><strong>{m.name}</strong><span>{size(m.bytes)} · {m.ready ? "on this computer" : "not downloaded"}</span></button>)}</div></section>
     <section><h3>Models and adapters it made</h3>{!made.length && !view.adapters.length && <p>None yet. Pruning, compressing and training save their results here.</p>}{made.map(m => <div className="fileRow" key={m.id}><div><strong>{m.name}</strong><small>{size(m.bytes)} · from {m.parent ?? "an original"}{m.method && " · " + m.method}{m.reason && " · " + m.reason}</small></div></div>)}{view.adapters.map(a => <div className="fileRow" key={a}><div><strong>{a}</strong><small>Adapter</small></div></div>)}</section>
@@ -104,20 +106,44 @@ function Capabilities({ view, done, open }: { view: View; done: (v: View) => voi
   const change = (id: string, part: Partial<Capability>) => set({ caps: d.caps.map(c => c.id === id ? { ...c, ...part } : c) })
   const act = async (work: () => Promise<View>) => { setError(""); try { done(await work()) } catch (e) { setError(say(e)) } }
   const save = () => act(() => send<View>("PATCH", "experiments/" + key, { capabilities: d.caps }))
+  /* An older server, or a page held open through an update, may not send these yet. The tab still
+     has to open, so each list falls back to empty instead of blanking the page. */
+  const offers = view.offers ?? [], own = view.own ?? [], shared = view.shared ?? []
+  const plugins = view.plugins ?? { own: [], shared: [] }, allowed = view.experiment.allowed ?? []
+  const broken = [...(view.own_problems ?? []), ...(view.lab_problems ?? [])]
   return <><div className="row spread wrap tabHead"><p>Each capability is switched on or off by itself in Chat and in tests, so you can see what it adds.</p><Button size="sm" disabled={dirty} title={dirty ? "Save your changes first" : ""} onClick={() => setAdd(true)}><Plus />Add a capability</Button></div><Problem text={error} />
-    {(view.own.length > 0 || view.own_problems.length > 0 || view.experiment.plugin) && <section className="private">
+    <section className="private">
       <h3>This experiment's own code<Tip title="This experiment's own code">
         <p>Python kept in this experiment's folder. No other experiment can see it, name it or copy it.</p>
         <p>A capability goes in <code>extensions/</code>, and the way this experiment asks and grades goes in <code>plugins/</code>. Both are read again whenever you change the file.</p>
         <p>Move a file to the lab's own <code>lab/extensions/</code> only once a second experiment needs the same thing.</p></Tip></h3>
       <p className="quiet">{view.folder}</p>
-      {view.experiment.plugin && <div className="fileRow"><div><strong>plugins/{view.experiment.plugin}.py</strong><small>How this experiment asks its questions and grades the answers.</small></div><span className="tag">plug-in</span></div>}
-      {view.own.map(id => { const k = view.offers.find(x => x.id === id); return <div className="fileRow" key={id}><div><strong>extensions/{id}.py</strong><small>{k?.summary ?? "A capability only this experiment can use."}</small></div><span className="tag">private capability</span></div> })}
-      {view.own_problems.map(p => <p className="failed" key={p}>This file would not load: {p}</p>)}
-    </section>}
+      {own.map(id => { const k = offers.find(x => x.id === id); return <div className="fileRow" key={id}><div><strong>extensions/{id}.py</strong><small>{k?.summary ?? "A capability only this experiment can use."}</small></div><span className="tag">private capability</span></div> })}
+      {!own.length && <p>No capability of its own yet. Put one in <code>extensions/</code> and it appears here. The README in the folder says how.</p>}
+      <Label text="How it asks and grades" tip="The lab's own task reads this experiment's files. Choose a plug-in only when files cannot say how to ask or grade: records of your own, your own answer format or your own rules.">
+        <select aria-label="How it asks and grades" value={view.experiment.plugin ?? ""}
+          onChange={x => act(() => send<View>("PATCH", "experiments/" + key, { plugin: x.target.value }))}>
+          <option value="">The lab's own task, from this experiment's files</option>
+          {plugins.own.map(n => <option key={n} value={n}>plugins/{n}.py — this experiment's own</option>)}
+          {plugins.shared.map(n => <option key={n} value={n}>{n} — shared by every experiment</option>)}
+        </select></Label>
+      {!plugins.own.length && !plugins.shared.length && <p className="quiet">To add one, write <code>plugins/&lt;name&gt;.py</code> in the folder above, ending with <code>TASK = YourClass</code>, then choose it here.</p>}
+      {broken.map(p => <p className="failed" key={p}>This file would not load, so its capability is missing: {p}</p>)}
+    </section>
+    <section><h3>Methods this experiment offers<Tip title="Methods this experiment offers">
+      <p>Which of the lab's shared methods appear when you add a capability here. Narrow it so that whoever works on this experiment sees the few that fit it, instead of all {shared.length}.</p>
+      <p>This changes the list only. A capability already added keeps working. The experiment's own methods are always offered and are never on this list.</p></Tip></h3>
+      <p>{allowed.length ? `${allowed.length} of ${shared.length} shared methods.` : `All ${shared.length} shared methods.`} Click one to add or remove it.</p>
+      <div className="options">{shared.map(s => { const on = !allowed.length || allowed.includes(s.id); return <button key={s.id} className={on ? "on" : ""} aria-pressed={on}
+        onClick={() => { const next = allowed.length ? flip(allowed, s.id) : shared.filter(x => x.id !== s.id).map(x => x.id)
+          /* An empty list means every shared method, so turning the last one off would switch them all back on. */
+          if (!next.length) return setError("Keep at least one, or use the button below to offer them all again.")
+          act(() => send<View>("PATCH", "experiments/" + key, { allowed: next })) }}><strong>{s.name}</strong><span>{s.place}</span></button> })}</div>
+      {allowed.length > 0 && <div className="row"><Button size="sm" variant="secondary" onClick={() => act(() => send<View>("PATCH", "experiments/" + key, { allowed: [] }))}>Offer all {shared.length} again</Button></div>}
+    </section>
     {view.experiment.plugin && <section><h3>Built into this experiment</h3>{view.techniques.map(t => <div className="fileRow" key={t.id}><div><strong>{t.name}</strong><small>{t.summary}</small></div>{t.runtime && <span className="tag">{t.runtime === "gguf" ? "GGUF models" : "PyTorch"}</span>}</div>)}</section>}
     {!d.caps.length && !view.experiment.plugin && <section><p>No capability yet. A plain test needs none.</p></section>}
-    {d.caps.map(c => { const k = kinds?.capabilities.find(x => x.id === c.kind); return k && <section key={c.id}><div className="row spread wrap"><h3>{c.name}<Tip title={k.name}><p>{k.how}</p><p><b>{k.place}.</b> {kinds!.places.find(p => p.id === k.where)?.text}</p><p><b>How to prove it helps:</b> {k.proof}</p>{k.runtime && <p>Works with {k.runtime === "gguf" ? "GGUF" : "PyTorch"} models only.</p>}</Tip></h3><div className="row"><span className={"tag" + (view.problems[c.id] ? " s-planned" : "")}>{view.problems[c.id] ? "not ready" : k.status === "ready" ? "ready" : k.status === "code" ? "needs code" : "by training"}</span><Button size="icon-sm" variant="ghost" title={"Remove " + c.name} onClick={() => set({ caps: d.caps.filter(x => x.id !== c.id) })} aria-label={"Remove " + c.name}><Trash2 /></Button></div></div>
+    {d.caps.map(c => { const k = offers.find(x => x.id === c.kind); return k && <section key={c.id}><div className="row spread wrap"><h3>{c.name}<Tip title={k.name}><p>{k.how}</p><p><b>{k.place}.</b> {kinds!.places.find(p => p.id === k.where)?.text}</p><p><b>How to prove it helps:</b> {k.proof}</p>{k.runtime && <p>Works with {k.runtime === "gguf" ? "GGUF" : "PyTorch"} models only.</p>}</Tip></h3><div className="row"><span className={"tag" + (view.problems[c.id] ? " s-planned" : "")}>{view.problems[c.id] ? "not ready" : k.status === "ready" ? "ready" : k.status === "code" ? "needs code" : "by training"}</span><Button size="icon-sm" variant="ghost" title={"Remove " + c.name} onClick={() => set({ caps: d.caps.filter(x => x.id !== c.id) })} aria-label={"Remove " + c.name}><Trash2 /></Button></div></div>
       {view.problems[c.id]?.map(p => <p className="failed" key={p}>Missing: {p}</p>)}
       <div className="fields"><Label text="Name"><input value={c.name} onChange={x => change(c.id, { name: x.target.value })} /></Label>
         {k.needs.filter(n => n.kind !== "questions").map(n => { const files = view.experiment.resources.filter(r => r.kind === n.kind), type = kinds!.resources.find(r => r.id === n.kind)!.name; return <Label key={n.role} text={type + (n.required ? " (needed)" : " (optional)")} tip={n.why}>{files.length || c.uses[n.role] ? <select aria-label={type} value={c.uses[n.role] ?? ""} onChange={x => { const { [n.role]: _, ...rest } = c.uses; change(c.id, { uses: x.target.value ? { ...rest, [n.role]: x.target.value } : rest }) }}><option value="">Choose…</option>{files.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select> : <Button size="sm" variant="secondary" onClick={() => open(n.kind === "document" ? "documents" : "data")}>Add this file first</Button>}</Label> })}
@@ -126,7 +152,7 @@ function Capabilities({ view, done, open }: { view: View; done: (v: View) => voi
       {k.pipelines.length > 0 && loaded?.experiment.id === key && <div className="row"><Button size="sm" variant="secondary" onClick={() => openPipeline(k.pipelines[0])}><Wrench />Train it under Pipelines</Button></div>}</section> })}
     {dirty && <div className="saveBar row spread"><span>You have changes that are not saved.</span><div className="row"><Button variant="secondary" onClick={undo}>Undo</Button><Button onClick={save}>Save</Button></div></div>}
     {add && <Dialog open onOpenChange={setAdd}><DialogContent className="sm:max-w-3xl"><DialogTitle>Add a capability</DialogTitle><DialogDescription>Choose a kind. You connect its files and settings afterwards.</DialogDescription>
-      {kinds?.places.map(p => <div key={p.id}><h4>{p.name}<Tip title={p.name}>{p.text}</Tip></h4><div className="options">{kinds.capabilities.filter(c => c.where === p.id).map(k => <div className="own" key={k.id}><Kind kind={k} click={() => { setAdd(false); act(() => send<View>("POST", `experiments/${key}/capabilities`, { kind: k.id })) }} /><Lookup name={k.name} /></div>)}</div></div>)}
+      {kinds?.places.filter(p => offers.some(c => c.where === p.id)).map(p => <div key={p.id}><h4>{p.name}<Tip title={p.name}>{p.text}</Tip></h4><div className="options">{offers.filter(c => c.where === p.id).map(k => <div className="own" key={k.id}><Kind kind={k} click={() => { setAdd(false); act(() => send<View>("POST", `experiments/${key}/capabilities`, { kind: k.id })) }} /><Lookup name={k.name} /></div>)}</div></div>)}
       <Borrow others={experiments.filter(e => e.id !== key && e.capabilities > 0)} take={(source, capability) => { setAdd(false); act(() => send<View>("POST", `experiments/${key}/capabilities`, { source, capability })) }} /></DialogContent></Dialog>}</>
 }
 

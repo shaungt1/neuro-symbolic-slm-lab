@@ -27,6 +27,7 @@ from .. import (
     workspace,
 )
 from ..models import registry
+from ..usecases import classes as plugin_names
 from ..usecases import task_for
 
 router = APIRouter(prefix="/api")
@@ -99,10 +100,13 @@ def view(key: str):
     except (ValueError, OSError) as error:  # A damaged file must not make the experiment unreachable.
         offered, problems, scopes, sets, graphs = [], {"experiment": [str(error)]}, [], [], []
     own, _, broken = capabilities.owned(key)
+    mine, shared_plugins = plugin_names(key)
     return dict(
         experiment=e.model_dump(), folder=str(store.folder(key)), steps=workspace.readiness(e, models),
         techniques=offered, problems=problems, scopes=scopes, sets=sets, graphs=graphs,
         offers=capabilities.listing(e), own=sorted(own), own_problems=broken,
+        shared=[dict(id=k["id"], name=k["name"], place=k["place"]) for k in capabilities.listing()],
+        plugins=dict(own=mine, shared=shared_plugins), lab_problems=list(capabilities.SHARED_PROBLEMS),
         made=[m["id"] for m in models if m["experiment"] == key],
         adapters=[a for m in models for a in m["adapters"]
                   if (store.folder(key) / "adapters" / a).is_dir()],
@@ -129,7 +133,16 @@ def change(key: str, body: dict[str, Any]):
             raise ValueError("Two capabilities have the same id")
     if "models" in body and (gone := set(body["models"]) - {m["id"] for m in registry()} - set(store.load(key).models)):
         raise ValueError(f"Unknown model: {', '.join(sorted(gone))}")
-    store.update(key, body)
+    if body.get("plugin"):  # Only a plug-in this experiment actually has. Empty means the lab's own task.
+        mine, shared_plugins = plugin_names(key)
+        if body["plugin"] not in mine + shared_plugins:
+            raise ValueError(
+                f"This experiment has no plug-in called {body['plugin']}. Put it in "
+                f"{store.folder(key).name}/plugins/{body['plugin']}.py first"
+            )
+    if "allowed" in body and (gone := set(body["allowed"]) - set(capabilities.KINDS)):
+        raise ValueError(f"Not a shared kind of capability: {', '.join(sorted(gone))}")
+    store.update(key, {**body, "plugin": body["plugin"] or None} if "plugin" in body else body)
     return view(key)
 
 

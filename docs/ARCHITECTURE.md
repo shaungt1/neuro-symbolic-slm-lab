@@ -44,7 +44,7 @@ flowchart TB
 | **Pages** (`web/src`) | Show things and collect input | Hold no experiment rules. Forms are built from lists the server sends |
 | **Routes** (`lab/routes`) | Check a request and pass it on | No work happens here |
 | **Services** (`lab/*.py`) | Do the work | Usable from the pages, the terminal and tests alike |
-| **Plug-ins** (`lab/extensions`, `lab/techniques`, `lab/usecases`) | Add new abilities | Found at start. No other file changes |
+| **Plug-ins** (`experiments/<id>/extensions` and `plugins`, `lab/extensions`, `lab/techniques`, `lab/usecases`) | Add new abilities | An experiment's own are read again whenever the file changes and are seen by that experiment alone. Shared ones are found at start. No other file changes |
 | **Files** | Keep the record | The files are the truth. The database can be deleted and is rebuilt |
 
 ## 2. An experiment
@@ -448,7 +448,7 @@ flowchart LR
 | Catalogue | [catalogue.py](../lab/catalogue.py) reads `docs/reference/capabilities.yaml`: 555 described methods, searchable, the source of every information dialog. Reference only, nothing runs. Guide: [reference/README.md](reference/README.md) |
 | Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
-| Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
+| Capabilities | [capabilities.py](../lab/capabilities.py) the shared kinds, and the loader for an experiment's own · [tasks.py](../lab/tasks.py) asking and grading from files, and the hooks a plug-in overrides · [extensions/](../lab/extensions/) kinds every experiment may use · [usecases/](../lab/usecases/) finds the plug-in an experiment names, in its own folder first · [techniques/](../lab/techniques/) how a capability joins a prompt. An experiment's own code is in `experiments/<id>/extensions/` and `experiments/<id>/plugins/`, never here |
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
@@ -456,7 +456,7 @@ flowchart LR
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
-| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
+| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for any experiment, through the task's own hooks |
 
 ### How the server files depend on each other
 

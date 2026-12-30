@@ -88,7 +88,7 @@ Use Git Bash on Windows.
 
 ```bash
 ./start.sh check                     # every test, before you say that you are done
-./start.sh experiment list           # also: create, show, add, capability, kinds, brief
+./start.sh experiment list           # also: create, show, add, capability, kinds, plugin, offers, brief
 ./start.sh quality EXP-001           # check an experiment's data
 ./start.sh formats check FILE        # check one file, changes nothing
 ./start.sh library                   # every method, tool and measure. Also: audit, note, brief, add, import, plan

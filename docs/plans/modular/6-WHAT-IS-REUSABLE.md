@@ -98,10 +98,54 @@ I have **not** implemented these. They are a proposal with a measured basis, and
 
 ---
 
-## 7. What is still open
+## 7. The extension points, proved end to end
+
+The separation was built and tested. It was then **used**, as a new engineer would use it: a scratch
+experiment was created through `./start.sh experiment create`, given a capability the lab had never
+heard of and a way of asking and grading of its own, run, checked in a browser, and deleted again.
+Nothing in `lab/` was touched to make it work. What that exercise proved, and what it broke:
+
+| Tried | Result |
+|---|---|
+| A capability kind written only in `experiments/<id>/extensions/` | Offered to that experiment, to no other, and to nobody when no experiment is named |
+| Editing that file while the lab ran | Read again, no restart |
+| Breaking that file on purpose | Named on the experiment's page; the sound kinds kept working |
+| Another experiment borrowing it | Refused, in a sentence that says why |
+| A way of asking and grading of its own, with records the lab cannot read as questions | Ran: its own questions, its own control to beat, its own lines in the data check |
+| Its own test in `experiments/<id>/tests/` | Run by `./start.sh check` with the rest |
+
+What it broke, all now fixed:
+
+1. **A plug-in could not be chosen.** The guide said to write it into `experiment.yaml` by hand, which
+   the project rules forbid. Neither the app nor the terminal could set it. Now: a chooser on the
+   Capabilities tab and `./start.sh experiment plugin EXP-00X <name>`, which accept only a file the
+   experiment actually has.
+2. **The offered-methods list had no control.** `allowed` existed in the file and in the API, and
+   nowhere a person could reach. Now: tiles on the same tab, and `./start.sh experiment offers`.
+3. **A table was handed to a plug-in as raw text,** while every other kind of record file was parsed.
+   Now it is parsed like the rest.
+4. **One wrong word in a new capability broke the whole page** with "Not found". `where`, `stage`,
+   `status` and the file kinds a capability needs are now checked while the file is read, so the
+   mistake is reported against that file by name.
+5. **A broken file in the shared `lab/extensions/` stopped the lab from starting at all.** Now it is
+   reported on the experiment page and everything else still runs. That path had never held a file,
+   so it had never been exercised; it was tested by putting one there.
+
+6. **"Other data" could not be read by the code it exists for.** That kind accepts `.json`,
+   `.jsonl`, `.yaml` and `.sql` and is described as data in a shape of its own, read by an
+   experiment's own code — and `read()` refused every one of those extensions. They are parsed now,
+   so a capability can bring its own format.
+
+Three smaller ones: a new experiment's folder was empty, with no sign of where code went — it now
+comes with `extensions/`, `plugins/`, `tests/` and a README that says what belongs in each; the
+Capabilities tab read the **selected** experiment's method list instead of the one being viewed, so
+a private capability vanished from the page whenever a different experiment was loaded; and the
+Overview tab still named the old path `lab/usecases/<name>.py` for a plug-in that had moved.
+
+## 8. What is still open
 
 - **Custom scripts uploaded through the app, per experiment.** The mechanism now exists on disk — anything in `experiments/<id>/extensions/` is loaded for that experiment only. Uploading one through the browser means running code the lab did not write, so it needs a deliberate decision about what that means on a shared machine. Not built. The owner's call.
 - **The generic data pipeline** from section 6. Not built.
 - **In-app documentation.** The owner's other project uses **Fumadocs** (`fumadocs-core`, `fumadocs-mdx`, `fumadocs-ui` 14.7.7, MIT). One constraint found and not yet solved: Fumadocs 14's UI package is built for Next.js, and this lab's front end is Vite + React. Either `fumadocs-core` with our own shell, Fumadocs 15 which supports other frameworks, or a separate docs app. Not started; agreed as its own project.
 - **The interface items** listed in [5-EXPERIENCE-GAPS.md](5-EXPERIENCE-GAPS.md): fields without explanations, reads that still fail silently on some pages, two mouse-only charts.
-Nothing is left failing. Two tests that write model shards (`test_workstation.py::test_variants_of_published_files_load_again` and `test_experts.py::test_each_expert_keeps_its_own_weights_and_the_router_finds_it`) each failed once while a development server of mine was running beside the suite, and each passed alone. With those servers stopped the whole check is green: ruff clean, 610 Python tests, 30 front-end tests, the build. The cause was contention for the disk on this machine, not the code. Worth knowing when a run fails on a busy computer.
+Nothing is left failing. Two tests that write model shards (`test_workstation.py::test_variants_of_published_files_load_again` and `test_experts.py::test_each_expert_keeps_its_own_weights_and_the_router_finds_it`) each failed once while a development server of mine was running beside the suite, and each passed alone. With those servers stopped the whole check is green: ruff clean, 617 Python tests, 31 front-end tests, the build. The cause was contention for the disk on this machine, not the code. Worth knowing when a run fails on a busy computer.

@@ -50,12 +50,28 @@ _into = None  # While an experiment's own extensions load, the pair they registe
 _owner = None  # ... and whose experiment it is.
 
 
+STAGES = ("prompt", "generation", "verification", "repeat", "evaluation", "routing", "tool", "training")
+STATUSES = ("ready", "code", "pipeline")
+
+
 def add(id, name, where, summary, how, needs=(), settings=(), status="ready", stage="prompt",
         order=50, runtime=None, proof="", pipelines=()):  # fmt: skip
-    """Register a kind. Used as a decorator when the lab can run it."""
+    """Register a kind. Used as a decorator when the lab can run it.
+
+    Every choice is checked here, while the file is being read, so a typo is reported against that
+    file instead of breaking a page later.
+    """
     kinds, classes = _into or (KINDS, CLASSES)
     if id in KINDS or id in kinds:
         raise ValueError(f"Capability kind already exists: {id}")
+    if where not in PLACES:
+        raise ValueError(f"{id}: where must be one of {', '.join(PLACES)}, not {where!r}")
+    if stage not in STAGES:
+        raise ValueError(f"{id}: stage must be one of {', '.join(STAGES)}, not {stage!r}")
+    if status not in STATUSES:
+        raise ValueError(f"{id}: status must be one of {', '.join(STATUSES)}, not {status!r}")
+    if unknown := [n["kind"] for n in needs if n["kind"] not in resources.KINDS]:
+        raise ValueError(f"{id}: not a kind of file: {', '.join(unknown)}")
     kinds[id] = dict(
         id=id, name=name, where=where, summary=summary, how=how, needs=list(needs),
         settings=list(settings), status=status, stage=stage, order=order, runtime=runtime,
@@ -496,8 +512,13 @@ add("steering", "Activation steering", "inside",
     [need("examples", "examples", "Contrasting examples of the behavior")],
     status="code", stage="generation", proof="The behavior changes and general skill does not drop.")  # fmt: skip
 
+SHARED_PROBLEMS = []  # Files in lab/extensions/ that would not load, in words.
+
 for module in pkgutil.iter_modules(extensions.__path__):
-    importlib.import_module(f"{extensions.__name__}.{module.name}")
+    try:
+        importlib.import_module(f"{extensions.__name__}.{module.name}")
+    except Exception as e:  # One bad shared file must not stop the whole lab from starting.
+        SHARED_PROBLEMS.append(f"lab/extensions/{module.name}.py: {type(e).__name__}: {e}")
 
 
 # --- What one experiment may use

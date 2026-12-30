@@ -20,9 +20,9 @@ Decide first **who owns it**. This is the most important choice in the lab, and 
 | `experiments/EXP-00X/extensions/*.py` | **That experiment only.** Nothing else in the lab can see it, name it or copy it | Almost always. Start here. A method written for one use case stays in that use case |
 | `lab/extensions/*.py` | **Every experiment** | Only once two or more experiments need the same mechanism, and you have proved it on one of them |
 
-The file is the same either way. Put it in the experiment's folder, prove it there, and move it to `lab/extensions/` later if a second experiment needs it. The experiment's own files are read again whenever they change, so you can edit one and see it in the app without restarting the lab. A file that will not load is reported on the experiment's page by name, never silently dropped.
+The file is the same either way. Put it in the experiment's folder, prove it there, and move it to `lab/extensions/` later if a second experiment needs it. Every new experiment is made with an `extensions/`, `plugins/` and `tests/` folder already in it, and a README that repeats this table. The experiment's own files are read again whenever they change, so you can edit one and see it in the app without restarting the lab. A file that will not load is reported on the experiment's page by name, never silently dropped.
 
-An experiment may also narrow the shared set: `allowed` in its `experiment.yaml` lists the shared kinds it works with, so a new engineer sees five relevant methods instead of nineteen. Leave it empty for all of them. A kind the experiment already holds keeps working even after the list narrows; it just cannot be added again.
+An experiment may also narrow the shared set, so a new engineer sees five relevant methods instead of nineteen. Do it on the **Capabilities** tab under *Methods this experiment offers*, or with `./start.sh experiment offers EXP-00X --only rules examples`; `--only` with nothing after it offers them all again. A kind the experiment already holds keeps working even after the list narrows; it just cannot be added again. The experiment's own kinds are always offered and are never on that list.
 
 ```python
 """Restates key terms before the question."""
@@ -53,7 +53,9 @@ class Definitions(Bound):
 | `schema(case)` | A JSON Schema | Limit what may be written. Set `stage="generation", runtime="gguf"` |
 | `after(case, prediction)` | A dictionary | Check the answer. Never change it. Set `stage="verification"` |
 
-- `self.files` holds the files by role. `self.settings` holds the settings.
+- `self.files` holds the files by role, already parsed: rows as a list of dictionaries, JSON and
+  YAML as the object they hold, everything else as text. A file of a shape the lab does not know is
+  added as **Other data** and read the same way, so your own code can bring its own format.
 - `case.text` is the question, `case.facts` its facts, `case.key` the expected answer. **Never put `case.key` in a prompt.**
 - Add a test next to it. An experiment's own test goes in `experiments/EXP-00X/tests/`, which `./start.sh check` runs with the rest. Show that the plain model and the capability give different prompts.
 - Add a card to the [library](LIBRARY.md) with `run: capability:definitions`. It says when to use it, what it needs and how to prove that it helps. An automatic test fails when a building block has no card.
@@ -75,9 +77,49 @@ Add one entry to `KINDS` in [resources.py](../lab/resources.py), with an example
 Use this only when files cannot describe how to ask or grade: a use case with its own records, its own answer schema or its own rules.
 
 1. Write `experiments/EXP-00X/plugins/<name>.py`. End it with `TASK = YourClass`.
-2. Write `<name>` as `plugin` in that experiment's `experiment.yaml`.
+2. Choose it on the experiment's **Capabilities** tab, under *How it asks and grades*. From a
+   terminal: `./start.sh experiment plugin EXP-00X <name>`, or with no name to see what there is.
+   Choosing *The lab's own task* again, or `plugin EXP-00X none`, puts it back.
 
-That is all. The lab loads it from the experiment folder, and no other experiment can see it. [mentor.py](../experiments/exp-000-compression-and-first-checks/plugins/mentor.py) is the worked example.
+That is all. The lab loads it from the experiment folder, and no other experiment can see it.
+
+```python
+"""Rows of our own, and software that answers them without a model."""
+
+from lab.tasks import ExperimentTask, Question
+
+
+class Measurements(ExperimentTask):
+    def __init__(self, folder, experiment):
+        super().__init__(experiment)
+        self.home = folder
+
+    def splits(self):  # What can be tested. Here: every table, not every question set.
+        return [r.id for r in self.experiment.of("table")]
+
+    def cases(self, key, allow_draft=False):
+        own = self.for_set(key)
+        return [Question(dict(id=r["id"], prompt=r["question"], answer=f"{r['value']} {r['unit']}",
+                              facts=dict(quantity=r["quantity"])), own)
+                for r in self.read(key)]
+
+    def controls(self):  # Something for the model to beat.
+        return {**super().controls(), "table": "Straight from the table, no model"}
+
+    def control(self, name, case):
+        return str(case.key) if name == "table" else super().control(name, case)
+
+    def check(self):  # What ./start.sh data check reports, on top of the usual checks.
+        lines, ok = super().check()
+        for r in self.experiment.of("table"):
+            lines.append(f"{r.id}: {len(self.read(r.id))} measurements")
+        return lines, ok
+
+
+TASK = Measurements
+```
+
+[mentor.py](../experiments/exp-000-compression-and-first-checks/plugins/mentor.py) is the large worked example: its own records, its own answer schema and its own rules.
 
 The class takes `(folder, experiment)` and answers the same questions as [tasks.py](../lab/tasks.py). Override only what differs; the rest is inherited behaviour the lab already has:
 

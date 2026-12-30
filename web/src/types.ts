@@ -85,6 +85,8 @@ export type Wanted = { kind: string; name: string; note: string; done: boolean }
 export type Experiment = {
   id: string; name: string; goal: string; status: string; description: string; wanted: Wanted[]; question: string; expectation: string; created: string
   updated: string; models: string[]; optimizations: string[]; plugin: string | null; task: Task
+  /* The shared capability kinds it offers. Empty means every shared kind. Its own are always offered. */
+  allowed: string[]
   success: { metric: string; target: number | null; max_loss: number | null }; capabilities: Capability[]
   resources: Resource[]; notes: string; conclusion: string; local_only: boolean
   plan_lock: { at: string; run: string } | null
@@ -100,6 +102,12 @@ export type View = {
   /* What belongs to this experiment alone: capability kinds in its own extensions folder, and any
      file there the lab could not load. Nothing here is visible to another experiment. */
   offers: CapabilityKind[]; own: string[]; own_problems: string[]
+  /* Every shared kind, so the experiment can choose which of them it offers. */
+  shared: { id: string; name: string; place: string }[]
+  /* Plug-ins it may name: its own first, then any the whole lab shares. */
+  plugins: { own: string[]; shared: string[] }
+  /* Files in the lab's own lab/extensions/ folder that would not load. Affects every experiment. */
+  lab_problems: string[]
 }
 export type Summary = {
   id: string; name: string; goal: string; status: string; question: string; description: string; updated: string

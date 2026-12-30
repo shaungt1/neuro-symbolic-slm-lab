@@ -112,7 +112,9 @@ class Experiment(Part):
     updated: str = ""
     models: list[str] = Field(default_factory=list, max_length=40)
     optimizations: list[str] = Field(default_factory=list, max_length=40)
-    plugin: str | None = Field(default=None, pattern=r"^[a-z_]{1,40}$")
+    # The file in this experiment's plugins/ folder that says how it asks and grades. None means
+    # the lab's own task reads its files. The pattern is the one the loader accepts.
+    plugin: str | None = Field(default=None, pattern=r"^[a-z_][a-z0-9_]{0,39}$")
     # The shared capability kinds this experiment works with. Empty means every shared kind.
     # Kinds in the experiment's own extensions folder are always its own and are never listed here.
     allowed: list[str] = Field(default_factory=list, max_length=200)
@@ -216,8 +218,52 @@ def slug(name):
     return text or "experiment"
 
 
+LAYOUT = {
+    "data": "Question sets, tables and training rows. Added through the app or ./start.sh experiment add.",
+    "knowledge": "Graphs, rules, vocabularies, ontologies and answer formats.",
+    "documents": "Papers, notes and anything a capability reads as text.",
+    "extensions": "This experiment's own capabilities, in Python. No other experiment can see them.",
+    "plugins": "How this experiment asks and grades, when files cannot say it. Choose one on the Capabilities tab.",
+    "tests": "This experiment's own tests. ./start.sh check runs them with the rest.",
+}
+
+GUIDE = """# {name}
+
+`{key}`. Everything in this folder belongs to this experiment alone. Nothing here is shared with
+another experiment unless you say so.
+
+| Folder | What goes in it |
+|---|---|
+{rows}
+
+`experiment.yaml` is the definition: the question, the models, the capabilities and every file that
+has been checked in. Change it through the app or `./start.sh experiment`, never by hand.
+
+## Writing code for this experiment
+
+A capability of your own goes in `extensions/<id>.py`. A worked example and the full method list are
+in [docs/EXTENDING.md](../../docs/EXTENDING.md). The file is read again whenever you change it, and
+one that will not load is named on this experiment's page instead of being dropped.
+
+If files cannot describe how this experiment asks or grades, write `plugins/<name>.py`, end it with
+`TASK = YourClass`, and choose it on the Capabilities tab.
+
+Put a test beside either one in `tests/`.
+"""
+
+
+def guide(experiment):
+    """The README that says what belongs where. Written once, when the experiment is made."""
+    rows = "\n".join(f"| `{name}/` | {what} |" for name, what in LAYOUT.items())
+    return GUIDE.format(name=experiment.name, key=experiment.id, rows=rows)
+
+
 def create(**fields):
-    """Reserve the next ID, make the folder and write the first definition."""
+    """Reserve the next ID, make the folder and write the first definition.
+
+    Every folder an experiment may use is made at once, each one explained in the README, so an
+    engineer opening a new experiment can see where their own files and code go.
+    """
     with guard:
         taken = [int(k.split("-")[1]) for k in folders()]
         number = max(taken, default=-1) + 1
@@ -226,6 +272,9 @@ def create(**fields):
         home = paths.EXPERIMENTS / f"exp-{number:03d}-{slug(experiment.name)}"
         home.mkdir(parents=True)
         (home / "experiment.yaml").touch()
+        for name in LAYOUT:
+            (home / name).mkdir(exist_ok=True)
+        write(home / "README.md", guide(experiment))
         return save(experiment)
 
 
@@ -242,7 +291,7 @@ def listing():
 EDITABLE = {
     "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
     "success", "capabilities", "notes", "conclusion", "local_only", "description", "wanted",
-    "allowed",
+    "allowed", "plugin",
 }  # fmt: skip
 
 

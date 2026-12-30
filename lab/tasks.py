@@ -94,16 +94,28 @@ class ExperimentTask:
         self.problems, self.bound = {}, None
 
     def read(self, key):
+        """One of this experiment's files, in the shape its kind implies.
+
+        Rows come back as a list of dictionaries, structured files as the object they hold, and
+        anything else as text. A file of a shape the lab does not know ("Other data") is read by
+        its extension, because the code that reads it is the experiment's own.
+        """
         r = self.experiment.resource(key)
         path = store.locate(self.experiment, r)
-        if r.kind in resources.ROWS:
+        suffix = path.suffix.lower()
+        # A table is rows, like a question set, so it is parsed rather than handed back as text.
+        if r.kind in resources.ROWS or r.kind == "table":
             return [row for _, row in resources.records(path.name, path.read_bytes())]
         if r.kind == "graph":
             return resources.graph_data(path.name, path.read_bytes())
         if r.kind in ("rules", "vocabulary", "checks", "schema", "ontology"):
             return resources.structured(path.name, path.read_bytes())
-        if path.suffix.lower() not in (".txt", ".md", ".csv", ".html"):
-            raise ValueError(f"{r.name}: only text and Markdown can be read by a capability")
+        if suffix == ".jsonl":
+            return [row for _, row in resources.records(path.name, path.read_bytes())]
+        if suffix in (".json", ".yaml", ".yml"):
+            return resources.structured(path.name, path.read_bytes())
+        if suffix not in (".txt", ".md", ".csv", ".html", ".sql"):
+            raise ValueError(f"{r.name}: a capability can read text, JSON, YAML and CSV, not {suffix or 'this file'}")
         return path.read_text("utf-8-sig")
 
     def techniques(self):

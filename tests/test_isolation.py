@@ -8,9 +8,13 @@ import re
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from lab import capabilities, store, usecases, workspace
+from lab.api import app
 from lab.usecases import task_for
+
+client = TestClient(app)
 
 ROOT = Path(__file__).parents[1]
 OWN_KIND = '''"""A capability that belongs to one experiment only."""
@@ -22,6 +26,19 @@ from lab.capabilities import Bound, add
 class OnlyMine(Bound):
     def prompt(self, case):
         return "This came from the experiment's own folder."
+'''
+OWN_TASK = '''"""A way of asking and grading that belongs to one experiment only."""
+
+from lab.tasks import ExperimentTask
+
+
+class MyTask(ExperimentTask):
+    def __init__(self, folder, experiment):
+        super().__init__(experiment)
+        self.home = folder
+
+
+TASK = MyTask
 '''
 
 
@@ -148,3 +165,69 @@ def test_every_task_answers_the_same_questions():
         task = task_for(key)
         missing = [name for name in wanted if not callable(getattr(task, name, None))]
         assert not missing, f"{key} ({type(task).__name__}) is missing {', '.join(missing)}"
+
+
+# --- Choosing the plug-in and the offered methods, without editing a file by hand
+
+
+def test_a_plugin_can_be_chosen_through_the_app(fresh):
+    """The rule is to change experiment.yaml through the app, so the app has to be able to."""
+    place = store.folder(fresh) / "plugins"
+    place.mkdir(exist_ok=True)
+    (place / "my_task.py").write_text(OWN_TASK, encoding="utf8")
+    assert client.get(f"/api/experiments/{fresh}").json()["plugins"]["own"] == ["my_task"]
+    body = client.patch(f"/api/experiments/{fresh}", json=dict(plugin="my_task")).json()
+    assert body["experiment"]["plugin"] == "my_task"
+    assert type(task_for(fresh)).__name__ == "MyTask"
+    back = client.patch(f"/api/experiments/{fresh}", json=dict(plugin="")).json()
+    assert back["experiment"]["plugin"] is None
+
+
+def test_a_plugin_the_experiment_does_not_have_is_refused(fresh):
+    answer = client.patch(f"/api/experiments/{fresh}", json=dict(plugin="not_written_yet"))
+    assert answer.status_code == 422
+    assert "plugins/not_written_yet.py" in answer.json()["detail"]
+
+
+def test_the_offered_methods_can_be_narrowed_through_the_app(fresh):
+    body = client.patch(f"/api/experiments/{fresh}", json=dict(allowed=["rules", "examples"])).json()
+    assert {k["id"] for k in body["offers"]} == {"rules", "examples"}
+    assert len(body["shared"]) == len(capabilities.KINDS)  # The full list stays, to choose from.
+    assert client.patch(f"/api/experiments/{fresh}", json=dict(allowed=["made_up"])).status_code == 422
+
+
+def test_a_new_experiment_says_where_its_own_files_go(fresh):
+    home = store.folder(fresh)
+    assert [name for name in store.LAYOUT if not (home / name).is_dir()] == []
+    readme = (home / "README.md").read_text("utf8")
+    assert "extensions/" in readme and "plugins/" in readme and fresh in readme
+
+
+def test_a_typo_in_a_new_capability_is_reported_against_its_file(private):
+    """A wrong value in one field must name the file, not break the experiment's page."""
+    bad = store.folder(private) / "extensions" / "wrong_place.py"
+    bad.write_text(OWN_KIND.replace("only_mine", "wrong_place").replace('"around"', '"somewhere"'), encoding="utf8")
+    capabilities.OWNED.pop(private, None)
+    problems = capabilities.owned(private)[2]
+    assert any("wrong_place.py" in p and "somewhere" in p for p in problems), problems
+    capabilities.listing(private)  # The page still builds, with the sound kinds.
+    assert "only_mine" in capabilities.specs(private)
+    bad.unlink()
+    capabilities.OWNED.pop(private, None)
+
+
+def test_a_table_is_read_as_rows_like_any_other_record_file(fresh):
+    rid = workspace.attach(fresh, "rows.csv", b"name,unit\nnorth,km\nsouth,km\n", "table",
+                           source="a test", made_by="a test").id  # fmt: skip
+    assert task_for(fresh).read(rid) == [dict(name="north", unit="km"), dict(name="south", unit="km")]
+
+
+def test_a_file_in_a_shape_of_its_own_can_be_read_by_the_code_written_for_it(fresh):
+    """"Other data" exists for an experiment's own code. That code has to be able to read it."""
+    rows = workspace.attach(fresh, "own.jsonl", b'{"a": 1}\n{"a": 2}\n', "other",
+                            source="a test", made_by="a test").id  # fmt: skip
+    deep = workspace.attach(fresh, "own.json", b'{"depot": {"gates": ["north", "south"]}}', "other",
+                            source="a test", made_by="a test").id  # fmt: skip
+    task = task_for(fresh)
+    assert task.read(rows) == [dict(a=1), dict(a=2)]
+    assert task.read(deep)["depot"]["gates"] == ["north", "south"]

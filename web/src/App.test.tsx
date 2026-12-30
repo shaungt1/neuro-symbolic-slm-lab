@@ -8,8 +8,10 @@ import { combinations } from "./Tests"
 const model = (id: string, name: string, experiment: string | null = null) => ({ id, name, ready: true, adapters: [], can: ["chat", "test", "switch"], experiment, original: !experiment, tags: [], bytes: 1, repo: "x/" + id, layers: 2 })
 const models = [model("e4b", "Gemma 4 E4B"), model("12b", "Gemma 4 12B"), model("made", "Made in one", "EXP-001")]
 const view = (id: string, name: string, own: string[]) => ({
-  experiment: { id, name, goal: "test", status: "active", question: "", expectation: "", created: "2026-01-01", updated: "2026-01-01", models: own, optimizations: [], plugin: null, task: { instructions: "", scoring: "contains", labels: [], fields: [], label_field: "", positive: "", tolerance: 0 }, success: {}, capabilities: [], resources: [], notes: "", conclusion: "", local_only: false, plan_lock: null },
+  experiment: { id, name, goal: "test", status: "active", question: "", expectation: "", created: "2026-01-01", updated: "2026-01-01", models: own, optimizations: [], plugin: null, allowed: [], task: { instructions: "", scoring: "contains", labels: [], fields: [], label_field: "", positive: "", tolerance: 0 }, success: {}, capabilities: [], resources: [], notes: "", conclusion: "", local_only: false, plan_lock: null },
   folder: "x", steps: [], techniques: [{ id: "terms", name: "Terms of " + id, summary: "" }], problems: {}, scopes: [], sets: [], graphs: [], made: [], adapters: [], controls: [], counts: { chats: 0, tests: 0, studies: 0 }, plan_changed: false,
+  offers: [], own: [], own_problems: [], lab_problems: [], plugins: { own: ["my_task"], shared: [] },
+  shared: [{ id: "rules", name: "Your own rules", place: "Around the model" }, { id: "examples", name: "Worked examples", place: "Around the model" }],
 })
 const views: Record<string, unknown> = { "EXP-001": view("EXP-001", "First", ["12b"]), "EXP-002": view("EXP-002", "Second", ["e4b"]) }
 const summary = (id: string, name: string) => ({ id, name, goal: "test", status: "active", question: "", updated: "", models: 1, files: 0, capabilities: 1, chats: 0, tests: 0 })
@@ -135,4 +137,18 @@ it("builds every test combination once", () => {
 
 it("reads quoted tables", () => {
   expect(csv('id,text\n1,"a, ""b""\nc"\n')).toEqual([["id", "text"], ["1", 'a, "b"\nc']])
+})
+
+it("lets an experiment choose its own code and which shared methods it offers", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+  // The folder the experiment's own Python goes in, and the plug-in it may choose.
+  expect(await screen.findByText("x")).toBeTruthy()
+  const chooser = await screen.findByLabelText("How it asks and grades") as HTMLSelectElement
+  expect([...chooser.options].map(o => o.value)).toEqual(["", "my_task"])
+  expect(chooser.value).toBe("")
+  // Every shared method is offered until the list is narrowed.
+  expect(screen.getByText(/All 2 shared methods/)).toBeTruthy()
+  expect(screen.getByRole("button", { name: /Your own rules/ }).getAttribute("aria-pressed")).toBe("true")
 })

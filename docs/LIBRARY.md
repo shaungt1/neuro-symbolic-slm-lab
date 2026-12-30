@@ -78,12 +78,19 @@ The card of a public question set can carry a `recipe`. It says which part to ta
 ```bash
 ./start.sh library                              # every card
 ./start.sh library audit                        # the work list
+./start.sh library work --most 5                # the connected assistant drafts cards for the inbox
 ./start.sh library note --link https://… "why"  # into the inbox
 ./start.sh library import table.xlsx            # a preview. Add --apply to save
 ./start.sh library check my-card.yaml           # changes nothing
 ./start.sh library add my-card.yaml --by "Name"
 ./start.sh library plan rules --model e2b --experiment EXP-001
 ```
+
+### Every day, by itself
+
+`./start.sh library work` takes what waits in the inbox and lets the assistant you connected in Settings write drafts. The lab has to be running. Each item is at least one request to that assistant, so `--most` limits the cost. **Nothing enters the library by itself.** You accept or refuse each draft under Library → Inbox.
+
+To run it every morning, give this command to the Windows Task Scheduler, or ask an agent in your code editor to repeat the skill `curate-library`. The agent can also correct old cards, and commits one change at a time.
 
 ## Cards for one experiment only
 

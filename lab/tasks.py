@@ -45,7 +45,7 @@ class Question:
         return [*history, dict(role="user", content="\n\n".join(p for p in parts if p))], facts
 
     def grammar(self, ids):
-        found = [t.schema(self) for t in self.select(ids) if t.stage == "generation"]
+        found = [s for t in self.select(ids) if t.stage == "generation" and (s := t.schema(self))]
         return found[-1] if found else None
 
     def mark(self, answer):

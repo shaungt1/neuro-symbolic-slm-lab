@@ -3,17 +3,36 @@ format: 1
 id: answer_repair
 name: Check and try again
 kind: capability
-status: idea
+status: trial
 version: 1
 tags:
 - checks
 - neuro-symbolic
 goal: Give the model one more try when a check fails, with the reason.
-how: Runs the answer checks, adds the failed ones to the prompt and asks again, at most a set number of times.
+how: Runs the answer checks, adds the failed ones to the conversation and asks again, at most a set number of times. The answer
+  with the fewest failed checks counts.
 changes: answer
 makes: switch
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+- kind: checks
+  why: Without a check nothing would ever be asked again
+improves:
+- measure: accuracy
+  at_least: 0.03
+protects:
+- measure: kept_answers
+  allowed_loss: 0.02
+- measure: response_ms
+  allowed_loss: 1.5
 check: It must not turn right answers into wrong ones.
 controls:
 - name: Ask twice without the reason
+  why: Shows whether the reason helps, or only the second try. Set "What the model is told" to "only to check again"
+- name: Answer checking alone
+undo: Switch it off.
+run: capability:answer_repair
 sources:
 - https://arxiv.org/abs/2303.17651

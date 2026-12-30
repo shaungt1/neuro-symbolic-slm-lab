@@ -89,7 +89,7 @@ class Protect(Part):
     For a rate the loss is in points. For a number such as speed it is a share: 0.1 means a tenth worse."""
 
     measure: str
-    allowed_loss: float | None = Field(default=None, gt=0, le=1)
+    allowed_loss: float | None = Field(default=None, gt=0, le=30)
     at_most: float | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
@@ -329,6 +329,9 @@ def check(card, experiment=None):
     for i in card.improves:
         if i.by == "points" and i.measure in measures and measures[i.measure].shape == "number":
             out.append(f"{i.measure} is a number, so say by: share. 0.5 means better by half")
+    for p in card.protects:
+        if (p.allowed_loss or 0) > 1 and not (p.measure in measures and measures[p.measure].shape == "number"):
+            out.append(f"{p.measure} is a share, so the allowed loss cannot be more than 1, which is 100 points")
     for n in card.needs:
         if n.kind not in resources.KINDS:
             out.append(f"There is no file type called {n.kind}")
@@ -714,12 +717,31 @@ def plan(ident, model, experiment):
                              if m in measures and measures[m].needs}))  # fmt: skip
 
 
+def running(method, path):
+    """Ask the lab that runs on this computer."""
+    import urllib.error
+    import urllib.request
+
+    from .launch import API
+
+    asked = urllib.request.Request(f"http://127.0.0.1:{API}/api/{path}", method=method)
+    try:
+        with urllib.request.urlopen(asked, timeout=900) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise ValueError(json.loads(e.read()).get("detail", "The lab refused this")) from e
+    except urllib.error.URLError as e:
+        raise ValueError("The lab is not running. Start it with ./start.sh") from e
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("list", help="every card")
     sub.add_parser("audit", help="what needs attention, as a work list").add_argument("--json", action="store_true")
     sub.add_parser("inbox", help="raw material that waits to become a card")
+    s = sub.add_parser("work", help="let the connected assistant draft cards for the inbox. The lab must be running")
+    s.add_argument("--most", type=int, default=5, help="how many items at most. Each one is a paid request with most assistants")
     s = sub.add_parser("note", help="put a link, an idea or a text file into the inbox")
     s.add_argument("text", nargs="?", default="")
     s.add_argument("--file", type=Path)
@@ -772,6 +794,10 @@ if __name__ == "__main__":
         if args.action == "inbox":
             for i in intake.inbox():
                 print(f"{i['id']}  {i['state']:8} {i['title']}  {i['link']}")
+            raise SystemExit
+        if args.action == "work":
+            for line in intake.work(args.most, running):
+                print(line, flush=True)
             raise SystemExit
         if args.action == "note":
             text = args.file.read_text("utf8") if args.file else args.text

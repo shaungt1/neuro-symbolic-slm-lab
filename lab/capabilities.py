@@ -13,7 +13,7 @@ from collections import Counter
 
 import networkx as nx
 
-from . import extensions, resources, rules
+from . import extensions, grading, resources, rules
 from .techniques import Technique
 
 PLACES = {
@@ -295,6 +295,40 @@ class ConstrainedOutput(Bound):
         return self.files["schema"]
 
 
+@add(
+    "self_consistency", "Majority vote", "around",
+    "Asks several times and keeps the most common answer.",
+    "Lets the model answer the same question several times with some chance in it, and counts. Two answers are the same "
+    "when they name the same number, label or fields. For free text the most typical answer is taken. "
+    "Five answers take five times as long.",
+    [],
+    [setting("answers", "How often to ask", "number", default=5, min=3, max=25),
+     setting("temperature", "How much chance", "number", default=0.7, min=0.1, max=1.5)],
+    stage="repeat", order=55, proof="Accuracy gained against the extra time.",
+)  # fmt: skip
+class MajorityVote(Bound):
+    def ask(self, once, sampling, case, stop, trace, messages=(), ids=()):
+        """`once(sampling, emit)` gives one answer. Returns the chosen answer, its numbers and what is worth keeping."""
+        spec = getattr(getattr(case, "task", None), "spec", None)
+        said, infos, count = [], [], int(self.settings["answers"])
+        for i in range(count):
+            text, chance = [], sampling.temperature or float(self.settings["temperature"])
+            info = once(sampling.model_copy(update=dict(seed=(sampling.seed + i) % 2**31, temperature=chance)), text.append)
+            if stop.is_set() and said:
+                break  # Half an answer has no vote.
+            said.append("".join(text))
+            infos.append(info)
+            trace(f"Answer {i + 1} of {count}", said[-1][:600])
+            if stop.is_set():
+                break
+        found = grading.vote(said, spec)
+        pick = found.pop("pick")
+        if found["said"]:
+            trace(f"{found['top']} of {found['of']} agree", "\n".join(f"{x['times']} × {x['answer']}" for x in found["said"]))
+        info = dict(infos[pick], output_tokens=sum(x["output_tokens"] for x in infos))
+        return said[pick], info, dict(votes=dict(found, answers=[a[:2000] for a in said]))
+
+
 def run_check(check, answer, prediction, case, files):
     """One declared check. Returns (passed, detail)."""
     kind, want = check["type"], check.get("value")
@@ -353,6 +387,45 @@ class Verification(Bound):
 
 
 @add(
+    "answer_repair", "Check and try again", "around",
+    "When a check fails, the model hears why and gets another try.",
+    "Runs Answer checking on each answer. If a check fails, the model sees its own answer and the reason, and answers again. "
+    "The answer with the fewest failed checks counts. The checks never know the right answer.",
+    [],
+    [setting("tries", "Most extra tries", "number", default=1, min=1, max=5),
+     setting("reason", "What the model is told", "choice", options=["the reason", "only to check again"], default="the reason")],
+    stage="repeat", order=65, proof="More right answers than when it is only asked again, and no right answer turned wrong.",
+)  # fmt: skip
+class AnswerRepair(Bound):
+    def ask(self, once, sampling, case, stop, trace, messages=(), ids=()):
+        checks = [t for t in case.select(ids) if isinstance(t, Verification)]
+        if not checks:
+            raise ValueError(f"{self.name} needs Answer checking. Switch it on too")
+        talk, tries, infos = list(messages), [], []
+        for i in range(int(self.settings["tries"]) + 1):
+            text = []
+            info = once(sampling, text.append, talk)
+            answer = "".join(text)
+            if stop.is_set() and tries:
+                break  # Half an answer replaces nothing.
+            said = grading.final(answer) or ""
+            found = [c for t in checks for c in t.after(case, grading.parse_json(said)[0], said)["checks"]]
+            bad = [c["name"] + (f": {c['detail']}" if c["detail"] else "") for c in found if not c["ok"]]
+            tries.append(dict(answer=answer, failed=bad))
+            infos.append(info)
+            if stop.is_set() or not bad or i == int(self.settings["tries"]):
+                break
+            trace(f"{len(bad)} checks failed, asking again", "\n".join(bad))
+            why = "Your answer failed these checks:\n" + "\n".join(f"- {b}" for b in bad) if self.settings["reason"] == "the reason" else (
+                "Check your answer again.")
+            talk += [dict(role="assistant", content=said), dict(role="user", content=(
+                why + "\n\nAnswer the question again, in the same form as before. Give only the answer."))]
+        best = min(range(len(tries)), key=lambda i: len(tries[i]["failed"]))  # On a tie the earlier answer stays.
+        info = dict(infos[best], output_tokens=sum(x["output_tokens"] for x in infos))
+        return tries[best]["answer"], info, dict(repair=dict(used=best, tries=[t | dict(answer=t["answer"][:2000]) for t in tries]))
+
+
+@add(
     "counterfactual", "Matched pairs", "measure",
     "Two questions that differ by one fact must both be right.",
     "Scores each pair together, so one lucky answer earns nothing.",
@@ -398,10 +471,6 @@ add("tool_use", "Tool use", "both", "The model calls a calculator, solver or sea
     "Needs a plug-in that runs the tool and returns its result to the model.",
     [need("questions", "questions", "Tasks that need the tool, and some that do not")],
     status="code", stage="tool", proof="Right tool, right inputs, right final answer.")  # fmt: skip
-add("self_consistency", "Majority vote", "around", "Asks several times and keeps the most common answer.",
-    "Needs a plug-in that runs one question several times.",
-    [need("questions", "questions", "Normal test questions")],
-    status="code", stage="generation", proof="Accuracy gained against the extra time.")  # fmt: skip
 add("routing", "Routing", "both", "Rules choose which model or adapter answers.",
     "Needs a plug-in that picks a model for each question.",
     [need("questions", "questions", "Questions labelled with the right route")],

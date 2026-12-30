@@ -284,10 +284,19 @@ def run_one(
                 event("delta", text=text)
 
             schema = case.grammar(req.techniques) if case else None
-            info = engine.generate(
-                target, messages, req.sampling(), stop, emit,
-                **(dict(schema=schema) if schema else {}),
-            )  # fmt: skip
+
+            def once(sampling, emit, talk=None):
+                return engine.generate(target, talk or messages, sampling, stop, emit, **(dict(schema=schema) if schema else {}))
+
+            repeat = [t for t in case.select(req.techniques) if t.stage == "repeat"] if case else []
+            if len(repeat) > 1:
+                raise ValueError(f"Choose one of {' and '.join(t.name for t in repeat)}. Both ask the model again")
+            if repeat:
+                answer, info, more = repeat[0].ask(once, req.sampling(), case, stop, trace, messages, req.techniques)
+                run |= more
+                emit(answer)
+            else:
+                info = once(req.sampling(), emit)
             seconds = time.perf_counter() - t
             run["device_map"] = info.pop("device_map")
             run["placement"] = info.pop("placement", {})

@@ -14,6 +14,7 @@ WHY = dict(
     lora="Its attention parts have other names than the lab's training pipelines expect",
     shared="Its layers share information with each other, so one cannot be deleted. Switch it off instead",
     layers="The lab does not know where this model keeps its layers",
+    kind="It is not a model that continues a text, such as one that sorts, compares, translates or listens. The lab cannot run it",
     silence="Its layers end differently, so a switched-off part cannot be saved yet",
 )
 
@@ -35,6 +36,13 @@ def stored(config):
                 "or a GGUF version")  # fmt: skip
 
 
+def writes(config):
+    """Does this model continue a text? Only refused when its own file says that it does something else."""
+    made = config.get("architectures") or []
+    text = any(re.search(r"ForCausalLM|LMHead|ForConditionalGeneration", a) for a in made)
+    return not config.get("is_encoder_decoder") and (text or not made)
+
+
 def abilities(config, fixed, names):
     """(what works, why the rest does not), so the pages never offer something that must fail."""
     if fixed == "gguf":
@@ -44,6 +52,8 @@ def abilities(config, fixed, names):
     if fixed:
         return ["chat", "test", "switch"], {}
     can, cannot = ["chat", "test", "quantize", "convert"], {}
+    if not writes(config):
+        return [], dict.fromkeys(("chat", "test"), WHY["kind"])
 
     def decide(ability, reason):
         if reason:

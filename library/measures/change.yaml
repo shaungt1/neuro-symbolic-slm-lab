@@ -17,7 +17,7 @@
   by: code
   shape: number
   better: lower
-  needs: Measured on the Surgery page
+  needs: Measured in the Visualizer
   caution: Shows how much changed, not whether it got worse. 0 is identical.
 - type: measure
   format: 1
@@ -28,4 +28,4 @@
   by: code
   shape: rate
   better: higher
-  needs: Measured on the Surgery page
+  needs: Measured in the Visualizer

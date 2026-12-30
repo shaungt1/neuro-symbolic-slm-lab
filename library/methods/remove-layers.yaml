@@ -27,7 +27,7 @@ protects:
   allowed_loss: 0.02
 - measure: valid_format
   allowed_loss: 0.02
-check: Switch them off on the Surgery page first. That costs nothing.
+check: Switch them off in the Visualizer first. That costs nothing.
 controls:
 - name: The original on the same questions
 - name: The same number of other layers

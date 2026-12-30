@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowUp, ArrowUpRight, Box, BrainCircuit, CheckCircle2, ChevronDown, Code, GitCompareArrows, Lightbulb, LoaderCircle, MessageCircleQuestion, Network, PanelRight, Pencil, Play, Plus, Puzzle, RotateCcw, SlidersHorizontal, Square, SquarePen, Trash2 } from "lucide-react"
+import { ArrowUp, ArrowUpRight, Box, BrainCircuit, CheckCircle2, ChevronDown, Code, GitCompareArrows, Info, Layers3, Lightbulb, ListChecks, LoaderCircle, MessageCircleQuestion, Network, PanelRight, Pencil, Play, Plus, Puzzle, RotateCcw, SlidersHorizontal, Square, SquarePen, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -13,12 +14,15 @@ import { CopyButton, Label, ListInput, Tip, Toggles } from "./parts"
 import { Inspector } from "./Inspector"
 import { Markdown } from "./Markdown"
 import { Wave } from "./Wave"
+import { ModelMenu } from "./Picker"
+import { ModelDetails } from "./Details"
+import { Bulk } from "./Bulk"
 import { display, get, modelsOf, plain, plural, precision, runtimeOf, title, type Graph, type Model, type Payload, type Run, type Target, type Turn } from "./types"
 
 type Conversation = { prompt: string; expected?: string; results: Run[] }
 type Suggestion = { icon: typeof Lightbulb; name: string; text: string; expected: string }
 const general: Suggestion[] = [
-  { icon: BrainCircuit, name: "Test reasoning", text: "If every editor is a member and Maya is an editor, must Maya be a member? Explain briefly.", expected: "" },
+  { icon: BrainCircuit, name: "Test reasoning", text: "A job starts at 14:20 and runs for 95 minutes. When does it end? Answer with the time only.", expected: "15:55" },
   { icon: MessageCircleQuestion, name: "Ask what it cannot know", text: "What did I have for breakfast this morning?", expected: "" },
   { icon: Lightbulb, name: "Check a fact", text: "What is the capital of France? Answer with the name only.", expected: "Paris" },
 ]
@@ -40,7 +44,8 @@ export function Selector({ value, onChange, label, remove }: { value: Target; on
 }
 
 export function Chat({ shown }: { shown: boolean }) {
-  const { view, models, loaded, online, busy, settings, update, talk, cancel, go } = useLab()
+  const { view, models, loaded, online, busy, settings, update, talk, cancel, go, load, visualize } = useLab()
+  const [menu, openMenu] = useState(false), [details, showDetails] = useState(false), [list, showList] = useState(false)
   const [dialog, open] = useState(""), [panel, setPanel] = useState(() => window.innerWidth > 930)
   const [prompt, write] = useState(""), [expected, expectAnswer] = useState("")
   const [chat, setChat] = useState<Conversation[]>([]), [active, inspect] = useState<Run>()
@@ -116,18 +121,24 @@ export function Chat({ shown }: { shown: boolean }) {
   return <>
     <main>
       <div className="toolbar row">
-        <button className="picker row" disabled={busy} onClick={() => open("Models")}><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button>
+        <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" aria-label="Choose a model" disabled={busy}><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
+          <PopoverContent align="start" className="menuWide"><ModelMenu from={key} chosen={a.model} able={m => m.can.includes("chat")} choose={(m, from) => { openMenu(false); if (from === key) setTarget(0, plain(m)); else load(from, plain(m)) }} />
+            <div className="row spread wrap"><Button size="sm" variant="ghost" onClick={() => { openMenu(false); open("Models") }}><SlidersHorizontal />Precision, adapter and comparison</Button><Button size="sm" variant="ghost" onClick={() => { openMenu(false); go("Models", "get") }}><Plus />Load a model</Button></div></PopoverContent></Popover>
         <Badge variant="outline" className="role">{current?.original === false ? "Made here" : "Original"}</Badge>
         <button disabled={busy} className="bits" onClick={() => open("Models")}>{precision(a.precision)}{a.adapter && " + " + a.adapter}</button>
         {a.off.length > 0 && <button className="bits warn" onClick={() => open("Models")}>{plural(a.off.length, "part")} off</button>}
         <div className="row actions">
+          <div className="segmented" role="group" aria-label="What to do"><button className={list ? "" : "on"} aria-pressed={!list} onClick={() => showList(false)}>Chat</button><button className={list ? "on" : ""} aria-pressed={list} onClick={() => showList(true)}><ListChecks />Question list</button></div>
+          <Button variant="ghost" size="icon-sm" title="Everything about this model" disabled={!current} onClick={() => showDetails(true)}><Info /></Button>
+          <Button variant="ghost" size="icon-sm" title="Look inside this model" disabled={!current?.ready} onClick={() => visualize(a.model)}><Layers3 /></Button>
           <label className="row compare"><GitCompareArrows />Compare<Switch checked={compare} disabled={busy} onCheckedChange={setCompare} /></label>
           <Button variant="ghost" size="icon-sm" title={raw ? "Show formatted answers" : "Show answers as plain text"} aria-pressed={raw} onClick={() => setRaw(!raw)}><Code /></Button>
           <Button variant="ghost" size="icon-sm" title="New chat" disabled={busy} onClick={clear}><SquarePen /></Button>
           <Button variant="ghost" size="icon-sm" title="Toggle inspector" aria-pressed={panel} onClick={() => setPanel(!panel)}><PanelRight /></Button>
         </div></div>
       {compare && <button className="comparison" onClick={() => open("Models")}>{settings.targets.map(t => display(t, models)).join(" vs ")} · Same prompt, separate answers</button>}
-      <div className="conversation" onScroll={e => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
+      <div className="conversation" hidden={!list}><Bulk parameters={() => open("Parameters")} chooseModels={() => open("Models")} /></div>
+      <div className="conversation" hidden={list} onScroll={e => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
         {chat.length === 0 ? <div className="welcome"><Wave />
           <h1>What should we test?</h1>
           <p>{view ? <>{view.experiment.question || view.experiment.name}</> : "Talk to a plain model, or load an experiment to work with its models, facts and tests."}</p>
@@ -146,7 +157,7 @@ export function Chat({ shown }: { shown: boolean }) {
                 {r.status !== "running" && <span className="row turnTools"><CopyButton size="xs" text={r.answer} />{i === chat.length - 1 && <Button size="icon-xs" variant="ghost" title="Ask again with the current settings" disabled={busy} onClick={() => ask(said, right ?? "", chat.slice(0, -1))}><RotateCcw /></Button>}</span>}</div>
             </MessageContent></Message>)}</div></div>)}<div ref={bottom} /></div>}
       </div>
-      <div className="dock">
+      <div className="dock" hidden={list}>
         {active?.request.op === "load" && <p className="loadInfo">{active.status === "failed" ? active.trace.at(-1)?.detail : active.status === "running" ? "Loading the model…" : display(active.target, models) + " · " + active.status}</p>}
         {expected && <button className="row verify" onClick={() => open("Parameters")}><CheckCircle2 />Expected answer · {expected}</button>}
         <form onSubmit={e => { e.preventDefault(); submit() }}>
@@ -161,7 +172,8 @@ export function Chat({ shown }: { shown: boolean }) {
         <div className="foot row spread"><span>{loaded.length ? loaded.map(t => display(t, models)).join(" and ") + " in memory" : current && !current.ready ? "This model is not on this computer" : "Loads on first prompt"}</span><span><kbd>Enter</kbd> send <kbd>Shift + Enter</kbd> new line</span></div>
       </div>
     </main>
-    {panel && <><button className="backdrop" aria-label="Close inspector" onClick={() => setPanel(false)} /><Inspector graph={graph} run={active} online={online} expand={() => go("Knowledge graph")} /></>}
+    {details && current && <ModelDetails model={current} close={() => showDetails(false)} />}
+    {panel && !list && <><button className="backdrop" aria-label="Close inspector" onClick={() => setPanel(false)} /><Inspector graph={graph} run={active} online={online} expand={() => go("Knowledge graph")} /></>}
     <Dialog open={!!dialog} onOpenChange={v => !v && open("")}><DialogContent className="sm:max-w-2xl">
       <DialogTitle>{dialog}</DialogTitle>
       <DialogDescription>{dialog === "Models" ? "Every model gets the same prompt. Add up to six to compare them side by side." : dialog === "Parameters" ? "How answers are generated for the next prompt." : "What this experiment adds to the model. Start with everything off to see the plain model first."}</DialogDescription>

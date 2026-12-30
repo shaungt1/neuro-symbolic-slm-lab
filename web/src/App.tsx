@@ -12,7 +12,8 @@ import { get, modelsOf, plain, say, type Assistant, type Catalog, type Kinds, ty
 
 /* Pages load when they are first opened, so Chat is ready sooner. */
 const Profile = lazy(() => import("./Experiments").then(m => ({ default: m.Profile })))
-const Wizard = lazy(() => import("./Wizard").then(m => ({ default: m.Wizard })))
+const wizard = () => import("./Wizard")
+const Wizard = lazy(() => wizard().then(m => ({ default: m.Wizard })))
 const Visualizer = lazy(() => import("./Visualizer").then(m => ({ default: m.Visualizer })))
 const Pipelines = lazy(() => import("./Pipelines").then(m => ({ default: m.Pipelines })))
 const Tests = lazy(() => import("./Tests").then(m => ({ default: m.Tests })))
@@ -75,6 +76,7 @@ export default function App() {
   }, [online])
   useEffect(() => { if (key) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(() => undefined) }, [page])
 
+  useEffect(() => { const soon = setTimeout(() => wizard().catch(() => undefined), 600); return () => clearTimeout(soon) }, [])  // So the first click opens it at once.
   useEffect(() => { try { sessionStorage.setItem(PLACE, JSON.stringify({ page, key, visual })) } catch { /* Only the place is lost. */ } }, [page, key, visual])
 
   const talk = useCallback((req: Payload, on: (e: Event) => void, closed?: (clean: boolean) => void) => {

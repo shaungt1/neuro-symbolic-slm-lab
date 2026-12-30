@@ -1,4 +1,6 @@
 import { expect, it } from "vitest"
+import { plan, start } from "./Services"
+import type { Model, Scan } from "./types"
 import { BOX, begin, changed, duplicate, insert, inside, kept, move, named, nearest, original, preview, read, redo, remove, restore, spot, step, structural, switches, text, toggle, undo } from "./design"
 
 const ids = (...x: string[]) => new Set(x)
@@ -74,4 +76,22 @@ it("never offers a name that is taken", () => {
   const m = { id: "e2b-cut", adapters: ["e2b-lora"] } as never
   expect(named("e2b", "cut", [m])).toBe("e2b-cut-2")
   expect(named("e2b", "lora", [m], ["e2b-lora-2"])).toBe("e2b-lora-3")
+})
+
+it("turns choices into jobs that each start from the one before", () => {
+  const model = { id: "small", ready: true, adapters: [], can: ["remove_layers"] } as unknown as Model, items = remove(original(4), ids("o1"))
+  const scan = { "layer:0": { agreement: .9 }, "layer:2": { agreement: .2 }, "layer:3": { agreement: .6 } } as unknown as Scan
+  const jobs = plan(model, { ...start, prune: true, mask: false, train: true, data: "d", shrink: true, protect: 1, test: true, set: "s" }, text(items), [], true, [], scan, items, [model])
+  expect(jobs.map(j => j.pipeline)).toEqual(["arrange", "prune", "qlora", "merge", "gguf", "benchmark"])
+  expect(jobs[0].values).toMatchObject({ model: "small", design: "0,2-3" })
+  expect(jobs[1].values.model).toBe(jobs[0].values.out)
+  expect(jobs[3].values).toMatchObject({ model: jobs[1].values.out, adapter: jobs[2].values.out })
+  expect(jobs[4].values).toMatchObject({ model: jobs[3].values.out, keep: "1" })  // Layer 2 is now the second one.
+  expect(jobs[5].values).toMatchObject({ model: jobs[4].values.out, precision: "gguf" })
+  expect(new Set(jobs.map(j => j.values.out)).size).toBe(6)
+})
+
+it("only switches off when the model cannot be rebuilt", () => {
+  const model = { id: "shared", ready: true, adapters: [], can: [] } as unknown as Model
+  expect(plan(model, start, "", ["layer:3"], true, [], {}, original(4), [model])).toMatchObject([{ pipeline: "silence", values: { off: "layer:3" } }])
 })

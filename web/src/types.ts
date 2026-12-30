@@ -22,8 +22,9 @@ export type Settings = Sampling & {
 }
 export type Turn = { role: "user" | "assistant"; content: string }
 export type Payload = Partial<Settings> & {
-  op: "chat" | "load" | "unload" | "impact" | "scan" | "trace"; targets: Target[]; experiment: string | null
+  op: "chat" | "load" | "unload" | "impact" | "scan" | "trace" | "bulk"; targets: Target[]; experiment: string | null
   prompt?: string; expected?: string; history?: Turn[]; part?: string; texts?: string[]; design?: string
+  bulk?: string; variants?: string[][]; first?: number | null
 }
 export type Trace = { label: string; detail: string; ms: number }
 export type Check = { name: string; ok: boolean; detail: string }
@@ -153,6 +154,16 @@ export type Numbers = {
   error_8: number; error_4: number; error_3: number; bars: number[]
 }
 export type Scan = Record<string, StudyRow & { own_texts: boolean; created: string }>
+export type BulkAnswer = { run: string; row: string; status: string; answer: string; result: "right" | "wrong" | "unclear"; why: string; scored_by: string; ms?: number | null; tokens_s?: number | null; checks: { name: string; ok: boolean; detail?: string }[]; cut?: boolean }
+export type BulkRow = { id: string; prompt: string; context: string; answer: unknown; accept: string[]; reject: string[]; intent: string }
+export type BulkRun = {
+  id: string; name: string; experiment: string | null; created: string; count: number; heads: string[]; columns: Record<string, string>
+  method: string; labels: string[]; tolerance: number; control: string; methods: Record<string, string>; rows: BulkRow[]; answers: BulkAnswer[]
+  runs: { id: string; target: Target; techniques: string[]; system: string; sampling: { temperature: number; limit: number } }[]
+  summary: { id: string; answered: number; failed: number; right: number; wrong: number; unclear: number; accuracy: number | null; range: [number, number] | null; ms: number; tokens_s: number | null; cut: number; checks: Rate
+    classes: { labels: { label: string; precision: number | null; recall: number | null; f1: number | null; support: number }[]; columns: string[]; confusion: number[][] } | null
+    versus: { lost: number; fixed: number; pairs: number; chance: number; verdict: string; same_text: Rate } | null }[]
+}
 export type Word = { word: string; share: number }
 export type Traced = { prompt: string; tokens: number; answer: Word[]; settled: number | null; rows: { layer: number; change: number; alike: number; words: Word[] }[] }
 export type StudyRow = { part: string | null; shift: number; agreement: number; loss_change: number; verdict: string }

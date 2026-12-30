@@ -6,9 +6,9 @@ import { useLab, usePoll } from "./session"
 import { CopyButton, Label, ListInput, Problem, Tip } from "./parts"
 import { ModelDocuments } from "./Files"
 import { Folders, MoveModel } from "./Folders"
-import { Surgery } from "./Surgery"
+import { Optimizations } from "./Details"
 import { JobRow } from "./Tests"
-import { display, enc, get, live, million, modelsOf, plain, plural, say, send, size, type Coverage, type Job, type LayerReport, type Model, type View } from "./types"
+import { display, enc, get, live, million, modelsOf, plain, plural, say, send, size, type Job, type LayerReport, type Model, type View } from "./types"
 
 export function Models() {
   const { models, view, loaded, busy, talk, update, go, setView } = useLab(), { tab: first } = useLab()
@@ -48,24 +48,22 @@ function Get() {
     <section><h3>By hand or with an agent</h3><p>In a terminal, in the lab's folder:</p><div className="codeBlock"><div className="row spread"><small>terminal</small><CopyButton size="xs" text="./start.sh download Qwen/Qwen3-0.6B" /></div><pre>./start.sh download Qwen/Qwen3-0.6B</pre></div><p>You can also copy a GGUF file, or a folder with <code>config.json</code>, <code>tokenizer.json</code> and <code>.safetensors</code> files, into <code>models/</code>. Models on other drives can stay where they are. Add their folder on the Folders tab.</p></section></>
 }
 
-const words: Record<string, string> = { on: "on", available: "possible", no: "not possible", planned: "not built" }
 function ModelPage({ model, close }: { model: Model; close: () => void }) {
-  const { view, openPipeline, go, update, refresh } = useLab()
-  const [data, setData] = useState<LayerReport>(), [cover, setCover] = useState<Coverage[]>([]), [error, setError] = useState(""), [open, setOpen] = useState(-1), [notes, setNotes] = useState({ tags: model.tags, note: model.note }), [saved, setSaved] = useState(false)
+  const { visualize, refresh } = useLab()
+  const [data, setData] = useState<LayerReport>(), [error, setError] = useState(""), [open, setOpen] = useState(-1), [notes, setNotes] = useState({ tags: model.tags, note: model.note }), [saved, setSaved] = useState(false)
   const torch = model.ready && model.fixed !== "gguf" && model.layers != null
   useEffect(() => {
     if (torch) get<LayerReport>(`models/${model.id}/layers`).then(setData).catch(e => setError(say(e)))
-    get<Coverage[]>(`models/${model.id}/optimizations`).then(setCover).catch(() => undefined)
   }, [model.id])
   const total = data?.parts.reduce((n, p) => n + p.bytes, 0) ?? 1
   return <div className="page wide"><Button size="sm" variant="ghost" onClick={close}><ArrowLeft />All models</Button><h1>{model.name}</h1>
     <p>{data ? <>{data.config.num_hidden_layers} layers · width {data.config.hidden_size} · feed-forward {data.config.intermediate_size} · {data.config.num_attention_heads} attention heads{data.lineage.length > 1 && " · made from " + data.lineage.slice(1).join(" from ")}</> : `${size(model.bytes)}${model.quant ? " · " + model.quant : ""}`}</p><Problem text={error} />
-    <Tabs defaultValue={torch ? "surgery" : "fit"} className="tabbed"><TabsList>{torch && <TabsTrigger value="surgery">Surgery</TabsTrigger>}{torch && <TabsTrigger value="inside">Layers and sizes</TabsTrigger>}<TabsTrigger value="viewer">Graph viewer</TabsTrigger><TabsTrigger value="fit">Optimizations</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="place">Place</TabsTrigger><TabsTrigger value="notes">Notes</TabsTrigger></TabsList>
-      {torch && <TabsContent value="surgery">{data && (model.can.includes("switch") ? <Surgery model={model} data={data} /> : <section><p>The switches work with models that are not compressed. Open the original instead.</p></section>)}</TabsContent>}
+    {model.ready && <div className="row"><Button size="sm" onClick={() => visualize(model.id)}><Layers3 />Open in the Visualizer</Button></div>}
+    <Tabs defaultValue={torch ? "inside" : "fit"} className="tabbed"><TabsList>{torch && <TabsTrigger value="inside">Layers and sizes</TabsTrigger>}<TabsTrigger value="viewer">Graph viewer</TabsTrigger><TabsTrigger value="fit">Optimizations</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="place">Place</TabsTrigger><TabsTrigger value="notes">Notes</TabsTrigger></TabsList>
       {torch && <TabsContent value="inside">{data && <><section><h3><Layers3 />Where the size is</h3>{data.parts.map(p => <div className="bar" key={p.name}><span>{p.name}</span><i><b style={{ width: Math.max(.5, 100 * p.bytes / total) + "%" }} /></i><code>{size(p.bytes)} · {million(p.parameters)}</code></div>)}</section>
         <section><h3>Layers</h3><div className="table"><table><thead><tr><th>Layer</th><th>Attention</th><th>Parameters</th><th>Size</th>{data.pruning && <th>Removed</th>}<th /></tr></thead><tbody>{data.layers.map(l => { const cut = data.pruning?.find(p => p.layer === l.index); return [<tr key={l.index}><td>{l.index}</td><td>{l.type?.replace("_attention", "") ?? "—"}</td><td>{million(l.parameters)}</td><td>{size(l.bytes)}</td>{data.pruning && <td>{cut ? `${cut.removed.length} channels, ${(cut.score_share * 100).toFixed(1)}% of score` : "—"}</td>}<td><Button size="sm" variant="ghost" onClick={() => setOpen(open === l.index ? -1 : l.index)}>{open === l.index ? "Hide" : "Tensors"}</Button></td></tr>, open === l.index && <tr key={l.index + "t"}><td colSpan={6}><pre>{l.tensors.map(t => `${t.name}  [${t.shape.join(" × ")}]  ${t.dtype}  ${size(t.bytes)}`).join("\n")}</pre></td></tr>] })}</tbody></table></div></section></>}</TabsContent>}
       <TabsContent value="viewer"><Viewer model={model} /></TabsContent>
-      <TabsContent value="fit"><section><h3>What can be done with {model.name}<Tip title="Optimizations">Worked out for this model from its files. Possible means the lab can do it now. Nothing starts from this list by itself.</Tip></h3>{(["on", "available", "no", "planned"] as const).map(s => cover.some(c => c.state === s) && <div key={s}><h4>{{ on: "Already working", available: "You can do this now", no: "Not for this model", planned: "Not built yet" }[s]}</h4>{cover.filter(c => c.state === s).map(c => <div className="fileRow" key={c.id}><div><strong>{c.name}</strong><small>{c.summary} {c.why}</small></div><span className={"tag s-" + s}>{words[s]}</span>{s === "available" && view && c.action && (c.action === "switch" ? <Button size="sm" variant="secondary" onClick={() => { update({ targets: [plain(model)] }); go("Chat") }}>Open Chat</Button> : <Button size="sm" variant="secondary" onClick={() => openPipeline(c.action!, c.id === "distillation" ? { teacher: model.id } : { model: model.id })}>Set up</Button>)}</div>)}</div>)}{!view && <p className="note">Load an experiment to use these, so the result has a place to go.</p>}</section></TabsContent>
+      <TabsContent value="fit"><section><h3>What can be done with {model.name}<Tip title="Optimizations">Worked out for this model from its files. Click one to see what it does and to set it up. Nothing starts from this list by itself.</Tip></h3><Optimizations model={model} /></section></TabsContent>
       <TabsContent value="documents"><ModelDocuments model={model.id} name={model.name} /></TabsContent>
       <TabsContent value="place"><MoveModel model={model} /></TabsContent>
       <TabsContent value="notes"><section><h3>Notes</h3><Label text="Tags, separated by commas"><ListInput value={notes.tags} onChange={tags => { setNotes({ ...notes, tags }); setSaved(false) }} /></Label><Label text="Note"><input value={notes.note} onChange={e => { setNotes({ ...notes, note: e.target.value }); setSaved(false) }} /></Label>{model.parameters && <details><summary>Settings it was made with</summary><pre>{JSON.stringify(model.parameters, null, 2)}</pre></details>}<div className="row"><Button size="sm" onClick={async () => { setError(""); try { await send("PUT", `models/${model.id}/notes`, notes); setSaved(true); refresh() } catch (e) { setError(say(e)) } }}><Save />{saved ? "Saved" : "Save"}</Button></div></section></TabsContent></Tabs></div>

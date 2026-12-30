@@ -6,7 +6,7 @@ import { CopyButton, Label, Problem, Tip, Toggles } from "./parts"
 import { Markdown } from "./Markdown"
 import { get, live, modelsOf, percent, plural, precision, say, send, when, type Comparison, type Job, type Rate, type Test, type View } from "./types"
 
-const PLANS = [
+export const PLANS = [
   ["plain", "Plain model", "Nothing added. This is what everything else is compared with."],
   ["alone", "Each capability alone", "One test per capability, so you see what each one adds by itself."],
   ["ladder", "Add them one by one", "Starts with the first and adds the next each time."],

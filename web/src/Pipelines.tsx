@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowRight, FileUp, GraduationCap, Play, Save, Trash2, UserRound } from "lucide-react"
+import { ArrowRight, FileUp, GraduationCap, LibraryBig, Play, Save, SlidersHorizontal, Trash2, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -7,6 +7,7 @@ import { useLab, usePoll } from "./session"
 import { CopyButton, Label, Problem, Tip, Toggles } from "./parts"
 import { Drop, Review } from "./Files"
 import { JobRow } from "./Tests"
+import { Optimizations } from "./Details"
 import { get, live, modelsOf, precision, runtimeOf, say, send, size, type Field, type Held, type Job, type Report, type View } from "./types"
 
 type Values = Record<string, unknown>
@@ -39,7 +40,7 @@ function Control({ f, values, set, view, upload }: { f: Field; values: Values; s
 }
 
 export function Pipelines() {
-  const { catalog, models, view: v, setView, prefill, refresh: refreshLab } = useLab(), view = v!, key = view.experiment.id
+  const { catalog, models, view: v, setView, prefill, go, refresh: refreshLab } = useLab(), view = v!, key = view.experiment.id
   const [id, setId] = useState(prefill?.pipeline ?? "qlora"), [values, setValues] = useState<Values>(prefill?.values ?? {})
   const [jobs, setJobs] = useState<Job[]>([]), [error, setError] = useState(""), [note, setNote] = useState(""), [json, setJson] = useState<string>(), [saved, setSaved] = useState<Saved[]>([]), [name, setName] = useState("")
   const [adding, setAdding] = useState<string>(), [held, setHeld] = useState<Held>(), [command, setCommand] = useState("")
@@ -85,7 +86,9 @@ export function Pipelines() {
   const roles = id === "distill" ? basic.filter(f => f.kind === "model") : []
   const control = (f: Field) => <Control key={id + f.name} f={f} values={{ ...full }} set={x => set(f.name, x)} view={view} upload={() => setAdding(adding === f.name ? undefined : f.name)} />
   const other = models.find(m => m.id === values.model)
+  const ready = modelsOf(view, models).filter(m => m.ready), shown = ready.find(m => m.id === (values.model ?? values.teacher)) ?? ready[0]
   return <div className="page wide"><h1>Pipelines</h1><p>Work on the models of {view.experiment.name}. Every result is a new copy inside this experiment. Originals never change.</p>
+    {shown && <section className="panelTop"><div className="row spread wrap"><h3><SlidersHorizontal />Optimizations<Tip title="Optimizations">What this model already has, what can be added and what does not fit it, worked out from its own files. Click one to read about it and to fill in the form below. Nothing starts by itself.</Tip></h3><div className="row wrap"><select aria-label="Model to look at" value={shown.id} onChange={e => set("model", e.target.value)}>{ready.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select><Button size="sm" variant="secondary" onClick={() => go("Library")}><LibraryBig />Library</Button></div></div><Optimizations key={shown.id} model={shown} /></section>}
     <div className="pipeline"><nav className="side">{["Train", "Shrink", "Look inside"].map(g => <div key={g}><small>{g}</small>{catalog.pipelines.filter(x => x.group === g).map(x => <button key={x.id} className={x.id === id ? "on" : ""} onClick={() => choose(x.id)}>{x.name}</button>)}</div>)}</nav>
       <section><h3>{p.name}<Tip title={p.name}><p>{p.steps}</p><p><b>Makes:</b> {p.makes}</p>{p.needs && <p>Only models that support this are listed.</p>}</Tip></h3><p>{p.summary}</p>
         {(p.presets.length > 0 || own.length > 0) && <div><h4>Starting points</h4><div className="options compact">{p.presets.map(x => <button key={x.name} onClick={() => setValues(old => ({ ...old, ...x.values }))}><strong>{x.name}</strong><span>{x.note}</span></button>)}{own.map(x => <div className="own" key={x.name}><button onClick={() => setValues(old => ({ ...old, ...x.values }))}><strong>{x.name}</strong><span>Saved by you</span></button><Button size="icon-xs" variant="ghost" title={"Delete " + x.name} onClick={() => send<Saved[]>("DELETE", `experiments/${key}/configs/${id}/${x.name}`).then(setSaved).catch(say_)}><Trash2 /></Button></div>)}</div></div>}

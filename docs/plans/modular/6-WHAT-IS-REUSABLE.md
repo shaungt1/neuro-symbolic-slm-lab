@@ -1,7 +1,5 @@
 # What became reusable, and what could not
 
-Written for the owner of this lab, and for the next engineer who opens it.
-
 This records one piece of work: separating what belongs to **one experiment** from what the **lab** shares, and saying plainly what could not be separated and why. Every line here was checked against the code on the day it was written. Nothing is predicted.
 
 ---

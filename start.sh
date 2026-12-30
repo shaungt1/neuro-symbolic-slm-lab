@@ -26,14 +26,15 @@ case "$1" in
   7|status) action=status ;;
   8) read -rp "Experiment, for example EXP-001: " key; set -- quality "$key"; action=quality ;;
   search) action=search ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals) action=$1 ;;
+  audit) action=audit ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals|passport) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
 [[ -f "$python_bin" ]] || python_bin=.venv/bin/python
-if [[ ! -f "$python_bin" ]]; then echo "Run ./start.sh setup first." >&2; exit 1; fi
+if [[ ! -f "$python_bin" && "$action" != audit ]]; then echo "Run ./start.sh setup first." >&2; exit 1; fi
 case "$action" in
   all|ui|api) exec "$python_bin" -m lab.launch "$action" "$@" ;;
   download)
@@ -49,6 +50,7 @@ case "$action" in
   experiment) exec "$python_bin" -m lab.workspace "$@" ;;
   folders) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.folders "$@" ;;
   originals) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.originals "$@" ;;
+  passport) exec "$python_bin" -m lab.passport "$@" ;;
   library) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.library "$@" ;;
   verdict) exec "$python_bin" -m lab.verdicts "$@" ;;
   judge) exec "$python_bin" -m lab.judges "$@" ;;
@@ -58,6 +60,17 @@ case "$action" in
   formats) exec "$python_bin" -m lab.resources "$@" ;;
   pipeline) exec "$python_bin" -m lab.operations "$@" ;;
   status) exec "$python_bin" -m lab.launch status ;;
+  audit)
+    # Asks public databases about known security problems. Sends the names and versions of packages, nothing else.
+    # Looked at on 2026-12-29 and left out, because the lab never calls these parts:
+    #   GHSA-rr9w-vmjp-9cg9  Pillow ImageMath. No fixed version yet
+    #   PYSEC-2026-139       PyTorch, loading .pt2 files. No fixed version yet
+    #   PYSEC-2025-194       PyTorch torch.jit.script. Fixed in 2.13, so it goes with the next PyTorch update
+    mkdir -p runs
+    uv export --no-dev --all-extras --no-hashes --format requirements-txt -q | grep -Ev '^(#|-e)' | sed 's/+cu128//' > runs/packages.txt
+    uvx pip-audit -r runs/packages.txt --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
+      --ignore-vuln PYSEC-2026-139 --ignore-vuln PYSEC-2025-194
+    npm --prefix web audit ;;
   check)
     uv lock --check
     "$python_bin" -m lab.launch status

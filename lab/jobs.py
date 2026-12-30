@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import events, guard, runs, store
+from . import events, guard, runs, savepoints, store
 from .models import ADAPTERS, MODELS, registry
 from .paths import ROOT, STATE
 from .pipelines import command, promise
@@ -67,6 +67,7 @@ def recover():
             if found and folder.is_dir() and not psutil.pid_exists(int(found[1])):
                 shutil.rmtree(folder, ignore_errors=True)
                 removed.append(str(folder))
+    savepoints.clean()
     return removed
 
 

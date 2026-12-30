@@ -1,0 +1,29 @@
+type: method
+format: 1
+id: model_conversion
+name: Model conversion
+kind: optimization
+status: trial
+version: 1
+tags:
+- formats
+goal: Let another program run or show the model.
+how: Writes the same model in another file format.
+changes: file
+makes: model
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+improves:
+- measure: load_s
+  at_least: 0.1
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.01
+check: A conversion can go wrong without an error. Ask one question first.
+controls:
+- name: The original on the same questions
+undo: Use the original. This made a new model.
+run: optimization:conversion

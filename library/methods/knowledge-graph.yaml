@@ -1,0 +1,42 @@
+type: method
+format: 1
+id: knowledge_graph
+name: Knowledge graph
+kind: capability
+status: trial
+version: 1
+tags:
+- facts
+- neuro-symbolic
+goal: Answer from your facts instead of from the model's memory.
+how: Finds the things named in the question, follows their links and adds those facts to the prompt.
+changes: prompt
+makes: switch
+needs:
+- kind: graph
+  why: The things and links that answers depend on
+- kind: questions
+  why: Questions whose answers are only in the graph, and some it cannot answer
+  minimum: 100
+settings:
+  hops: 2 covers most questions. Each step adds many facts.
+  limit: Too many facts distract a small model. Try 30 and 60.
+improves:
+- measure: accuracy
+  at_least: 0.1
+protects:
+- measure: valid_format
+  allowed_loss: 0.02
+check: Ask about things that are not in the graph. The right answer is that it does not know.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: A graph with some links changed on purpose
+  why: The answers must follow the changed links. If not, the model answers from memory
+- name: All facts at once
+  why: Shows whether finding the right facts matters
+undo: Switch it off.
+run: capability:knowledge_graph
+sources:
+- https://arxiv.org/abs/2005.11401
+- https://arxiv.org/abs/2404.16130

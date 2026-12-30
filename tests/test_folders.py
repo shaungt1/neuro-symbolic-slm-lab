@@ -51,7 +51,9 @@ def drive(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "STATE", tmp_path / "state")
     monkeypatch.setattr(models, "STATE", tmp_path / "state")
     monkeypatch.setattr(models, "MODELS", tmp_path / "main")
+    monkeypatch.setattr(paths, "EXPERIMENTS", tmp_path / "experiments")
     (tmp_path / "main").mkdir()
+    (tmp_path / "experiments").mkdir()
     (tmp_path / "usb").mkdir()
     return tmp_path / "usb"
 

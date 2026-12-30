@@ -1,0 +1,91 @@
+- type: measure
+  format: 1
+  id: tokens_per_second
+  name: Writing speed
+  group: Speed and size
+  answers: How fast does it write?
+  by: code
+  shape: number
+  better: higher
+  unit: tokens per second
+- type: measure
+  format: 1
+  id: response_ms
+  name: Time to a full answer
+  group: Speed and size
+  answers: How long does a typical question take?
+  by: code
+  shape: number
+  better: lower
+  unit: ms
+- type: measure
+  format: 1
+  id: response_ms_p95
+  name: Time in slow cases
+  group: Speed and size
+  answers: How long do the slowest 5 in 100 take at least?
+  by: code
+  shape: number
+  better: lower
+  unit: ms
+- type: measure
+  format: 1
+  id: first_text_ms
+  name: Time to the first word
+  group: Speed and size
+  answers: How long until something appears?
+  by: code
+  shape: number
+  better: lower
+  unit: ms
+- type: measure
+  format: 1
+  id: load_s
+  name: Loading time
+  group: Speed and size
+  answers: How long until the model is ready?
+  by: code
+  shape: number
+  better: lower
+  unit: s
+- type: measure
+  format: 1
+  id: gpu_mb
+  name: GPU memory
+  group: Speed and size
+  answers: Does it fit on the graphics card?
+  by: code
+  shape: number
+  better: lower
+  unit: MiB
+- type: measure
+  format: 1
+  id: memory_mb
+  name: Normal memory
+  group: Speed and size
+  answers: How much of the computer's memory does it take?
+  by: code
+  shape: number
+  better: lower
+  unit: MiB
+- type: measure
+  format: 1
+  id: size_gb
+  name: Size on disk
+  group: Speed and size
+  answers: How big is it?
+  by: code
+  shape: number
+  better: lower
+  unit: GB
+- type: measure
+  format: 1
+  id: answer_tokens
+  name: Length of the answers
+  group: Speed and size
+  answers: How much does it write per question?
+  by: code
+  shape: number
+  better: lower
+  unit: tokens
+  caution: Shorter is faster, not better. Read some answers.

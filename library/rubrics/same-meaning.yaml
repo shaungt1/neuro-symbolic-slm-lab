@@ -1,0 +1,8 @@
+type: rubric
+format: 1
+id: same_meaning
+name: Same meaning
+question: Does the answer say the same as the right answer, even if the wording differs?
+passes: Every fact, number, name and condition of the right answer is there, and nothing contradicts it.
+fails: A fact, number, name, limit or negation differs, something needed is missing, or the answer avoids the question.
+needs_answer: true

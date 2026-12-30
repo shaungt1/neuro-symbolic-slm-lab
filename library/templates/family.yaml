@@ -1,0 +1,8 @@
+type: family
+format: 1
+id: short_name
+name: Name of the family
+matches: [model_type]         # the model_type in config.json, or the architecture in a GGUF file
+layout: How its layers are built, as far as it matters for changing them.
+chat: What is special about its chat format.
+watch: [What goes wrong easily]

@@ -26,9 +26,9 @@ case "$1" in
   7|status) action=status ;;
   8) read -rp "Experiment, for example EXP-001: " key; set -- quality "$key"; action=quality ;;
   search) action=search ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders) action=$1 ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|library ...|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
@@ -48,6 +48,7 @@ case "$action" in
   benchmark|quality) exec "$python_bin" -m "lab.$action" "$@" ;;
   experiment) exec "$python_bin" -m lab.workspace "$@" ;;
   folders) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.folders "$@" ;;
+  library) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.library "$@" ;;
   formats) exec "$python_bin" -m lab.resources "$@" ;;
   pipeline) exec "$python_bin" -m lab.operations "$@" ;;
   status) exec "$python_bin" -m lab.launch status ;;

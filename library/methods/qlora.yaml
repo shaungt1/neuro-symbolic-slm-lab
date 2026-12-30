@@ -1,0 +1,39 @@
+type: method
+format: 1
+id: qlora
+name: QLoRA
+kind: training
+status: trial
+version: 1
+tags:
+- training
+goal: Teach a behavior on this computer's graphics card.
+how: Trains a small adapter beside a 4-bit copy of the model.
+changes: weights
+makes: adapter
+needs:
+- kind: training
+  why: Reviewed examples of the exact behavior
+  minimum: 200
+- kind: questions
+  why: Questions with names, facts and wording that never appear in training
+  minimum: 100
+settings:
+  rank: 16 is a good start. More learns more, and also learns the examples by heart.
+  epochs: 1 to 3. Stop when the validation loss rises.
+improves:
+- measure: accuracy
+  at_least: 0.05
+protects:
+- measure: valid_format
+  allowed_loss: 0.02
+check: Ask about things that were not in the training data. The model may have learned the examples and not the
+  skill.
+controls:
+- name: The same model before training
+- name: The same instructions in the prompt
+  why: If they do as well, training was not needed
+undo: Do not select the adapter. The model itself did not change.
+run: pipeline:qlora
+sources:
+- https://arxiv.org/abs/2305.14314

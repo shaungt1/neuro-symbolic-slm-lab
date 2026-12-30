@@ -1,0 +1,63 @@
+- type: measure
+  format: 1
+  id: judge_sensitivity
+  name: Right answers the judge accepts
+  group: Can the judge be trusted
+  answers: Of the answers a person called right, how many did the judge accept?
+  by: code
+  shape: rate
+  better: higher
+  needs: At least 20 answers marked by a person
+- type: measure
+  format: 1
+  id: judge_specificity
+  name: Wrong answers the judge rejects
+  group: Can the judge be trusted
+  answers: Of the answers a person called wrong, how many did the judge reject?
+  by: code
+  shape: rate
+  better: higher
+  needs: At least 20 answers marked by a person
+- type: measure
+  format: 1
+  id: judge_agreement
+  name: Agreement beyond chance (kappa)
+  group: Can the judge be trusted
+  answers: Do judge and person agree more than by luck?
+  by: code
+  shape: score
+  better: higher
+  needs: At least 20 answers marked by a person
+- type: measure
+  format: 1
+  id: repeat_agreement
+  name: Same answer when asked again
+  group: Reliability
+  answers: Does the model give the same answer to the same question?
+  by: code
+  shape: rate
+  better: higher
+  needs: A test that asks each question several times
+  status: planned
+- type: measure
+  format: 1
+  id: calibration_error
+  name: Is its confidence honest
+  group: Reliability
+  answers: When the model is 80% sure, is it right 80% of the time?
+  by: code
+  shape: score
+  better: lower
+  needs: Word probabilities from the model
+  status: planned
+- type: measure
+  format: 1
+  id: general_skill
+  name: General skill
+  group: Reliability
+  answers: Did unrelated skills survive the change?
+  by: code
+  shape: rate
+  better: higher
+  needs: A public benchmark, downloaded with your permission
+  status: planned

@@ -1,0 +1,19 @@
+type: method
+format: 1
+id: answer_repair
+name: Check and try again
+kind: capability
+status: idea
+version: 1
+tags:
+- checks
+- neuro-symbolic
+goal: Give the model one more try when a check fails, with the reason.
+how: Runs the answer checks, adds the failed ones to the prompt and asks again, at most a set number of times.
+changes: answer
+makes: switch
+check: It must not turn right answers into wrong ones.
+controls:
+- name: Ask twice without the reason
+sources:
+- https://arxiv.org/abs/2303.17651

@@ -259,3 +259,10 @@ form{padding:11px 12px}form textarea[data-slot]{font-size:16px;min-height:48px}.
 @media(max-width:620px){.switcher{max-width:130px;padding:4px 8px}.switcher>svg:first-child,.connection{font-size:0}.switcher>svg:first-child{display:none}.fileRow{flex-wrap:wrap}.docGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.page-view{padding:14px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .folderList{display:grid;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.folderList button{display:flex;gap:9px;align-items:center;text-align:left;padding:7px 9px;border-radius:7px;font-size:13px}.folderList button:hover{background:#171c24}.folderList svg{width:15px;height:15px;color:var(--soft)}
+.catalogue{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:18px}.catalogue .card{align-content:start}.catalogue .fit{font-size:12px;border-top:1px solid var(--line);padding-top:9px;margin-top:3px}.fit.yes{color:var(--mint)}.fit.needs{color:#ebba75}.fit.no{color:#8792a2}
+.chip.pick:hover{border-color:#505c6c}.chip.pick.on{color:var(--mint);background:#112b29;border-color:#1d4a44}.link{color:var(--mint)}.link:hover{text-decoration:underline}
+.steps2,.plainList{display:grid;gap:9px;padding-left:20px;color:var(--soft);line-height:1.6}.steps2{list-style:decimal}.plainList{list-style:disc}.steps2 strong,.page section p>strong{color:#dfe5ec;font-weight:560;margin-right:6px}
+.codeEdit[data-slot]{font-family:var(--mono);font-size:12px;line-height:1.6;height:52vh;background:#0b0f15}.table.short{max-height:34vh;overflow:auto}
+.fileButton:not(.row){display:inline-flex;flex:none;align-items:center;gap:8px;font-size:13px;color:#cdd5de;cursor:pointer;border:1px dashed #3c4654;border-radius:8px;padding:8px 13px}.fileButton input{display:none}
+.catalogue .card .tag{font-size:10px}.catalogue .card>.row{width:100%}
+@media(min-width:901px) and (max-width:1500px){header{gap:18px;padding:0 18px}nav{gap:17px}nav button{gap:7px}.connection{padding-right:12px}}

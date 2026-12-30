@@ -26,6 +26,7 @@ An experiment is a folder with a question, its models, data, documents, capabili
 | **Pipelines** | Train, distill, prune, compress or convert a copy, with a live log |
 | **Benchmarks** | Run scored tests, grade answers yourself, compare, print a report |
 | **Models** | Download models, look inside, measure and remove layers |
+| **Library** | Every method, tool and measure the lab knows, what fits your model, and what worked |
 
 Two experiments come with the lab:
 
@@ -39,6 +40,7 @@ Two experiments come with the lab:
 | [Working with experiments](docs/EXPERIMENTS.md) | Create one and get results you can trust |
 | [Preparing data](docs/DATA.md) and [data formats](docs/DATA-FORMATS.md) | Write or request the files |
 | [Capabilities](docs/TECHNIQUES.md) | See what you can add to a model |
+| [The library](docs/LIBRARY.md) | Add methods, tools and results, by hand, with an AI or from a table |
 | [Pruning rules](docs/PRUNING.md) | Remove parts of a model safely |
 | [Architecture](docs/ARCHITECTURE.md) | See how every part of the lab fits together, with diagrams |
 | [Adding to the lab](docs/EXTENDING.md) | Add a capability, file type or pipeline |

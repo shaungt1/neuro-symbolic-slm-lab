@@ -1,0 +1,34 @@
+type: method
+format: 1
+id: answer_checks
+name: Answer checking
+kind: capability
+status: trial
+version: 1
+tags:
+- checks
+- neuro-symbolic
+goal: Catch wrong answers before anyone relies on them.
+how: Code runs your checks on each finished answer and reports pass or fail.
+changes: answer
+makes: switch
+needs:
+- kind: checks
+  why: What must be true of a good answer
+- kind: questions
+  why: Good answers and typical mistakes
+  minimum: 100
+improves:
+- measure: wrong_blocked
+  at_least: 0.3
+protects:
+- measure: correct_blocked
+  at_most: 0.05
+check: A misread question followed by perfect reasoning passes every check.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: Checks on answers that were broken on purpose
+  why: Shows which mistakes slip through
+undo: Switch it off.
+run: capability:verification

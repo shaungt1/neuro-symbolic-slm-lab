@@ -1,0 +1,18 @@
+type: method
+format: 1
+id: sparse_weights
+name: Set single weights to zero
+kind: optimization
+status: idea
+version: 1
+tags:
+- smaller
+goal: Make a model sparse in one pass.
+how: Sets the least important weights to zero. It only saves time on software that skips zeros.
+changes: weights
+makes: model
+conflicts:
+- prune_channels
+sources:
+- https://arxiv.org/abs/2301.00774
+- https://arxiv.org/abs/2306.11695

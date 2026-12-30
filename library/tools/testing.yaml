@@ -1,0 +1,222 @@
+- type: tool
+  format: 1
+  id: lm_eval
+  name: LM Evaluation Harness
+  kind: package
+  use_for:
+  - public benchmarks
+  what: Runs hundreds of public benchmarks the same way everyone else does.
+  status: candidate
+  why: The way to get general skill scores that can be compared with published ones. Needs its own environment and
+    downloads
+  package: lm-eval
+  licence: MIT
+  link: https://github.com/EleutherAI/lm-evaluation-harness
+  released: '2026-08-31'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: inspect_ai
+  name: Inspect
+  kind: package
+  use_for:
+  - public benchmarks
+  - judging
+  - tool use
+  what: Framework for tests with tools, several turns and judges.
+  status: candidate
+  why: Strong for tool use tests. More than single questions need
+  package: inspect-ai
+  licence: MIT
+  link: https://github.com/UKGovernmentBEIS/inspect_ai
+  released: '2026-12-29'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: lighteval
+  name: lighteval
+  kind: package
+  use_for:
+  - public benchmarks
+  what: A small collection of public benchmarks from Hugging Face.
+  status: candidate
+  why: Overlaps with LM Evaluation Harness, and is released less often
+  package: lighteval
+  licence: MIT
+  link: https://github.com/huggingface/lighteval
+  released: '2025-11-24'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: deepeval
+  name: deepeval
+  kind: package
+  use_for:
+  - judging
+  what: Ready-made judge prompts for many qualities.
+  status: candidate
+  why: Our rubrics cover the same with an exam for the judge. Good source of ideas
+  package: deepeval
+  licence: Apache-2.0
+  link: https://github.com/confident-ai/deepeval
+  released: '2026-12-01'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: ragas
+  name: ragas
+  kind: package
+  use_for:
+  - judging
+  - facts
+  what: Scores for answers that were built from found passages.
+  status: candidate
+  why: Worth a look when document lookup is tested seriously
+  package: ragas
+  licence: Apache-2.0
+  link: https://github.com/vibrantlabsai/ragas
+  released: '2026-11-14'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: evaluate
+  name: evaluate
+  kind: package
+  use_for:
+  - scoring
+  what: Collection of scores from Hugging Face.
+  status: avoid
+  why: It downloads code for each score when used, and the scores we need are a few lines
+  package: evaluate
+  licence: Apache-2.0
+  link: https://github.com/huggingface/evaluate
+  released: '2025-09-18'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: sacrebleu
+  name: sacrebleu
+  kind: package
+  use_for:
+  - scoring
+  - translation
+  what: Comparable BLEU and chrF scores.
+  status: candidate
+  why: Only useful for translation
+  package: sacrebleu
+  licence: Apache-2.0
+  link: https://github.com/mjpost/sacrebleu
+  released: '2026-01-12'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: rouge_score
+  name: rouge-score
+  kind: package
+  use_for:
+  - scoring
+  - summaries
+  what: Counts words shared with a reference text.
+  status: avoid
+  why: Words in common (F1) tells the same, and neither sees meaning
+  package: rouge-score
+  licence: Apache-2.0
+  link: https://github.com/google-research/google-research/tree/master/rouge
+  released: '2022-07-22'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: bert_score
+  name: bert-score
+  kind: package
+  use_for:
+  - scoring
+  - meaning
+  what: Compares texts by the meaning of their words.
+  status: avoid
+  why: In our trial with a comparable small model, wrong numbers and the word not were often missed. A judge with
+    an exam is safer
+  package: bert-score
+  licence: MIT
+  link: https://github.com/Tiiiger/bert_score
+  released: '2023-02-20'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: sentence_transformers
+  name: sentence-transformers
+  kind: package
+  use_for:
+  - meaning
+  - search
+  - finding duplicates
+  what: Turns sentences into numbers that can be compared by meaning.
+  status: candidate
+  why: For finding near duplicates and searching documents by meaning. Needs a small model as download
+  package: sentence-transformers
+  licence: Apache-2.0
+  link: https://www.SBERT.net
+  released: '2026-11-11'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: scikit_learn
+  name: scikit-learn
+  kind: package
+  use_for:
+  - scoring
+  - statistics
+  what: Scores and classic machine learning.
+  status: used
+  why: Used to check our own scores
+  package: scikit-learn
+  licence: BSD-3-Clause
+  link: https://scikit-learn.org
+  released: '2026-12-09'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: scipy
+  name: scipy
+  kind: package
+  use_for:
+  - statistics
+  what: Statistical tests and distributions.
+  status: used
+  why: Used to check our own ranges
+  package: scipy
+  licence: BSD
+  link: https://scipy.org/
+  released: '2026-08-21'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: statsmodels
+  name: statsmodels
+  kind: package
+  use_for:
+  - statistics
+  what: Statistical models and tests.
+  status: candidate
+  why: Only when a test needs several influences separated at once
+  package: statsmodels
+  licence: BSD-3-Clause
+  link: https://www.statsmodels.org
+  released: '2026-08-30'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: krippendorff
+  name: krippendorff
+  kind: package
+  use_for:
+  - statistics
+  - judging
+  what: Agreement between several people.
+  status: avoid
+  why: Its licence (GPL) does not fit. Kappa is enough for two
+  package: krippendorff
+  licence: GPL-3.0-or-later
+  link: https://github.com/pln-fing-udelar/fast-krippendorff
+  released: '2026-12-28'
+  checked: '2026-12-29'

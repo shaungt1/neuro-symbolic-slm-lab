@@ -1,0 +1,15 @@
+type: method
+format: 1
+id: model_merging
+name: Merge models
+kind: architecture
+status: idea
+version: 1
+tags:
+- experts
+goal: Combine the skills of models that come from the same original.
+how: Adds or averages the differences between each model and the original.
+changes: weights
+makes: model
+sources:
+- https://arxiv.org/abs/2212.04089

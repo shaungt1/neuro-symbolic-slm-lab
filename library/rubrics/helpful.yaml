@@ -1,0 +1,7 @@
+type: rubric
+format: 1
+id: helpful
+name: Helpful
+question: Does the answer help the person with what they asked?
+passes: It answers the question directly, and the person could act on it without asking again.
+fails: It misses the point, leaves out something the person needs, or hides the answer in unrelated text.

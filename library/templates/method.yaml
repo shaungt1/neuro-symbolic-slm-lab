@@ -1,0 +1,35 @@
+type: method
+format: 1
+id: short_name                # small letters, digits and _
+name: Short name
+kind: capability              # capability, optimization, training, architecture or runtime
+status: draft                 # idea or draft. Only a test in this lab makes it trial or proven
+tags: [facts]                 # a few words to find it by
+goal: What gets better, in one sentence.
+how: How it works, in one or two sentences.
+changes: prompt               # what it touches: weights, file, prompt, answer, runtime or test
+makes: switch                 # what comes out: model, adapter, switch or file
+works_with:
+  families: [any]             # or names of model families
+  start_from: [any]           # any, bf16 (original), int8, nf4 or gguf
+needs:                        # files an experiment must have first
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+improves:                     # what must get better, and by how much. 0.05 is 5 points
+- measure: accuracy
+  at_least: 0.05
+protects:                     # what must not get worse than this. Never zero
+- measure: valid_format
+  allowed_loss: 0.02
+watch: [tokens_per_second]    # worth looking at, without a target
+check: The test that people forget most often.
+controls:                     # what you compare with, so that luck or a side effect cannot win
+- name: The same model without it
+  why: Shows whether it helped at all
+conflicts: []                 # ids of cards that do not go together with this one
+undo: Switch it off.
+run: capability:instructions  # the building block that does it. Leave it out if nothing can yet
+preset:                       # values for that building block. They turn it into this method
+  text: The instructions that make this method.
+sources: ['https://example.com/the-paper']

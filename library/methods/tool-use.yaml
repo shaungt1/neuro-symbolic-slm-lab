@@ -1,0 +1,33 @@
+type: method
+format: 1
+id: tool_use
+name: Tool use
+kind: capability
+status: idea
+version: 1
+tags:
+- tools
+goal: Let the model call a calculator, a solver or a search.
+how: A plug-in runs the tool and returns its result to the model.
+changes: answer
+makes: switch
+needs:
+- kind: questions
+  why: Tasks that need the tool, and some that do not
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.1
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+check: Count calls that were not needed.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: A tool that returns a wrong result on purpose
+  why: Shows whether the model uses the result
+undo: Switch it off.
+run: capability:tool_use
+sources:
+- https://arxiv.org/abs/2302.04761

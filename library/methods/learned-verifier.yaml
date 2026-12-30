@@ -1,0 +1,15 @@
+type: method
+format: 1
+id: learned_verifier
+name: Trained answer checker
+kind: capability
+status: idea
+version: 1
+tags:
+- checks
+goal: Teach a small model to tell right answers from wrong ones.
+how: Trains on marked answers, then ranks several answers or blocks weak ones.
+changes: answer
+makes: adapter
+sources:
+- https://arxiv.org/abs/2110.14168

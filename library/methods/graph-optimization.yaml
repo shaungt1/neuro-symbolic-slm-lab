@@ -1,0 +1,28 @@
+type: method
+format: 1
+id: graph_optimization
+name: Graph optimization
+kind: optimization
+status: trial
+version: 1
+tags:
+- faster
+goal: Remove work that has no effect on the result.
+how: The exporter joins constants and removes dead steps while it writes an ONNX graph.
+changes: file
+makes: file
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+improves:
+- measure: response_ms
+  at_least: 0.05
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.01
+controls:
+- name: The original on the same questions
+undo: Delete the exported file.
+run: optimization:graph

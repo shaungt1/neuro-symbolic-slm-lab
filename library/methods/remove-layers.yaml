@@ -1,0 +1,37 @@
+type: method
+format: 1
+id: remove_layers
+name: Remove whole layers
+kind: optimization
+status: trial
+version: 1
+tags:
+- smaller
+- faster
+goal: Make a model smaller and faster by leaving layers out.
+how: Deletes the layers you name and joins the rest.
+changes: file
+makes: model
+works_with:
+  ability: remove_layers
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+improves:
+- measure: tokens_per_second
+  at_least: 0.05
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+- measure: valid_format
+  allowed_loss: 0.02
+check: Switch them off on the Surgery page first. That costs nothing.
+controls:
+- name: The original on the same questions
+- name: The same number of other layers
+undo: Use the original. This made a new model.
+run: pipeline:drop-layers
+sources:
+- https://arxiv.org/abs/2403.03853

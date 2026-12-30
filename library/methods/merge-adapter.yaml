@@ -1,0 +1,26 @@
+type: method
+format: 1
+id: merge_adapter
+name: Merge an adapter
+kind: training
+status: trial
+version: 1
+tags:
+- training
+goal: Turn a model and its adapter into one model that can be compressed.
+how: Adds the adapter's changes to the weights and saves a new model.
+changes: weights
+makes: model
+improves:
+- measure: load_s
+  at_least: 0.1
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.01
+controls:
+- name: The same model before training
+- name: The model with the adapter beside it
+  why: The answers must be the same
+undo: Use the original with its adapter.
+run: pipeline:merge

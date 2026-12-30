@@ -1,0 +1,31 @@
+type: method
+format: 1
+id: silence_parts
+name: Save switched-off parts
+kind: optimization
+status: trial
+version: 1
+tags:
+- inside the model
+goal: Keep a result from the Surgery page when layers cannot be deleted.
+how: Writes zeros where a part adds its result. The size stays the same.
+changes: file
+makes: model
+works_with:
+  ability: silence
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.02
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+- measure: valid_format
+  allowed_loss: 0.02
+controls:
+- name: The original on the same questions
+undo: Use the original. This made a new model.
+run: pipeline:silence

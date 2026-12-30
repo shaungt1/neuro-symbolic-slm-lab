@@ -1,0 +1,10 @@
+type: family
+format: 1
+id: qwen3_moe
+name: Qwen 3 with experts
+matches:
+- qwen3_moe
+layout: Mixture of experts. Each layer holds many small feed-forward parts and uses a few of them per word.
+chat: Like Qwen 3.
+watch:
+- Channels cannot be pruned here, because every expert has its own

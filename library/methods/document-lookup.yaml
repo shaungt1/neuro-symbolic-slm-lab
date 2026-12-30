@@ -1,0 +1,38 @@
+type: method
+format: 1
+id: document_lookup
+name: Document lookup
+kind: capability
+status: trial
+version: 1
+tags:
+- facts
+goal: Answer from a document that is too long for the prompt.
+how: Splits the document at blank lines, ranks the parts by shared words and adds the best ones.
+changes: prompt
+makes: switch
+needs:
+- kind: document
+  why: A text or Markdown file with the answers in it
+- kind: questions
+  why: Questions the document answers, and some it does not
+  minimum: 100
+settings:
+  count: 3 to start with.
+improves:
+- measure: accuracy
+  at_least: 0.1
+protects:
+- measure: cut_off
+  allowed_loss: 0.02
+check: Questions in words that the document does not use. This lookup compares words, not meaning.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: Random passages of the same document
+  why: Shows whether finding the right passage matters
+undo: Switch it off.
+run: capability:document_lookup
+sources:
+- https://arxiv.org/abs/2005.11401
+- https://arxiv.org/abs/2004.04906

@@ -1,0 +1,12 @@
+type: family
+format: 1
+id: llama
+name: Llama and models built like it
+matches:
+- llama
+- mistral
+layout: 'The plain layout most tools are written for: separate attention matrices and one feed-forward part per
+  layer.'
+chat: Differs between versions. The lab uses the template that comes with the model.
+watch:
+- Llama weights have their own licence, which must be accepted on Hugging Face

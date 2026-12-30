@@ -1,0 +1,15 @@
+type: method
+format: 1
+id: prompt_compression
+name: Shorter prompts
+kind: runtime
+status: idea
+version: 1
+tags:
+- faster
+goal: Save time and memory when prompts are long.
+how: A small model removes words that carry little meaning.
+changes: prompt
+makes: switch
+sources:
+- https://arxiv.org/abs/2310.05736

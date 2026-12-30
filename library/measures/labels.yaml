@@ -1,0 +1,102 @@
+- type: measure
+  format: 1
+  id: precision
+  name: Precision
+  group: Labels
+  answers: When the model says yes, how often is that right?
+  by: code
+  shape: rate
+  better: higher
+  needs: A label chosen as the positive one on the Overview page
+- type: measure
+  format: 1
+  id: recall
+  name: Recall
+  group: Labels
+  answers: Of all the real yes cases, how many were found?
+  by: code
+  shape: rate
+  better: higher
+  needs: A label chosen as the positive one on the Overview page
+- type: measure
+  format: 1
+  id: f1
+  name: F1
+  group: Labels
+  answers: One number for precision and recall together.
+  by: code
+  shape: rate
+  better: higher
+  needs: A label chosen as the positive one on the Overview page
+  caution: Can hide which of the two is bad. Read both.
+- type: measure
+  format: 1
+  id: false_positives
+  name: False positives
+  group: Labels
+  answers: How many real no cases were called yes?
+  by: code
+  shape: rate
+  better: lower
+  needs: A label chosen as the positive one on the Overview page
+- type: measure
+  format: 1
+  id: false_negatives
+  name: False negatives
+  group: Labels
+  answers: How many real yes cases were called no?
+  by: code
+  shape: rate
+  better: lower
+  needs: A label chosen as the positive one on the Overview page
+- type: measure
+  format: 1
+  id: macro_precision
+  name: Average precision of all labels
+  group: Labels
+  answers: Is precision good for every label, also the rare ones?
+  by: code
+  shape: rate
+  better: higher
+  needs: Questions with one label each
+- type: measure
+  format: 1
+  id: macro_recall
+  name: Average recall of all labels
+  group: Labels
+  answers: Is every label found, also the rare ones?
+  by: code
+  shape: rate
+  better: higher
+  needs: Questions with one label each
+- type: measure
+  format: 1
+  id: macro_f1
+  name: Average F1 of all labels
+  group: Labels
+  answers: Is the model good at every label, and not only at the common ones?
+  by: code
+  shape: rate
+  better: higher
+  needs: Questions with one label each
+- type: measure
+  format: 1
+  id: mcc
+  name: Correlation with the truth (MCC)
+  group: Labels
+  answers: Does it beat guessing, when one label is much more common?
+  by: code
+  shape: score
+  better: higher
+  needs: Questions with one label each
+  caution: 0 is guessing, 1 is perfect, below 0 is worse than guessing.
+- type: measure
+  format: 1
+  id: intent
+  name: Intent recognised
+  group: Labels
+  answers: Did the model understand what the person wants?
+  by: code
+  shape: rate
+  better: higher
+  needs: Questions labelled with the intent, and scoring by label

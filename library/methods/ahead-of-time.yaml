@@ -1,0 +1,14 @@
+type: method
+format: 1
+id: ahead_of_time
+name: Compile ahead of time
+kind: optimization
+status: idea
+version: 1
+tags:
+- faster
+goal: Prepare the calculation once and run it faster every time.
+how: torch.compile and torch.export. Not validated on this computer.
+changes: runtime
+makes: switch
+run: optimization:aot

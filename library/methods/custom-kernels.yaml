@@ -1,0 +1,14 @@
+type: method
+format: 1
+id: custom_kernels
+name: Own compute kernels
+kind: optimization
+status: idea
+version: 1
+tags:
+- faster
+goal: Speed up one slow step that was measured first.
+how: The lab uses the kernels of PyTorch and llama.cpp. An own kernel needs a measured bottleneck.
+changes: runtime
+makes: switch
+run: optimization:kernels

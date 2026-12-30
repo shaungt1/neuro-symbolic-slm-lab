@@ -1,0 +1,7 @@
+type: rubric
+format: 1
+id: clear
+name: Easy to understand
+question: Can someone without background knowledge follow the answer?
+passes: Short sentences, everyday words or explained terms, and a clear order.
+fails: Unexplained terms, contradictions, repetition or text that has to be read twice.

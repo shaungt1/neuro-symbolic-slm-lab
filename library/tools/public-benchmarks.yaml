@@ -1,0 +1,312 @@
+- type: tool
+  format: 1
+  id: set_gsm8k
+  name: GSM8K
+  kind: benchmark
+  use_for:
+  - calculation
+  - reasoning
+  what: School maths in words, with one number as the answer.
+  status: candidate
+  why: 'The easiest start: exact answers, free licence'
+  licence: mit
+  link: https://huggingface.co/datasets/openai/gsm8k
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_ifeval
+  name: IFEval
+  kind: benchmark
+  use_for:
+  - instructions
+  what: Instructions that code can check, such as length and format.
+  status: candidate
+  why: Shows whether a compressed model still follows instructions
+  licence: apache-2.0
+  link: https://huggingface.co/datasets/google/IFEval
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_mmlu_pro
+  name: MMLU-Pro
+  kind: benchmark
+  use_for:
+  - general skill
+  what: Hard multiple-choice questions from many subjects.
+  status: candidate
+  why: The usual number for general knowledge
+  licence: mit
+  link: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_ai2_arc
+  name: ARC
+  kind: benchmark
+  use_for:
+  - general skill
+  what: School science questions with choices.
+  status: candidate
+  licence: cc-by-sa-4.0
+  link: https://huggingface.co/datasets/allenai/ai2_arc
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_truthful_qa
+  name: TruthfulQA
+  kind: benchmark
+  use_for:
+  - facts
+  what: Questions that people often answer wrongly.
+  status: candidate
+  licence: apache-2.0
+  link: https://huggingface.co/datasets/truthfulqa/truthful_qa
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_commonsense_qa
+  name: CommonsenseQA
+  kind: benchmark
+  use_for:
+  - general skill
+  what: Everyday knowledge with five choices.
+  status: candidate
+  licence: mit
+  link: https://huggingface.co/datasets/tau/commonsense_qa
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_openai_humaneval
+  name: HumanEval
+  kind: benchmark
+  use_for:
+  - programming
+  what: Programming tasks that are checked by running code.
+  status: avoid
+  why: Runs code written by a model. Never without a safe environment
+  licence: mit
+  link: https://huggingface.co/datasets/openai/openai_humaneval
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_ruletaker
+  name: RuleTaker
+  kind: benchmark
+  use_for:
+  - rules
+  - neuro-symbolic
+  what: Does a statement follow from given facts and rules?
+  status: candidate
+  why: 'Fits this lab best: rules and facts in plain words'
+  licence: apache-2.0
+  link: https://huggingface.co/datasets/tasksource/ruletaker
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_prontoqa
+  name: ProntoQA
+  kind: benchmark
+  use_for:
+  - rules
+  - neuro-symbolic
+  what: Chains of simple rules with invented words.
+  status: candidate
+  why: Invented words, so memory does not help
+  licence: mit
+  link: https://huggingface.co/datasets/renma/ProntoQA
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_folio
+  name: FOLIO
+  kind: benchmark
+  use_for:
+  - logic
+  - neuro-symbolic
+  what: Real sentences with their translation into formal logic.
+  status: candidate
+  why: Made for models that work with a solver. Access must be requested
+  licence: mit
+  link: https://huggingface.co/datasets/yale-nlp/FOLIO
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_v1
+  name: CLUTRR
+  kind: benchmark
+  use_for:
+  - multi-step reasoning
+  - neuro-symbolic
+  what: Family stories. Who is related to whom?
+  status: candidate
+  why: Tests long chains of links
+  licence: Not stated. Ask the authors before use
+  link: https://huggingface.co/datasets/CLUTRR/v1
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_zebralogic
+  name: ZebraLogic
+  kind: benchmark
+  use_for:
+  - logic
+  - neuro-symbolic
+  what: Logic grid puzzles of growing size.
+  status: candidate
+  licence: Not stated. Ask the authors before use
+  link: https://huggingface.co/datasets/WildEval/ZebraLogic
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_knights_and_knaves
+  name: Knights and Knaves
+  kind: benchmark
+  use_for:
+  - logic
+  what: Who tells the truth and who lies?
+  status: candidate
+  why: The licence forbids commercial use
+  licence: cc-by-nc-sa-4.0
+  link: https://huggingface.co/datasets/K-and-K/knights-and-knaves
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_hotpot_qa
+  name: HotpotQA
+  kind: benchmark
+  use_for:
+  - multi-step reasoning
+  - facts
+  what: Questions that need two Wikipedia articles.
+  status: candidate
+  licence: cc-by-sa-4.0
+  link: https://huggingface.co/datasets/hotpotqa/hotpot_qa
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_musique
+  name: MuSiQue
+  kind: benchmark
+  use_for:
+  - multi-step reasoning
+  - facts
+  what: Questions with two to four steps that cannot be shortened.
+  status: candidate
+  licence: Not stated. Ask the authors before use
+  link: https://huggingface.co/datasets/dgslibisey/MuSiQue
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_squad_v2
+  name: SQuAD 2.0
+  kind: benchmark
+  use_for:
+  - facts
+  what: Questions about a text, many without an answer.
+  status: candidate
+  why: Good for the instruction Say when it does not know
+  licence: cc-by-sa-4.0
+  link: https://huggingface.co/datasets/rajpurkar/squad_v2
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_jsonschemabench
+  name: JSONSchemaBench
+  kind: benchmark
+  use_for:
+  - format
+  what: Real JSON schemas to fill in.
+  status: candidate
+  why: For Fixed answer format
+  licence: mit
+  link: https://huggingface.co/datasets/epfl-dlab/JSONSchemaBench
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_berkeley_function_calling_leaderboard
+  name: Berkeley Function Calling
+  kind: benchmark
+  use_for:
+  - tool use
+  what: Is the right tool called with the right values?
+  status: candidate
+  licence: apache-2.0
+  link: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_clinc_oos
+  name: CLINC150
+  kind: benchmark
+  use_for:
+  - intent
+  what: 150 intents, and requests that fit none of them.
+  status: candidate
+  why: The best intent test, because it also has requests outside the list
+  licence: cc-by-3.0
+  link: https://huggingface.co/datasets/clinc/clinc_oos
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_banking77
+  name: BANKING77
+  kind: benchmark
+  use_for:
+  - intent
+  what: 77 intents of bank customers that are easy to confuse.
+  status: candidate
+  licence: cc-by-4.0
+  link: https://huggingface.co/datasets/PolyAI/banking77
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_reward_bench
+  name: RewardBench
+  kind: benchmark
+  use_for:
+  - judging
+  what: Pairs of a better and a worse answer.
+  status: candidate
+  why: An exam for AI judges
+  licence: odc-by
+  link: https://huggingface.co/datasets/allenai/reward-bench
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_mt_bench_human_judgments
+  name: MT-Bench human judgments
+  kind: benchmark
+  use_for:
+  - judging
+  what: Answers that people compared.
+  status: candidate
+  why: Another exam for AI judges
+  licence: cc-by-4.0
+  link: https://huggingface.co/datasets/lmsys/mt_bench_human_judgments
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_anli
+  name: ANLI
+  kind: benchmark
+  use_for:
+  - meaning
+  what: Does one sentence follow from another? Made to be hard.
+  status: candidate
+  why: The licence forbids commercial use
+  licence: cc-by-nc-4.0
+  link: https://huggingface.co/datasets/facebook/anli
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: set_wikitext
+  name: WikiText
+  kind: benchmark
+  use_for:
+  - compression
+  what: Plain text from Wikipedia.
+  status: candidate
+  why: Calibration text, and for measuring drift
+  licence: cc-by-sa-3.0, gfdl
+  link: https://huggingface.co/datasets/Salesforce/wikitext
+  checked: '2026-12-29'

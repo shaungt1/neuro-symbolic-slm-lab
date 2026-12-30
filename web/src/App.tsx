@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Boxes, ChartNoAxesColumn, ChevronDown, FlaskConical, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
+import { Boxes, ChartNoAxesColumn, ChevronDown, FlaskConical, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Provider, type Event, type Lab, type Page } from "./session"
@@ -13,13 +13,14 @@ const Experiments = lazy(() => import("./Experiments").then(m => ({ default: m.E
 const Pipelines = lazy(() => import("./Pipelines").then(m => ({ default: m.Pipelines })))
 const Tests = lazy(() => import("./Tests").then(m => ({ default: m.Tests })))
 const Models = lazy(() => import("./Models").then(m => ({ default: m.Models })))
+const Library = lazy(() => import("./Library").then(m => ({ default: m.Library })))
 const SettingsDialog = lazy(() => import("./Settings").then(m => ({ default: m.SettingsDialog })))
 
 export const defaults: Settings = {
   targets: [plain()], parallel: true, system: "", graph: null, org: "", member: "", techniques: [],
   temperature: 0, seed: 42, limit: 512, top_p: null, top_k: null, min_p: null, repetition_penalty: null, stop: [],
 }
-const pages: [Page, typeof Boxes][] = [["Experiments", FlaskConical], ["Chat", MessageSquare], ["Knowledge graph", Network], ["Pipelines", Workflow], ["Benchmarks", ChartNoAxesColumn], ["Models", Boxes]]
+const pages: [Page, typeof Boxes][] = [["Experiments", FlaskConical], ["Chat", MessageSquare], ["Knowledge graph", Network], ["Pipelines", Workflow], ["Benchmarks", ChartNoAxesColumn], ["Models", Boxes], ["Library", LibraryBig]]
 const KEEP = "lab.experiment"
 const remembered = () => { try { return localStorage.getItem(KEEP) } catch { return null } }
 
@@ -108,7 +109,7 @@ export default function App() {
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}
     <div className="workspace" hidden={page !== "Chat"}><Chat key={key ?? "none"} shown={page === "Chat"} /></div>
     {page !== "Chat" && <div className="scroll"><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
-      {page === "Experiments" ? <Experiments /> : page === "Models" ? <Models key={key} /> :
+      {page === "Experiments" ? <Experiments /> : page === "Models" ? <Models key={key} /> : page === "Library" ? <Library /> :
         !view ? <Gate what={page === "Pipelines" ? "Pipelines and their results" : page === "Benchmarks" ? "Tests and scores" : "Knowledge graphs"} /> :
           page === "Knowledge graph" ? <GraphPage key={key} /> : page === "Pipelines" ? <Pipelines key={key} /> : <Tests key={key} view={view} build />}
     </Suspense></div>}

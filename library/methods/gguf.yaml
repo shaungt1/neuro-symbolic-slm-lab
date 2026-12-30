@@ -1,0 +1,47 @@
+type: method
+format: 1
+id: gguf
+name: Mixed-precision GGUF
+kind: optimization
+status: trial
+version: 1
+tags:
+- smaller
+- faster
+goal: Run fast on almost any graphics card, also older ones.
+how: Converts to GGUF. K-quant types give important parts more bits than others, and calibration text can guide
+  them.
+changes: file
+makes: model
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+settings:
+  quant: Q4_K_M is the usual balance. Q5 or Q6 when scores drop.
+improves:
+- measure: size_gb
+  at_least: 0.5
+  by: share
+- measure: tokens_per_second
+  at_least: 0.5
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+- measure: valid_format
+  allowed_loss: 0.02
+check: Test the GGUF file itself, with its own template. Do not assume it behaves like the original.
+controls:
+- name: The original on the same questions
+- name: The same type without calibration
+undo: Use the original. This made a new model.
+run: pipeline:gguf
+tried:
+- family: gemma4
+  model: e4b-q4km
+  result: mixed
+  what: 5.34 GB instead of 15.99, and 62 tokens per second instead of 10. Four demo questions are too few to judge
+    the answers
+  evidence: test:795bc29dcb2b4b75ae3c57b859341a0c,edd3f784c6ec47b19af2457981ac7297
+  date: '2026-12-29'

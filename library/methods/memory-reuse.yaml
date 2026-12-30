@@ -1,0 +1,24 @@
+type: method
+format: 1
+id: memory_reuse
+name: Memory reuse
+kind: runtime
+status: trial
+version: 1
+tags:
+- smaller
+goal: Need less memory while running.
+how: llama.cpp and PyTorch plan and reuse their working memory. Happens by itself.
+changes: runtime
+makes: switch
+improves:
+- measure: gpu_mb
+  at_least: 0.05
+  by: share
+protects:
+- measure: tokens_per_second
+  allowed_loss: 0.05
+controls:
+- name: The original on the same questions
+undo: Not needed.
+run: optimization:memory_reuse

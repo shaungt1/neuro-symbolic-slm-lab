@@ -1,0 +1,181 @@
+- type: tool
+  format: 1
+  id: peft
+  name: PEFT
+  kind: package
+  use_for:
+  - training
+  what: Adapters such as LoRA and DoRA.
+  status: used
+  why: Does the training behind QLoRA, LoRA and DoRA
+  package: peft
+  licence: Apache-2.0
+  link: https://github.com/huggingface/peft
+  released: '2026-11-19'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: bitsandbytes
+  name: bitsandbytes
+  kind: package
+  use_for:
+  - compression
+  - training
+  what: 4-bit and 8-bit weights for PyTorch.
+  status: used
+  why: Makes QLoRA possible on this card
+  package: bitsandbytes
+  licence: MIT
+  link: https://github.com/bitsandbytes-foundation/bitsandbytes
+  released: '2026-12-11'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: trl
+  name: TRL
+  kind: package
+  use_for:
+  - training
+  what: Training with preferences and rewards.
+  status: candidate
+  why: For the idea Learning from preferences
+  package: trl
+  licence: Apache-2.0
+  link: https://github.com/huggingface/trl
+  released: '2026-12-29'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: unsloth
+  name: unsloth
+  kind: package
+  use_for:
+  - training
+  what: Faster training on one card with less memory.
+  status: candidate
+  why: Worth a timed comparison with our own training. Replaces parts of Transformers, so keep it separate
+  package: unsloth
+  licence: Apache-2.0
+  link: https://unsloth.ai
+  released: '2026-12-28'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: llmcompressor
+  name: LLM Compressor
+  kind: package
+  use_for:
+  - compression
+  what: GPTQ, AWQ and other ways to compress.
+  status: candidate
+  why: For the idea Learned rounding
+  package: llmcompressor
+  licence: Apache-2.0
+  link: https://github.com/vllm-project/llm-compressor
+  released: '2026-12-17'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: gptqmodel
+  name: GPTQModel
+  kind: package
+  use_for:
+  - compression
+  what: Compression to 2 to 8 bits with GPTQ and more.
+  status: candidate
+  why: The other way to GPTQ
+  package: gptqmodel
+  licence: Apache-2.0 AND MIT
+  link: https://github.com/ModelCloud/GPTQModel
+  released: '2026-12-16'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: auto_round
+  name: AutoRound
+  kind: package
+  use_for:
+  - compression
+  what: Learns how to round each weight.
+  status: candidate
+  why: Can write GGUF, so results run in the lab as it is
+  package: auto-round
+  licence: Apache-2.0
+  link: https://github.com/intel/auto-round
+  released: '2026-11-26'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: nvidia_modelopt
+  name: Model Optimizer
+  kind: package
+  use_for:
+  - compression
+  what: Compression and pruning from NVIDIA.
+  status: candidate
+  why: Aimed at newer NVIDIA cards and TensorRT
+  package: nvidia-modelopt
+  licence: Apache-2.0
+  link: https://github.com/NVIDIA/Model-Optimizer
+  released: '2026-12-09'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: torchao
+  name: torchao
+  kind: package
+  use_for:
+  - compression
+  what: Compression inside PyTorch.
+  status: candidate
+  why: Follows PyTorch versions closely, so check which one it needs
+  package: torchao
+  licence: Not stated on PyPI. Check before use
+  link: https://github.com/pytorch/ao
+  released: '2026-08-03'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: hqq
+  name: hqq
+  kind: package
+  use_for:
+  - compression
+  what: Compression without calibration text.
+  status: candidate
+  why: Quick to try
+  package: hqq
+  licence: Apache-2.0
+  link: https://github.com/mobiusml/hqq/
+  released: '2026-12-12'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: torch_pruning
+  name: Torch-Pruning
+  kind: package
+  use_for:
+  - pruning
+  what: Pruning that follows how layers depend on each other.
+  status: candidate
+  why: Could prune families that our own pruning refuses
+  package: torch-pruning
+  licence: MIT
+  link: https://github.com/VainF/Torch-Pruning/issues
+  released: '2025-09-07'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: mergekit
+  name: mergekit
+  kind: package
+  use_for:
+  - merging
+  what: Merges models and builds simple mixtures of experts.
+  status: candidate
+  why: For the idea Merge models. LGPL licence
+  package: mergekit
+  licence: LGPL-3.0-only
+  link: https://github.com/cg123/mergekit
+  released: '2026-10-20'
+  checked: '2026-12-29'

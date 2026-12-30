@@ -1,0 +1,26 @@
+type: method
+format: 1
+id: speculative_decoding
+name: Draft with a small model
+kind: runtime
+status: idea
+version: 1
+tags:
+- faster
+goal: Write faster with exactly the same answers.
+how: A small model guesses the next words and the large one checks them together. llama.cpp can do this. The lab
+  does not offer it yet.
+changes: runtime
+makes: switch
+improves:
+- measure: tokens_per_second
+  at_least: 0.3
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.01
+controls:
+- name: The large model alone
+undo: Switch it off.
+sources:
+- https://arxiv.org/abs/2211.17192

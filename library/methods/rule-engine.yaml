@@ -1,0 +1,50 @@
+type: method
+format: 1
+id: rule_engine
+name: Rule engine decides
+kind: capability
+status: trial
+version: 1
+tags:
+- rules
+- neuro-symbolic
+goal: Let the model read the request and let code make the decision.
+how: Takes the fields from the model's JSON answer and runs your rules on them. The result is scored separately,
+  and the model's own answer is never changed.
+changes: answer
+makes: switch
+needs:
+- kind: rules
+  why: The policy to run
+- kind: questions
+  why: Cases on both sides of every limit
+  minimum: 100
+improves:
+- measure: assisted_decision
+  at_least: 0.05
+protects:
+- measure: request_understood
+  allowed_loss: 0.03
+check: It cannot repair a misread request. Look at the fields first.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The model decides alone
+  why: That difference is what the engine is worth
+- name: The rules on perfect fields
+  why: The best the engine can reach
+undo: Switch it off.
+run: capability:symbolic_executor
+tried:
+- family: gemma4
+  model: e2b-q4km
+  result: mixed
+  what: 4 of 4 decisions right with the engine, 2 of 4 by the model alone. Four demo questions prove nothing yet
+  evidence: test:891033aafcd14474881edb1b53bafa5f
+  date: '2026-12-29'
+- family: gemma4
+  model: 12b-q4km
+  result: mixed
+  what: 4 of 4 decisions right with the engine, 2 of 4 by the model alone. Four demo questions prove nothing yet
+  evidence: test:59a4b3cab7d34eddbf15f12ace7cd300
+  date: '2026-12-29'

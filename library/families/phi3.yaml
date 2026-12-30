@@ -1,0 +1,10 @@
+type: family
+format: 1
+id: phi3
+name: Phi 3 and 4
+matches:
+- phi3
+layout: The attention matrices are stored as one joined matrix.
+chat: Template comes with the model.
+watch:
+- Training targets and pruning are written for separate matrices, so the lab refuses them here

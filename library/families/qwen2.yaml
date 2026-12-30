@@ -1,0 +1,10 @@
+type: family
+format: 1
+id: qwen2
+name: Qwen 2, and DeepSeek R1 distilled into it
+matches:
+- qwen2
+layout: Like Llama, with bias values in the attention part.
+chat: DeepSeek R1 always thinks first, inside think marks. The lab marks only what comes after them.
+watch:
+- Give a thinking model a higher length limit, or it never reaches its answer

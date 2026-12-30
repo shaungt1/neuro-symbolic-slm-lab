@@ -1,0 +1,13 @@
+type: measure
+format: 1
+id: short_name
+name: Short name
+group: Answers                # the heading it appears under
+answers: The question it answers, in plain words.
+by: code                      # code, judge or person
+shape: rate                   # rate (hits of all), score (0 to 1) or number
+better: higher                # or lower
+unit: ''                      # for a number
+needs: What must be there to measure it.
+caution: How it can mislead.
+status: planned               # ready only when lab/measures.py works it out

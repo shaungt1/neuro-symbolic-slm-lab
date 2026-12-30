@@ -1,0 +1,27 @@
+type: family
+format: 1
+id: gemma4
+name: Gemma 4
+matches:
+- gemma4
+- gemma4_unified
+layout: E2B and E4B keep a large lookup table per layer and share attention results between layers. The 12B does
+  not.
+chat: Turn markers of its own. The lab uses the template that comes with the model.
+watch:
+- Whole layers cannot be removed from E2B and E4B. Save switched-off parts instead
+- Ranking channels by weight destroyed the 12B. Rank by activation
+- Only the text part is loaded. Pictures and sound are not
+tried:
+- family: gemma4
+  model: 12b
+  result: fails
+  what: '5% of channels silenced, ranked by weight: 0.3% same next token'
+  evidence: docs/PRUNING.md
+  date: '2026-12-28'
+- family: gemma4
+  model: 12b
+  result: mixed
+  what: '5% of channels silenced, ranked by activation: 87.6% same next token'
+  evidence: docs/PRUNING.md
+  date: '2026-12-28'

@@ -1,0 +1,31 @@
+- type: measure
+  format: 1
+  id: kept_answers
+  name: Kept from the first test
+  group: Against the original
+  answers: Of the answers the original got right, how many are still right?
+  by: code
+  shape: rate
+  better: higher
+  caution: Read the list of lost questions. An average can hide them.
+- type: measure
+  format: 1
+  id: drift
+  name: Drift from the original (KL)
+  group: Against the original
+  answers: How far did the word probabilities move?
+  by: code
+  shape: number
+  better: lower
+  needs: Measured on the Surgery page
+  caution: Shows how much changed, not whether it got worse. 0 is identical.
+- type: measure
+  format: 1
+  id: same_next_word
+  name: Same next word
+  group: Against the original
+  answers: How often is the next word unchanged?
+  by: code
+  shape: rate
+  better: higher
+  needs: Measured on the Surgery page

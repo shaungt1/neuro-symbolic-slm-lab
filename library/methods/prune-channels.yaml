@@ -1,0 +1,58 @@
+type: method
+format: 1
+id: prune_channels
+name: Prune channels
+kind: optimization
+status: trial
+version: 1
+tags:
+- smaller
+goal: Make the feed-forward parts smaller.
+how: Removes the channels that are used least, measured on your calibration prompts.
+changes: file
+makes: model
+works_with:
+  ability: prune
+needs:
+- kind: calibration
+  why: Prompts that show what the model is used for
+  minimum: 100
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+settings:
+  fraction: Start at 0.05.
+  importance: activation. Ranking by weight destroyed a Gemma 12B here.
+improves:
+- measure: size_gb
+  at_least: 0.05
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+- measure: valid_format
+  allowed_loss: 0.02
+check: A quiet channel can still matter for a rare question. Read the list of lost answers.
+controls:
+- name: The original on the same questions
+- name: The same number of random channels
+  why: Shows whether the ranking works
+- name: 'Rehearsal: channels silenced, not removed'
+undo: Use the original. This made a new model.
+run: pipeline:prune
+tried:
+- family: gemma4
+  model: 12b
+  result: fails
+  what: 'Ranked by weight, 5% of channels silenced: 0.3% same next word'
+  evidence: docs/PRUNING.md
+  date: '2026-12-28'
+- family: gemma4
+  model: 12b
+  result: mixed
+  what: 'Ranked by activation, 5% silenced: 87.6% same next word on two prompts'
+  evidence: docs/PRUNING.md
+  date: '2026-12-28'
+sources:
+- https://arxiv.org/abs/2305.11627
+- https://arxiv.org/abs/2306.11695

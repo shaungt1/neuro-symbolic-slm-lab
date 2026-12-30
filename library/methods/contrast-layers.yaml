@@ -1,0 +1,15 @@
+type: method
+format: 1
+id: contrast_layers
+name: Compare early and late layers (DoLa)
+kind: runtime
+status: idea
+version: 1
+tags:
+- inside the model
+goal: Make up fewer facts, without training.
+how: Prefers words whose probability grows from early to late layers.
+changes: runtime
+makes: switch
+sources:
+- https://arxiv.org/abs/2309.03883

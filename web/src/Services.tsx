@@ -53,7 +53,7 @@ export function Services({ model, design, off, structural, estimate, selected, s
   const [c, set] = useState(start), [error, setError] = useState(""), [note, setNote] = useState(""), [commands, setCommands] = useState<string[]>([]), [jobs, setJobs] = useState<Job[]>([]), [working, setWorking] = useState(false)
   const key = view?.experiment.id, put = (part: Partial<Choice>) => { set(old => ({ ...old, ...part })); setCommands([]); setNote("") }
   const read = () => { if (key) get<Job[]>("jobs?experiment=" + key).then(setJobs).catch(() => undefined) }
-  usePoll(read, 3000, [key])
+  usePoll(read, 3000, [key], ["jobs"])
   const active = jobs.filter(j => live(j.status)).length
   useEffect(refresh, [active])
   const work = useMemo(() => plan(model, c, design, off, structural, selected, scan, items, models), [model, c, design, off.join(), structural, selected.join(), scan, items, models])

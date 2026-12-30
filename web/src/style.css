@@ -386,3 +386,6 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--mint)}in
 .num{white-space:nowrap;font-variant-numeric:tabular-nums}.grow{flex:1}.fileButton.off{opacity:.5;cursor:default}
 .optChips+.effect{margin-top:9px}
 .guard-locked svg.lucide,.guard-watched svg.lucide{color:var(--mint)}.guard-changed,.guard-changed svg.lucide{color:#ff998f}
+/* A message stays in sight, however far down the page the button was. */
+.bulk .stay { position: sticky; top: 0; z-index: 5; }
+.bulk .stay > * { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, #ff6b6b 14%, #10141b); }

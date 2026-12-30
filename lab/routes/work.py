@@ -66,6 +66,12 @@ def log(job: str):
     return PlainTextResponse(jobs.tail(job))
 
 
+@router.post("/jobs/{job}/again")
+def again(job: str):
+    """Start a job that did not finish once more."""
+    return jobs.again(job)
+
+
 @router.delete("/jobs/{job}")
 def stop(job: str):
     jobs.stop(job)

@@ -71,6 +71,11 @@ OPTIMIZATIONS = [
         ("-ctk", "q8_0", "-ctv", "q8_0"),
     ),
     Optimization(
+        "four_places", "Four answers at once", "ready", "lab/llama.py",
+        "llama.cpp answers four questions side by side. Question lists finish sooner. One reply alone does not, "
+        "and the history needs four times the memory.", "gguf", ("-np", "4", "-c", "32768"),
+    ),
+    Optimization(
         "memory_reuse", "Memory reuse", "built-in", "llama.cpp",
         "The runtime plans and reuses compute buffers. PyTorch reuses its allocator.",
     ),
@@ -114,6 +119,11 @@ def listing():
     return [asdict(o) for o in OPTIMIZATIONS]
 
 
+def places(chosen):
+    """How many questions the model can answer side by side with these switches."""
+    return 4 if "four_places" in chosen else 1
+
+
 def coverage(model):
     """What each optimization means for one model. `state` is on, available, no or planned."""
     gguf, fixed, can = model.get("fixed") == "gguf", model.get("fixed"), model["can"]
@@ -143,7 +153,7 @@ def coverage(model):
                 return "no", "llama.cpp has its own version of this.", None
             return (("available", "Switch it on in Chat or in a test.", "switch") if gemma
                     else ("no", "Written for Gemma models.", None))  # fmt: skip
-        if id == "kv_q8":
+        if id in ("kv_q8", "four_places"):
             return ("available", "Switch it on in Chat or in a test.", "switch") if gguf else ("no", first, "gguf")
         if id == "conversion":
             return ("on", "Already converted.", None) if gguf else (

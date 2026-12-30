@@ -543,9 +543,10 @@ class Engine:
                     self.drop(key)
             return
         from .llama import room
+        from .optimizations import places
 
         size = sum(f.stat().st_size for f in ggufs(selection.model))
-        while idle() and not any(g["free_mb"] > room(size) for g in llama_devices()):
+        while idle() and not any(g["free_mb"] > room(size, places(selection.optimizations)) for g in llama_devices()):
             self.drop(idle()[0])
 
     def prepare(self, selection, keep=()):

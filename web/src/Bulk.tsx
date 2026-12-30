@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeft, Check, CircleHelp, Download, FileUp, ListChecks, LoaderCircle, Play, SlidersHorizontal, Square, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { useLab } from "./session"
+import { listen } from "./news"
+import { useLab, usePoll } from "./session"
 import { Label, Problem, Tip } from "./parts"
 import { PLANS, combinations } from "./Tests"
 import { display, enc, get, percent, plural, runtimeOf, say, send, upload, when, type BulkAnswer, type BulkRun } from "./types"
 
-type Listed = { id: string; name: string; created: string; count: number; method: string; models: string[] }
+type Listed = { id: string; name: string; created: string; count: number; method: string; models: string[]; running?: boolean }
 const roles = [
   ["prompt", "Question", "What the model is asked. This is the only column you need."], ["answer", "Right answer", "What a correct reply must contain or equal."],
   ["accept", "Also right", "Other answers that count as right. Separate them with a semicolon."], ["reject", "False answers", "Known wrong answers. A reply that gives one is marked as wrong, even if you compare by meaning."],
@@ -19,30 +20,33 @@ const signs = { right: Check, wrong: X, unclear: CircleHelp }
 const show = (v: unknown) => v == null ? "" : typeof v === "string" ? v : JSON.stringify(v)
 
 export function Bulk({ parameters, chooseModels }: { parameters: () => void; chooseModels: () => void }) {
-  const { view, models, settings, talk, cancel, busy, online } = useLab(), key = view?.experiment.id ?? null
+  const { view, models, settings, busy, online } = useLab(), key = view?.experiment.id ?? null
   const [run, setRun] = useState<BulkRun>(), [past, setPast] = useState<Listed[]>([]), [error, setError] = useState(""), [wait, setWait] = useState(false), [paste, setPaste] = useState(""), [over, setOver] = useState(false)
-  const [first, setFirst] = useState(50), [plans, setPlans] = useState<string[]>(["plain"]), [progress, setProgress] = useState<[number, number]>(), [asking, setAsking] = useState(false), [filter, setFilter] = useState("all"), [shown, setShown] = useState(50), [open, setOpen] = useState<string>()
-  const input = useRef<HTMLInputElement>(null), last = useRef(0)
+  const [first, setFirst] = useState(50), [plans, setPlans] = useState<string[]>(["plain"]), [progress, setProgress] = useState<[number, number]>(), [filter, setFilter] = useState("all"), [shown, setShown] = useState(50), [open, setOpen] = useState<string>()
+  const input = useRef<HTMLInputElement>(null), last = useRef(0), asking = !!run?.running
   const list = useCallback(() => { get<Listed[]>("bulk" + (key ? "?experiment=" + key : "")).then(r => setPast(Array.isArray(r) ? r : [])).catch(() => undefined) }, [key])
-  useEffect(list, [list])
   const act = async (work: () => Promise<BulkRun | void>) => { setError(""); setWait(true); try { const r = await work(); if (r) setRun(r) } catch (e) { setError(say(e)) } finally { setWait(false) } }
   const add = (name: string, data: Blob) => act(() => upload<BulkRun>(`bulk?name=${enc(name)}${key ? "&experiment=" + key : ""}`, data))
-  const reload = (id: string) => get<BulkRun>("bulk/" + id).then(setRun).catch(e => setError(say(e)))
+  const reload = (id: string) => get<BulkRun>("bulk/" + id).then(r => { setRun(old => old?.id === id ? r : old); setProgress(r.running ? [r.running.done, r.running.total] : undefined); if (r.error) setError(r.error) }).catch(e => setError(say(e)))
+  // The lab asks in the background, so leaving or reloading the page stops nothing.
+  const id = run?.id
+  useEffect(() => id ? listen(n => {
+    if (n.type !== "bulk" || n.key !== id) return
+    if (!n.running) { last.current = 0; reload(id); return list() }
+    setProgress([+n.done!, +n.total!])
+    if (Date.now() - last.current > 1200) { last.current = Date.now(); reload(id) }  // The lab counts, so the page never disagrees with the export.
+  }) : undefined, [id, list])
+  usePoll(() => { if (!id) list(); else if (asking) reload(id) }, 3000, [id, asking], ["line", ...id ? [] : ["bulk"]])
   const change = (part: Partial<BulkRun>) => act(() => { const { name, columns, method, labels, tolerance, control } = { ...run!, ...part }; return send<BulkRun>("PUT", "bulk/" + run!.id, { name, columns, method, labels: part.columns || part.method ? [] : labels, tolerance, control }) })
   const mark = (a: BulkAnswer, result: string | null) => act(() => send<BulkRun>("PUT", `bulk/${run!.id}/mark`, { run: a.run, row: a.row, result }))
 
   const usable = (view?.techniques ?? []).filter(t => t.stage !== "evaluation" && (!t.runtime || settings.targets.every(x => runtimeOf(x) === t.runtime)))
   const variants = usable.length && !view?.scopes.length ? combinations(plans, usable.map(t => t.id)) : [[]], count = Math.min(first || Infinity, run?.rows.length ?? 0), total = count * settings.targets.length * variants.length
-  function start() {
-    setError(""); setAsking(true); setProgress([0, total])
-    const id = run!.id
-    talk({ op: "bulk", bulk: id, experiment: key, targets: settings.targets, variants, first: first || null, system: settings.system, temperature: settings.temperature, seed: settings.seed, limit: settings.limit, top_p: settings.top_p, top_k: settings.top_k, min_p: settings.min_p, repetition_penalty: settings.repetition_penalty, stop: settings.stop }, e => {
-      if (e.type === "error") setError(String(e.message))
-      if (e.type !== "bulk") return
-      setProgress([+e.done!, +e.total!])
-      if (Date.now() - last.current > 1200) { last.current = Date.now(); reload(id) }  // The lab counts, so the page never disagrees with the export.
-    }, () => { setAsking(false); setProgress(undefined); reload(id); list() })
-  }
+  const start = () => act(async () => {
+    await send("POST", `bulk/${run!.id}/run`, { op: "bulk", bulk: run!.id, experiment: key, targets: settings.targets, variants, first: first || null, system: settings.system, temperature: settings.temperature, seed: settings.seed, limit: settings.limit, top_p: settings.top_p, top_k: settings.top_k, min_p: settings.min_p, repetition_penalty: settings.repetition_penalty, stop: settings.stop })
+    await reload(run!.id)
+  })
+  const halt = () => act(async () => { await send("DELETE", `bulk/${run!.id}/run`) })
   const found = useMemo(() => new Map(run?.answers.map(a => [a.run + "/" + a.row, a])), [run])
   const rows = useMemo(() => (run?.rows ?? []).filter(r => {
     if (filter === "all") return true
@@ -59,11 +63,11 @@ export function Bulk({ parameters, chooseModels }: { parameters: () => void; cho
       <div><Button size="sm" variant="secondary" disabled={!paste.trim() || wait} onClick={() => { const lines = paste.split("\n").filter(l => l.trim()).map(l => { const [prompt, answer] = l.split("|").map(x => x.trim()); return JSON.stringify(answer ? { prompt, answer } : { prompt }) }); add("typed.jsonl", new Blob([lines.join("\n")])).then(() => setPaste("")) }}>Use these</Button></div></section>
       <section><h3>What the table can hold<Tip title="Columns">The lab recognises usual column names, such as question and expected answer. You check this before anything is asked.</Tip></h3>{roles.slice(0, 7).map(([id, name, what]) => <div className="roleRow" key={id}><strong>{name}</strong><span>{what}</span></div>)}</section></div>
     {!!view?.sets.length && <section><h3>Question sets of this experiment</h3>{view.sets.map(s => <div className="fileRow" key={s.id}><div><strong>{s.name}</strong><small>{s.split}{s.count ? ` · ${plural(s.count, "question")}` : ""}</small></div><Button size="sm" variant="secondary" disabled={wait || s.split === "test" || !!view.scopes.length} title={s.split === "test" ? "The final test stays closed until you run it once under Benchmarks" : view.scopes.length ? "These questions need records of people. Run them under Benchmarks" : ""} onClick={() => act(() => send<BulkRun>("POST", "bulk/set", { experiment: key, set: s.id }))}>Use</Button></div>)}</section>}
-    {past.length > 0 && <section><h3>Earlier lists</h3>{past.map(p => <div className="fileRow" key={p.id}><button onClick={() => act(() => get<BulkRun>("bulk/" + p.id))}><strong>{p.name}</strong><small>{when(p.created)} · {plural(p.count, "question")} · {p.models.length ? plural(p.models.length, "run") : "not asked yet"}</small></button></div>)}</section>}</div>
+    {past.length > 0 && <section><h3>Earlier lists</h3>{past.map(p => <div className="fileRow" key={p.id}><button onClick={() => act(async () => { const r = await get<BulkRun>("bulk/" + p.id); if (r.running) setProgress([r.running.done, r.running.total]); return r })}><strong>{p.name}</strong><small>{when(p.created)} · {plural(p.count, "question")} · {p.models.length ? plural(p.models.length, "run") : "not asked yet"}</small>{p.running && <span className="chip"><LoaderCircle className="spin" />being asked now</span>}</button></div>)}</section>}</div>
 
   const locked = run.answers.length > 0
-  return <div className="bulk"><div className="row spread wrap"><div className="row"><Button size="icon-sm" variant="ghost" title="All lists" disabled={asking} onClick={() => { setRun(undefined); setError(""); list() }}><ArrowLeft /></Button><h2>{run.name}</h2><span className="chip">{plural(run.rows.length, "question")}</span></div>
-    <div className="row"><Button size="sm" variant="ghost" asChild><a href={`/api/bulk/${run.id}/export`} download><Download />Excel table</a></Button><Button size="sm" variant="ghost" asChild><a href={`/api/bulk/${run.id}/export?form=jsonl`} download>JSONL</a></Button><Button size="icon-sm" variant="ghost" title="Delete this list and its answers" disabled={asking} onClick={() => { if (window.confirm(`Delete ${run.name} and its ${plural(run.answers.length, "answer")}?`)) act(async () => { await send("DELETE", "bulk/" + run.id); setRun(undefined); list() }) }}><Trash2 /></Button></div></div><Problem text={error} />
+  return <div className="bulk"><div className="row spread wrap"><div className="row"><Button size="icon-sm" variant="ghost" title="All lists" onClick={() => { setRun(undefined); setProgress(undefined); setError(""); list() }}><ArrowLeft /></Button><h2>{run.name}</h2><span className="chip">{plural(run.rows.length, "question")}</span></div>
+    <div className="row"><Button size="sm" variant="ghost" asChild><a href={`/api/bulk/${run.id}/export`} download><Download />Excel table</a></Button><Button size="sm" variant="ghost" asChild><a href={`/api/bulk/${run.id}/export?form=jsonl`} download>JSONL</a></Button><Button size="icon-sm" variant="ghost" title="Delete this list and its answers" disabled={asking} onClick={() => { if (window.confirm(`Delete ${run.name} and its ${plural(run.answers.length, "answer")}?`)) act(async () => { await send("DELETE", "bulk/" + run.id); setRun(undefined); list() }) }}><Trash2 /></Button></div></div>{error && <div className="stay"><Problem text={error} /></div>}
     <section><details open={!locked}><summary><strong>1. What the table means</strong></summary><div className="stack"><div className="fields">{roles.map(([id, name, what]) => <Label key={id} text={name} tip={what}><select aria-label={name} disabled={asking || (locked && ["prompt", "context", "id"].includes(id))} value={run.columns[id] ?? ""} onChange={e => change({ columns: { ...run.columns, [id]: e.target.value } })}><option value="">Not in the table</option>{run.heads.map(h => <option key={h}>{h}</option>)}</select></Label>)}</div>
       <h4>When is a reply right?</h4><div className="options">{Object.entries(run.methods).map(([id, text]) => <button key={id} className={run.method === id ? "on" : ""} disabled={asking} onClick={() => change({ method: id })}><strong>{names[id] ?? id}</strong><span>{text}</span></button>)}</div>
       {["label", "intent"].includes(run.method) && <Label text="Allowed answers" tip="Taken from your table. The reply must name exactly one of them. Tell the model about them in the system prompt."><input key={run.labels.join()} aria-label="Allowed answers" defaultValue={run.labels.join(", ")} onBlur={e => change({ labels: e.target.value.split(",").map(x => x.trim()).filter(Boolean) })} /></Label>}
@@ -72,8 +76,8 @@ export function Bulk({ parameters, chooseModels }: { parameters: () => void; cho
     <section><h3>2. Who answers</h3><div className="row wrap">{settings.targets.map((t, i) => <span className="chip" key={i}>{display(t, models)}{i === 0 && settings.targets.length > 1 && !run.runs.length && <em>control</em>}</span>)}<Button size="sm" variant="ghost" onClick={chooseModels}>Change or add models</Button><Button size="sm" variant="ghost" onClick={parameters}><SlidersHorizontal />Parameters</Button></div>
       {usable.length > 0 && !view?.scopes.length && <div><h4>Capabilities of {view!.experiment.name}<Tip title="Testing capabilities">Compare the plain model with each capability alone to see what each one adds.</Tip></h4><div className="chips">{PLANS.map(([id, name, what]) => <button key={id} title={what} aria-pressed={plans.includes(id)} className={"chip pick" + (plans.includes(id) ? " on" : "")} onClick={() => setPlans(plans.includes(id) ? plans.filter(p => p !== id) : [...plans, id])}>{name}</button>)}</div></div>}
       <div className="row wrap"><Label text="Questions to ask"><select value={first} onChange={e => setFirst(+e.target.value)}>{[5, 10, 25, 50, 100, 250, 500, 1000].filter(n => n < run.rows.length).map(n => <option key={n} value={n}>The first {n}</option>)}<option value={run.rows.length <= first ? first : 0}>All {run.rows.length}</option></select></Label>
-        {asking ? <Button variant="outline" onClick={cancel}><Square />Stop</Button> : <Button disabled={busy || !online || !total} onClick={start}><Play />Ask {plural(total, "question")}</Button>}</div>
-      {progress && <div><div className="row spread small"><span>{progress[0]} of {progress[1]} answered</span><span>You can stop and continue later</span></div><div className="progress"><b className={progress[0] ? "" : "unknown"} style={progress[0] ? { width: 100 * progress[0] / (progress[1] || 1) + "%" } : undefined} /></div></div>}</section>
+        {asking ? <Button variant="outline" onClick={halt}><Square />Stop</Button> : <Button disabled={busy || wait || !online || !total} onClick={start}><Play />Ask {plural(total, "question")}</Button>}</div>
+      {progress && <div><div className="row spread small"><span>{progress[0]} of {progress[1]} answered</span><span>You can leave this page, or stop and continue later</span></div><div className="progress"><b className={progress[0] ? "" : "unknown"} style={progress[0] ? { width: 100 * progress[0] / (progress[1] || 1) + "%" } : undefined} /></div></div>}</section>
     {run.answers.length > 0 && <><section><h3>3. Result</h3><div className="scoreCards">{run.runs.map(r => { const s = run.summary.find(x => x.id === r.id)!; return <div key={r.id} className={"scoreCard" + (r.id === run.control ? " on" : "")}><div className="row spread"><strong>{label(r)}</strong><label className="row small"><input type="radio" name="control" checked={r.id === run.control} disabled={asking} onChange={() => change({ control: r.id })} />control</label></div>
       {run.method === "none" ? <b>{s.answered + (s.answered === 1 ? " reply" : " replies")}</b> : <><b>{s.accuracy == null ? "—" : percent(s.accuracy)}<small>{s.right} right · {s.wrong} wrong{s.unclear ? ` · ${s.unclear} to decide` : ""}</small></b>{s.range && <small>Likely between {percent(s.range[0])} and {percent(s.range[1])}</small>}</>}
       <small>{s.tokens_s ? `${s.tokens_s} tokens per second · ` : ""}{(s.ms / 1000).toFixed(1)} s per reply{s.failed ? ` · ${s.failed} failed` : ""}{s.cut ? ` · ${s.cut} cut off` : ""}{s.checks.total ? ` · own checks passed ${s.checks.hits} of ${s.checks.total}` : ""}</small>

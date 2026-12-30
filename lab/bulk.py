@@ -17,10 +17,11 @@ import shutil
 import statistics
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import grading, intake, metrics, store
+from . import events, grading, intake, metrics, optimizations, store
 from .paths import STATE
 
 LONGEST = 5000  # Questions in one table.
@@ -304,6 +305,53 @@ def signature(target, techniques, req):
     return hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest()[:12], keep
 
 
+tasks = {}  # Question runs at work: ID -> dict(stop, done, total). They do not depend on an open page.
+failed = {}  # ID -> why the last one ended early
+
+
+def begin(req):
+    """Start asking in the background. The pages hear about every answer through lab/events.py."""
+    from . import runs
+
+    read(req.bulk)
+    with guard:
+        if req.bulk in tasks:
+            raise RuntimeError("These questions are being asked right now")
+        if runs.lock.locked():
+            other = next(iter(tasks), None)
+            raise RuntimeError(f"The questions of {read(other)['name']} are being asked. Stop that list or wait" if other
+                               else "A model is busy. Try again when the current work ends")  # fmt: skip
+        failed.pop(req.bulk, None)
+        tasks[req.bulk] = dict(stop=threading.Event(), done=0, total=0)
+    threading.Thread(target=background, args=(req,), daemon=True, name="lab-questions").start()
+
+
+def background(req):
+    from . import runs
+
+    ident, task = req.bulk, tasks[req.bulk]
+
+    def send(event):
+        if event["type"] == "error":
+            failed[ident] = event["message"]
+        elif event["type"] == "bulk":
+            task.update(done=event["done"], total=event["total"])
+            events.publish("bulk", ident, running=True, done=event["done"], total=event["total"])
+
+    try:
+        runs.execute(req, task["stop"], send)
+    finally:
+        with guard:
+            tasks.pop(ident, None)
+        events.publish("bulk", ident, running=False, error=failed.get(ident))
+
+
+def halt(ident):
+    if ident not in tasks:
+        raise KeyError(ident)
+    tasks[ident]["stop"].set()
+
+
 def execute(req, stop, send):
     """Ask every open question. Called by lab/runs.py, which makes sure that only one thing uses the models."""
     from . import runs
@@ -329,12 +377,13 @@ def execute(req, stop, send):
         save(meta)
     had = answers(place)
     todo = [(p, r) for p in plan for r in asked if had.get((p[0], r["id"]), {}).get("status") != "complete"]
-    total, bad = len(plan) * len(asked), 0
-    done = total - len(todo)
-    send(dict(type="bulk", id=meta["id"], done=done, total=total, answer=None))
-    group = uuid.uuid4().hex
-    for (ident, target, techniques, _), row in todo:
-        if stop.is_set():
+    total, group, counting = len(plan) * len(asked), uuid.uuid4().hex, threading.Lock()
+    count = dict(done=total - len(todo), bad=0)
+    send(dict(type="bulk", id=meta["id"], done=count["done"], total=total, answer=None))
+    broken = []  # Why it had to end early.
+
+    def ask(ident, target, techniques, row):
+        if stop.is_set() or broken:
             return
         one = req.model_copy(update=dict(op="chat", prompt=words(row), techniques=techniques, targets=[target],
                                          history=[], expected=None))  # fmt: skip
@@ -349,17 +398,27 @@ def execute(req, stop, send):
                  tokens_s=run["metrics"].get("tokens_s"), checks=(run.get("judgement") or {}).get("checks") or [],
                  cut=(run["metrics"].get("output_tokens") or 0) >= req.limit)  # fmt: skip
         if run["status"] == "complete":
-            bad = 0
             # The table can be marked in a new way while questions are still being asked.
             a.update(mark(row, run["answer"], read(req.bulk)))
         else:
-            bad += 1
             a.update(result="unclear", scored_by="nobody", labels=None, why=run["trace"][-1]["detail"] or "It failed")
-        add_answer(place, a)
-        done += 1
-        send(dict(type="bulk", id=meta["id"], done=done, total=total, answer=a))
-        if bad >= 3:
-            raise ValueError(f"Stopped after three failures in a row. The last one: {a['why']}")
+        with counting:
+            add_answer(place, a)
+            count["done"] += 1
+            count["bad"] = 0 if run["status"] == "complete" else count["bad"] + 1
+            send(dict(type="bulk", id=meta["id"], done=count["done"], total=total, answer=a))
+            if count["bad"] >= 3:
+                broken.append(f"Stopped after three failures in a row. The last one: {a['why']}")
+
+    # One model after another, so only one has to fit in memory. Its questions go side by side when it was
+    # started for that.
+    for ident, target, techniques, _ in plan:
+        mine = [r for p, r in todo if p[0] == ident]
+        with ThreadPoolExecutor(optimizations.places(target.optimizations)) as pool:
+            for work in [pool.submit(ask, ident, target, techniques, row) for row in mine]:
+                work.result()
+    if broken:
+        raise ValueError(broken[0])
 
 
 # --- Looking at it
@@ -407,7 +466,9 @@ def summarize(meta, found):
 def view(ident):
     meta, place = read(ident), home(ident)
     found = answers(place)
-    return dict(meta, rows=rows(meta, place), answers=list(found.values()), summary=summarize(meta, found), methods=METHODS)
+    task = tasks.get(ident)
+    return dict(meta, running=task and dict(done=task["done"], total=task["total"]), error=failed.get(ident),
+                rows=rows(meta, place), answers=list(found.values()), summary=summarize(meta, found), methods=METHODS)
 
 
 def listing(experiment=None):
@@ -416,13 +477,15 @@ def listing(experiment=None):
         try:
             meta = json.loads(file.read_text("utf8"))
             out.append({k: meta[k] for k in ("id", "name", "created", "count", "method")}
-                       | dict(models=[r["target"]["model"] for r in meta["runs"]]))  # fmt: skip
+                       | dict(models=[r["target"]["model"] for r in meta["runs"]], running=meta["id"] in tasks))  # fmt: skip
         except (ValueError, KeyError, OSError):
             continue
     return sorted(out, key=lambda m: m["created"], reverse=True)
 
 
 def drop(ident):
+    if ident in tasks:
+        raise RuntimeError("These questions are being asked right now. Stop that first")
     shutil.rmtree(home(ident))
 
 

@@ -50,7 +50,7 @@ export function Protection({ model }: { model: Model }) {
   const { refresh, view, openPipeline } = useLab()
   const [error, setError] = useState(""), [jobs, setJobs] = useState<Job[]>([]), [sure, ask] = useState(false)
   const read = () => { get<Job[]>("jobs").then(j => setJobs(j.filter(x => x.pipeline === "protect" && x.values.model === model.id).slice(0, 2))).catch(() => undefined) }
-  usePoll(read, 3000, [model.id])
+  usePoll(read, 3000, [model.id], ["jobs"])
   const running = jobs.some(j => live(j.status))
   useEffect(refresh, [running])
   if (!model.original || !model.guard) return null
@@ -66,7 +66,7 @@ export function MoveModel({ model }: { model: Model }) {
   const { refresh } = useLab()
   const [places, setPlaces] = useState<Place[]>([]), [to, setTo] = useState(""), [sure, ask] = useState(false), [error, setError] = useState(""), [jobs, setJobs] = useState<Job[]>([])
   const read = () => { get<Job[]>("jobs").then(j => setJobs(j.filter(x => x.pipeline === "move" && x.values.model === model.id).slice(0, 3))).catch(() => undefined) }
-  usePoll(read, 3000, [model.id])
+  usePoll(read, 3000, [model.id], ["jobs"])
   const running = jobs.some(j => live(j.status))
   useEffect(() => { refresh(); get<Places>("folders").then(d => setPlaces(d.folders)).catch(e => setError(say(e))) }, [running])
   const here = places.filter(p => model.folder ? !p.main && model.folder.startsWith(p.path) : p.main)[0]?.path

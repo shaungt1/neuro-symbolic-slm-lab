@@ -30,17 +30,17 @@ def open_model(selection):
     return tokenizer, Server(ggufs(selection.model), meta, selection, (known or {}).get("layers"))
 
 
-def room(size):
-    """MiB a GGUF needs: weights, plus the 8K cache and compute buffers."""
-    return size / 2**20 * 1.05 + 1200
+def room(size, places=1):
+    """MiB a GGUF needs: weights, plus the 8K cache of every place and compute buffers."""
+    return size / 2**20 * 1.05 + 1200 * places
 
 
-def device_flags(size, gpus, layers=None):
+def device_flags(size, gpus, layers=None, places=1):
     """Prefer one GPU. Splitting is far slower here, so it is only for models that need it."""
-    fits = [g for g in gpus if g["free_mb"] > room(size)]
+    fits = [g for g in gpus if g["free_mb"] > room(size, places)]
     if fits:
         return ["-dev", max(fits, key=lambda g: g["total_mb"])["id"]]
-    if layers and sum(g["free_mb"] for g in gpus) < room(size) + 1200:
+    if layers and sum(g["free_mb"] for g in gpus) < room(size, places) + 1200:
         # Too large for all cards together. The rest runs on the processor, which is slow but works.
         return partial_flags(size, dict(num_hidden_layers=layers), gpus)
     # llama.cpp's automatic fitting crashes on Gemma 4's shared layers with two GPUs.
@@ -89,7 +89,8 @@ class Server:
         path = logs / f"llama-server-{port}.log"
         self.log = path.open("w", encoding="utf8")
         gpus = llama_devices()
-        place = device_flags(sum(f.stat().st_size for f in files), gpus, layers)
+        place = device_flags(sum(f.stat().st_size for f in files), gpus, layers,
+                             optimizations.places(selection.optimizations))  # fmt: skip
         # The card's name, or None when the model is spread over several.
         self.gpu = next((g["name"] for g in gpus if g["id"] == place[1]), None)
         self.process = subprocess.Popen(

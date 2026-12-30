@@ -32,7 +32,7 @@ function Get() {
   const { models, refresh } = useLab()
   const [q, setQ] = useState(""), [rows, setRows] = useState<Found[]>(), [chosen, choose] = useState<Details>(), [name, setName] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [jobs, setJobs] = useState<Job[]>([])
   const read = () => { get<Job[]>("jobs").then(j => setJobs(j.filter(x => x.pipeline === "download").slice(0, 8))).catch(() => undefined) }
-  usePoll(read, 4000, [])
+  usePoll(read, 4000, [], ["jobs"])
   const running = jobs.some(j => live(j.status))
   useEffect(refresh, [running])
   const attempt = async (work: () => Promise<void>) => { setBusy(true); setError(""); try { await work() } catch (e) { setError(say(e)) } finally { setBusy(false) } }

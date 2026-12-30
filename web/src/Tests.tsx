@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import { Check, ChevronRight, GitCompareArrows, Play, Printer, Square, X } from "lucide-react"
+import { Check, ChevronRight, GitCompareArrows, Play, Printer, RotateCcw, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { connected, follow } from "./news"
 import { useLab, usePoll } from "./session"
 import { CopyButton, Label, Problem, Tip, Toggles } from "./parts"
 import { Markdown } from "./Markdown"
@@ -57,17 +58,19 @@ function Builder({ view, started }: { view: View; started: () => void }) {
 }
 
 export function JobRow({ job, refresh }: { job: Job; refresh: () => void }) {
-  const [shown, show] = useState(false), [log, setLog] = useState("")
+  const [shown, show] = useState(false), [log, setLog] = useState(""), [problem, setProblem] = useState("")
+  const act = (method: string, path: string) => { setProblem(""); send(method, path).catch(e => setProblem(say(e))).finally(refresh) }
   useEffect(() => {
     if (!shown) return
     const read = () => { get<string>("jobs/" + job.id + "/log").then(setLog).catch(() => undefined) }
     read(); if (!live(job.status)) return
-    const t = setInterval(read, 2000); return () => clearInterval(t)
+    const stop = follow(job.id, setLog), t = setInterval(() => { if (!connected()) read() }, 2000)
+    return () => { stop(); clearInterval(t) }
   }, [shown, job.id, job.status])
   const caps = job.values.techniques as string[] | undefined
-  return <div className="job"><div className="row spread wrap"><span><strong>{job.name}</strong> {String(job.values.out ?? job.values.model ?? job.values.repo ?? job.values.catalog ?? "")}{!!caps?.length && <small> with {caps.join(", ")}</small>}</span><span className="row"><span className={"state " + job.status}>{job.status}</span>{live(job.status) && <Button size="xs" variant="outline" onClick={() => send("DELETE", "jobs/" + job.id).finally(refresh)}><Square />Stop</Button>}<Button variant="ghost" size="xs" onClick={() => show(!shown)}>{shown ? "Hide" : "Log"}</Button></span></div>
+  return <div className="job"><div className="row spread wrap"><span><strong>{job.name}</strong> {String(job.values.out ?? job.values.model ?? job.values.repo ?? job.values.catalog ?? "")}{!!caps?.length && <small> with {caps.join(", ")}</small>}</span><span className="row"><span className={"state " + job.status}>{job.status}</span>{live(job.status) && <Button size="xs" variant="outline" onClick={() => act("DELETE", "jobs/" + job.id)}><Square />Stop</Button>}{["failed", "stopped", "skipped", "interrupted"].includes(job.status) && <Button size="xs" variant="outline" title="Run it once more with the same settings" onClick={() => act("POST", `jobs/${job.id}/again`)}><RotateCcw />Start again</Button>}<Button variant="ghost" size="xs" onClick={() => show(!shown)}>{shown ? "Hide" : "Log"}</Button></span></div>
     {job.status === "running" && <div className="progress" role="progressbar" aria-valuenow={Math.round((job.progress ?? 0) * 100)}><b className={job.progress == null ? "unknown" : ""} style={job.progress == null ? undefined : { width: job.progress * 100 + "%" }} /></div>}
-    <small>{when(job.created)}{job.seconds != null && " · " + job.seconds + " s"}</small>{job.error && <p className="failed">{job.error}</p>}{shown && <pre className="log">{log || "No output yet"}</pre>}</div>
+    <small>{when(job.created)}{job.seconds != null && " · " + job.seconds + " s"}{job.status === "running" && (job.quiet ?? 0) >= 300 && ` · nothing new in its log for ${Math.floor(job.quiet! / 60)} minutes`}</small><Problem text={problem} />{job.error && <p className="failed">{job.error}</p>}{shown && <pre className="log">{log || "No output yet"}</pre>}</div>
 }
 
 /* The score with the range the true value probably lies in. Few questions give a wide range. */
@@ -86,7 +89,7 @@ export function Tests({ view, build }: { view: View; build?: boolean }) {
     get<Job[]>("jobs?experiment=" + key).then(j => setJobs(j.filter(x => x.pipeline === "benchmark"))).catch(() => undefined)
     get<Test[]>(`tests?experiment=${key}${all ? "&everywhere=true" : ""}`).then(setItems).catch(e => setError(say(e)))
   }
-  usePoll(refresh, 5000, [key, all])
+  usePoll(refresh, 5000, [key, all], ["jobs", "experiments"])
   const attempt = async (work: () => Promise<void>) => { setError(""); try { await work() } catch (e) { setError(say(e)) } }
   const waiting = jobs.filter(j => live(j.status) || (j.status === "failed" && Date.now() - +new Date(j.created) < 3_600_000))
   if (detail) return <div className={build ? "page wide" : ""}><Answers test={detail} close={() => { setDetail(undefined); refresh() }} change={setDetail} /></div>

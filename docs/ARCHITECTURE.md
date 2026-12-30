@@ -208,7 +208,7 @@ flowchart LR
   Mark --> Sum["Score, likely range,<br/>what changed against the control"]
 ```
 
-The table and all replies stay in `runs/bulk/ID/` of the experiment, or of the lab when none is loaded. A stopped run continues where it ended. Marks are worked out again when you change the columns, so nothing has to be asked twice. Questions of a final test are refused here.
+The table and all replies stay in `runs/bulk/ID/` of the experiment, or of the lab when none is loaded. The asking runs in the background, so you can leave or reload the page. A stopped run continues where it ended. With the switch **Four answers at once**, a GGUF model answers four questions side by side. Marks are worked out again when you change the columns, so nothing has to be asked twice. Questions of a final test are refused here.
 
 ## 5. One pipeline
 
@@ -218,10 +218,12 @@ flowchart TB
   Check -- "a problem" --> Form
   Check --> Queue{"Which queue?"}
   Queue -- "uses a model" --> M["Model queue<br/>one at a time"]
-  Queue -- "download" --> D["Download queue"]
+  Queue -- "download" --> D["Download queue<br/>two at a time"]
+  Queue -- "only reads files" --> F["File queue<br/>two at a time"]
   M --> Free["Unload chat models"]
   Free --> P["New process:<br/>lab.operations or lab.benchmark"]
   D --> H["New process: lab.hub or lab.download"]
+  F --> O["New process: lab.originals"]
   P --> Temp["Hidden folder while it works"]
   Temp -- "finished" --> Out["experiment/models, adapters or tests"]
   Temp -- "failed or stopped" --> Gone["Removed. Nothing half-finished stays"]
@@ -368,7 +370,46 @@ flowchart TB
 
 Any text model that Transformers can load without running foreign code can be downloaded and used. Training, pruning and conversion are offered per model, based on what its structure supports.
 
-## 11. Code map
+## 11. Many things at once
+
+```mermaid
+flowchart LR
+  Page1["Page"] -- "POST /jobs" --> Batch["jobs.batch<br/>checks everything first"]
+  Batch --> Lanes["Queues: model 1, downloads 2, files 2"]
+  Lanes --> Work["Worker threads.<br/>Each job is its own process"]
+  Work --> Hub(("events.py"))
+  Runs["Chat and question lists"] --> Hub
+  Watch["Looks once a second at progress,<br/>logs and changed files"] --> Hub
+  Hub -- "WebSocket /events" --> Page1
+  Hub -- "the same news" --> Page2["Every other open page"]
+  Page1 -- "show me this log" --> Hub
+```
+
+| Question | How it works here | Where |
+|---|---|---|
+| Who may use the models? | One request at a time holds a lock: a chat, a question list or a model job. A job waits until a chat has answered | `lock` in [runs.py](../lab/runs.py) |
+| What runs beside it? | Downloads, checking and copying originals. They need no graphics card | `LANES` in [jobs.py](../lab/jobs.py) |
+| What about steps that build on each other? | A job starts when the jobs it needs are finished, also when they are in another queue. If one of them fails, the job is skipped | `pick`, `unmet` |
+| How do pages learn about changes? | Every change is published once and reaches every open page. A slow page keeps only the newest note about each thing, so it can never fill the memory | [events.py](../lab/events.py) |
+| And without that connection? | The page tries again after 1, 2, 4 seconds and so on, up to 30. Until then it asks regularly. Even with a connection it looks now and then | [news.ts](../web/src/news.ts), `usePoll` |
+
+### When something breaks
+
+| What breaks | What happens |
+|---|---|
+| A job fails or cannot start | Its message and log stay, the queue goes on, and **Start again** repeats it with the same settings |
+| The lab is closed or crashes | Its jobs and model servers end with it on Windows. At the next start the jobs are marked as interrupted, and half-finished folders are removed |
+| The page is closed | Jobs and question lists go on. A chat answer stops |
+| A question list is interrupted | Every reply was saved at once. **Ask** continues with the open questions |
+| A model fails three questions in a row | The list stops and says why, instead of failing hundreds of times |
+| The drive is nearly full | Work that makes a model is refused before it starts. So are downloads, copies and moves |
+| Power fails while a file is written | The old file is still complete, because a new one replaces it in one step. A damaged job file hides nothing else |
+| A job hangs | After five minutes without output, its row says so. You decide whether to stop it |
+| An original changes | It is refused until you accept or replace it |
+
+**Not covered yet:** training that is interrupted starts from the beginning, because no checkpoints are saved on the way.
+
+## 12. Code map
 
 ### Server
 
@@ -382,7 +423,7 @@ Any text model that Transformers can load without running foreign code can be do
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
-| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [events.py](../lab/events.py) news for the pages |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
@@ -417,7 +458,7 @@ flowchart TB
 | File | What it is |
 |---|---|
 | [App.tsx](../web/src/App.tsx) | Header, page switching, loading an experiment, the live connection |
-| [session.tsx](../web/src/session.tsx) | What every page shares |
+| [session.tsx](../web/src/session.tsx), [news.ts](../web/src/news.ts) | What every page shares, and the connection for news |
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
 | [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
 | [Files.tsx](../web/src/Files.tsx), [Reader.tsx](../web/src/Reader.tsx) | Data and Documents tabs, upload and review, thumbnails and readers |
@@ -435,7 +476,7 @@ flowchart TB
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
 | [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
 
-## 12. Web addresses the pages call
+## 13. Web addresses the pages call
 
 All start with `/api`. `EXP` is an experiment ID. A full interactive list is at `http://127.0.0.1:8000/docs` while the lab runs.
 
@@ -452,15 +493,16 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET POST /experiments/EXP/files/FILE/sheet` | Blind review sheet: download, then upload when filled in |
 | | `GET /experiments/EXP/quality`, `/lengths` | Quality checks |
 | | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
-| Chats | `WebSocket /ws` | Chat, question lists, load, unload, measure, scan and trace layers |
-| | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `PUT /bulk/ID/mark`, `GET /bulk/ID/export` | Question lists: upload, set up, results, your marks, download |
+| Chats | `WebSocket /ws` | Chat, load, unload, measure, scan and trace layers |
+| News | `WebSocket /events` | Everything that changes. The page can ask for the log of a job |
+| | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `POST DELETE /bulk/ID/run`, `PUT /bulk/ID/mark`, `GET /bulk/ID/export` | Question lists: upload, set up, ask, stop, results, your marks, download |
 | | `GET /runs`, `DELETE /runs/ID`, `GET /studies`, `GET /search` | Saved chats, layer measurements, search |
 | Models | `GET /models`, `/models/ID/layers`, `/optimizations`, `/documents`, `PUT /models/ID/notes` | What is here and what is inside |
 | | `GET /hub/search`, `/hub/details` | Find a model to download |
 | | `GET POST DELETE /folders`, `PUT /folders/downloads`, `GET /folders/browse` | Model folders on any drive |
 | | `GET /models/ID/layers/N`, `/donors`, `/scans`, `POST /models/ID/design` | One layer in detail, models to borrow layers from, saved scans, estimate of a design |
 | | `GET POST /viewer` | Graph viewer |
-| Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `DELETE /jobs/ID` | Forms, start, check only, log, stop |
+| Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `POST /jobs/ID/again`, `DELETE /jobs/ID` | Forms, start, check only, log, start again, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
 | Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
 | Verdicts and judges | `GET, POST /tests/verdict`, `GET /tests/ID/measures`, `/tests/ID/judge/RUBRIC` with `/sheet` and `/marks` | See [SCORING.md](SCORING.md) |
@@ -472,7 +514,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask`, `/assistant/models` | Connect, disconnect, ask, what a service offers |
 | Keys | `GET POST /keys`, `PATCH DELETE /keys/ID` | Save, choose the first one, remove |
 
-## 13. Safety rules
+## 14. Safety rules
 
 1. **Originals are never changed.** Every operation writes a new folder and refuses a name that is already used. A protected original is read-only, and a change to it is noticed before any work starts. Moving a model, which only you can start, removes the first copy after every byte was compared.
 2. **This computer only.** The server listens on `127.0.0.1`. Requests from other websites are refused.
@@ -485,9 +527,9 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 9. **Removed files go to `trash/`** inside the experiment.
 10. **The computer stays usable.** A model that would leave less than 6 GB of free memory is refused before it is loaded. A model server ends when the lab ends, even if the lab is stopped by force ([guard.py](../lab/guard.py)).
 
-## 14. Known limits
+## 15. Known limits
 
-- One model job runs at a time.
+- One model job runs at a time, because each needs the graphics card. Benchmarks ask one question after another, so their speed numbers stay comparable.
 - Text only. The picture and sound parts of Gemma are not loaded.
 - The Netron graph viewer shows a file. It does not edit it. Editing layers happens in the Visualizer.
 - Moving, copying and borrowing layers works for models whose layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there layers can only be switched off.

@@ -226,7 +226,8 @@ def test_private_results_stay_out_of_the_shared_library(fresh, card):
 def test_every_ready_measure_can_be_worked_out():
     ready = {k for k, m in library.cards("measures")[0].items() if m.status == "ready"}
     made = {*measures.EACH, *measures.LABELS, *measures.MIDDLE, *measures.ELSEWHERE, "response_ms_p95", "gpu_mb", "memory_mb",
-            "load_s", "size_gb", "wrong_blocked", "correct_blocked", "pairs_change", "pairs_stable", "kept_answers"}  # fmt: skip
+            "load_s", "size_gb", "wrong_blocked", "correct_blocked", "pairs_change", "pairs_stable", "kept_answers",
+            "general_skill"}  # fmt: skip
     assert ready == made
 
 

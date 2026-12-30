@@ -67,6 +67,10 @@ The complete template with an explanation on every line is [library/templates/me
 - **controls** lists the fair comparisons.
 - **tried** is filled by the lab when you record a result.
 
+## Recipes on tool cards
+
+The card of a public question set can carry a `recipe`. It says which part to take, which column is the question, which one the answer, and how answers are marked. With it, the set can be added on the Data tab in two clicks. See [public-benchmarks.yaml](../library/tools/public-benchmarks.yaml) for examples. To write one, start from the guess of `./start.sh import look OWNER/NAME`.
+
 ## A round of upkeep
 
 `./start.sh library audit` lists what needs attention: broken cards first, then cards worth a look, then next steps. The Upkeep tab shows the same list. The skill `curate-library` does one round: read the list, take one item, write or correct one card, check, commit. An agent can repeat it for as long as you want.

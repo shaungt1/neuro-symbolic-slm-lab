@@ -40,13 +40,14 @@ KINDS = {
             column("prompt", "text", "The question, exactly as the model should see it.", True),
             column("answer", "text or JSON", "The right answer. Leave it out to grade by hand."),
             column("id", "text", "A short name that never changes. Made for you if missing."),
-            column("accept", "list of text", "Other answers that are also right."),
+            column("accept", "list of text", "Other answers that are also right. In a table, separate them with | or ;"),
             column("context", "text", "Background shown with this question."),
             column("facts", "JSON object", "Known values the rules can check, such as {\"years\": 7}."),
             column("group", "text", "A topic or difficulty, so scores can be split by it."),
             column("family", "text", "Questions about the same story share a family. A family stays in one file."),
             column("pair", "text", "The same value on two questions that differ by one fact."),
             column("pair_expects", "change or stable", "Whether that one fact should change the answer."),
+            column("source", "text", "Where the answer can be looked up, such as handbook.pdf, page 4. The model never sees it."),
         ],
         example=[
             dict(id="q-001", prompt="Can a two-year member mentor?", answer="no", facts=dict(years=2),
@@ -70,6 +71,7 @@ KINDS = {
             column("prompt", "text", "What the model receives, with everything it will have in real use.", True),
             column("answer", "text or JSON", "Exactly what it should reply.", True),
             column("family", "text", "The story this example belongs to. Never shared with a question set."),
+            column("source", "text", "Where the answer can be looked up. The model never sees it."),
         ],
         example=[
             dict(prompt="Can a two-year member mentor?", answer="no"),
@@ -257,6 +259,17 @@ def structured(name, data):
         raise ValueError(f"Not valid JSON: {e}") from e
 
 
+def several(cell):
+    """Several values in one cell of a table: a JSON list, or simply separated by | or ;"""
+    try:
+        found = json.loads(cell)
+        if isinstance(found, list):
+            return found
+    except ValueError:
+        pass
+    return [x for x in re.split(r"\s*[|;]\s*", cell.strip()) if x]
+
+
 def records(name, data):
     """Rows from JSONL, a JSON list or CSV. Returns [(line number, row)]."""
     text = text_of(data)
@@ -267,12 +280,13 @@ def records(name, data):
             if None in row:
                 raise ValueError(f"Line {line}: more values than columns. Put quotes around text with commas")
             clean = {k.strip(): v for k, v in row.items() if k and v not in (None, "")}
-            for key in ("accept", "facts"):
-                if key in clean:
-                    try:
-                        clean[key] = json.loads(clean[key])
-                    except ValueError as e:
-                        raise ValueError(f"Line {line}: {key} must be JSON") from e
+            if "accept" in clean:
+                clean["accept"] = several(clean["accept"])
+            if "facts" in clean:
+                try:
+                    clean["facts"] = json.loads(clean["facts"])
+                except ValueError as e:
+                    raise ValueError(f"Line {line}: facts must be JSON, such as {{\"years\": 7}}") from e
             out.append((line, clean))
         return out
     if text.lstrip().startswith("["):
@@ -582,7 +596,8 @@ def detect(name, data):
         if suffix in (".txt", ".md") and "prompt" in words:
             return "prompt"
     except ValueError:
-        pass
+        if suffix == ".csv" and "prompt" in data[:2000].decode("utf8", "replace").splitlines()[0].lower().split(","):
+            return "questions"  # Its contents have a mistake, and only the right check can name it.
     return "other" if suffix in (".json", ".jsonl", ".yaml", ".yml", ".sql") else "document"
 
 

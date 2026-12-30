@@ -1,5 +1,6 @@
 """Asking and marking for any experiment that is described only by its files."""
 
+import copy
 import json
 
 from . import capabilities, grading, metrics, resources, store
@@ -122,6 +123,12 @@ class ExperimentTask:
                     self.bound.append(capabilities.CLASSES[c.kind](kind, c, files))
         return self.bound
 
+    def for_set(self, key):
+        """The same task with the marking of one question set."""
+        own = copy.copy(self)
+        own.spec = self.experiment.marking(key)
+        return own
+
     def splits(self):
         return [r.id for r in self.experiment.of("questions")]
 
@@ -137,7 +144,8 @@ class ExperimentTask:
         draft = not r.reviewed_by
         if draft and not allow_draft:
             raise ValueError(f"No one has reviewed the answers in {r.name} yet")
-        return [Question(row, self, draft) for row in self.read(key)]
+        own = self.for_set(key)
+        return [Question(row, own, draft) for row in self.read(key)]
 
     def by_field(self, rows):
         """Which part of a JSON answer goes wrong. Each field is counted on its own."""

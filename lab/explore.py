@@ -15,8 +15,9 @@ from . import resources, store
 from .tasks import ExperimentTask
 
 ROWS = ("questions", "training", "calibration", "examples")
-ALIKE = 0.8  # Share of word groups two texts have in common before they count as nearly the same.
+ALIKE = 0.7  # Share of word groups in common. One other word in a sentence of twenty gives about this much.
 MOST = 20_000  # Rows compared with each other in one look.
+PAIRS = 50_000  # Enough to see that a set is made from one sentence pattern.
 PRIVATE = dict(
     email=r"(?<![\w.])[\w.+-]+@[\w-]+\.[\w.-]*[a-z]{2,}",
     phone=r"(?<![\w.,-])(?:\+\d{1,3}[ .-]?)(?:\(?\d{2,4}\)?[ .-]?){2,4}\d{2,4}(?!\w)|\(\d{3}\) ?\d{3}-\d{4}",
@@ -60,6 +61,8 @@ def alike(texts, least=ALIKE):
             share = both / (len(one) + len(other) - both)
             if share >= least:
                 pairs.append((j, i, round(share, 3)))
+        if len(pairs) >= PAIRS:
+            break
         for s in first:
             index[s].append(i)
     return sorted(pairs, key=lambda p: -p[2])
@@ -140,7 +143,7 @@ def look(key):
     e = store.load(key)
     task = ExperimentTask(e)
     held = [(r, task.read(r.id)) for r in e.of(*ROWS)]
-    out, field = [], e.task.label_field
+    out = []
     places = [(r, n, row) for r, rows in held for n, row in enumerate(rows, 1)][:MOST]
 
     def at(i):
@@ -184,7 +187,7 @@ def look(key):
                            "Replace it with made-up data, or keep this experiment on this computer.",
                            [f"{at(i)}: {', '.join(NAMES[k] for k in kinds)}" for i, kinds in hits]))  # fmt: skip
 
-    files = [describe(r, rows, field) for r, rows in held]
+    files = [describe(r, rows, e.marking(r.id).label_field) for r, rows in held]
     for (r, rows), f in zip(held, files):
         if r.kind == "questions" and f["groups"]:
             thin = [f"{g['name']}: {g['rows']}" for g in f["groups"] if g["rows"] < 10]

@@ -3,8 +3,9 @@
 A recipe says which column is what. The lab guesses one, a person corrects it, and the result waits for review like
 every other upload. Public sets come from Hugging Face a few pages at a time, so nothing big is downloaded.
 
-python -m lab.importing look  FILE | OWNER/NAME [--split SPLIT]
+python -m lab.importing look  OWNER/NAME | table.xlsx [--split CONFIG/SPLIT]
 python -m lab.importing add   EXP-001 set_gsm8k --take 100
+python -m lab.importing add   EXP-001 table.xlsx --set prompt=Question --set answer=Solution --source "..." --made-by "..."
 """
 
 import argparse
@@ -13,7 +14,7 @@ import random
 import re
 import string
 from datetime import date
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
 from . import hub, intake, library, resources, store, workspace
@@ -127,8 +128,10 @@ def convert(rows, recipe, names=None):
             if name := getattr(r, field):
                 if value := fill(name, row, extra).strip():
                     new[field] = value
+        if "prompt" in row:  # Already in the format of the lab, so its other columns mean the same here.
+            new |= {k: words(row[k]).strip() for k in ("family", "pair", "pair_expects", "source") if row.get(k)}
         if r.accept and (more := dig(row, r.accept)):
-            more = more if isinstance(more, list) else re.split(r"\s*[|;]\s*", words(more))
+            more = more if isinstance(more, list) else resources.several(words(more))
             new["accept"] = [a for a in dict.fromkeys(map(words, more)) if a and a != new.get("answer")]
         out.append(new)
     # Repeats would be refused later, one by one. Here they are only counted.
@@ -160,6 +163,8 @@ def guess(rows, names=None):
                 found[role] = column
                 used.add(column)
                 break
+    if "accept" in plain:
+        found["accept"] = plain["accept"]
     if "prompt" not in found:  # The column with the longest texts is most likely the question.
         texts = {c: sum(len(words(r.get(c))) for r in rows[:50]) for c in columns if c not in used}
         found["prompt"] = max(texts, key=texts.get) if texts else columns[0]
@@ -290,10 +295,13 @@ def look(source):
         recipe = known.model_dump()
     else:
         recipe = library.Recipe(**guess(rows, names)).model_dump()
-    columns = [dict(name=k, example=words(next((r[k] for r in rows if r.get(k) not in (None, "", [])), ""))[:240],
-                    classes=len(names.get(k, []))) for k in dict.fromkeys(k for r in rows for k in r)]  # fmt: skip
-    return dict(extra, source=source, name=name, part=part, total=total, columns=columns, recipe=recipe, known=known is not None,
-                **preview(rows, recipe, names))  # fmt: skip
+    return dict(extra, source=source, name=name, part=part, total=total, columns=columns_of(rows, names), recipe=recipe,
+                known=known is not None, **preview(rows, recipe, names))  # fmt: skip
+
+
+def columns_of(rows, names):
+    return [dict(name=k, example=words(next((r[k] for r in rows if r.get(k) not in (None, "", [])), ""))[:240],
+                 classes=len(names.get(k, []))) for k in dict.fromkeys(k for r in rows for k in r)]  # fmt: skip
 
 
 def preview(rows, recipe, names):
@@ -324,12 +332,11 @@ def bring(key, source, recipe, take=100, title="", split="development"):
     file = re.sub(r"[^\w. -]+", "-", stem)[:80] + ".jsonl"
     body = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept).encode()
     held = workspace.receive(key, "" if public else source["token"], file, body)
-    index = store.STATE / "uploads" / held["token"] / "index.json"
+    index = workspace.STATE / "uploads" / held["token"] / "index.json"
     new = held["files"][-1]
     new |= dict(kind=recipe["to"], split=split, title=stem, report=resources.inspect(recipe["to"], file, body))
     if not public:  # The table it was made from is no longer needed here.
         held["files"] = [f for f in held["files"] if f["id"] != source["file"]]
-    store.write(index, json.dumps(held["files"]))
     if public:
         facts = about(name)
         where = (f"{len(kept)} random rows of {total:,} from {part} of huggingface.co/datasets/{name}, version {facts['version']}, "
@@ -338,35 +345,80 @@ def bring(key, source, recipe, take=100, title="", split="development"):
     if recipe["scoring"] == "label" and not recipe["labels"]:
         recipe["labels"] = names.get(recipe["answer"]) or sorted({str(r["answer"]) for r in kept})
     recipe["instructions"] = recipe["instructions"].replace("{labels}", ", ".join(recipe["labels"]))
-    task = {k: recipe[k] for k in ("scoring", "labels", "instructions")}
-    return dict(held, left_out=wrong[:20], left=len(wrong), task=task if recipe["to"] == "questions" else None)
+    task = {k: recipe[k] for k in ("scoring", "labels", "instructions")} if recipe["to"] == "questions" else None
+    if task:
+        new["marking"] = task
+    store.write(index, json.dumps(held["files"]))
+    return dict(held, left_out=wrong[:20], left=len(wrong), task=task)
+
+
+def changed(recipe, pairs):
+    """A recipe with some parts replaced, given as name=value. Values that are not text are written as JSON."""
+    for pair in pairs:
+        name, eq, value = pair.partition("=")
+        if not eq or name not in library.Recipe.model_fields:
+            raise ValueError(f"Write --set as name=value. Names: {', '.join(library.Recipe.model_fields)}")
+        recipe[name] = value if isinstance(recipe[name], str) else json.loads(value)
+    return library.Recipe(**recipe).model_dump()
+
+
+def from_file(path, pairs):
+    """The first look at a table on this computer. Nothing is copied."""
+    rows = intake.rows_of(path.name, path.read_bytes())
+    if not rows:
+        raise ValueError("There are no rows here")
+    known = {intake.heading(k): k for r in rows for k in r}
+    recipe = changed(library.Recipe(**guess(rows)).model_dump(), pairs)
+    for name in ("prompt", "answer", "id", "group", "options", "accept", "context"):  # Written as in the table, or as the lab keeps it: both are fine.
+        if name in recipe and isinstance(recipe[name], str):
+            text = re.sub(r"{(.+?)}", lambda m: "{" + known.get(intake.heading(m[1]), m[1]) + "}", recipe[name])
+            recipe[name] = known.get(intake.heading(text), text) if "{" not in text else text
+    return dict(name=path.name, total=len(rows), columns=columns_of(rows, {}), recipe=recipe, **preview(rows, recipe, {}))
+
+
+def command(args):
+    file = Path(args.what)
+    local = file.is_file()
+    if args.action == "look" and local:
+        return print(json.dumps(from_file(file, args.set), indent=2, ensure_ascii=False))
+    if args.action == "add" and local:
+        if not (args.source and args.made_by):
+            raise ValueError("Say where the table comes from with --source, and who made it with --made-by")
+        recipe = from_file(file, args.set)["recipe"]
+        waiting = workspace.receive(args.experiment, "", file.name, file.read_bytes())
+        source = dict(token=waiting["token"], file=waiting["files"][-1]["id"])
+        held = bring(args.experiment, source, recipe, split=args.purpose) | dict(source=args.source, made_by=args.made_by)
+    else:
+        card = library.cards("tools")[0].get(args.what)
+        repo = card.link.split("/datasets/")[1] if card and "/datasets/" in card.link else args.what
+        config, _, split = args.split.rpartition("/")
+        seen = look(dict(repo=repo, config=config, split=split))
+        seen["recipe"] = changed(seen["recipe"], args.set)
+        if args.action == "look":
+            return print(json.dumps(seen | attempt(seen["source"], seen["recipe"]), indent=2, ensure_ascii=False))
+        held = bring(args.experiment, seen["source"], seen["recipe"], args.take, split=args.purpose)
+    f = held["files"][-1]
+    done = workspace.commit(args.experiment, held["token"], [f], held["source"], held["made_by"])
+    if done["failed"]:
+        raise ValueError(done["failed"][0]["error"])
+    print(f"Added {f['report']['count']} rows as {done['added'][0].id}. {held['left']} rows could not be used.")
+    print(*(f"  {w}" for w in held["left_out"]), sep="\n", end="\n" if held["left_out"] else "")
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = p.add_subparsers(dest="action", required=True)
-    a = sub.add_parser("look")
-    a.add_argument("what", help="owner/name of a public set")
-    a.add_argument("--split", default="", help="config/split")
-    b = sub.add_parser("add")
+    a, b = sub.add_parser("look"), sub.add_parser("add")
     b.add_argument("experiment")
-    b.add_argument("what", help="a card such as set_gsm8k, or owner/name")
-    b.add_argument("--take", type=int, default=100)
+    for x in (a, b):
+        x.add_argument("what", help="a card such as set_gsm8k, OWNER/NAME of a public set, or a table on this computer")
+        x.add_argument("--split", default="", help="part of a public set, as config/split")
+        x.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="correct the guessed recipe")
+    b.add_argument("--take", type=int, default=100, help="how many random rows of a public set")
     b.add_argument("--purpose", default="development", choices=list(resources.SPLITS))
-    args = p.parse_args()
+    b.add_argument("--source", default="", help="where your table comes from")
+    b.add_argument("--made-by", default="", help="who made your table")
     try:
-        card = library.cards("tools")[0].get(args.what)
-        repo = card.link.split("/datasets/")[1] if card and "/datasets/" in card.link else args.what
-        config, _, split = (args.split if args.action == "look" else "").rpartition("/")
-        seen = look(dict(repo=repo, config=config, split=split))
-        if args.action == "look":
-            print(json.dumps(seen, indent=2, ensure_ascii=False))
-        else:
-            held = bring(args.experiment, seen["source"], seen["recipe"], args.take, split=args.purpose)
-            f = held["files"][-1]
-            done = workspace.commit(args.experiment, held["token"], [f], held["source"], held["made_by"])
-            print(done["failed"][0]["error"] if done["failed"] else
-                  f"Added {f['report']['count']} rows. Mark answers with: {json.dumps(held['task'], ensure_ascii=False)[:300]}")  # fmt: skip
-            raise SystemExit(bool(done["failed"]))
+        command(p.parse_args())
     except (ValueError, KeyError) as e:
         raise SystemExit(f"Stopped: {e}") from e

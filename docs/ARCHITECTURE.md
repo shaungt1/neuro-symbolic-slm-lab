@@ -274,6 +274,7 @@ Scores on the page are always worked out again from the raw answers.
 flowchart LR
   U["Upload, zip, paste<br/>or assistant draft"] --> W["Waiting area<br/>runs/, joins nothing"]
   W --> G["Guess the type"]
+  P["Public set, or a table<br/>with other columns"] --> M["Match the columns<br/>lab/importing.py"] --> W
   G --> K["Check contents<br/>lab/resources.py"]
   K -- "errors, with line numbers" --> Fix["Fix and try again"]
   K -- "no errors" --> You["You confirm type and purpose"]
@@ -284,7 +285,7 @@ flowchart LR
 
 One table in [resources.py](../lab/resources.py) defines every file type. The checks, the "what it needs" explanations, the data brief and [DATA-FORMATS.md](DATA-FORMATS.md) are all made from it, so they cannot disagree.
 
-**Quality checks** look for: a question used in two sets, answers that contradict the rules, unbalanced outcomes, matched pairs that differ in more than one thing, marking that would accept a wrong answer, graph links that do not fit their definitions, and prompts that are too long for the model.
+**Quality checks** look for: a question used in two sets, near copies between training and test, text that looks private, answers that contradict the rules, unbalanced outcomes, matched pairs that differ in more than one thing, marking that would accept a wrong answer, graph links that do not fit their definitions, and prompts that are too long for the model.
 
 ## 8. Capabilities
 
@@ -375,7 +376,7 @@ Any text model that Transformers can load without running foreign code can be do
 | Entry | [api.py](../lab/api.py) server and live answers · [launch.py](../lab/launch.py) starts server and pages · [routes/](../lab/routes/) one file per area |
 | Experiments | [store.py](../lab/store.py) definition, IDs, saving · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
 | Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
-| Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
+| Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
@@ -389,7 +390,7 @@ Any text model that Transformers can load without running foreign code can be do
 
 ```mermaid
 flowchart TB
-  routes --> workspace & benchmark & jobs & quality & runs & assistant & hub & library & intake
+  routes --> importing & explore & workspace & benchmark & jobs & quality & runs & assistant & hub & library & intake
   intake --> library & assistant
   library --> capabilities & pipelines & families & store
   jobs --> pipelines & runs
@@ -402,7 +403,8 @@ flowchart TB
   usecases --> tasks
   tasks --> capabilities & resources
   workspace --> capabilities & resources & store
-  quality --> tasks & workspace & rules
+  quality --> tasks & workspace & rules & explore
+  importing --> workspace & intake & library & hub
   capabilities --> resources & rules & techniques & extensions
   operations --> models & workbench & export & distill & surgery
   models --> llama & devices & surgery & store
@@ -418,6 +420,7 @@ flowchart TB
 | [session.tsx](../web/src/session.tsx) | What every page shares |
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
 | [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
+| [Import.tsx](../web/src/Import.tsx) | Matching columns, public question sets, marking of a set, what is in the data |
 | [Files.tsx](../web/src/Files.tsx), [Reader.tsx](../web/src/Reader.tsx) | Data and Documents tabs, upload and review, thumbnails and readers |
 | [Chat.tsx](../web/src/Chat.tsx), [Inspector.tsx](../web/src/Inspector.tsx), [Markdown.tsx](../web/src/Markdown.tsx) | Chat, its settings, the step list, formatted answers |
 | [Bulk.tsx](../web/src/Bulk.tsx) | Question lists in Chat |
@@ -427,7 +430,7 @@ flowchart TB
 | [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
 | [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
-| [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, judges, answers from outside, progress |
+| [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, topics, score against size, judges, answers from outside, progress |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
 | [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
@@ -448,7 +451,8 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `POST /experiments/EXP/files` | Add a file written in the page |
 | | `GET PATCH DELETE /experiments/EXP/files/FILE`, `/raw`, `/thumbnail` | Read, edit, remove, show |
 | | `GET POST /experiments/EXP/files/FILE/sheet` | Blind review sheet: download, then upload when filled in |
-| | `GET /experiments/EXP/quality`, `/lengths` | Quality checks |
+| | `GET /experiments/EXP/quality`, `/lengths`, `/explore` | Quality checks, and what is in the data |
+| | `POST /imports/look`, `/imports/try`, `/experiments/EXP/imports` | Columns of a table or public set, a trial of a recipe, then the result into the waiting area |
 | | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
 | Chats | `WebSocket /ws` | Chat, question lists, load, unload, measure, scan and trace layers |
 | | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `PUT /bulk/ID/mark`, `GET /bulk/ID/export` | Question lists: upload, set up, results, your marks, download |

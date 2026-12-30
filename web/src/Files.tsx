@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Download, FileUp, Info, LoaderCircle, MoreHorizontal, Network, PenLine, ShieldCheck, Trash2, Upload, UserCheck } from "lucide-react"
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Download, FileUp, Info, LoaderCircle, MoreHorizontal, Network, PenLine, ShieldCheck, TableProperties, Trash2, Upload, UserCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
 import { DocumentGrid, Reader, fileUrl } from "./Reader"
+import { DataProfile, Marking, Match, PublicSet } from "./Import"
 import { enc, get, plural, say, send, size, upload, when, type Finding, type Held, type Report, type Resource, type ResourceKind, type View } from "./types"
 
 /* The exact shape of one kind of file, with an example to copy. */
@@ -20,7 +21,7 @@ export function Shape({ kind }: { kind: ResourceKind }) {
 /* Files wait here until a person confirms what each one is. */
 export function Review({ view, held, setHeld, done, about = [], from = "" }: { view: View; held: Held; setHeld: (h?: Held) => void; done: (v: View, added: Resource[]) => void; about?: string[]; from?: string }) {
   const { kinds } = useLab()
-  const [source, setSource] = useState(""), [maker, setMaker] = useState(from), [failed, setFailed] = useState<Record<string, string>>({}), [error, setError] = useState(""), [skip, setSkip] = useState<string[]>([])
+  const [match, setMatch] = useState<string>(), [source, setSource] = useState(held.source ?? ""), [maker, setMaker] = useState(held.made_by ?? from), [failed, setFailed] = useState<Record<string, string>>({}), [error, setError] = useState(""), [skip, setSkip] = useState<string[]>([])
   const key = view.experiment.id, good = held.files.filter(f => !f.refused && !f.report?.errors.length && !skip.includes(f.id))
   const change = (id: string, part: Partial<Held["files"][0]>) => setHeld({ ...held, files: held.files.map(f => f.id === id ? { ...f, ...part } : f) })
   async function kindOf(id: string, kind: string) {
@@ -43,8 +44,11 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
       <small>{f.path}{f.report?.count != null && ` · ${plural(f.report.count, "item")}`}{skip.includes(f.id) && " · left out"}</small>
       {(f.refused || failed[f.id]) && <p className="failed">{f.refused || failed[f.id]}</p>}
       {f.report?.errors.map(e => <p className="failed" key={e}>{e}</p>)}{f.report?.notes.map(n => <p className="note" key={n}>{n}</p>)}
+      {f.marking && <p className="small">Its answers are marked in their own way: {kinds?.scoring[f.marking.scoring ?? "exact"]} You can change that later under the three dots.</p>}
+      {!f.refused && !f.marking && /\.(csv|tsv|xlsx|jsonl?)$/i.test(f.path) && (f.kind === "table" || f.kind === "other" || f.kind === "document" || !!f.report?.errors.length) && <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => setMatch(f.id)}><TableProperties />Match the columns</Button><small>Turns a table with other column names into questions or training examples.</small></div>}
       {f.report?.preview && <details><summary>Preview</summary><pre>{f.report.preview}</pre></details>}</div>)}
     <div className="fields"><Label text="Where the facts come from" tip="Shown beside the files for ever, so nobody has to wonder what they are."><input value={source} placeholder="For example our 2026 member handbook" onChange={e => setSource(e.target.value)} /></Label><Label text="Who or what made them" tip="A person, or the AI that drafted them."><input value={maker} onChange={e => setMaker(e.target.value)} /></Label></div>
+    {!!held.left && <p className="note">{plural(held.left, "row")} could not be used. {held.left_out?.slice(0, 3).join(". ")}.</p>}{match && <Match view={view} source={{ token: held.token, file: match }} close={() => setMatch(undefined)} done={setHeld} />}
     <Problem text={error} /><div className="row"><Button disabled={!good.length} onClick={add}>Add {plural(good.length, "file")}</Button><Button variant="secondary" onClick={() => setHeld(undefined)}>Cancel</Button></div></section>
 }
 
@@ -127,7 +131,7 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
     <Label text="Name"><input aria-label="File name" defaultValue={file.name} onBlur={e => e.target.value.trim() && e.target.value !== file.name && act(() => send("PATCH", url, { name: e.target.value }))} /></Label>
     <Label text="Note"><input aria-label="Note" defaultValue={file.note} onBlur={e => e.target.value !== file.note && act(() => send("PATCH", url, { note: e.target.value }))} /></Label>
     {file.kind === "document" && <Label text="About these models" tip="The document also appears on the page of every model you tick."><div className="checks">{models.filter(m => m.original || m.experiment === view.experiment.id).map(m => <label className="row" key={m.id}><input type="checkbox" checked={file.about.includes(m.id)} onChange={e => act(() => send("PATCH", url, { about: e.target.checked ? [...file.about, m.id] : file.about.filter(x => x !== m.id) }))} />{m.name}</label>)}</div></Label>}
-    <Problem text={error} /><div className="row wrap">{read && <Button size="sm" variant="secondary" onClick={read}>Open</Button>}<Button size="sm" variant="secondary" asChild><a href={fileUrl(view.experiment.id, file) + "/raw?download=true"} download><Download />Download</a></Button><Button size="sm" variant="outline" onClick={() => setAsk(true)}><Trash2 />Remove</Button></div></PopoverContent></Popover>
+    <Problem text={error} /><div className="row wrap">{file.kind === "questions" && <Marking view={view} file={file} save={marking => act(() => send("PATCH", url, { marking }))} />}{read && <Button size="sm" variant="secondary" onClick={read}>Open</Button>}<Button size="sm" variant="secondary" asChild><a href={fileUrl(view.experiment.id, file) + "/raw?download=true"} download><Download />Download</a></Button><Button size="sm" variant="outline" onClick={() => setAsk(true)}><Trash2 />Remove</Button></div></PopoverContent></Popover>
     {ask && <Confirm title={`Remove ${file.name}?`} text="It moves to the trash folder inside this experiment, so you can still get it back by hand." action="Remove" onClose={() => setAsk(false)} onDone={() => act(() => send("DELETE", url))} />}
     {error && <Dialog open onOpenChange={() => setError("")}><DialogContent><DialogTitle>Not removed</DialogTitle><DialogDescription>{error}</DialogDescription></DialogContent></Dialog>}</>
 }
@@ -140,10 +144,10 @@ export function DataTab({ view, done }: { view: View; done: (v: View) => void })
     {held ? null : <Drop view={view} onHeld={setHeld} />}
     {kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name}<Tip title={k.name}><Shape kind={k} /></Tip></h4>
       {mine.map(f => <div className="fileRow" key={f.id}><button onClick={() => setOpen(f.id)}><strong>{f.name}</strong><small>{f.path} · {f.count != null ? plural(f.count, "item") : size(f.bytes)}{f.made_by && " · made by " + f.made_by}</small>{(f.source || f.note) && <small>{[f.note, f.source].filter(Boolean).join(" ")}</small>}</button>
-        {f.split && <span className="tag" title={kinds.splits[f.split]}>{f.split}</span>}{f.kind === "questions" && <Button size="xs" variant="ghost" className={f.reviewed_by ? "complete" : "note"} onClick={() => setCheck(f.id)}>{f.reviewed_by ? "Checked by " + f.reviewed_by : "Not checked"}</Button>}<Actions file={f} view={view} done={done} read={() => setOpen(f.id)} /></div>)}</div> })}
+        {f.marking && <span className="tag" title={kinds.scoring[f.marking.scoring]}>own marking</span>}{f.split && <span className="tag" title={kinds.splits[f.split]}>{f.split}</span>}{f.kind === "questions" && <Button size="xs" variant="ghost" className={f.reviewed_by ? "complete" : "note"} onClick={() => setCheck(f.id)}>{f.reviewed_by ? "Checked by " + f.reviewed_by : "Not checked"}</Button>}<Actions file={f} view={view} done={done} read={() => setOpen(f.id)} /></div>)}</div> })}
     {!files.length && <p>No data yet. Drop files above, write one here, or give the data brief on the Overview tab to someone else.</p>}</section>
     {held && <Review view={view} held={held} setHeld={setHeld} done={done} />}
-    <Quality view={view} /><Build view={view} done={done} />
+    {!held && <PublicSet view={view} onHeld={setHeld} />}<Quality view={view} /><DataProfile view={view} /><Build view={view} done={done} />
     <section><h3>What each file must look like</h3>{kinds?.resources.filter(k => k.id !== "document").map(k => <details key={k.id}><summary>{k.name}</summary><Shape kind={k} /><Button size="sm" variant="secondary" onClick={() => setWrite(k.id)}><PenLine />Write one</Button></details>)}</section>
     {file && <Reader file={file} experiment={view.experiment.id} close={() => setOpen(undefined)} saved={done} />}{checking && <Checking file={checking} view={view} done={done} close={() => setCheck(undefined)} />}
     {write && <Write view={view} start={write} done={done} close={() => setWrite(undefined)} />}</>

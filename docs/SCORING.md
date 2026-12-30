@@ -6,6 +6,8 @@ How the lab decides whether an answer is right, how sure a score is, and whether
 
 Every question set belongs to an experiment, and the experiment says how answers are scored.
 
+A question set can also have its own marking, see [DATA.md](DATA.md).
+
 | Scoring | Use it for | Who decides |
 |---|---|---|
 | Exact, ignoring case or format, number, label, JSON fields and others | Anything with one right answer | Code. Always the same, free and fast |
@@ -61,6 +63,13 @@ Compare two tests on the same questions. The verdict uses the targets on the lib
 ```
 
 **Write this on the library card** adds the two tests as evidence. It is only possible if the questions are the same, only that one thing changed, and a person checked the right answers. A verdict is about one model and one question set. It does not say that a method always works.
+
+The comparison also shows:
+
+- **By topic**: the score for each topic of the question set. An average can hide that one topic got worse.
+- **Is it worth it?**: the score against size, speed or memory. The best models are at the top left.
+- **Table** and **Answers as a table**: everything as CSV for Excel or a statistics program.
+- **Save in the experiment**: the whole comparison as a document of the experiment.
 
 ## 5. A model that does not run here
 

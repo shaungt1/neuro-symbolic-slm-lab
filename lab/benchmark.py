@@ -65,7 +65,7 @@ def percentile(values, share):
     return ordered[min(len(ordered) - 1, round(share * (len(ordered) - 1)))]
 
 
-def summarize(task, rows, scheduled):
+def summarize(task, rows, scheduled, task_set=""):
     """All totals, worked out from the saved answers each time, so a report cannot drift from them."""
     open_rows = [r for r in rows if r["status"] != "failed" and (r["score"] or {}).get("total") is None]
     scored = [r for r in rows if (r["score"] or {}).get("total") is not None]
@@ -92,14 +92,14 @@ def summarize(task, rows, scheduled):
     out["quality"] = task.summarize(rows) if task else {}
     pairs = [tuple(r["labels"]) for r in rows if r.get("labels")]
     if pairs:
-        out["classes"] = metrics.classes(pairs, task.experiment.task.positive if task and task.experiment else "")
+        out["classes"] = metrics.classes(pairs, task.experiment.marking(task_set).positive if task and task.experiment else "")
     out["groups"] = metrics.groups(rows)
     return out
 
 
 def run(opts):
     experiment = store.load(opts.experiment)
-    task, names = task_for(opts.experiment), [t for t in opts.techniques.split(",") if t]
+    task, names = task_for(opts.experiment).for_set(opts.set), [t for t in opts.techniques.split(",") if t]
     tuned = [o for o in opts.optimizations.split(",") if o]
     cases = task.cases(opts.set, opts.allow_draft)
     if not cases:
@@ -125,7 +125,7 @@ def run(opts):
         set_name=opts.set if experiment.plugin else experiment.resource(opts.set).name,
         techniques=names, technique_names=[t.name for t in cases[0].select(names)],
         cases=len(cases), draft_keys=sum(c.draft for c in cases), limit=opts.limit, seed=opts.seed,
-        sampling=sampling.model_dump(), task=experiment.task.model_dump(), code=commit(),
+        sampling=sampling.model_dump(), task=experiment.marking(opts.set).model_dump(), code=commit(),
         **fingerprints(cases, asked),
         lock_hash=hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
     )  # fmt: skip
@@ -176,7 +176,7 @@ def run(opts):
         raise
     finally:
         if rows:
-            write(home / "summary.json", summarize(task, rows, len(cases)))
+            write(home / "summary.json", summarize(task, rows, len(cases), opts.set))
         write(home / "manifest.json", manifest)
         runs.engine.clear()
     print("Test", run_id, flush=True)
@@ -199,7 +199,7 @@ def ask_elsewhere(key, rid, techniques=()):
 def bring(key, rid, name, answers, by="", allow_draft=False, techniques=()):
     """Mark answers that were made outside the lab. They are scored like any other test and labelled as brought in."""
     experiment = store.load(key)
-    task, techniques = task_for(key), list(techniques)
+    task, techniques = task_for(key).for_set(rid), list(techniques)
     cases = task.cases(rid, allow_draft)
     if not name.strip():
         raise ValueError("Write which model gave these answers")
@@ -232,10 +232,10 @@ def bring(key, rid, name, answers, by="", allow_draft=False, techniques=()):
         model=name.strip()[:120], brought=dict(by=by.strip()[:120]), target=None, checkpoint=None, set=rid, split=split,
         set_name=rid if experiment.plugin else experiment.resource(rid).name, techniques=techniques,
         technique_names=[t.name for t in cases[0].select(techniques)], cases=len(cases), draft_keys=sum(c.draft for c in cases),
-        limit=None, seed=None, sampling=None, task=experiment.task.model_dump(), code=commit(), **fingerprints(cases, asked),
+        limit=None, seed=None, sampling=None, task=experiment.marking(rid).model_dump(), code=commit(), **fingerprints(cases, asked),
     ))  # fmt: skip
     (home / "predictions.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf8")
-    write(home / "summary.json", summarize(task, rows, len(cases)))
+    write(home / "summary.json", summarize(task, rows, len(cases), rid))
     if split == "test":
         store.lock_plan(key, run_id)
     return load(run_id)
@@ -311,14 +311,14 @@ def load(run_id, rows=False, place=None):
         saved = home / "summary.json"
         total = data.get("cases") or (json.loads(saved.read_bytes())["cases"] if saved.exists() else len(found))
         try:
-            task = task_for(key) if key else None
+            task = task_for(key).for_set(data.get("set", "")) if key else None
         except (KeyError, ValueError):
             task = None
         for r in found:
             r["code"] = (r["score"] or {}).get("total")  # What code decided, before any person or judge.
         graded(home, found)
         trusted = judges.apply(home, key, found)
-        data["summary"] = summarize(task, found, total)
+        data["summary"] = summarize(task, found, total, data.get("set", ""))
         if (best := trusted.get("same_meaning")) and (mine := [r for r in found if r.get("scored_by") == "judge"]):
             hits = sum(bool(r["score"]["total"]) for r in mine)
             data["summary"]["judge"] = dict(name=best["name"], marks=len(mine), right=hits, corrected=metrics.corrected(
@@ -392,7 +392,65 @@ def compare(ids):
             answers=[r[c]["answer"] if c in r else None for r in rows],
         ))  # fmt: skip
     return dict(created=datetime.now(UTC).isoformat(), set=first["set"], warnings=warnings,
-                runs=out, cases=cases)  # fmt: skip
+                topics=topics(found), runs=out, cases=cases)  # fmt: skip
+
+
+def topics(found):
+    """Right answers per topic for each test, the largest topics first."""
+    held = [(r.get("summary") or {}).get("groups") or {} for r in found]
+    size = {name: max(h[name]["total"] for h in held if name in h) for h in held for name in h}
+    return [dict(name=n, rates=[h.get(n) for h in held]) for n in sorted(size, key=lambda n: (-size[n], n))]
+
+
+# --- Tables for a spreadsheet, a notebook or a database
+
+
+def as_csv(head, rows):
+    from .quality import safe  # A cell must never run as a formula.
+
+    out = io.StringIO()
+    table = csv.writer(out, lineterminator="\n")
+    table.writerow(head)
+    table.writerows([safe(x) if isinstance(x, str) else "" if x is None else x for x in row] for row in rows)
+    return "\ufeff" + out.getvalue()
+
+
+def results_table(experiment=None):
+    """One row per test, with every measure and its likely range."""
+    from . import measures
+
+    tests = [load(r["id"], rows=True) for r in listing(experiment, everywhere=not experiment)]
+    found = [measures.values(t) for t in tests]
+    names = sorted({n for f in found for n in f})
+    head = ["test", "name", "experiment", "created", "status", "model", "precision", "adapter", "optimizations", "techniques",
+            "question_set", "questions", "draft_answers", "brought_in"]  # fmt: skip
+    head += [x for n in names for x in ((n, f"{n}_low", f"{n}_high") if any("range" in f.get(n, {}) for f in found) else (n,))]
+    rows = []
+    for t, f in zip(tests, found):
+        target = t.get("target") or {}
+        row = [t["id"], t["name"], t["experiment"], t["created"], t["status"], t["model"], target.get("precision"),
+               target.get("adapter"), " ".join(target.get("optimizations") or []), " ".join(t["techniques"]), t["set"],
+               t.get("cases"), t.get("draft_keys"), bool(t.get("brought"))]  # fmt: skip
+        for name in head[len(row):]:
+            stem, _, edge = name.rpartition("_")
+            if name in names:
+                row.append(f.get(name, {}).get("value"))
+            else:
+                row.append((f.get(stem, {}).get("range") or [None, None])[edge == "high"])
+        rows.append(row)
+    return as_csv(head, rows)
+
+
+def answers_table(run_id):
+    """One row per question of one test."""
+    test = load(run_id, rows=True)
+    head = ["id", "topic", "question", "right_answer", "answer", "result", "marked_by", "why", "tokens", "ms"]
+    return as_csv(head, [(
+        r["id"], (r.get("meta") or {}).get("group"), r.get("prompt"), expected(r), r.get("answer"),
+        {True: "right", False: "wrong"}.get((r["score"] or {}).get("total"), "not marked"),
+        (r.get("grade") or {}).get("by") if r.get("grade") else r.get("scored_by") or "code", r.get("why"),
+        r["metrics"].get("output_tokens"), r["metrics"].get("latency_ms"),
+    ) for r in test["rows"]])  # fmt: skip
 
 
 def expected(row):
@@ -451,6 +509,10 @@ def markdown(c):
     row("Tokens per second", lambda r: r["summary"]["performance"]["tokens_s_median"])
     row("Loading time", lambda r: f"{r['load_ms'] / 1000:.1f} s")
     row("Median response", lambda r: f"{r['summary']['performance']['latency_ms_median']:,} ms")
+    if len(c["topics"]) > 1:
+        lines += ["", "## By topic", "", "| Topic | " + " | ".join(names) + " |", "|---" * (len(names) + 1) + "|"]
+        for t in c["topics"]:
+            lines.append(f"| {t['name']} | " + " | ".join(percent(r) if r else "n/a" for r in t["rates"]) + " |")
     lines += ["", "## Changes against the first test", ""]
     for r in c["runs"][1:]:
         luck = "under 1%" if r["chance"] < .01 else f"{r['chance']:.0%}"

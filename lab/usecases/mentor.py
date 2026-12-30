@@ -487,6 +487,9 @@ class Mentor:
     def techniques(self):
         return list(REGISTRY.values())
 
+    def for_set(self, key):
+        return self
+
     def splits(self):
         return [s for s in SPLITS if (self.home / "data/cases" / f"{s}.jsonl").exists()]
 

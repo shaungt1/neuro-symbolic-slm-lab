@@ -1,0 +1,16 @@
+type: family
+format: 1
+id: deepseek2
+name: DeepSeek V2 and its coder models
+matches:
+- deepseek2
+- deepseek_v2
+layout: 'Mixture of experts: the first layer is a normal one, all others choose a few of many small feed-forward
+  parts for every word. The attention stores its keys and values in a compressed form.'
+chat: Plain text with User and Assistant. The lab uses the template that comes with the model.
+watch:
+- The Lite version has 27 layers and uses 6 of 64 experts, plus 2 that are always on
+- Channel pruning and layer removal in this lab are not made for experts. Use it as it is
+- It is large. Look at the free memory before loading it
+sources:
+- https://arxiv.org/abs/2405.04434

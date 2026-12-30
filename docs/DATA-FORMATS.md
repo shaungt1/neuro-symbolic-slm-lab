@@ -20,13 +20,14 @@ Questions with the right answers. Every score comes from one of these.
 | `prompt` | text | Yes | The question, exactly as the model should see it. |
 | `answer` | text or JSON | No | The right answer. Leave it out to grade by hand. |
 | `id` | text | No | A short name that never changes. Made for you if missing. |
-| `accept` | list of text | No | Other answers that are also right. |
+| `accept` | list of text | No | Other answers that are also right. In a table, separate them with / or ; |
 | `context` | text | No | Background shown with this question. |
 | `facts` | JSON object | No | Known values the rules can check, such as {"years": 7}. |
 | `group` | text | No | A topic or difficulty, so scores can be split by it. |
 | `family` | text | No | Questions about the same story share a family. A family stays in one file. |
 | `pair` | text | No | The same value on two questions that differ by one fact. |
 | `pair_expects` | change or stable | No | Whether that one fact should change the answer. |
+| `source` | text | No | Where the answer can be looked up, such as handbook.pdf, page 4. The model never sees it. |
 
 Example:
 
@@ -54,6 +55,7 @@ Examples that teach the model. Needed for LoRA, QLoRA, DoRA, full tuning and dis
 | `prompt` | text | Yes | What the model receives, with everything it will have in real use. |
 | `answer` | text or JSON | Yes | Exactly what it should reply. |
 | `family` | text | No | The story this example belongs to. Never shared with a question set. |
+| `source` | text | No | Where the answer can be looked up. The model never sees it. |
 
 Example:
 

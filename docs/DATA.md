@@ -30,11 +30,63 @@ A small question set looks like this, one JSON object per line:
 ```bash
 ./start.sh formats check my-questions.jsonl    # checks a file and changes nothing
 ./start.sh quality EXP-002                     # checks a whole experiment
+./start.sh explore EXP-002                     # what is in the data, and what repeats or leaks
 ```
+
+## Five ways to get data in
+
+All of them end in the same waiting area and pass the same checks. Nothing joins an experiment before you confirm it.
+
+| Way | Where | Good for |
+|---|---|---|
+| **By hand** | Data tab: write a file in the page, or drop files or a zip | You already have the right format |
+| **Your own table** | Data tab: drop a CSV, TSV, Excel or JSON file, then press **Match the columns** | A list with any column names, in any language |
+| **AI in this app** | The assistant drafts files from your documents, PDFs included | Turning text into questions, rules or facts |
+| **Any other AI, or a person** | Overview: download the brief, then upload the zip that comes back | ChatGPT or Claude in your browser, a colleague |
+| **Agent in your code editor** | Ask it to follow the skill `build-dataset` | Many files, or steps that need code |
+
+### Match the columns
+
+The lab guesses which column holds the question and which one the answer, and shows what the first rows become. Correct it if needed. A question can also be put together from several columns: `{passage} Question: {question}`. Rows without a question or an answer are left out, and the lab says which ones.
+
+```bash
+./start.sh import look table.xlsx
+./start.sh import add EXP-002 table.xlsx --set prompt=Question --set answer=Solution \
+    --source "Where it comes from" --made-by "Who made it"
+```
+
+### Public question sets
+
+**Take questions from a public test set** on the Data tab offers well-known sets, such as GSM8K for arithmetic or RuleTaker for rules. You can also name any other public set on Hugging Face. The lab fetches at most 1,000 random rows, never the whole set, and writes down the version, the licence and the date.
+
+```bash
+./start.sh library tools                          # sets the lab already knows how to read
+./start.sh import look openai/gsm8k               # columns, first rows and a guess
+./start.sh import add EXP-002 set_gsm8k --take 100
+```
+
+**Be careful with public questions.** Models may have seen them in training. A high score can then mean remembering, not skill. They are good for comparing the same model before and after a change. They do not replace questions of your own.
+
+### Each question set can have its own marking
+
+An experiment has one way of marking. A question set can have a different one, for example a number for GSM8K and a label for BoolQ. Import sets this for you, and the set shows it as a tag on the Data tab. To change it, open the file and press **How it is marked**. Existing tests keep the marking they were made with.
+
+## What the lab finds in your data
+
+**What is in the data** on the Data tab needs no AI and lists:
+
+- how many rows, how long the questions are, which answers occur and how often, and the topics
+- **leaks**: a question in the test that is the same, or nearly the same, as one in the training examples
+- the same question with two different answers
+- e-mail addresses, phone numbers, keys and other text that looks private
+- topics with too few questions to say anything
+- how large a gain this set can show at all
+
+"Nearly the same" compares words. It finds a changed number or name. It does not find a question that was completely reworded, so give those the same `family`.
 
 ## Rules that keep a score honest
 
-- Training and test questions must be about different names and facts. The lab refuses a question that is in two sets, but it cannot recognize one that was only reworded. Give rewordings the same `family`, and it can.
+- Training and test questions must be about different names and facts. The lab refuses a question that is in two sets and points out near copies, but it cannot recognize one that was completely reworded. Give rewordings the same `family`, and it can.
 - Unknown is not the same as false. Say which one you mean.
 - Do not put a hint about the answer in a question or its id.
 - Aim for a mix of outcomes. If most answers are "no", a model that always says "no" looks good.

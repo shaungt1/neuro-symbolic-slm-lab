@@ -70,7 +70,7 @@ export type Kinds = {
 export type Resource = {
   id: string; kind: string; name: string; path: string; bytes: number; added: string; split: string | null
   count: number | null; source: string; made_by: string; reviewed_by: string; reviewed_at: string; note: string
-  about: string[]; experiment?: string
+  about: string[]; experiment?: string; marking?: Task | null
 }
 export type Capability = {
   id: string; kind: string; name: string; description: string; expected: string
@@ -104,7 +104,8 @@ export type Summary = {
 export type Report = { kind: string; count: number | null; errors: string[]; notes: string[]; preview: string }
 export type Held = {
   token: string
-  files: { id: string; path: string; title: string; kind: string; split: string; refused?: string | null; report?: Report }[]
+  files: { id: string; path: string; title: string; kind: string; split: string; refused?: string | null; report?: Report; marking?: Partial<Task> }[]
+  source?: string; made_by?: string; left?: number; left_out?: string[]
 }
 export type Job = {
   id: string; name: string; pipeline: string; status: string; created: string; seconds?: number
@@ -135,7 +136,8 @@ export type Test = {
 }
 export type Comparison = {
   markdown: string; warnings: string[]
-  runs: { id: string; name: string; names?: string[]; summary?: Test["summary"]; chance: number; lost: string[]; fixed: string[] }[]
+  runs: { id: string; name: string; names?: string[]; summary?: Test["summary"]; chance: number; lost: string[]; fixed: string[]; bytes?: number | null }[]
+  topics: { name: string; rates: (Rate | null)[] }[]
   cases: { id: string; prompt: string; expected: string | null; results: (boolean | null)[]; answers: (string | null)[] }[]
 }
 export type Tensor = { name: string; shape: number[]; dtype: string; bytes: number; parameters: number; part: string }

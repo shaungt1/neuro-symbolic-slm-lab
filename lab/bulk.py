@@ -184,7 +184,7 @@ def from_set(experiment, key):
     from .usecases import task_for
 
     table = task_for(experiment).read(key)
-    spec = e.task
+    spec = e.marking(key)
     method = {"manual": "meaning"}.get(spec.scoring, spec.scoring)
     return create(r.name, table, experiment, method=method, labels=spec.labels, tolerance=spec.tolerance)
 

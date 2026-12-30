@@ -28,7 +28,7 @@ class Turn(BaseModel):
 
 class Request(Sampling):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    op: Literal["chat", "load", "unload", "impact", "scan", "trace"] = "chat"
+    op: Literal["chat", "load", "unload", "impact", "scan", "trace", "bulk"] = "chat"
     experiment: str | None = Field(default=None, pattern=store.ID)
     targets: list[Selection] = Field(
         default_factory=lambda: [Selection()], min_length=1, max_length=6
@@ -45,6 +45,9 @@ class Request(Sampling):
     part: Literal["layer", "attention", "mlp"] = "layer"
     texts: list[str] = Field(default_factory=list, max_length=24)
     design: str = Field(default="", max_length=4000)  # Layers in a new order, for op "impact".
+    bulk: str | None = Field(default=None, pattern=r"^[a-f0-9]{16}$")  # The question run, for op "bulk".
+    variants: list[list[str]] = Field(default_factory=list, max_length=40)  # Sets of capabilities to try in turn.
+    first: int | None = Field(default=None, ge=1, le=5000)  # Only this many questions.
 
     def sampling(self):
         return Sampling(**self.model_dump(include=set(Sampling.model_fields)))
@@ -101,6 +104,11 @@ def execute(req, stop, send):
             return
         if req.op == "trace":
             follow(req, send)
+            return
+        if req.op == "bulk":
+            from . import bulk
+
+            bulk.execute(req, stop, send)
             return
         if req.op == "chat" and not req.prompt:
             raise ValueError("Enter a prompt")

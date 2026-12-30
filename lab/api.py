@@ -11,15 +11,24 @@ from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
-from . import folders, runs
+from . import events, folders, jobs, runs
 from .launch import API, UI
 from .routes import ROUTERS
 
 
 @asynccontextmanager
 async def start(app):
-    """Look for model files that were copied in while the lab was closed. The pages do not wait for it."""
-    threading.Thread(target=folders.scan, daemon=True).start()
+    """Tidy up after a crash and look for model files that were copied in while the lab was closed. The pages do
+    not wait for it."""
+
+    def tidy():
+        for work in (jobs.recover, folders.scan):
+            try:
+                work()
+            except Exception as e:  # A slow or missing drive must not keep the lab from starting.
+                print("start:", str(e)[:300], flush=True)
+
+    threading.Thread(target=tidy, daemon=True).start()
     yield
 
 
@@ -72,13 +81,59 @@ for router in ROUTERS:
     app.include_router(router)
 
 
-@app.websocket("/api/ws")
-async def socket(ws: WebSocket):
+async def welcome(ws):
+    """Accept a page of this lab. Any other website is turned away."""
     origin = ws.headers.get("origin")
     if origin and not re.fullmatch(ORIGIN, origin):
         await ws.close(code=1008)
-        return
+        return False
     await ws.accept()
+    return True
+
+
+BEAT = 20  # Seconds between signs of life, so a page notices a connection that died silently.
+
+
+@app.websocket("/api/events")
+async def news(ws: WebSocket):
+    """Everything that changes, sent as it happens. The page can ask for the log of a job in return."""
+    if not await welcome(ws):
+        return
+    listener = events.listen(asyncio.get_running_loop())
+
+    async def hear():
+        while True:
+            said = await ws.receive_json()
+            job = str(said.get("job", ""))
+            if said.get("op") == "log" and re.fullmatch(r"[a-f0-9]{32}", job) and len(listener.logs) < 20:
+                listener.logs[job] = -1
+            elif said.get("op") == "quiet":
+                listener.logs.pop(job, None)
+
+    async def tell():
+        await ws.send_json(dict(type="hello", beat=BEAT))
+        while True:
+            try:
+                found = await asyncio.wait_for(listener.take(), BEAT)
+            except TimeoutError:
+                found = [dict(type="beat")]
+            for event in found:
+                await ws.send_json(event)
+
+    both = [asyncio.create_task(hear()), asyncio.create_task(tell())]
+    try:
+        await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        events.close(listener)
+        for task in both:
+            task.cancel()
+        await asyncio.gather(*both, return_exceptions=True)
+
+
+@app.websocket("/api/ws")
+async def socket(ws: WebSocket):
+    if not await welcome(ws):
+        return
     stop = threading.Event()
     loop = asyncio.get_running_loop()
     queue = asyncio.Queue()

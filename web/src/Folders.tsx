@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { ArrowUp, Check, Folder, FolderPlus, HardDrive, RefreshCw, Unplug } from "lucide-react"
+import { ArrowUp, Check, Copy, Folder, FolderPlus, HardDrive, Lock, LockOpen, RefreshCw, ShieldAlert, ShieldCheck, Unplug } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useLab, usePoll } from "./session"
@@ -39,12 +39,34 @@ function Picker({ start, close, choose }: { start: string; close: () => void; ch
     <div className="row spread"><Button variant="secondary" onClick={close}>Cancel</Button><Button disabled={!at?.path} onClick={() => choose(at!.path)}>Use this folder</Button></div></DialogContent></Dialog>
 }
 
+const guards = {
+  open: [LockOpen, "Not protected yet", "The lab never writes to an original. Protecting it also stops other programs from changing it by accident, and lets the lab prove that it is still the same."],
+  locked: [ShieldCheck, "Protected", "Every file has a recorded checksum and is read-only."],
+  watched: [ShieldCheck, "Recorded", "Every file has a recorded checksum. The files are not read-only, because another program manages them or you unlocked them."],
+  changed: [ShieldAlert, "Changed", "Its files are not what they were. The lab refuses to work from it until you download it again, or accept the files as they are now."],
+} as const
+/* Originals are the reference for every comparison, so the lab can lock them and notice a change. */
+export function Protection({ model }: { model: Model }) {
+  const { refresh, view, openPipeline } = useLab()
+  const [error, setError] = useState(""), [jobs, setJobs] = useState<Job[]>([]), [sure, ask] = useState(false)
+  const read = () => { get<Job[]>("jobs").then(j => setJobs(j.filter(x => x.pipeline === "protect" && x.values.model === model.id).slice(0, 2))).catch(() => undefined) }
+  usePoll(read, 3000, [model.id], ["jobs"])
+  const running = jobs.some(j => live(j.status))
+  useEffect(refresh, [running])
+  if (!model.original || !model.guard) return null
+  const [Icon, name, text] = guards[model.guard], start = async (values = {}) => { setError(""); try { await send("POST", "jobs", { jobs: [{ pipeline: "protect", values: { model: model.id, ...values } }] }); read() } catch (e) { setError(say(e)) } }
+  return <section><h3 className={"guard-" + model.guard}><Icon />{name}</h3><p>{text}</p>
+    <div className="row wrap"><Button size="sm" disabled={running} onClick={() => start()}><Lock />{model.guard === "open" ? "Protect it" : "Check every byte again"}</Button>{model.guard === "locked" && <Button size="sm" variant="secondary" disabled={running} onClick={() => start({ unlock: true })}><LockOpen />Unlock</Button>}{model.guard === "changed" && <Button size="sm" variant="secondary" disabled={running} onClick={() => ask(true)}>Accept these files</Button>}
+      {view && model.fixed !== "gguf" && <Button size="sm" variant="secondary" onClick={() => openPipeline("copy", { model: model.id })}><Copy />Make a full copy in {view.experiment.id}</Button>}</div><Problem text={error} />{jobs.map(j => <JobRow key={j.id} job={j} refresh={read} />)}
+    {sure && <Confirm title="Accept the files as they are now?" text={`The old record of ${model.name} is dropped. Results you made from it before may no longer be comparable.`} action="Accept" onClose={() => ask(false)} onDone={() => start({ accept: true })} />}</section>
+}
+
 /* Copying, comparing and removing the first copy is one job, so it can be watched and stopped. */
 export function MoveModel({ model }: { model: Model }) {
   const { refresh } = useLab()
   const [places, setPlaces] = useState<Place[]>([]), [to, setTo] = useState(""), [sure, ask] = useState(false), [error, setError] = useState(""), [jobs, setJobs] = useState<Job[]>([])
   const read = () => { get<Job[]>("jobs").then(j => setJobs(j.filter(x => x.pipeline === "move" && x.values.model === model.id).slice(0, 3))).catch(() => undefined) }
-  usePoll(read, 3000, [model.id])
+  usePoll(read, 3000, [model.id], ["jobs"])
   const running = jobs.some(j => live(j.status))
   useEffect(() => { refresh(); get<Places>("folders").then(d => setPlaces(d.folders)).catch(e => setError(say(e))) }, [running])
   const here = places.filter(p => model.folder ? !p.main && model.folder.startsWith(p.path) : p.main)[0]?.path

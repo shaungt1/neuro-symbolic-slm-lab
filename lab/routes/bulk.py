@@ -1,11 +1,11 @@
-"""Question runs from Chat. The asking itself goes over the WebSocket, with op "bulk"."""
+"""Question runs from Chat. They run in the background, and the pages hear about them through /api/events."""
 
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import bulk
+from .. import bulk, runs
 
 router = APIRouter(prefix="/api/bulk")
 LIMIT = 20 * 2**20
@@ -61,6 +61,20 @@ class Decision(BaseModel):
 @router.put("/{ident}/mark")
 def decide(ident: str, body: Decision):
     return bulk.decide(ident, body.run, body.row, body.result, body.note)
+
+
+@router.post("/{ident}/run")
+def run(ident: str, body: runs.Request):
+    if body.op != "bulk" or body.bulk != ident:
+        raise ValueError("The request does not fit this question run")
+    bulk.begin(body)
+    return dict(status="running")
+
+
+@router.delete("/{ident}/run")
+def halt(ident: str):
+    bulk.halt(ident)
+    return dict(status="stopping")
 
 
 @router.get("/{ident}/export")

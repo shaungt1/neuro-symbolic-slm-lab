@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react"
+import { connected, listen } from "./news"
 import type { Assistant, Catalog, Kinds, Model, Payload, Settings, Summary, Target, View } from "./types"
 
 export type Page = "Start" | "Experiment" | "Models" | "Visualizer" | "Knowledge graph" | "Pipelines" | "Chat" | "Benchmarks" | "Library"
@@ -18,8 +19,19 @@ export type Lab = {
 export const Context = createContext<Lab>(null!)
 export const useLab = () => useContext(Context)
 
-export function usePoll(work: () => void, ms: number, deps: unknown[]) {
-  useEffect(() => { work(); const t = setInterval(work, ms); return () => clearInterval(t) }, deps)
+/* Runs `work` now and whenever the lab reports news about one of the subjects. Without a connection for news it
+   asks every `ms`. With one it still looks now and then, so a lost message can never leave a page out of date. */
+export function usePoll(work: () => void, ms: number, deps: unknown[], subjects: string[] = []) {
+  const latest = useRef(work)
+  latest.current = work
+  useEffect(() => {
+    let soon: ReturnType<typeof setTimeout> | undefined, turn = 0
+    const now = () => { soon = undefined; latest.current() }
+    const stop = listen(n => { if (n.type === "line" ? subjects.length : subjects.includes(n.type)) soon ??= setTimeout(now, 200) })
+    const t = setInterval(() => { if (!subjects.length || !connected() || ++turn % 10 === 0) latest.current() }, ms)
+    latest.current()
+    return () => { stop(); clearInterval(t); clearTimeout(soon) }
+  }, deps)
 }
 
 export function Provider({ value, children }: { value: Lab; children: ReactNode }) {

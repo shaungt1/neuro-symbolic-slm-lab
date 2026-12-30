@@ -265,6 +265,19 @@ PIPELINES = [
              [MODEL, field("to", "New place", "folder", "One of the model folders you added.", required=True)],
              ["move"], gpu=False, module="folders", makes="The same model in another folder. Experiments keep using it.",
              steps="Copy each file, compare it with the first one, remove the first one."),
+    pipeline("protect", "Protect an original", "Models", "Writes down the checksum of every file and makes the files "
+             "read-only. Started again later, it compares every byte.",
+             [MODEL, field("unlock", "Make the files writable again", "flag", "Only needed before you delete or change "
+                           "the files yourself.", default=False),
+              field("accept", "These files are the new original", "flag", "Forget the old record. Use it when you "
+                    "replaced the files on purpose. The publisher's checksum is still compared.", default=False)],
+             ["protect"], gpu=False, module="originals", makes="A record in runs/originals. The model stays as it is.",
+             steps="Read each file, compare it with the record and with the publisher's checksum, lock it."),
+    pipeline("copy", "Make a full copy", "Models", "A complete second copy of an original inside this experiment. Other "
+             "operations make their own copy, so this is only needed when you want to edit the files yourself.",
+             [MODEL, OUT, REASON],
+             ["copy"], gpu=False, module="originals", makes="A new model with the same weights.",
+             steps="Copy each file and compare it with the original."),
 ]  # fmt: skip
 BY_ID = {p["id"]: p for p in PIPELINES}
 
@@ -310,7 +323,7 @@ def command(name, values, experiment=None, promised=None):
     known = {f["name"] for f in spec["fields"]}
     if set(values) - known:
         raise ValueError("Unknown setting: " + ", ".join(sorted(set(values) - known)))
-    if name == "move":
+    if name in ("move", "protect"):
         experiment = None
     elif name == "download":
         if bool(values.get("catalog")) == bool(values.get("repo")):
@@ -322,7 +335,7 @@ def command(name, values, experiment=None, promised=None):
     args = [sys.executable, "-u", "-m", f"lab.{spec['module']}"]
     args += [spec["id"]] if spec["module"] == "operations" else []
     args += spec["fixed"]
-    if about and name not in ("download", "move"):
+    if about and name != "download":
         args.append(f"--experiment={experiment}")
     if name == "prune" and values.get("only") and not values.get("mask"):
         raise ValueError(ONE_WIDTH)
@@ -358,6 +371,10 @@ def command(name, values, experiment=None, promised=None):
                 from .benchmark import controls
 
                 allowed += controls(about)
+            if value in models and models[value].get("guard") == "changed" and name != "protect":
+                from . import originals
+
+                originals.require(value)
             need = spec["needs"]
             if key == "model" and need and value in models and models[value]["ready"] and need not in models[value]["can"]:
                 reason = (models[value].get("cannot") or {}).get(need) or REFUSED.get(need, "Choose an original model")

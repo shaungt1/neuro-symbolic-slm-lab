@@ -3,7 +3,8 @@ import { MotionConfig, motion } from "motion/react"
 import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, FlaskConical, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Provider, type Event, type Lab, type Page } from "./session"
+import { close, listen, open } from "./news"
+import { Provider, usePoll, type Event, type Lab, type Page } from "./session"
 import { Gate } from "./parts"
 import { Chat } from "./Chat"
 import { Home } from "./Home"
@@ -66,7 +67,10 @@ export default function App() {
       setView(found)
     } catch (e) { warn(say(e)); if (id) { setPage("Start"); setLast(null); try { localStorage.removeItem(KEEP) } catch { /* Nothing to forget. */ } } } finally { setWaiting(false) }
   }, [])
-  useEffect(() => { refresh(); const t = setInterval(refresh, 15000); return () => clearInterval(t) }, [refresh])
+  useEffect(() => { open(); return close }, [])
+  usePoll(refresh, 15000, [refresh], ["models", "experiments"])
+  // An agent or a terminal command changed the loaded experiment. A field you are typing in is left alone.
+  useEffect(() => listen(n => { if (n.type === "experiments" && n.key === key && !document.activeElement?.matches("input, textarea")) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(() => undefined) }), [key])
   useEffect(() => {
     if (!online) return
     get<Catalog>("pipelines").then(c => setCatalog(c.pipelines ? c : undefined)).catch(() => undefined)

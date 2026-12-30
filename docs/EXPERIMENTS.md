@@ -6,6 +6,8 @@ An experiment is a folder that holds everything about one question: what you wan
 
 **In the app:** press **Create an experiment** on the start screen. The steps ask for a name and description, what kind of work it is, your question, the models, the capabilities, the optimizations you plan, your files, and how answers are marked. Anything the lists do not offer goes under **Something else**, and stays on the to-do list. Only the name is required. You can change the rest later.
 
+An experiment points to its original models. It does not copy them when you create it, because every operation makes its own copy when it first changes something. To have a complete second copy from the start, open the model on the Models page and press **Make a full copy** on the tab **Place and protection**.
+
 **From a terminal:**
 
 ```bash

@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLab, usePoll } from "./session"
 import { CopyButton, Label, ListInput, Problem, Tip } from "./parts"
 import { ModelDocuments } from "./Files"
-import { Folders, MoveModel } from "./Folders"
+import { Folders, MoveModel, Protection } from "./Folders"
 import { Optimizations } from "./Details"
 import { JobRow } from "./Tests"
 import { display, enc, get, live, million, modelsOf, plain, plural, say, send, size, type Job, type LayerReport, type Model, type View } from "./types"
@@ -16,7 +16,7 @@ export function Models() {
   const model = models.find(m => m.id === open), key = view?.experiment.id
   if (model) return <ModelPage key={model.id} model={model} close={() => setOpen(undefined)} />
   const add = async (id: string) => { setError(""); try { setView(await send<View>("PATCH", "experiments/" + key, { models: [...view!.experiment.models, id] })) } catch (e) { setError(say(e)) } }
-  const card = (m: Model) => { const inside = !view || view.experiment.models.includes(m.id) || m.experiment === key; return <section key={m.id}><div className="row spread wrap"><h3><Box />{m.name}</h3><span className="tag">{m.original ? "original" : m.method ?? "made here"}</span></div>
+  const card = (m: Model) => { const inside = !view || view.experiment.models.includes(m.id) || m.experiment === key; return <section key={m.id}><div className="row spread wrap"><h3><Box />{m.name}</h3><span className={"tag" + (m.guard === "changed" ? " s-planned" : "")}>{m.original ? m.guard === "changed" ? "changed!" : m.guard === "locked" ? "original, locked" : "original" : m.method ?? "made here"}</span></div>
     <p>{m.original ? m.repo : "Made from " + (m.parent ?? "an original")} · {size(m.bytes)}{m.quant && " · " + m.quant}{m.layers && " · " + plural(m.layers, "layer")}{m.experts > 0 && ` · ${m.experts} experts per layer`}{m.context ? ` · reads up to ${m.context.toLocaleString()} tokens` : ""}</p>{m.folder && <p>{m.source === "Ollama" ? "From Ollama · " : ""}<code>{m.folder}</code></p>}{m.reason && <p>Why it was made: {m.reason}</p>}{m.note && <p>{m.note}</p>}{m.tags.length > 0 && <div className="chips">{m.tags.map(t => <span className="chip" key={t}>{t}</span>)}</div>}
     <div className="row wrap">{m.ready ? <><Button size="sm" variant="secondary" onClick={() => setOpen(m.id)}><Layers3 />Open</Button>{inside ? m.can.includes("chat") && <Button size="sm" disabled={busy} onClick={() => { update({ targets: [plain(m)] }); go("Chat") }}>Use in Chat<ArrowRight /></Button> : <Button size="sm" onClick={() => add(m.id)}>Add to {key}</Button>}</> : <span className="note">{m.problem ?? "Not on this computer. Get it on the Download tab."}</span>}</div></section> }
   return <div className="page wide"><h1>Models</h1><p>{view ? `What ${view.experiment.name} works with. Originals are shared and never change.` : "Originals are shared by every experiment and never change. Load an experiment to see the models it made."}</p>
@@ -32,7 +32,7 @@ function Get() {
   const { models, refresh } = useLab()
   const [q, setQ] = useState(""), [rows, setRows] = useState<Found[]>(), [chosen, choose] = useState<Details>(), [name, setName] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [jobs, setJobs] = useState<Job[]>([])
   const read = () => { get<Job[]>("jobs").then(j => setJobs(j.filter(x => x.pipeline === "download").slice(0, 8))).catch(() => undefined) }
-  usePoll(read, 4000, [])
+  usePoll(read, 4000, [], ["jobs"])
   const running = jobs.some(j => live(j.status))
   useEffect(refresh, [running])
   const attempt = async (work: () => Promise<void>) => { setBusy(true); setError(""); try { await work() } catch (e) { setError(say(e)) } finally { setBusy(false) } }
@@ -59,13 +59,13 @@ function ModelPage({ model, close }: { model: Model; close: () => void }) {
   return <div className="page wide"><Button size="sm" variant="ghost" onClick={close}><ArrowLeft />All models</Button><h1>{model.name}</h1>
     <p>{data ? <>{data.config.num_hidden_layers} layers · width {data.config.hidden_size} · feed-forward {data.config.intermediate_size} · {data.config.num_attention_heads} attention heads{data.lineage.length > 1 && " · made from " + data.lineage.slice(1).join(" from ")}</> : `${size(model.bytes)}${model.quant ? " · " + model.quant : ""}`}</p><Problem text={error} />
     {model.ready && <div className="row"><Button size="sm" onClick={() => visualize(model.id)}><Layers3 />Open in the Visualizer</Button></div>}
-    <Tabs defaultValue={torch ? "inside" : "fit"} className="tabbed"><TabsList>{torch && <TabsTrigger value="inside">Layers and sizes</TabsTrigger>}<TabsTrigger value="viewer">Graph viewer</TabsTrigger><TabsTrigger value="fit">Optimizations</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="place">Place</TabsTrigger><TabsTrigger value="notes">Notes</TabsTrigger></TabsList>
+    <Tabs defaultValue={torch ? "inside" : "fit"} className="tabbed"><TabsList>{torch && <TabsTrigger value="inside">Layers and sizes</TabsTrigger>}<TabsTrigger value="viewer">Graph viewer</TabsTrigger><TabsTrigger value="fit">Optimizations</TabsTrigger><TabsTrigger value="documents">Documents</TabsTrigger><TabsTrigger value="place">Place and protection</TabsTrigger><TabsTrigger value="notes">Notes</TabsTrigger></TabsList>
       {torch && <TabsContent value="inside">{data && <><section><h3><Layers3 />Where the size is</h3>{data.parts.map(p => <div className="bar" key={p.name}><span>{p.name}</span><i><b style={{ width: Math.max(.5, 100 * p.bytes / total) + "%" }} /></i><code>{size(p.bytes)} · {million(p.parameters)}</code></div>)}</section>
         <section><h3>Layers</h3><div className="table"><table><thead><tr><th>Layer</th><th>Attention</th><th>Parameters</th><th>Size</th>{data.pruning && <th>Removed</th>}<th /></tr></thead><tbody>{data.layers.map(l => { const cut = data.pruning?.find(p => p.layer === l.index); return [<tr key={l.index}><td>{l.index}</td><td>{l.type?.replace("_attention", "") ?? "—"}</td><td>{million(l.parameters)}</td><td>{size(l.bytes)}</td>{data.pruning && <td>{cut ? `${cut.removed.length} channels, ${(cut.score_share * 100).toFixed(1)}% of score` : "—"}</td>}<td><Button size="sm" variant="ghost" onClick={() => setOpen(open === l.index ? -1 : l.index)}>{open === l.index ? "Hide" : "Tensors"}</Button></td></tr>, open === l.index && <tr key={l.index + "t"}><td colSpan={6}><pre>{l.tensors.map(t => `${t.name}  [${t.shape.join(" × ")}]  ${t.dtype}  ${size(t.bytes)}`).join("\n")}</pre></td></tr>] })}</tbody></table></div></section></>}</TabsContent>}
       <TabsContent value="viewer"><Viewer model={model} /></TabsContent>
       <TabsContent value="fit"><section><h3>What can be done with {model.name}<Tip title="Optimizations">Worked out for this model from its files. Click one to see what it does and to set it up. Nothing starts from this list by itself.</Tip></h3><Optimizations model={model} /></section></TabsContent>
       <TabsContent value="documents"><ModelDocuments model={model.id} name={model.name} /></TabsContent>
-      <TabsContent value="place"><MoveModel model={model} /></TabsContent>
+      <TabsContent value="place"><Protection model={model} /><MoveModel model={model} /></TabsContent>
       <TabsContent value="notes"><section><h3>Notes</h3><Label text="Tags, separated by commas"><ListInput value={notes.tags} onChange={tags => { setNotes({ ...notes, tags }); setSaved(false) }} /></Label><Label text="Note"><input value={notes.note} onChange={e => { setNotes({ ...notes, note: e.target.value }); setSaved(false) }} /></Label>{model.parameters && <details><summary>Settings it was made with</summary><pre>{JSON.stringify(model.parameters, null, 2)}</pre></details>}<div className="row"><Button size="sm" onClick={async () => { setError(""); try { await send("PUT", `models/${model.id}/notes`, notes); setSaved(true); refresh() } catch (e) { setError(say(e)) } }}><Save />{saved ? "Saved" : "Save"}</Button></div></section></TabsContent></Tabs></div>
 }
 

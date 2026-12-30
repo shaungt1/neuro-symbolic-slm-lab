@@ -1,7 +1,7 @@
 export type Target = { model: string; precision: string; adapter: string | null; optimizations: string[]; off: string[] }
 export type Model = {
   id: string; name: string; kind: string; ready: boolean; bytes: number; revision: string; repo: string
-  context: number; adapters: string[]; fixed?: string; tags: string[]; note: string; reason?: string | null
+  context: number; adapters: string[]; fixed?: string; tags: string[]; note: string; guard?: "open" | "locked" | "watched" | "changed" | null; reason?: string | null
   parent?: string | null; method?: string | null; experiment: string | null; family: string | null
   layers: number | null; can: string[]; original: boolean; quant: string | null; memory_mb?: Record<string, number>
   parameters?: Record<string, unknown> | null
@@ -109,7 +109,7 @@ export type Held = {
 }
 export type Job = {
   id: string; name: string; pipeline: string; status: string; created: string; seconds?: number
-  values: Record<string, unknown>; error?: string; progress?: number | null; experiment: string | null
+  values: Record<string, unknown>; error?: string; progress?: number | null; quiet?: number; experiment: string | null
 }
 export type Rate = { hits: number; total: number; rate: number | null }
 export type Classes = {
@@ -161,6 +161,7 @@ export type Scan = Record<string, StudyRow & { own_texts: boolean; created: stri
 export type BulkAnswer = { run: string; row: string; status: string; answer: string; result: "right" | "wrong" | "unclear"; why: string; scored_by: string; ms?: number | null; tokens_s?: number | null; checks: { name: string; ok: boolean; detail?: string }[]; cut?: boolean }
 export type BulkRow = { id: string; prompt: string; context: string; answer: unknown; accept: string[]; reject: string[]; intent: string }
 export type BulkRun = {
+  running: { done: number; total: number } | null; error: string | null
   id: string; name: string; experiment: string | null; created: string; count: number; heads: string[]; columns: Record<string, string>
   method: string; labels: string[]; tolerance: number; control: string; methods: Record<string, string>; rows: BulkRow[]; answers: BulkAnswer[]
   runs: { id: string; target: Target; techniques: string[]; system: string; sampling: { temperature: number; limit: number } }[]

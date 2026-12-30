@@ -26,9 +26,9 @@ case "$1" in
   7|status) action=status ;;
   8) read -rp "Experiment, for example EXP-001: " key; set -- quality "$key"; action=quality ;;
   search) action=search ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import) action=$1 ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
@@ -48,6 +48,7 @@ case "$action" in
   benchmark|quality) exec "$python_bin" -m "lab.$action" "$@" ;;
   experiment) exec "$python_bin" -m lab.workspace "$@" ;;
   folders) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.folders "$@" ;;
+  originals) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.originals "$@" ;;
   library) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.library "$@" ;;
   verdict) exec "$python_bin" -m lab.verdicts "$@" ;;
   judge) exec "$python_bin" -m lab.judges "$@" ;;

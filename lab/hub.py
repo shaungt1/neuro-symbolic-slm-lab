@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from urllib.parse import quote
 
-from . import folders, keys
+from . import folders, keys, originals
 from .download import CATALOG, download
 from .paths import MODELS
 from .store import NAME
@@ -98,10 +98,12 @@ def fetch(repo, name, revision="main"):
         raise ValueError(f"{name} is already used by another model")
     if folder.exists() and not (folder / "source.json").exists():
         raise ValueError(f"The folder {folder} already exists")
+    originals.forget(name)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "source.json").write_text(json.dumps(dict(
         name=repo.split("/")[1], repo=repo, revision=info["revision"], licence=info["licence"], files=info["files"],
     ), indent=2), "utf8")  # fmt: skip
+    fresh = set()  # Files whose checksum was compared just now.
     for n, f in enumerate(info["files"], 1):
         target, part = folder / f["name"], folder / (f["name"] + ".part")
         print(f"{n}/{len(info['files'])} {f['name']} {f['size'] / 1e6:,.0f} MB", flush=True)
@@ -119,8 +121,10 @@ def fetch(repo, name, revision="main"):
                 if hashlib.file_digest(h, "sha256").hexdigest() != f["sha256"]:
                     raise ValueError(f"{f['name']} is damaged. Delete {part} and start again")
         part.replace(target)
+        fresh.add(f["name"])
     if folder.parent != MODELS:
         folders.scan(only=str(folder.parent))
+    originals.protect(name, {f["name"]: f["sha256"] for f in info["files"] if f["sha256"] and f["name"] in fresh})
     print("Saved", folder, flush=True)
 
 

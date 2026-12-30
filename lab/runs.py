@@ -12,7 +12,7 @@ from typing import Literal
 import psutil
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import grading, store, surgery
+from . import events, grading, store, surgery
 from .models import Engine, Sampling, Selection, locate, manifest, resolve
 from .paths import STATE
 
@@ -131,6 +131,7 @@ def execute(req, stop, send):
         send(dict(type="error", message=str(e)[:800]))
     finally:
         lock.release()
+        events.publish("models")
 
 
 def with_system(messages, text):

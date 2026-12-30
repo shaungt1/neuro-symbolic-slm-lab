@@ -55,7 +55,7 @@ async function visit([width, height]) {
   await step("19-library", () => nav("Library"))
   await step("20-models", async () => { await nav("Models"); await page.getByRole("tab", { name: "Originals on this computer" }).click() })
   await step("21-model", () => page.getByRole("button", { name: "Open", exact: true }).first().click())
-  for (const [i, tab] of ["Graph viewer", "Optimizations", "Documents", "Place", "Notes"].entries()) await step(`22-${i}-${tab.replaceAll(" ", "-")}`, () => page.getByRole("tab", { name: tab }).click())
+  for (const [i, tab] of ["Graph viewer", "Optimizations", "Documents", "Place and protection", "Notes"].entries()) await step(`22-${i}-${tab.replaceAll(" ", "-")}`, () => page.getByRole("tab", { name: tab }).click())
   await step("23-download", async () => { await page.getByRole("button", { name: "All models" }).click(); await page.getByRole("tab", { name: "Download" }).click() })
   for (const [i, tab] of ["This computer", "Storage", "Assistant", "Session"].entries()) await step(`21-${i}-settings`, async () => { if (!i) await page.getByTitle("Lab settings").click(); await page.getByRole("tab", { name: tab }).click(); if (!i) await page.locator(".machine").waitFor() })
 }

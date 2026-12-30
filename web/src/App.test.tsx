@@ -15,15 +15,16 @@ const views: Record<string, unknown> = { "EXP-001": view("EXP-001", "First", ["1
 const summary = (id: string, name: string) => ({ id, name, goal: "test", status: "active", question: "", updated: "", models: 1, files: 0, capabilities: 1, chats: 0, tests: 0 })
 
 class Socket {
-  static last: Socket
+  static last: Socket; static all: Socket[] = []
   readyState = 1; sent: Record<string, unknown>[] = []
   onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: () => void
-  constructor() { Socket.last = this }
+  constructor(public url: string) { Socket.last = this; Socket.all.push(this) }
+  close() { this.readyState = 3 }
   send(text: string) { this.sent.push(JSON.parse(text)) }
   say(event: object) { act(() => this.onmessage!({ data: JSON.stringify(event) })) }
 }
 beforeEach(() => {
-  localStorage.clear(); sessionStorage.clear()
+  localStorage.clear(); sessionStorage.clear(); Socket.all = []
   vi.stubGlobal("WebSocket", Socket)
   vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } })
   vi.stubGlobal("fetch", async (url: string) => {
@@ -94,10 +95,17 @@ it("starts without a menu and offers experiment pages only inside an experiment"
   expect(screen.queryByRole("button", { name: "Pipelines" })).toBeNull()
 })
 
-it("asks a question list over the socket and shows the marks the lab gave", async () => {
+it("asks a question list in the background and shows the marks the lab gave", async () => {
+  let running: object | null = null
+  const posted: [string, unknown][] = [], plain = fetch
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "POST") return plain(url)
+    posted.push([url, JSON.parse(String(init.body))]); running = { done: 0, total: 1 }; views["bulk/ab"] = run([])
+    return { ok: true, json: async () => ({ status: "running" }) }
+  })
   const run = (answers: object[]) => ({
     id: "ab", name: "list.csv", experiment: null, created: "2026-01-01", count: 1, heads: ["q", "a"], columns: { prompt: "q", answer: "a" }, method: "contains", labels: [], tolerance: 0, control: answers.length ? "r1" : "", methods: { contains: "" },
-    rows: [{ id: "1", prompt: "Capital of France?", context: "", answer: "Paris", accept: [], reject: [], intent: "" }], answers,
+    rows: [{ id: "1", prompt: "Capital of France?", context: "", answer: "Paris", accept: [], reject: [], intent: "" }], answers, running: answers.length ? null : running, error: null,
     runs: answers.length ? [{ id: "r1", target: { model: "e4b", precision: "bf16", adapter: null }, techniques: [], system: "", sampling: { temperature: 0, limit: 99 } }] : [],
     summary: answers.length ? [{ id: "r1", answered: 1, failed: 0, right: 1, wrong: 0, unclear: 0, accuracy: 1, range: [.2, 1], ms: 5, tokens_s: 9, cut: 0, checks: {}, classes: null, versus: null }] : [],
   })
@@ -108,11 +116,13 @@ it("asks a question list over the socket and shows the marks the lab gave", asyn
   fireEvent.click(await screen.findByRole("button", { name: "Question list" }))
   fireEvent.click(await screen.findByRole("button", { name: /list.csv/ }))
   fireEvent.click(await screen.findByRole("button", { name: /^Ask 1 / }))
-  const ws = Socket.last
-  act(() => ws.onopen?.())
-  expect(ws.sent[0]).toMatchObject({ op: "bulk", bulk: "ab", experiment: null, variants: [[]] })
+  await screen.findByRole("button", { name: "Stop" })
+  const news = Socket.all.find(s => s.url.endsWith("/api/events"))!
+  news.say({ type: "hello" })
+  expect(posted[0][0]).toBe("/api/bulk/ab/run")
+  expect(posted[0][1]).toMatchObject({ op: "bulk", bulk: "ab", experiment: null, variants: [[]] })
   views["bulk/ab"] = run([{ run: "r1", row: "1", status: "completed", answer: "It is Paris.", result: "right", why: "Contains: Paris", scored_by: "code", checks: [] }])
-  ws.say({ type: "bulk", id: "ab", done: 1, total: 1, answer: {} })
+  news.say({ type: "bulk", key: "ab", running: false, error: null })
   expect(await screen.findByText("It is Paris.")).toBeTruthy()
   expect(screen.getByText("100%")).toBeTruthy()
 })

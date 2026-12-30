@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -418,6 +419,15 @@ def size_of(folder):
     return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
 
 
+def check_space(dest, needed):
+    """Hours of work must not end because the drive is full."""
+    home = next(p for p in dest.parents if p.exists())
+    free = shutil.disk_usage(home).free
+    if needed + 2 * 2**30 > free:
+        raise ValueError(f"This can need {needed / 2**30:.1f} GB on the drive, and 2 GB must stay free. "
+                         f"Only {free / 2**30:.1f} GB is free. Remove something or move a model to another drive")  # fmt: skip
+
+
 def run(opts):
     import torch
     import transformers
@@ -475,7 +485,8 @@ def run(opts):
         raise ValueError(ONE_WIDTH)
     if adapter and manifest(locate(opts.model)).get("precision"):
         raise ValueError("Train on the unquantized parent and choose the precision here")
-    staging = dest.with_name("." + info["id"])
+    check_space(dest, 0 if adapter else size_of(locate(opts.model)) * (0.6 if method == "quantize" else 1.05))
+    staging = dest.with_name(f".{info['id']}.{os.getpid()}")  # lab/jobs.py cleans up after a crash.
     try:
         if method in ("gguf", "onnx"):
             from . import export

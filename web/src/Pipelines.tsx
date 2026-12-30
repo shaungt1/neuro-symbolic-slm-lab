@@ -46,7 +46,7 @@ export function Pipelines() {
   const [adding, setAdding] = useState<string>(), [held, setHeld] = useState<Held>(), [command, setCommand] = useState("")
   const form = useRef<HTMLDivElement>(null)
   const refresh = () => { get<Job[]>("jobs?experiment=" + key).then(setJobs).catch(() => undefined) }
-  usePoll(refresh, 3000, [key])
+  usePoll(refresh, 3000, [key], ["jobs"])
   const active = jobs.filter(j => live(j.status)).length
   useEffect(() => { refreshLab(); get<View>("experiments/" + key).then(setView).catch(() => undefined) }, [active])
   useEffect(() => { get<Saved[]>(`experiments/${key}/configs`).then(setSaved).catch(() => undefined) }, [key])

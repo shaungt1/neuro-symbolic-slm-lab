@@ -37,6 +37,8 @@ The profile's **Overview** lists what this kind of work still needs. Steps marke
 5. **Change the model last.** Prune, train or compress a copy, then run the same questions again.
 6. **Open the final test once**, when you have stopped changing things.
 
+[SCORING.md](SCORING.md) explains marks, judges, likely ranges and verdicts.
+
 ## Add your data
 
 Open the **Data** tab. Drop in files or a zip, or write a file in the page. The lab guesses each type and checks the contents. It adds nothing until you confirm.

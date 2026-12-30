@@ -244,6 +244,7 @@ flowchart LR
 | `predictions.jsonl` | One line per question: exact prompt, answer, marks, timing |
 | `summary.json` | Scores as they were when the test ended |
 | `grades.json` | Marks given by a person. They count over the automatic ones, and both are kept |
+| `judgements.json` | Marks given by AI judges, per rubric and model, and a person's marks per rubric. They change a score only after the exam |
 
 Scores on the page are always worked out again from the raw answers.
 
@@ -348,7 +349,7 @@ Any text model that Transformers can load without running foreign code can be do
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats · [surgery.py](../lab/surgery.py) live switches and measuring |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
-| Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty |
+| Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
@@ -361,7 +362,9 @@ flowchart TB
   library --> capabilities & pipelines & families & store
   jobs --> pipelines & runs
   pipelines -. "starts" .-> operations & benchmark & hub
-  benchmark --> runs & usecases & metrics
+  benchmark --> runs & usecases & metrics & grading & judges
+  verdicts --> benchmark & measures & library
+  judges --> assistant & library
   runs --> usecases & models & surgery & graphs["graph"]
   usecases --> tasks
   tasks --> capabilities & resources
@@ -387,6 +390,7 @@ flowchart TB
 | [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
 | [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
+| [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, judges, answers from outside, progress |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
 | [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
@@ -418,6 +422,8 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `DELETE /jobs/ID` | Forms, start, check only, log, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
 | Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
+| Verdicts and judges | `GET, POST /tests/verdict`, `GET /tests/ID/measures`, `/tests/ID/judge/RUBRIC` with `/sheet` and `/marks` | See [SCORING.md](SCORING.md) |
+| Answers from outside | `GET, POST /experiments/KEY/answers/SET` | Questions as a file, answers back |
 | Library | `GET /library`, `/library/audit`, `/library/plan`, `/library/brief`, `/library/templates/KIND` | Cards, upkeep list, a fair test, instructions for an AI, templates |
 | | `POST /library/cards`, `GET DELETE /library/cards/KIND/ID`, `POST /library/check`, `/library/use` | Save, read, remove, check only, add to an experiment |
 | | `GET POST /library/inbox`, `/inbox/file`, `/inbox/ID/draft`, `/inbox/ID/answer`, `POST /library/import` | Raw material, AI drafts, tables |

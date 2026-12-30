@@ -1,13 +1,26 @@
 """Pipelines, the job queue, saved settings and scored tests."""
 
 import re
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import benchmark, grading, jobs, pipelines, store, workspace
+from .. import (
+    benchmark,
+    grading,
+    intake,
+    jobs,
+    judges,
+    library,
+    measures,
+    pipelines,
+    store,
+    verdicts,
+    workspace,
+)
+from .library import limited
 
 router = APIRouter(prefix="/api")
 
@@ -98,9 +111,79 @@ def compare(ids: str):
     return dict(**result, markdown=benchmark.markdown(result))
 
 
+@router.get("/tests/verdict")
+def verdict(first: str, second: str, method: str | None = None):
+    """Did it work? The second test against the first, with the targets of a library card."""
+    return verdicts.verdict(first, second, method or None)
+
+
+class Recorded(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    first: str
+    second: str
+    method: str
+
+
+@router.post("/tests/verdict")
+def record(body: Recorded):
+    """Write the verdict on the library card."""
+    return verdicts.record(body.first, body.second, body.method).model_dump()
+
+
 @router.get("/tests/{run}")
 def detail(run: str):
     return benchmark.load(run, rows=True)
+
+
+@router.get("/tests/{run}/measures")
+def all_measures(run: str):
+    """Every measure of the library this test can give, in the order of the library."""
+    test = benchmark.load(run, rows=True)
+    found, cards = measures.values(test), library.named(test["experiment"])
+    rows = [dict(id=k, name=c.name, group=getattr(c, "group", "Judged"), better=getattr(c, "better", "higher"), unit=getattr(c, "unit", ""),
+                 shape=getattr(c, "shape", "rate"), caution=getattr(c, "caution", ""), **found[k])
+            for k, c in cards.items() if k in found]  # fmt: skip
+    return dict(measures=rows, goal=verdicts.goal(test, found))
+
+
+@router.get("/tests/{run}/judge/{rubric}")
+def judge(run: str, rubric: str):
+    return judges.state(run, rubric)
+
+
+@router.post("/tests/{run}/judge/{rubric}")
+def judge_step(run: str, rubric: str, which: Literal["needed", "exam", "all"] = "needed"):
+    """The connected assistant marks the next few answers."""
+    return judges.step(run, rubric, which)
+
+
+@router.get("/tests/{run}/judge/{rubric}/sheet", response_class=PlainTextResponse)
+def judge_sheet(run: str, rubric: str, which: Literal["needed", "exam", "all"] = "needed"):
+    return judges.sheet(run, rubric, which)
+
+
+class Marks(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    text: str = Field(max_length=2_000_000)
+    by: str = Field(min_length=2, max_length=120)
+
+
+@router.post("/tests/{run}/judge/{rubric}/marks")
+def judge_marks(run: str, rubric: str, body: Marks):
+    """Marks that another AI or an agent gave."""
+    return judges.take(run, rubric, body.text, body.by)
+
+
+@router.get("/experiments/{key}/answers/{rid}", response_class=PlainTextResponse)
+def questions_for_elsewhere(key: str, rid: str, techniques: str = ""):
+    return benchmark.ask_elsewhere(key, rid, [t for t in techniques.split(",") if t])
+
+
+@router.post("/experiments/{key}/answers/{rid}")
+async def bring(request: Request, key: str, rid: str, file: str, model: str, by: str = "", techniques: str = "", draft: bool = False):
+    """Answers of a model the lab cannot run, marked like any other test."""
+    rows = intake.rows_of(file, await limited(request, 50))
+    return benchmark.bring(key, rid, model, rows, by, draft, [t for t in techniques.split(",") if t])
 
 
 class Answer(BaseModel):
@@ -123,6 +206,7 @@ def mark(body: Answer):
 
 class Grade(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    rubric: str | None = None
     case: str = Field(max_length=200)
     ok: bool | None = None
     note: str = Field(default="", max_length=2000)
@@ -131,4 +215,6 @@ class Grade(BaseModel):
 
 @router.put("/tests/{run}/grade")
 def grade(run: str, body: Grade):
+    if body.rubric:
+        return judges.person(run, body.rubric, body.case, body.ok, body.by)
     return benchmark.grade(run, body.case, body.ok, body.note, body.by)

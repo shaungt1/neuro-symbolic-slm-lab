@@ -41,6 +41,7 @@ Two experiments come with the lab:
 | [Preparing data](docs/DATA.md) and [data formats](docs/DATA-FORMATS.md) | Write or request the files |
 | [Capabilities](docs/TECHNIQUES.md) | See what you can add to a model |
 | [The library](docs/LIBRARY.md) | Add methods, tools and results, by hand, with an AI or from a table |
+| [Scoring](docs/SCORING.md) | How answers are marked, when an AI judge counts, how sure a score is, whether a change worked |
 | [Pruning rules](docs/PRUNING.md) | Remove parts of a model safely |
 | [Architecture](docs/ARCHITECTURE.md) | See how every part of the lab fits together, with diagrams |
 | [Adding to the lab](docs/EXTENDING.md) | Add a capability, file type or pipeline |

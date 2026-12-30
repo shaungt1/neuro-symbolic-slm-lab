@@ -24,6 +24,8 @@ Use Git Bash on Windows.
 ./start.sh formats check FILE        # check one file, changes nothing
 ./start.sh library                   # every method, tool and measure. Also: audit, note, brief, add, import, plan
 ./start.sh benchmark run --help      # a scored test
+./start.sh verdict TEST1 TEST2       # did the change between two tests work?
+./start.sh judge --help              # marks by an AI judge, and its exam
 ./start.sh pipeline --help           # operations that make a new model
 ```
 

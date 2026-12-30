@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 HOME = Path(tempfile.mkdtemp(prefix="lab-tests-"))
 os.environ.update(LAB_MODELS=str(HOME / "models"), LAB_EXPERIMENTS=str(HOME / "experiments"),
-                  LAB_STATE=str(HOME / "state"))  # fmt: skip
+                  LAB_STATE=str(HOME / "state"), LAB_ENV_FILE=str(HOME / "none.env"))  # fmt: skip
 SKIP = shutil.ignore_patterns("models", "adapters", "runs", "tests", "trash")
 shutil.copytree(ROOT / "experiments", HOME / "experiments", ignore=SKIP)
 (HOME / "models").mkdir()

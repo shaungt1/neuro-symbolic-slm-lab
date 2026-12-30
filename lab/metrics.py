@@ -18,6 +18,12 @@ def wilson(hits, total, z=1.96):
     return [round(max(0.0, middle - half), 4), round(min(1.0, middle + half), 4)]
 
 
+def needed(loss, changing=0.1, z=1.96, power=0.84):
+    """Questions needed to show that a model lost less than `loss`, when in truth it lost nothing.
+    Assumes that one answer in ten changes, half for the better. Right in four of five such tests."""
+    return math.ceil((z + power) ** 2 * changing / loss**2)
+
+
 def mcnemar(lost, fixed):
     """Chance of a split at least this uneven if both models were equally good (exact, two-sided)."""
     n = lost + fixed

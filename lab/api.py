@@ -6,6 +6,7 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
@@ -43,6 +44,13 @@ async def same_origin(request: Request, call_next):
 @app.exception_handler(ValueError)
 async def invalid(request, error):
     return JSONResponse(dict(detail=str(error)[:600]), 422)
+
+
+@app.exception_handler(RequestValidationError)
+async def unreadable(request, error):
+    """Which field is wrong and why. The value itself is left out, because it can be a key."""
+    found = [f"{'.'.join(str(x) for x in e['loc'][1:])}: {e['msg'].removeprefix('Value error, ')}" for e in error.errors()]
+    return JSONResponse(dict(detail="; ".join(found)[:600]), 422)
 
 
 @app.exception_handler(KeyError)

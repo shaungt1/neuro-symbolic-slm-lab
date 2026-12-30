@@ -1,0 +1,245 @@
+- type: tool
+  format: 1
+  id: duckdb
+  name: DuckDB
+  kind: package
+  use_for:
+  - tables
+  - data analysis
+  what: Questions in SQL directly on CSV, JSON and Parquet files.
+  status: candidate
+  why: The best fit once a data set has more than some hundred thousand rows
+  package: duckdb
+  licence: MIT
+  link: https://github.com/duckdb/duckdb-python
+  released: '2026-11-20'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: polars
+  name: Polars
+  kind: package
+  use_for:
+  - tables
+  - data analysis
+  what: Very fast tables.
+  status: candidate
+  why: Same use as DuckDB, for code instead of SQL
+  package: polars
+  licence: MIT
+  link: https://www.pola.rs/
+  released: '2026-11-24'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: pandas
+  name: pandas
+  kind: package
+  use_for:
+  - tables
+  - data analysis
+  what: The classic table package.
+  status: avoid
+  why: Heavy for what the lab does. DuckDB is the better addition
+  package: pandas
+  licence: BSD-3-Clause
+  link: https://pandas.pydata.org
+  released: '2026-11-30'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: openpyxl
+  name: openpyxl
+  kind: package
+  use_for:
+  - tables
+  what: Reads and writes Excel files.
+  status: avoid
+  why: The lab reads Excel cells itself. That needs no package
+  package: openpyxl
+  licence: MIT
+  link: https://openpyxl.readthedocs.io
+  released: '2024-06-28'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: datasets
+  name: datasets
+  kind: package
+  use_for:
+  - public benchmarks
+  - tables
+  what: Loads data sets from Hugging Face.
+  status: candidate
+  why: Comes with the benchmark tools. Not needed alone
+  package: datasets
+  licence: Apache-2.0
+  link: https://github.com/huggingface/datasets
+  released: '2026-11-09'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: cleanlab
+  name: cleanlab
+  kind: package
+  use_for:
+  - data checks
+  what: Finds examples whose label is probably wrong.
+  status: candidate
+  why: Useful from about a thousand labelled questions. Check its licence for your use
+  package: cleanlab
+  licence: Apache-2.0
+  link: https://cleanlab.ai
+  released: '2026-01-13'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: pandera
+  name: pandera
+  kind: package
+  use_for:
+  - data checks
+  what: Rules that a table must follow.
+  status: candidate
+  why: The lab's own file checks cover its formats
+  package: pandera
+  licence: MIT
+  link: https://github.com/pandera-dev/pandera
+  released: '2026-12-17'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: ydata_profiling
+  name: ydata-profiling
+  kind: package
+  use_for:
+  - data analysis
+  what: One report about every column of a table.
+  status: candidate
+  why: Good for a first look at an unknown table
+  package: ydata-profiling
+  licence: MIT
+  link: https://ydata.ai
+  released: '2026-04-22'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: datasketch
+  name: datasketch
+  kind: package
+  use_for:
+  - finding duplicates
+  what: Finds near duplicates among millions of texts.
+  status: candidate
+  why: When a training set is too large to compare each pair
+  package: datasketch
+  licence: MIT
+  link: https://ekzhu.github.io/datasketch
+  released: '2026-12-21'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: py_data_juicer
+  name: Data-Juicer
+  kind: package
+  use_for:
+  - making data
+  - data checks
+  what: Cleans and filters large training sets.
+  status: candidate
+  why: For large sets only
+  package: py-data-juicer
+  licence: Apache-2.0
+  link: https://github.com/datajuicer/data-juicer
+  released: '2026-12-10'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: distilabel
+  name: distilabel
+  kind: package
+  use_for:
+  - making data
+  what: Pipelines that write training data with models.
+  status: avoid
+  why: Last release in January 2025. The lab's distillation covers our case
+  package: distilabel
+  licence: Apache-2.0
+  link: https://github.com/argilla/distilabel
+  released: '2025-01-28'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: label_studio
+  name: Label Studio
+  kind: package
+  use_for:
+  - marking by people
+  what: A web app for marking texts and pictures.
+  status: candidate
+  why: When several people mark hundreds of answers
+  package: label-studio
+  licence: Apache-2.0
+  link: https://github.com/HumanSignal/label-studio
+  released: '2026-09-29'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: docling
+  name: Docling
+  kind: package
+  use_for:
+  - documents
+  what: Reads PDF, Word and web pages with tables and headings.
+  status: candidate
+  why: The best next step to turn documents into structured data. Needs models as download
+  package: docling
+  licence: MIT
+  link: https://github.com/docling-project/docling
+  released: '2026-12-23'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: markitdown
+  name: MarkItDown
+  kind: package
+  use_for:
+  - documents
+  what: Turns many file types into Markdown.
+  status: candidate
+  why: Smaller than Docling, and weaker on tables
+  package: markitdown
+  licence: MIT
+  link: https://github.com/microsoft/markitdown
+  released: '2026-12-03'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: pypdfium2
+  name: pypdfium2
+  kind: package
+  use_for:
+  - documents
+  what: Reads and draws PDF pages.
+  status: used
+  why: Thumbnails, and text for the inbox
+  package: pypdfium2
+  licence: BSD-3-Clause or Apache-2.0
+  link: https://github.com/pypdfium2-team/pypdfium2
+  released: '2026-12-26'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: presidio_analyzer
+  name: Presidio
+  kind: package
+  use_for:
+  - privacy
+  what: Finds names, numbers and addresses of people in text.
+  status: candidate
+  why: Before real customer data is used in an experiment
+  package: presidio-analyzer
+  licence: MIT
+  link: https://github.com/data-privacy-stack/presidio
+  released: '2026-10-27'
+  checked: '2026-12-29'

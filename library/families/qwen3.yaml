@@ -1,0 +1,10 @@
+type: family
+format: 1
+id: qwen3
+name: Qwen 3
+matches:
+- qwen3
+layout: Every layer has its own attention and feed-forward part, so channels and whole layers can both be removed.
+chat: Can think before it answers. The lab turns thinking off, so tests compare answers and not thinking.
+watch:
+- The 0.6B is small enough for quick trials of a new method, and too small to judge a method by

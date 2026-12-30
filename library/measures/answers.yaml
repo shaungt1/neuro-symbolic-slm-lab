@@ -1,0 +1,72 @@
+- type: measure
+  format: 1
+  id: accuracy
+  name: Fully correct
+  group: Answers
+  answers: How many answers are completely right?
+  by: code
+  shape: rate
+  better: higher
+  needs: A question set with expected answers
+- type: measure
+  format: 1
+  id: content_right
+  name: Correct, ignoring format
+  group: Answers
+  answers: Is the content right even when the format is not?
+  by: code
+  shape: rate
+  better: higher
+  needs: Scoring by JSON
+- type: measure
+  format: 1
+  id: valid_format
+  name: Valid format
+  group: Answers
+  answers: Can software read the answer?
+  by: code
+  shape: rate
+  better: higher
+  needs: Scoring by JSON or label
+  caution: A perfect format can hold a wrong answer.
+- type: measure
+  format: 1
+  id: word_overlap
+  name: Words in common (F1)
+  group: Answers
+  answers: How much of the expected wording is in the answer?
+  by: code
+  shape: score
+  better: higher
+  needs: A question set with expected answers
+  caution: Counts words, not meaning. A right answer in other words scores low, and a wrong one with the same words
+    scores high.
+- type: measure
+  format: 1
+  id: failed_answers
+  name: Failed
+  group: Answers
+  answers: How often did the model break down instead of answering?
+  by: code
+  shape: rate
+  better: lower
+- type: measure
+  format: 1
+  id: cut_off
+  name: Cut off
+  group: Answers
+  answers: How many answers hit the length limit?
+  by: code
+  shape: rate
+  better: lower
+  caution: Raise the limit before you compare models. A cut-off answer is marked wrong.
+- type: measure
+  format: 1
+  id: missing_answer
+  name: Only thinking, no answer
+  group: Answers
+  answers: How often did the model stop inside its thinking?
+  by: code
+  shape: rate
+  better: lower
+  caution: Happens with models that think first. Raise the length limit.

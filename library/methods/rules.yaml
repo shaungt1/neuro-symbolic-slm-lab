@@ -1,0 +1,38 @@
+type: method
+format: 1
+id: rules
+name: Decision rules in the prompt
+kind: capability
+status: trial
+version: 1
+tags:
+- rules
+- neuro-symbolic
+goal: Apply your current policy, in the right order.
+how: Writes the rules in words and adds them to the prompt. The model still applies them itself.
+changes: prompt
+makes: switch
+needs:
+- kind: rules
+  why: The policy, in the order it applies
+- kind: questions
+  why: Cases on both sides of every limit, and exactly on it
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.1
+protects:
+- measure: false_positives
+  allowed_loss: 0.02
+- measure: valid_format
+  allowed_loss: 0.02
+check: Cases exactly on a limit.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: A deliberately different policy
+  why: The answers must follow the new policy. If not, the model decides from memory
+- name: The rules alone, without a model
+  why: A model that does not beat them has not earned its cost
+undo: Switch it off.
+run: capability:rules

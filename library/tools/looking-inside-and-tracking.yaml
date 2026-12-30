@@ -1,0 +1,90 @@
+- type: tool
+  format: 1
+  id: transformer_lens
+  name: TransformerLens
+  kind: package
+  use_for:
+  - inside the model
+  what: Looks at and changes what happens inside a model.
+  status: candidate
+  why: For research on single attention heads. Supports a fixed list of models
+  package: transformer-lens
+  licence: MIT
+  link: https://pypi.org/project/transformer-lens/
+  released: '2026-12-06'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: nnsight
+  name: nnsight
+  kind: package
+  use_for:
+  - inside the model
+  what: Reads and changes hidden states of any PyTorch model.
+  status: candidate
+  why: The most general choice for activation steering
+  package: nnsight
+  licence: MIT
+  link: https://github.com/ndif-team/nnsight
+  released: '2026-11-23'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: sae_lens
+  name: SAELens
+  kind: package
+  use_for:
+  - inside the model
+  what: Finds separate concepts inside a model.
+  status: candidate
+  why: Needs ready-made concept files for the exact model
+  package: sae-lens
+  licence: MIT
+  link: https://decoderesearch.github.io/SAELens
+  released: '2026-12-28'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: captum
+  name: Captum
+  kind: package
+  use_for:
+  - inside the model
+  what: Shows which words of the prompt caused the answer.
+  status: candidate
+  why: Could show whether an answer came from the given facts
+  package: captum
+  licence: BSD-3-Clause
+  link: https://captum.ai
+  released: '2026-04-17'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: mlflow
+  name: MLflow
+  kind: package
+  use_for:
+  - tracking
+  what: Tracks experiments on a server.
+  status: avoid
+  why: The lab already keeps every run as files
+  package: mlflow
+  licence: Apache-2.0
+  link: https://mlflow.org
+  released: '2026-12-21'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: trackio
+  name: trackio
+  kind: package
+  use_for:
+  - tracking
+  what: Small local tracking of training runs.
+  status: candidate
+  why: Only if training curves are needed outside the lab
+  package: trackio
+  licence: MIT
+  link: https://github.com/gradio-app/trackio
+  released: '2026-12-21'
+  checked: '2026-12-29'

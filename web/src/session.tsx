@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from "react"
 import type { Assistant, Catalog, Kinds, Model, Payload, Settings, Summary, Target, View } from "./types"
 
-export type Page = "Start" | "Experiment" | "Models" | "Visualizer" | "Knowledge graph" | "Pipelines" | "Chat" | "Benchmarks"
+export type Page = "Start" | "Experiment" | "Models" | "Visualizer" | "Knowledge graph" | "Pipelines" | "Chat" | "Benchmarks" | "Library"
 export type Event = { type: string; index: number; [key: string]: unknown }
 
 /* Everything the pages share. `view` is the loaded experiment. Nothing of any other one is in here. */

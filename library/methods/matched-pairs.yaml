@@ -1,0 +1,35 @@
+type: method
+format: 1
+id: matched_pairs
+name: Matched pairs
+kind: capability
+status: trial
+version: 1
+tags:
+- testing
+- neuro-symbolic
+goal: Find out whether the model uses the facts or guesses well.
+how: Two questions that differ in one fact count only when both answers are right.
+changes: test
+makes: switch
+needs:
+- kind: questions
+  why: Questions with pair and pair_expects filled in
+  minimum: 50
+improves:
+- measure: pairs_change
+  at_least: 0.05
+protects:
+- measure: pairs_stable
+  allowed_loss: 0.05
+check: Include pairs where the change must not matter.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The ordinary score on the same questions
+  why: A large gap means lucky answers
+undo: Switch it off.
+run: capability:counterfactual
+sources:
+- https://arxiv.org/abs/1909.12434
+- https://arxiv.org/abs/2004.02709

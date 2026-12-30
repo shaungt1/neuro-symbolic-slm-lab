@@ -169,8 +169,11 @@ export type Machine = {
 }
 export type Assistant = {
   connected: boolean; provider?: string; name?: string; model?: string; leaves?: boolean
-  providers: Record<string, { name: string; model: string; url: string | null; key: boolean }>
+  providers: Record<string, { name: string; model: string; url: string | null; key: boolean; saved: boolean }>
+  last?: { provider: string; model: string; url: string } | null
 }
+export type SavedKey = { id: number | string; vendor: string; label: string; hint: string; url: string; added: string; used: string; state: string; preferred: number }
+export type Keys = { keys: SavedKey[]; vendors: Record<string, string>; can_save: boolean }
 export type Finding = { level: string; title: string; detail: string; items: string[]; file: string | null }
 
 async function problem(res: Response) {

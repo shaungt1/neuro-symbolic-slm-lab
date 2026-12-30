@@ -1,0 +1,37 @@
+type: method
+format: 1
+id: step_by_step
+name: Think step by step
+kind: capability
+status: trial
+version: 1
+tags:
+- reasoning
+- prompt
+goal: Get more out of the model on questions with several steps.
+how: Asks the model to write its steps first and its answer last.
+changes: prompt
+makes: switch
+needs:
+- kind: questions
+  why: Questions with several steps, and simple ones
+  minimum: 100
+preset:
+  text: Work through the question in short numbered steps. Then write the final answer alone on the last line, after
+    'Answer:'.
+improves:
+- measure: accuracy
+  at_least: 0.05
+protects:
+- measure: cut_off
+  allowed_loss: 0.02
+check: Small models can get worse at simple questions. The answer must be marked by its last line, not by the whole
+  text.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The same model with a longer answer limit only
+undo: Switch it off.
+run: capability:instructions
+sources:
+- https://arxiv.org/abs/2201.11903

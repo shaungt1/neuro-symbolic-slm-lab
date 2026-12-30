@@ -1,0 +1,80 @@
+- type: measure
+  format: 1
+  id: request_understood
+  name: Request understood
+  group: Rules and facts
+  answers: Were all fields read correctly from the question?
+  by: code
+  shape: rate
+  better: higher
+  needs: An experiment that marks the fields separately, such as EXP-000
+- type: measure
+  format: 1
+  id: decision
+  name: Decision and reason
+  group: Rules and facts
+  answers: Is the decision right, and for the right reason?
+  by: code
+  shape: rate
+  better: higher
+  needs: An experiment that marks the decision separately, such as EXP-000
+- type: measure
+  format: 1
+  id: evidence
+  name: Evidence
+  group: Rules and facts
+  answers: Does the answer cite exactly the facts it depends on?
+  by: code
+  shape: rate
+  better: higher
+  needs: An experiment that marks the evidence separately, such as EXP-000
+- type: measure
+  format: 1
+  id: assisted_decision
+  name: Decision by the rule engine
+  group: Rules and facts
+  answers: Is the decision right when code applies the rules to what the model understood?
+  by: code
+  shape: rate
+  better: higher
+  needs: The capability Rule engine decides
+- type: measure
+  format: 1
+  id: wrong_blocked
+  name: Wrong answers caught
+  group: Rules and facts
+  answers: How many wrong answers did the checks stop?
+  by: code
+  shape: rate
+  better: higher
+  needs: The capability Answer checking
+- type: measure
+  format: 1
+  id: correct_blocked
+  name: Right answers blocked
+  group: Rules and facts
+  answers: How many right answers did the checks stop by mistake?
+  by: code
+  shape: rate
+  better: lower
+  needs: The capability Answer checking
+- type: measure
+  format: 1
+  id: pairs_change
+  name: Pairs that should change
+  group: Rules and facts
+  answers: When one fact changes the outcome, are both answers right?
+  by: code
+  shape: rate
+  better: higher
+  needs: Questions with pair and pair_expects
+- type: measure
+  format: 1
+  id: pairs_stable
+  name: Pairs that should stay
+  group: Rules and facts
+  answers: When a change does not matter, do both answers stay right?
+  by: code
+  shape: rate
+  better: higher
+  needs: Questions with pair and pair_expects

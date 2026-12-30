@@ -1,0 +1,14 @@
+type: tool
+format: 1
+id: short_name
+name: Its real name
+kind: package                 # package, program, benchmark, dataset or service
+use_for: [scoring]            # what the lab could use it for
+what: What it does, in one sentence.
+status: candidate             # used, optional, candidate or avoid
+why: Why it has this status.
+package: name-on-pypi         # only for Python packages
+licence: MIT
+link: https://example.com
+released: '2026-01-01'        # its last release
+checked: '2026-01-01'         # the day you looked this up

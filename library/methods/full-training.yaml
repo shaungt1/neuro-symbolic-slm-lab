@@ -1,0 +1,32 @@
+type: method
+format: 1
+id: full_training
+name: Full fine-tuning
+kind: training
+status: trial
+version: 1
+tags:
+- training
+goal: Change every weight, when an adapter cannot learn enough.
+how: Trains the whole model.
+changes: weights
+makes: model
+needs:
+- kind: training
+  why: Reviewed examples of the exact behavior
+  minimum: 1000
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.05
+protects:
+- measure: instructions_followed
+  allowed_loss: 0.02
+check: Unrelated skills are lost most easily here.
+controls:
+- name: The same model before training
+- name: LoRA on the same data
+undo: Use the original. This made a new model.
+run: pipeline:full

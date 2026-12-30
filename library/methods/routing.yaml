@@ -1,0 +1,33 @@
+type: method
+format: 1
+id: routing
+name: Routing
+kind: capability
+status: idea
+version: 1
+tags:
+- speed
+- rules
+goal: Send each question to the smallest model that can answer it.
+how: Rules choose the model or adapter for each question.
+changes: runtime
+makes: switch
+needs:
+- kind: questions
+  why: Questions labelled with the right route
+  minimum: 200
+improves:
+- measure: response_ms
+  at_least: 0.3
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+check: What happens to a question that fits no route?
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The large model for everything
+- name: A random choice
+undo: Switch it off.
+run: capability:routing

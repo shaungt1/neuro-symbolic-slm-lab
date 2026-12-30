@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, FlaskConical, Layers3, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
+import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, FlaskConical, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Provider, type Event, type Lab, type Page } from "./session"
@@ -17,6 +17,7 @@ const Visualizer = lazy(() => import("./Visualizer").then(m => ({ default: m.Vis
 const Pipelines = lazy(() => import("./Pipelines").then(m => ({ default: m.Pipelines })))
 const Tests = lazy(() => import("./Tests").then(m => ({ default: m.Tests })))
 const Models = lazy(() => import("./Models").then(m => ({ default: m.Models })))
+const Library = lazy(() => import("./Library").then(m => ({ default: m.Library })))
 const SettingsDialog = lazy(() => import("./Settings").then(m => ({ default: m.SettingsDialog })))
 
 export const defaults: Settings = {
@@ -24,8 +25,8 @@ export const defaults: Settings = {
   temperature: 0, seed: 42, limit: 512, top_p: null, top_k: null, min_p: null, repetition_penalty: null, stop: [],
 }
 /* In the order you work: what it is about, its models, look inside, change, ask, prove. */
-const pages: [Page, typeof Boxes][] = [["Experiment", FlaskConical], ["Models", Boxes], ["Visualizer", Layers3], ["Knowledge graph", Network], ["Pipelines", Workflow], ["Chat", MessageSquare], ["Benchmarks", ChartNoAxesColumn]]
-const free: Page[] = ["Chat", "Visualizer", "Models"]  // What works without an experiment.
+const pages: [Page, typeof Boxes][] = [["Experiment", FlaskConical], ["Models", Boxes], ["Visualizer", Layers3], ["Knowledge graph", Network], ["Pipelines", Workflow], ["Chat", MessageSquare], ["Benchmarks", ChartNoAxesColumn], ["Library", LibraryBig]]
+const free: Page[] = ["Chat", "Visualizer", "Models", "Library"]  // What works without an experiment.
 const KEEP = "lab.experiment", PLACE = "lab.place"
 /* The last experiment is remembered for the start screen. The place is kept for this tab, so a refresh changes nothing. */
 const remembered = () => { try { return localStorage.getItem(KEEP) } catch { return null } }
@@ -124,7 +125,7 @@ export default function App() {
     {start_ && <div className="scroll"><Home /></div>}
     {page === "Visualizer" && <Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}><Visualizer key={key ?? "none"} /></Suspense>}
     {!["Chat", "Start", "Visualizer"].includes(page) && <div className="scroll"><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
-      {page === "Models" ? <Models key={(key ?? "none") + tab} /> : !view ? waiting ? <div className="page"><LoaderCircle className="spin" /></div> : <Gate what={page} /> :
+      {page === "Models" ? <Models key={(key ?? "none") + tab} /> : page === "Library" ? <Library /> : !view ? waiting ? <div className="page"><LoaderCircle className="spin" /></div> : <Gate what={page} /> :
         page === "Experiment" ? <Profile key={key} /> :
           page === "Knowledge graph" ? <GraphPage key={key} /> : page === "Pipelines" ? <Pipelines key={key} /> : <Tests key={key} view={view} build />}
     </Suspense></div>}

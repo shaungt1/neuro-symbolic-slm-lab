@@ -1,0 +1,17 @@
+type: method
+format: 1
+id: graph_shape_checks
+name: Graph shape checks
+kind: capability
+status: idea
+version: 1
+tags:
+- facts
+- neuro-symbolic
+goal: Find contradictions and gaps in a knowledge graph before a model uses it.
+how: Checks the graph against shapes, such as every person has exactly one start date. SHACL is the standard for
+  this.
+changes: test
+makes: switch
+sources:
+- https://www.w3.org/TR/shacl/

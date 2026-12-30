@@ -10,7 +10,7 @@ import urllib.request
 
 import psutil
 
-from . import folders, optimizations
+from . import folders, guard, optimizations
 from .devices import llama_devices, nvidia
 from .paths import STATE
 
@@ -71,6 +71,7 @@ class Server:
         exe = shutil.which("llama-server")
         if not exe:
             raise ValueError("llama-server not found. Install it: winget install llama.cpp")
+        guard.room("This model", sum(f.stat().st_size for f in files), "gguf")
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -97,6 +98,7 @@ class Server:
              *optimizations.server_flags(selection.optimizations)],
             stdout=self.log, stderr=subprocess.STDOUT,
         )  # fmt: skip
+        guard.tie(self.process)
         try:
             deadline = time.monotonic() + 240
             while not self.healthy():

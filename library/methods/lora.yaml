@@ -1,0 +1,40 @@
+type: method
+format: 1
+id: lora
+name: LoRA
+kind: training
+status: trial
+version: 1
+tags:
+- training
+goal: Teach a behavior at full precision, when the model fits.
+how: Trains a small adapter beside the uncompressed model.
+changes: weights
+makes: adapter
+needs:
+- kind: training
+  why: Reviewed examples of the exact behavior
+  minimum: 200
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+settings:
+  rslora: Use it with a rank of 32 or more.
+improves:
+- measure: accuracy
+  at_least: 0.05
+protects:
+- measure: valid_format
+  allowed_loss: 0.02
+check: Test the compressed copy too, if that is the one you will use.
+controls:
+- name: The same model before training
+- name: The same instructions in the prompt
+  why: If they do as well, training was not needed
+- name: QLoRA with the same settings
+  why: Shows whether full precision was worth the memory
+undo: Do not select the adapter. The model itself did not change.
+run: pipeline:lora
+sources:
+- https://arxiv.org/abs/2106.09685
+- https://arxiv.org/abs/2312.03732

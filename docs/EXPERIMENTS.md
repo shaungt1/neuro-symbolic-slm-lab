@@ -74,7 +74,7 @@ Close the experiment in the header. You can still chat with any original model. 
 | Terminal | `./start.sh search qwen 0.6b`, then `./start.sh download Qwen/Qwen3-0.6B` |
 | By hand | Make `models/my-model/` and copy in `config.json`, `tokenizer.json`, the other tokenizer files and all `.safetensors` files. Then open **Settings** and press **Refresh** |
 
-If a model asks you to accept a licence, do that on its Hugging Face page and set `HF_TOKEN` before you start the lab.
+If a model asks you to accept a licence, do that on its Hugging Face page and add a Hugging Face key in Settings, on the Keys tab.
 
 ## Pack it up
 

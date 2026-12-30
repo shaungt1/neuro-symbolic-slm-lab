@@ -1,0 +1,8 @@
+type: rubric
+format: 1
+id: grounded
+name: Supported by the facts
+question: Is every claim in the answer supported by the facts that the model was given?
+passes: Each claim follows from the given facts, or the answer says that the facts do not cover it.
+fails: At least one claim is not in the facts, contradicts them, or joins facts that do not belong together.
+needs_facts: true

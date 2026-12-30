@@ -1,0 +1,219 @@
+- type: tool
+  format: 1
+  id: z3_solver
+  name: Z3
+  kind: package
+  use_for:
+  - logic
+  - rules
+  what: Proves or refutes statements about numbers, dates and logic.
+  status: candidate
+  why: 'The first choice for the idea Logic solver: small, fast and free'
+  package: z3-solver
+  licence: MIT
+  link: https://github.com/Z3Prover/z3
+  released: '2026-12-05'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: clingo
+  name: clingo
+  kind: package
+  use_for:
+  - logic
+  - rules
+  what: Solves rules with exceptions and choices (answer set programming).
+  status: candidate
+  why: Better than Z3 for policies with defaults and exceptions
+  package: clingo
+  licence: MIT
+  link: https://github.com/potassco/clingo
+  released: '2026-11-03'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: ortools
+  name: OR-Tools
+  kind: package
+  use_for:
+  - planning
+  - logic
+  what: Plans, schedules and other problems with many limits.
+  status: candidate
+  why: When an experiment is about schedules or assignments
+  package: ortools
+  licence: Apache-2.0
+  link: https://developers.google.com/optimization/
+  released: '2026-01-14'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: sympy
+  name: sympy
+  kind: package
+  use_for:
+  - calculation
+  what: Exact algebra.
+  status: used
+  why: Comes with PyTorch. Could check answers with formulas
+  package: sympy
+  licence: BSD
+  link: https://sympy.org
+  released: '2025-04-27'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: problog
+  name: ProbLog
+  kind: package
+  use_for:
+  - logic
+  - uncertainty
+  what: Rules with probabilities.
+  status: candidate
+  why: When facts are only probably true
+  package: problog
+  licence: Apache-2.0
+  link: https://dtai.cs.kuleuven.be/problog
+  released: '2026-09-09'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: pyreason
+  name: PyReason
+  kind: package
+  use_for:
+  - logic
+  - graphs
+  - uncertainty
+  what: Rules over graphs, with time and uncertainty, and an explanation for each step.
+  status: candidate
+  why: Close to what this lab is about. Try it on the Atlas demo graph
+  package: pyreason
+  licence: BSD
+  link: https://github.com/lab-v2/pyreason
+  released: '2026-10-26'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: networkx
+  name: NetworkX
+  kind: package
+  use_for:
+  - graphs
+  what: Graphs, paths and links.
+  status: used
+  why: Finds the chains for multi-step reasoning
+  package: networkx
+  licence: BSD-3-Clause
+  link: https://networkx.org/
+  released: '2026-09-21'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: rdflib
+  name: RDFLib
+  kind: package
+  use_for:
+  - graphs
+  - ontologies
+  what: Reads and writes the web standards for knowledge graphs.
+  status: candidate
+  why: To import graphs made with other programs
+  package: rdflib
+  licence: BSD
+  link: https://github.com/RDFLib/rdflib
+  released: '2026-02-13'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: pyshacl
+  name: pySHACL
+  kind: package
+  use_for:
+  - graphs
+  - data checks
+  what: Checks a graph against shapes.
+  status: candidate
+  why: For the idea Graph shape checks
+  package: pyshacl
+  licence: Apache-2.0
+  link: https://github.com/RDFLib/pySHACL
+  released: '2026-10-28'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: owlready2
+  name: owlready2
+  kind: package
+  use_for:
+  - ontologies
+  what: Loads formal ontologies and runs a reasoner.
+  status: candidate
+  why: Only for experiments that start from an OWL file. The reasoner needs Java
+  package: owlready2
+  licence: LGPL-3.0-or-later
+  link: https://pypi.org/project/owlready2/
+  released: '2026-06-22'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: kuzu
+  name: kuzu
+  kind: package
+  use_for:
+  - graphs
+  - storage
+  what: Graph database inside a program.
+  status: avoid
+  why: Last release in October 2025. Our graphs fit in memory
+  package: kuzu
+  licence: MIT
+  link: https://kuzudb.com/
+  released: '2025-10-10'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: outlines
+  name: Outlines
+  kind: package
+  use_for:
+  - format
+  what: Limits answers to a schema or grammar, for PyTorch models.
+  status: candidate
+  why: llama.cpp already does this for GGUF. This would add it for originals
+  package: outlines
+  licence: Apache-2.0
+  link: https://github.com/dottxt-ai/outlines
+  released: '2026-08-06'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: xgrammar
+  name: XGrammar
+  kind: package
+  use_for:
+  - format
+  what: Fast limits on what a model may write, by schema or grammar.
+  status: candidate
+  why: The other choice for originals. Compare speed with Outlines
+  package: xgrammar
+  licence: Apache-2.0
+  link: https://github.com/mlc-ai/xgrammar
+  released: '2026-11-09'
+  checked: '2026-12-29'
+- type: tool
+  format: 1
+  id: dspy
+  name: DSPy
+  kind: package
+  use_for:
+  - prompts
+  what: Improves prompts automatically against a score.
+  status: candidate
+  why: Only with separate questions, or it learns the test by heart
+  package: dspy
+  licence: MIT
+  link: https://github.com/stanfordnlp/dspy
+  released: '2026-12-18'
+  checked: '2026-12-29'

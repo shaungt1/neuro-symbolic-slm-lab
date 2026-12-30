@@ -22,6 +22,7 @@ Use Git Bash on Windows.
 ./start.sh experiment list           # also: create, show, add, capability, kinds, brief
 ./start.sh quality EXP-001           # check an experiment's data
 ./start.sh formats check FILE        # check one file, changes nothing
+./start.sh library                   # every method, tool and measure. Also: audit, note, brief, add, import, plan
 ./start.sh benchmark run --help      # a scored test
 ./start.sh pipeline --help           # operations that make a new model
 ```

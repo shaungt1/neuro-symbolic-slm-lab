@@ -1,0 +1,7 @@
+type: rubric
+format: 1
+id: intent_met
+name: Intent understood
+question: Did the answer respond to what the person really wants?
+passes: It responds to the actual goal behind the words, also when the wording is unclear, or asks one fitting question.
+fails: It responds to a different goal, or takes the wording literally where the goal was clear.

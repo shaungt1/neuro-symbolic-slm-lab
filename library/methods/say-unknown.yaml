@@ -1,0 +1,33 @@
+type: method
+format: 1
+id: say_unknown
+name: Say when it does not know
+kind: capability
+status: trial
+version: 1
+tags:
+- facts
+- prompt
+goal: Stop the model from inventing an answer when the facts do not cover the question.
+how: Tells the model to use only the given facts, and which words to use when they are not enough.
+changes: prompt
+makes: switch
+needs:
+- kind: questions
+  why: Questions the facts answer, and at least a third that they do not
+  minimum: 100
+preset:
+  text: 'Use only the facts above. If they do not answer the question, write exactly: The facts do not say.'
+improves:
+- measure: grounded
+  at_least: 0.1
+protects:
+- measure: accuracy
+  allowed_loss: 0.03
+check: It may start to say this too often. Count that separately.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The same facts without this instruction
+undo: Switch it off.
+run: capability:instructions

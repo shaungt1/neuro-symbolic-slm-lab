@@ -1,0 +1,17 @@
+type: method
+format: 1
+id: better_rounding
+name: Learned rounding (AutoRound, GPTQ, AWQ)
+kind: optimization
+status: idea
+version: 1
+tags:
+- smaller
+goal: Lose less quality at 4 bits.
+how: Chooses how each weight is rounded with the help of calibration text.
+changes: file
+makes: model
+sources:
+- https://arxiv.org/abs/2309.05516
+- https://arxiv.org/abs/2210.17323
+- https://arxiv.org/abs/2306.00978

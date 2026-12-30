@@ -1,0 +1,9 @@
+type: rubric
+format: 1
+id: short_name
+name: Short name
+question: One question that has the answer yes or no.
+passes: What a good answer has. Be exact enough that two people would agree.
+fails: What makes an answer fail.
+needs_answer: false           # true when the judge must see the right answer
+needs_facts: false            # true when the judge must see the facts the model was given

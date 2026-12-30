@@ -1,0 +1,22 @@
+type: method
+format: 1
+id: logic_solver
+name: Logic solver
+kind: capability
+status: idea
+version: 1
+tags:
+- reasoning
+- neuro-symbolic
+- tools
+goal: Let the model translate a problem into logic, and let a solver prove the answer.
+how: The model writes a small logic program. A solver such as Z3 or clingo runs it. Needs a plug-in that runs it
+  safely and returns the result.
+changes: answer
+makes: switch
+check: Count how often the translation itself is wrong. The solver cannot see that.
+controls:
+- name: The model answers directly
+sources:
+- https://arxiv.org/abs/2305.12295
+- https://arxiv.org/abs/2211.10435

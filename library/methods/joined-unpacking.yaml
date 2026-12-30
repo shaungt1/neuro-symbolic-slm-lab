@@ -1,0 +1,27 @@
+type: method
+format: 1
+id: joined_unpacking
+name: Unpack while calculating
+kind: runtime
+status: trial
+version: 1
+tags:
+- faster
+goal: Use compressed weights without a separate unpacking step.
+how: llama.cpp expands the numbers inside each calculation. Happens by itself.
+changes: runtime
+makes: switch
+works_with:
+  start_from:
+  - gguf
+improves:
+- measure: tokens_per_second
+  at_least: 0.05
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.01
+controls:
+- name: The original on the same questions
+undo: Not needed.
+run: optimization:fused_dequantization

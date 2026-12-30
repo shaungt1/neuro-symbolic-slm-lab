@@ -1,0 +1,36 @@
+type: method
+format: 1
+id: multi_hop
+name: Multi-step reasoning
+kind: capability
+status: trial
+version: 1
+tags:
+- reasoning
+- neuro-symbolic
+goal: Follow a chain of facts without joining parts that do not belong together.
+how: Finds every path between the named things in the graph and adds the chains to the prompt.
+changes: prompt
+makes: switch
+needs:
+- kind: graph
+  why: The links that form each chain
+- kind: questions
+  why: Questions that need two or more links, and near misses with one wrong link
+  minimum: 100
+settings:
+  hops: As long as the longest chain you need, and no longer.
+improves:
+- measure: accuracy
+  at_least: 0.1
+protects:
+- measure: pairs_stable
+  allowed_loss: 0.05
+check: 'Near misses: all links are there, except one.'
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The knowledge graph alone
+  why: Shows whether the ready-made chains add anything
+undo: Switch it off.
+run: capability:multi_hop

@@ -1,0 +1,15 @@
+type: method
+format: 1
+id: preference_training
+name: Learning from preferences (DPO)
+kind: training
+status: idea
+version: 1
+tags:
+- training
+goal: Teach the model which of two answers people prefer.
+how: Trains on pairs of a better and a worse answer. Needs a new pipeline and pairs from your marked tests.
+changes: weights
+makes: adapter
+sources:
+- https://arxiv.org/abs/2305.18290

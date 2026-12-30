@@ -1,0 +1,27 @@
+type: method
+format: 1
+id: memory_placement
+name: Memory placement
+kind: runtime
+status: trial
+version: 1
+tags:
+- smaller
+goal: Free graphics memory for the layers.
+how: Keeps the large lookup table of Gemma E2B and E4B in normal memory. Happens by itself.
+changes: runtime
+makes: switch
+works_with:
+  families:
+  - gemma4
+improves:
+- measure: gpu_mb
+  at_least: 0.1
+  by: share
+protects:
+- measure: tokens_per_second
+  allowed_loss: 0.05
+controls:
+- name: The original on the same questions
+undo: Not needed. It does not change the model.
+run: optimization:split_embeddings

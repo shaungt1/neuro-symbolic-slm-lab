@@ -1,0 +1,31 @@
+type: method
+format: 1
+id: own_instructions
+name: Your own instructions
+kind: capability
+status: trial
+version: 1
+tags:
+- prompt
+goal: Try any behavior you can describe in words.
+how: Adds your text to the prompt.
+changes: prompt
+makes: switch
+needs:
+- kind: questions
+  why: Questions where the behavior matters, and some where it must not appear
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.05
+protects:
+- measure: instructions_followed
+  allowed_loss: 0.03
+check: Check that it does not appear where it should not.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: A neutral text of the same length
+  why: Longer prompts alone can change answers
+undo: Switch it off.
+run: capability:instructions

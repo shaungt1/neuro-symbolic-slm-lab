@@ -1,0 +1,35 @@
+type: method
+format: 1
+id: quantization
+name: 4-bit and 8-bit for PyTorch
+kind: optimization
+status: trial
+version: 1
+tags:
+- smaller
+goal: Fit a model on a smaller graphics card and still change its layers.
+how: Stores each number with 4 or 8 bits instead of 16.
+changes: file
+makes: model
+needs:
+- kind: questions
+  why: Ordinary questions, plus the cases this method is for
+  minimum: 100
+settings:
+  precision: nf4 for size. int8 for less loss.
+improves:
+- measure: gpu_mb
+  at_least: 0.5
+  by: share
+protects:
+- measure: accuracy
+  allowed_loss: 0.02
+- measure: valid_format
+  allowed_loss: 0.02
+check: Rare labels and exact numbers suffer first.
+controls:
+- name: The original on the same questions
+undo: Use the original. This made a new model.
+run: pipeline:quantize
+sources:
+- https://arxiv.org/abs/2305.14314

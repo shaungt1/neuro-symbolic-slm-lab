@@ -1,0 +1,24 @@
+type: method
+format: 1
+id: weight_sharding
+name: Split weights
+kind: runtime
+status: trial
+version: 1
+tags:
+- formats
+goal: Handle files that are too large in one piece, and use two graphics cards.
+how: Splits the saved weights, or spreads the layers over both cards when one is too small. Happens by itself.
+changes: runtime
+makes: switch
+improves:
+- measure: load_s
+  at_least: 0.05
+  by: share
+protects:
+- measure: tokens_per_second
+  allowed_loss: 0.2
+controls:
+- name: The original on the same questions
+undo: Not needed.
+run: optimization:sharding

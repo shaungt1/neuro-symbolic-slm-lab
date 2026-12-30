@@ -1,0 +1,33 @@
+type: method
+format: 1
+id: ontology
+name: Meaning of the links
+kind: capability
+status: trial
+version: 1
+tags:
+- facts
+- neuro-symbolic
+goal: Stop the model from reading links backwards or confusing similar ones.
+how: Writes the ontology in words and adds it to the prompt.
+changes: prompt
+makes: switch
+needs:
+- kind: ontology
+  why: The kinds of things and the links between them
+- kind: questions
+  why: Questions where two similar links are easy to confuse
+  minimum: 100
+improves:
+- measure: accuracy
+  at_least: 0.05
+protects:
+- measure: tokens_per_second
+  allowed_loss: 0.1
+check: Use it together with the knowledge graph. Alone it has nothing to explain.
+controls:
+- name: The same model without it
+  why: Shows whether it helped at all
+- name: The graph without the ontology
+undo: Switch it off.
+run: capability:ontology

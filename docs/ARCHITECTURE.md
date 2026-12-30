@@ -11,7 +11,7 @@ Contents: [the whole system](#1-the-whole-system) · [an experiment](#2-an-exper
 ```mermaid
 flowchart TB
   subgraph Browser["Your browser"]
-    UI["Pages: Experiments, Chat, Knowledge graph,<br/>Pipelines, Benchmarks, Models, Settings"]
+    UI["Pages: Experiments, Chat, Knowledge graph,<br/>Pipelines, Benchmarks, Models, Library, Settings"]
   end
   subgraph Server["Lab server (Python), this computer only"]
     Routes["Routes<br/>lab/routes, lab/api.py"]
@@ -124,6 +124,7 @@ neuro-symbolic-slm-lab/
 │       ├── runs/                chats                             (not in Git)
 │       └── trash/               files you removed                 (not in Git)
 ├── runs/                        job logs, uploads waiting for review, lab.db (not in Git)
+├── library/                     one card per method, tool, measure and model family
 ├── lab/                         the server
 ├── web/                         the pages
 ├── tests/                       automatic checks of the code
@@ -340,6 +341,7 @@ Any text model that Transformers can load without running foreign code can be do
 |---|---|
 | Entry | [api.py](../lab/api.py) server and live answers · [launch.py](../lab/launch.py) starts server and pages · [routes/](../lab/routes/) one file per area |
 | Experiments | [store.py](../lab/store.py) definition, IDs, saving · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
+| Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
@@ -348,13 +350,15 @@ Any text model that Transformers can load without running foreign code can be do
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping |
 | Measuring | [benchmark.py](../lab/benchmark.py) tests, comparison, report · [metrics.py](../lab/metrics.py) scores and uncertainty |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models |
-| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
+| Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for EXP-000 |
 
 ### How the server files depend on each other
 
 ```mermaid
 flowchart TB
-  routes --> workspace & benchmark & jobs & quality & runs & assistant & hub
+  routes --> workspace & benchmark & jobs & quality & runs & assistant & hub & library & intake
+  intake --> library & assistant
+  library --> capabilities & pipelines & families & store
   jobs --> pipelines & runs
   pipelines -. "starts" .-> operations & benchmark & hub
   benchmark --> runs & usecases & metrics
@@ -384,6 +388,7 @@ flowchart TB
 | [Pipelines.tsx](../web/src/Pipelines.tsx) | Forms, JSON, saved settings, job log |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
+| [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, refresh, reset, assistant |
 | [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
 
@@ -413,8 +418,12 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `DELETE /jobs/ID` | Forms, start, check only, log, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
 | Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
+| Library | `GET /library`, `/library/audit`, `/library/plan`, `/library/brief`, `/library/templates/KIND` | Cards, upkeep list, a fair test, instructions for an AI, templates |
+| | `POST /library/cards`, `GET DELETE /library/cards/KIND/ID`, `POST /library/check`, `/library/use` | Save, read, remove, check only, add to an experiment |
+| | `GET POST /library/inbox`, `/inbox/file`, `/inbox/ID/draft`, `/inbox/ID/answer`, `POST /library/import` | Raw material, AI drafts, tables |
 | Computer | `GET /machine`, `/devices`, `POST /refresh`, `/reset` | Profile, free memory, re-read files, unload everything |
-| Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask` | Connect, disconnect, ask |
+| Assistant | `GET POST DELETE /assistant`, `POST /assistant/ask`, `/assistant/models` | Connect, disconnect, ask, what a service offers |
+| Keys | `GET POST /keys`, `PATCH DELETE /keys/ID` | Save, choose the first one, remove |
 
 ## 13. Safety rules
 
@@ -425,8 +434,9 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 5. **Documents cannot run anything.** Uploaded files are shown as data.
 6. **Test questions never train a model.** Test and demo sets cannot be chosen as training data, and the same question cannot be in two sets.
 7. **Nobody is invented.** A file counts as reviewed only when a person enters a name. An AI draft stays a draft.
-8. **Your key is not stored.** The assistant's key stays in memory until you disconnect or close the lab. An experiment marked "local only" is never sent to an outside service.
+8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `runs/keys.db`. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service.
 9. **Removed files go to `trash/`** inside the experiment.
+10. **The computer stays usable.** A model that would leave less than 6 GB of free memory is refused before it is loaded. A model server ends when the lab ends, even if the lab is stopped by force ([guard.py](../lab/guard.py)).
 
 ## 14. Known limits
 

@@ -401,3 +401,28 @@ button.chip{cursor:pointer}button.chip.on{border-color:var(--mint);background:#0
 .experts{display:grid;gap:2px;margin:12px 0;overflow-x:auto}.experts>div{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:8px}.experts code{color:var(--soft);font-size:11px;text-align:right}.experts span{display:grid;gap:2px}.experts span i{width:auto;height:16px;border-radius:3px}.experts span i:hover{outline:2px solid #fff}.experts i.idle,.legend i.idle{background:repeating-linear-gradient(135deg,#1b222c 0 3px,#2c3540 3px 5px)}
 @media(max-width:640px){.curve [role=img] text{font-size:17px}.curve [role=img] path{stroke-width:4}.curve [role=img] circle{r:7}}
 .cloudSteps{display:grid;gap:8px;font-size:13px}.cloudSteps>div{display:flex;gap:9px;align-items:flex-start;line-height:1.5}.cloudSteps svg{width:15px;height:15px;flex:none;margin-top:3px}.cloudSteps .ok svg{color:var(--mint)}.cloudSteps .no svg{color:#ebba75}.cloudSteps span{min-width:0;overflow-wrap:anywhere}
+
+/* The information dialog and the method browser. Same colours as everywhere else. */
+.explain{display:grid;gap:13px;font-size:13.5px;line-height:1.65;color:#b9c3d0}
+.explain .simple{color:#ecf0f5;font-size:15px;line-height:1.55}
+.explain dl{display:grid;gap:11px;margin:0}
+.explain dt{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);margin-bottom:3px}
+.explain dd{margin:0}
+.explain ul{display:grid;gap:5px;padding-left:18px;list-style:disc}
+.explain a{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.explain .warn{font-size:12.5px;line-height:1.55}
+.chipRow{display:flex;flex-wrap:wrap;gap:7px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--soft);background:#0d1117}
+.linkish{color:var(--mint);text-decoration:underline;text-underline-offset:3px}
+.quiet{color:var(--soft);font-size:12.5px;line-height:1.6}
+.findRow{gap:10px}
+.findRow .find{flex:1 1 260px;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 11px;background:#0d1117}
+.findRow .find svg{width:15px;height:15px;color:var(--soft);flex:none}
+.findRow .find input{flex:1;border:0;background:none;padding:9px 0;color:#ecf0f5;font-size:13.5px;outline:none}
+.findRow select{border:1px solid var(--line);border-radius:10px;background:#0d1117;color:#ecf0f5;padding:9px 11px;font-size:13.5px}
+.methodList{display:grid;gap:8px;max-height:52vh;overflow:auto;padding:1px;margin:0;list-style:none}
+.methodRow{display:grid;gap:3px;width:100%;text-align:left;border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#0d1117;color:#ecf0f5}
+.methodRow:hover,.methodRow[aria-expanded=true]{border-color:var(--mint);background:#101b1f}
+.methodRow small{color:var(--soft);font-size:12.5px;line-height:1.5}
+.methodRow .chip{justify-self:start;margin-top:4px}
+.methodList .explain{border:1px solid var(--line);border-top:0;border-radius:0 0 11px 11px;padding:13px;margin-top:-6px}

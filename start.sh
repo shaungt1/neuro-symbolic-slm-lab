@@ -28,9 +28,9 @@ case "$1" in
   search) action=search ;;
   audit) action=audit ;;
   parts) action=parts ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|verdict|judge|grade|explore|import|originals|passport|compress|cloud) action=$1 ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|catalogue|verdict|judge|grade|explore|import|originals|passport|compress|cloud) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|cloud check|library ...|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
+  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|cloud check|library ...|catalogue find WORDS|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe
@@ -55,6 +55,7 @@ case "$action" in
   cloud) [[ $# -gt 0 ]] || set -- check; exec "$python_bin" -m lab.cloud "$@" ;;
   passport) exec "$python_bin" -m lab.passport "$@" ;;
   library) [[ $# -gt 0 ]] || set -- list; exec "$python_bin" -m lab.library "$@" ;;
+  catalogue) [[ $# -gt 0 ]] || set -- counts; exec "$python_bin" -m lab.catalogue "$@" ;;
   verdict) exec "$python_bin" -m lab.verdicts "$@" ;;
   judge) exec "$python_bin" -m lab.judges "$@" ;;
   explore) exec "$python_bin" -m lab.explore "$@" ;;

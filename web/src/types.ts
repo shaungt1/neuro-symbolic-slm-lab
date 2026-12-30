@@ -203,6 +203,20 @@ export type Assistant = {
 export type SavedKey = { id: number | string; vendor: string; label: string; hint: string; url: string; added: string; used: string; state: string; preferred: number }
 export type Keys = { keys: SavedKey[]; vendors: Record<string, string>; can_save: boolean }
 export type Finding = { level: string; title: string; detail: string; items: string[]; file: string | null }
+/* The catalogue of described methods. Reference text only: nothing in it is built or proven in this lab. */
+export type Method = { id: string; name: string; family: string; simple: string; attaches: string[]; template: string; maturity: string }
+export type MethodEntry = Method & {
+  what: string; how: string; needs: string; gives: string; why: string; example: string
+  cost: string; ships: string; limits: string; customize: string[]
+  family_name: string; place_names: string[]
+  related: { id: string; name: string }[]
+  sources: { title: string; url: string }[]
+}
+export type Methods = {
+  found: number; methods: Method[]
+  families: Record<string, string>; places: Record<string, string>; templates: string[]
+  counts: { total: number; neuro_symbolic: number; universal: number; optimizations: number; on_the_model: number; sources: number }
+}
 
 async function problem(res: Response) {
   const body = await res.json().catch(() => null)

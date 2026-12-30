@@ -1,17 +1,75 @@
-# Instructions for coding agents
+# Instructions for every agent that works on this project
 
-This project is a local lab for experiments on small language models. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. It maps every file.
+Read this whole file before you do anything. It is the owner's hard requirement. If any other file, skill or older plan disagrees with it, this file is right.
 
-## Rules
+## The main goal
 
-1. **An experiment is a folder in `experiments/`.** Work on one at a time. Change `experiment.yaml` through the app or `./start.sh experiment`, not by hand.
-2. **Never change an original in `models/`.** Operations write new copies into the experiment.
-3. **Ask before you train, prune, compress, convert or download.** They take time, space and GPU, and the owner decides the order.
-4. **Never invent.** No made-up facts, answers, scores, sources or reviewers. Every file states where it came from and who made it. Your own drafts are drafts.
-5. **Never use test or demo questions for training**, and never open a final test to tune something.
-6. **The plain model is tested first**, then one change at a time.
-7. **Do not write keys or personal information** into files, logs or commits. An experiment marked local only stays on this computer.
-8. **Do not touch `.admin-local/`.**
+**This is an expert laboratory for AI engineers, scientists and architects. They take any model, up to frontier size, open it, change it, and add neuro-symbolic capabilities to the model itself, so that it gives production results for any use case they define. They build, train, test and compare it here, report the results for academic and enterprise research, then package it and use it in production pipelines outside this tool.**
+
+It is a test bed for real work on real models. It is not a demo, not a chat app with extra prompts, and not a fixed list of features.
+
+## Stop: what may be done now
+
+**No agent may build, remove or change code until the owner has approved a plan.** The built-in capabilities do not meet the requirements below. The plans are in [docs/plans/modular](docs/plans/modular/README.md). Allowed until then: reading, research and documents. When the owner approves a plan, replace this section with what was approved.
+
+## Scope: the requirements
+
+Use these numbers in plans, commits and reviews.
+
+### The model
+- **R1. Any model.** Any architecture, size and format whose weights the owner has. A closed model that exists only behind an API can be tested and wrapped, but not opened. Say so instead of pretending.
+- **R2. Any part.** Curate, prune, add, remove, adjust, replace and customize any layer, head, channel, expert, tensor or adapter. Originals are never changed.
+- **R3. Capabilities go into or onto the model.** Through its training data, training objective, weights, new layers, hidden states, choice of tokens, context, tools or answer checks. Text added to a prompt is one of these places, never the only one.
+- **R4. It leaves the lab.** The changed model and everything it needs, such as rules, graphs, solvers and code, are packaged together, tested again after packaging, and run in a production pipeline without this app.
+
+### Experiments
+- **R5. Each experiment defines its use case first,** then defines or selects its capabilities, starting from a clean slate: purpose, data, properties, and how success is measured.
+- **R6. An experiment shows only what was assigned to it or made in it.** That holds for capabilities, optimizations, data, models and results. The server enforces it, not only the page.
+- **R7. Private first, shared by choice.** Whatever is made in an experiment is private to it. The owner has a switch to share it with chosen experiments and models, or to make it universal. No agent flips that switch.
+- **R8. No use case in the app.** No code, name, data or wording of one use case in the shared app. Custom code of an experiment lives in that experiment's folder.
+
+### Capabilities and optimizations
+- **R9. Fully modular.** Every method is a separate, versioned package. Adding, changing or removing one never needs a change to the app. There is a library, an API and an SDK for it.
+- **R10. Any neuro-symbolic method, any use case.** Built from reusable templates. Any data set can be connected, any property can be added, and any part can be replaced by custom code.
+- **R11. Universal methods are separate.** Retrieval, worked examples, instructions, voting, matched pairs and similar are general methods with parameters. Never call them neuro-symbolic.
+- **R12. Fully documented.** Every capability and optimization explains what it is, how it works, how to use it, what it needs, what it produces, why it helps, what it costs, where it fails, and gives an example. One click on an info icon opens it, and a documentation section holds all of them.
+- **R13. Simple to use.** Understandable without technical knowledge wherever possible, with the full technical detail one click deeper.
+
+### Proof
+- **R14. Research quality.** Every change is compared with the unchanged model on the same questions, with uncertainty, exact versions and settings. Reports are good enough for academic and enterprise use. Nothing is invented.
+
+### Engineering
+- **R15. Expert structure.** Small core, clear contracts, separate responsibilities, tested boundaries. Object-oriented where it helps. No long chains of special cases.
+- **R16. Fast by design.** Asynchronous, concurrent, streaming and two-way from end to end, with limits on every queue, cancellation and recovery.
+- **R17. Every method is weighed.** Its time, memory, model calls and blocking steps are written down, measured, and kept within a budget.
+
+## The gate: every change must pass it
+
+A change is not done until its commit or pull request answers all of these. "Not applicable" needs a reason.
+
+1. **Goal:** which requirement does it serve, and how does it move the lab toward the main goal?
+2. **Drift:** compare the result with R1 to R17. What does it still not meet? List every gap, also the ones nobody asked about.
+3. **Modular:** could it be a package instead of a change to the app? Does it add a fixed list, a special case, or the name of a use case?
+4. **Scope:** can an experiment see or use anything that was not assigned to it?
+5. **Cost:** time and memory in terms of the input size, number of model calls, and what blocks. Was it measured against its budget?
+6. **Flow:** does it stream, cancel, limit its queues, and run beside other work? What happens when it fails?
+7. **Real use:** was it tried on a use case nobody planned for, with data in another shape? Does it survive packaging?
+8. **Truth:** is each claim backed by a result that can be opened? "The tests pass" means that the code runs, not that the design is right.
+
+If a gap means the design is wrong, **stop and tell the owner first, in plain words.** Do not build around it, and do not call it done.
+
+## Working rules
+
+1. **Do what the owner asked, exactly.** If something is unclear, say what is unclear. Never replace a request with an easier one.
+2. **An experiment is a folder in `experiments/`.** Work on one at a time. Change `experiment.yaml` through the app or `./start.sh experiment`, not by hand.
+3. **Never change an original in `models/`.** Operations write new copies into the experiment.
+4. **Ask before you train, prune, compress, convert or download,** and before anything that costs money.
+5. **Never invent.** No made-up facts, answers, scores, sources or reviewers. Every file states where it came from and who made it. Your own drafts are drafts.
+6. **Never use test or demo questions for training,** and never open a final test to tune something.
+7. **The plain model is tested first,** then one change at a time.
+8. **Do not write keys or personal information** into files, logs or commits. An experiment marked local only stays on this computer.
+9. **Do not touch `.admin-local/`.**
+10. **Keep the look of the app,** above all the Chat page.
 
 ## Commands
 
@@ -31,12 +89,15 @@ Use Git Bash on Windows.
 
 ## Code
 
-- Python in `lab/`, pages in `web/src/`. Routes only check and pass on. Services do the work.
-- Add abilities as plug-ins. See [docs/EXTENDING.md](docs/EXTENDING.md).
-- Prefer small, plain code over new layers. Text in the app uses everyday words and explains technical ones.
-- Keep the look of the app, above all the Chat page.
-- Update `docs/ARCHITECTURE.md` when parts connect differently.
+- Python in `lab/`, pages in `web/src/`. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) maps every file as it is today. Update it when parts connect differently.
+- Text in the app uses everyday words and explains technical ones.
+- Prefer small, plain code. Add a layer only when it serves a requirement.
 
 ## Skills
 
-Step-by-step instructions for common work are in [.agents/skills](.agents/skills/). Each folder has one `SKILL.md`.
+Step-by-step instructions for common work are in [.agents/skills](.agents/skills/). Each folder has one `SKILL.md`. **`add-capability`, `add-operation` and `add-format` describe the old way and wait for the approved plan.**
+
+**Before adding anything to an experiment, use [choose-capabilities](.agents/skills/choose-capabilities/SKILL.md).**
+It is the way into the catalogue of 555 described methods ([docs/reference](docs/reference/README.md),
+`./start.sh catalogue find WORDS`). The catalogue is reference text only: it says what exists in the world, never
+what works here. What this lab can run is in `./start.sh library`.

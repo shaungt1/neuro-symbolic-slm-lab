@@ -127,6 +127,7 @@ neuro-symbolic-slm-lab/
 ├── runs/                        job logs, uploads waiting for review, savepoints,
 │                                tools for other formats, lab.db   (not in Git)
 ├── library/                     one card per method, tool, measure and model family
+├── docs/reference/              the catalogue: 555 described methods, reference only
 ├── lab/                         the server
 ├── web/                         the pages
 ├── tests/                       automatic checks of the code
@@ -444,6 +445,7 @@ flowchart LR
 |---|---|
 | Entry | [api.py](../lab/api.py) server and live answers · [launch.py](../lab/launch.py) starts server and pages · [routes/](../lab/routes/) one file per area |
 | Experiments | [store.py](../lab/store.py) definition, IDs, saving · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
+| Catalogue | [catalogue.py](../lab/catalogue.py) reads `docs/reference/capabilities.yaml`: 555 described methods, searchable, the source of every information dialog. Reference only, nothing runs. Guide: [reference/README.md](reference/README.md) |
 | Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) all kinds · [tasks.py](../lab/tasks.py) asking and marking from files · [extensions/](../lab/extensions/) your own kinds · [techniques/](../lab/techniques/) and [usecases/](../lab/usecases/) the coded example, EXP-000 |

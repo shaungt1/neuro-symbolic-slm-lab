@@ -1,11 +1,13 @@
 """Bringing tables and public sets in, and looking at what is in the data."""
 
+import io
 import json
 import random
+import zipfile
 
 import pytest
 
-from lab import explore, importing, library, resources, store, workspace
+from lab import explore, importing, intake, library, resources, store, workspace
 from lab.paths import ROOT
 
 
@@ -311,3 +313,22 @@ def test_a_mistake_in_a_question_table_is_named():
     assert resources.detect("list.csv", body) == "questions"
     assert "facts must be JSON" in resources.inspect("questions", "list.csv", body)["errors"][0]
     assert resources.several('["a; b", "c"]') == ["a; b", "c"] and resources.several("120") == ["120"]
+
+
+# --- Excel
+
+
+@pytest.mark.parametrize("old, day", [("0", 46082), ("1", 44620)])
+def test_excel_cells_read_the_way_a_person_sees_them(old, day):
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    cells = [f'<c s="1"><v>{day}</v></c>', f'<c s="2"><v>{day}.5</v></c>', '<c t="b"><v>1</v></c>', "<c><v>1.1000000000000001</v></c>",
+             '<c s="3"><v>12.5</v></c>', "<c><v>46082</v></c>"]  # fmt: skip
+    body = "".join(f'<row>{c.replace("<c", f"""<c r="A{n}" """, 1)}</row>' for n, c in enumerate(cells, 1))
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w") as z:
+        z.writestr("xl/workbook.xml", f'<workbook {ns}><workbookPr date1904="{old}"/></workbook>')
+        z.writestr("xl/styles.xml", f'<styleSheet {ns}><numFmts><numFmt numFmtId="164" formatCode="[$-409]d\\-mmm\\-yy h:mm"/>'
+                   '<numFmt numFmtId="165" formatCode="[Red]0.0 &quot;days&quot;"/></numFmts><cellXfs><xf numFmtId="0"/>'
+                   '<xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>')  # fmt: skip
+        z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>{body}</sheetData></worksheet>")
+    assert [r[0] for r in intake.sheet(file.getvalue())] == ["2026-03-01", "2026-03-01 12:00", "TRUE", "1.1", "12.5", "46082"]

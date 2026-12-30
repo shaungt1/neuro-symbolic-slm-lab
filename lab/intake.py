@@ -15,7 +15,7 @@ import json
 import re
 import uuid
 import zipfile
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
@@ -275,6 +275,27 @@ FIELDS = dict(methods=set(library.Method.model_fields) | {"families", "start_fro
               tools=set(library.Tool.model_fields))  # fmt: skip
 
 
+DATED = {*range(14, 23), *range(27, 37), *range(45, 48), *range(50, 59)}  # Excel's own date and time formats.
+
+
+def shown(value, kind, dated, start):
+    """A cell the way a person sees it. Excel stores a date as a count of days, and 1.1 as 1.1000000000000001."""
+    if kind == "b":
+        return "TRUE" if value == "1" else "FALSE"
+    if kind not in (None, "n"):
+        return value
+    try:
+        number = float(value)
+        if dated and number >= 0:
+            when = start + timedelta(seconds=round(number * 86400))
+            if number < 1:
+                return when.strftime("%H:%M:%S").removesuffix(":00")
+            return str(when.date()) if number == int(number) else when.isoformat(" ").removesuffix(":00")
+        return f"{number:.15g}" if "." in value else value
+    except (ValueError, OverflowError):
+        return value
+
+
 def sheet(data):
     """The first sheet of an Excel file as rows of text."""
     ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -294,6 +315,17 @@ def sheet(data):
             if "xl/sharedStrings.xml" in names:
                 shared = ["".join(t.text or "" for t in s.iterfind(".//m:t", ns))
                           for s in tree("xl/sharedStrings.xml").iterfind("m:si", ns)]  # fmt: skip
+            dated, start = [], datetime(1899, 12, 30)
+            if "xl/styles.xml" in names:
+                styles = tree("xl/styles.xml")
+                own = {int(f.get("numFmtId")): re.sub(r'"[^"]*"|\\.|\[(?![hms]+\])[^]]*\]', "", f.get("formatCode", ""))
+                       for f in styles.iterfind(".//m:numFmts/m:numFmt", ns)}  # fmt: skip
+                ids = [int(x.get("numFmtId") or 0) for x in styles.iterfind("m:cellXfs/m:xf", ns)]
+                dated = [bool(re.search("[ymdhs]", own[i], re.I)) if i in own else i in DATED for i in ids]
+            if "xl/workbook.xml" in names:
+                book = tree("xl/workbook.xml").find("m:workbookPr", ns)
+                if book is not None and book.get("date1904") in ("1", "true"):
+                    start = datetime(1904, 1, 1)
             first = min((n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
                         key=lambda n: int(re.findall(r"\d+", n)[-1]))  # fmt: skip
             rows = []
@@ -308,7 +340,9 @@ def sheet(data):
                     if c.get("t") == "inlineStr":
                         cells[at] = "".join(t.text or "" for t in c.iterfind(".//m:t", ns))
                     elif value is not None and value.text is not None:
-                        cells[at] = shared[int(value.text)] if c.get("t") == "s" else value.text
+                        style = int(c.get("s") or 0)
+                        cells[at] = (shared[int(value.text)] if c.get("t") == "s" else
+                                     shown(value.text, c.get("t"), style < len(dated) and dated[style], start))  # fmt: skip
                 rows.append([cells.get(i, "") for i in range(1, max(cells, default=0) + 1)])
             return rows
     except (KeyError, zipfile.BadZipFile, ElementTree.ParseError, IndexError, StopIteration) as e:

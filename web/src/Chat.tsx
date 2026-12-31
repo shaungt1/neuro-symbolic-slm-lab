@@ -44,7 +44,7 @@ export function Selector({ value, onChange, label, remove }: { value: Target; on
 }
 
 export function Chat({ shown }: { shown: boolean }) {
-  const { view, models, loaded, online, busy, settings, update, talk, cancel, go, load, visualize } = useLab()
+  const { view, models, loaded, online, busy, settings, update, talk, cancel, go, visualize } = useLab()
   const [menu, openMenu] = useState(false), [details, showDetails] = useState(false), [list, showList] = useState(false)
   const [dialog, open] = useState(""), [panel, setPanel] = useState(() => window.innerWidth > 930)
   const [prompt, write] = useState(""), [expected, expectAnswer] = useState("")
@@ -122,7 +122,7 @@ export function Chat({ shown }: { shown: boolean }) {
     <main>
       <div className="toolbar row">
         <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" disabled={busy}><i className="sr-only">Choose a model: </i><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
-          <PopoverContent align="start" className="menuWide"><ModelMenu from={key} chosen={a.model} able={m => m.can.includes("chat")} choose={(m, from) => { openMenu(false); if (from === key) setTarget(0, plain(m)); else load(from, plain(m)) }} />
+          <PopoverContent align="start" className="menuWide"><ModelMenu chosen={a.model} able={m => m.can.includes("chat")} choose={m => { openMenu(false); setTarget(0, plain(m)) }} />
             <div className="row spread wrap"><Button size="sm" variant="ghost" onClick={() => { openMenu(false); open("Models") }}><SlidersHorizontal />Precision, adapter and comparison</Button><Button size="sm" variant="ghost" onClick={() => { openMenu(false); go("Models", "get") }}><Plus />Load a model</Button></div></PopoverContent></Popover>
         <Badge variant="outline" className="role">{current?.original === false ? "Made here" : "Original"}</Badge>
         <button disabled={busy} className="bits" onClick={() => open("Models")}>{precision(a.precision)}{a.adapter && " + " + a.adapter}</button>

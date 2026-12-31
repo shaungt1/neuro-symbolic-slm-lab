@@ -7,7 +7,7 @@ import json
 import re
 import sys
 
-from . import folders, optimizations, resources, store, techniques
+from . import folders, optimizations, resources, scope, store, techniques
 from .download import CATALOG
 from .export import PARTS, QUANTS
 from .formats import catalog as formats
@@ -477,6 +477,8 @@ def command(name, values, experiment=None, promised=None):
         elif kind == "choice":
             allowed = f["options"]
         elif kind == "model":
+            if about and value not in (promised or {}):
+                scope.require(experiment, value)
             allowed = [m for m in models if models[m]["ready"]]
             if name == "benchmark":
                 from .benchmark import controls
@@ -493,6 +495,7 @@ def command(name, values, experiment=None, promised=None):
         elif kind == "folder":
             allowed = [p["path"] for p in folders.listing() if p["connected"]]
         elif kind == "adapter":
+            scope.require(experiment, value, kind="adapters")
             allowed = models.get(values.get("model"), {}).get("adapters", [])
         elif kind == "data":
             found = about.resource(str(value))
@@ -523,6 +526,7 @@ def command(name, values, experiment=None, promised=None):
             from . import workbench
 
             order = workbench.parse(value)
+            scope.require(experiment, *{donor for donor, _ in order if donor not in (promised or {})})
             if values["model"] not in (promised or {}):
                 workbench.check(values["model"], order)
         elif key == "off" and any(not re.fullmatch(SWITCH, x) for x in str(value).split(",")):

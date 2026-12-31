@@ -12,7 +12,7 @@ from typing import Literal
 import psutil
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import events, grading, store, surgery
+from . import events, grading, scope, store, surgery
 from .models import NATIVE, Engine, Sampling, Selection, locate, manifest, resolve
 from .paths import STATE
 
@@ -99,6 +99,7 @@ def execute(req, stop, send):
             engine.clear()
             send(dict(type="unloaded"))
             return
+        scope.require_targets(req.experiment, req.targets)
         if req.op in ("impact", "scan"):
             study(req, stop, send)
             return

@@ -15,6 +15,7 @@ from .. import (
     optimizations,
     passport,
     runs,
+    scope,
     store,
     viewer,
     workbench,
@@ -120,9 +121,10 @@ def design(model: str, body: Design):
 
 
 @router.get("/models/{model}/donors")
-def layer_donors(model: str):
+def layer_donors(model: str, experiment: str | None = None):
+    """Models whose layers fit into this one, and that this experiment may use."""
     known(model)
-    return workbench.donors(model)
+    return [d for d in workbench.donors(model) if not scope.foreign(experiment, d["id"])]
 
 
 @router.get("/models/{model}/scans")

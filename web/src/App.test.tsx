@@ -192,3 +192,40 @@ it("keeps the lab usable when one page has a fault", async () => {
     expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy()
   } finally { odd.experiment.capabilities = before.caps; odd.offers = before.offers }
 })
+
+it("offers only the models of the open experiment, and says whose they are", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Chat", key: "EXP-002" }))
+  render(<App />)
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Loaded experiment/ }).textContent).toContain("Second"))
+  fireEvent.click(await screen.findByRole("button", { name: /^Choose a model/ }))
+  expect(await screen.findByText("Models of Second")).toBeTruthy()
+  const box = screen.getByText("Models of Second").closest(".menu2") as HTMLElement
+  expect([...box.querySelectorAll(".choiceList strong")].map(x => x.textContent)).toEqual(["Gemma 4 E4B"])
+  // No other experiment can be entered from here.
+  expect(box.textContent).not.toContain("First")
+})
+
+it("uses the one model at the top of Pipelines for every pipeline", async () => {
+  const field = (name: string, kind: string) => ({ name, label: name === "model" ? "Model" : name, kind, help: "", required: name === "model" })
+  const pipe = (id: string, name: string, needs: string) => ({ id, name, group: "Shrink", needs, summary: "", steps: "", makes: "", presets: [], fields: [field("model", "model"), field("out", "text")] })
+  const old = fetch, posted: { jobs: { pipeline: string; values: Record<string, unknown> }[] }[] = []
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") { posted.push(JSON.parse(String(init.body))); return { ok: true, json: async () => ({}) } }
+    if (url === "/api/catalog" || url === "/api/pipelines") return { ok: true, json: async () => ({ optimizations: [], pipelines: [pipe("qlora", "Learn", "chat"), pipe("prune", "Cut", "prune")] }) }
+    return url.includes("/jobs") || url.includes("/configs") || url.includes("/optimizations") ? { ok: true, json: async () => [] } : old(url)
+  })
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Pipelines", key: "EXP-001" }))
+  render(<App />)
+  const top = await screen.findByLabelText("Model you are working on") as HTMLSelectElement
+  expect([...top.options].map(o => o.text)).toEqual(["Gemma 4 12B", "Made in one"])
+  // Nowhere else on the page can a model be chosen.
+  expect(screen.queryByLabelText("Model")).toBeNull()
+  fireEvent.change(top, { target: { value: "made" } })
+  fireEvent.click(screen.getByRole("button", { name: "Start" }))
+  await waitFor(() => expect(posted[0].jobs[0]).toMatchObject({ pipeline: "qlora", values: { model: "made" } }))
+  // The choice stays when the pipeline changes, and what this model cannot do says so instead of starting.
+  fireEvent.click(screen.getByRole("button", { name: "Cut" }))
+  expect((screen.getByLabelText("Model you are working on") as HTMLSelectElement).value).toBe("made")
+  expect(screen.getByText("Made in one cannot be used for this. This model does not support it.")).toBeTruthy()
+  expect((screen.getByRole("button", { name: "Start" }) as HTMLButtonElement).disabled).toBe(true)
+})

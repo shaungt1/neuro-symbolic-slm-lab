@@ -14,7 +14,7 @@ import { edgeTypes, drawInside, nodeTypes, type AnyNode, type LayerNode } from "
 import { Measure, Result, Selection } from "./Panels"
 import { Services } from "./Services"
 import { BOX, begin, bitsOf, changed, duplicate, insert, inside, kept, move, nearest, original, preview, read, redo, remove, restore, shade, spot, step, switches, text, toggle, undo, type History, type Item, type Part } from "./design"
-import { get, percent, plain, plural, say, send, type Estimate, type LayerReport, type Model, type Numbers, type Scan, type Traced } from "./types"
+import { get, mayOpen, modelsOf, percent, plain, plural, say, send, type Estimate, type LayerReport, type Model, type Numbers, type Scan, type Traced } from "./types"
 
 type Donor = { id: string; name: string; layers: number; experiment: string | null }
 type Saved = { name: string; pipeline: string; values: { model?: string; design?: string; off?: string } }
@@ -32,14 +32,14 @@ const drafts = new Map<string, History>()
 const tones: Record<string, string> = { far: "#7a6cf0", near: "#3f8f80", none: "#465263", h0: "#3fae98", h1: "#8fb04e", h2: "#dba040", h3: "#e0655c", s0: "#33506f", s1: "#3f78b0", s2: "#5a9be0", s3: "#9cc7ff", b16: "#9cc7ff", b8: "#60e2c5", b6: "#dba040", b4: "#e0655c" }
 
 export function Visualizer() {
-  const { visual, visualize, models, view, go } = useLab()
-  const own = models.find(m => m.id === visual) ?? (view ? models.find(m => m.ready && (view.experiment.models.includes(m.id) || m.experiment === view.experiment.id) && m.readable) : undefined)
-  if (!own) return <div className="scroll"><div className="page gate"><Layers3 /><h1>Open a model</h1><p>Choose a model to see every layer, what is inside each one, and what happens when you change it.</p></div><ModelPicker use="Visualizer" close={() => go("Start")} done={t => visualize(t.model)} /></div>
+  const { visual, visualize, models, view, go, load } = useLab()
+  const asked = models.find(m => m.id === visual), own = asked && mayOpen(view, models, asked) ? asked : view ? modelsOf(view, models).find(m => m.ready && m.readable) : undefined
+  if (!own) return <div className="scroll"><div className="page gate"><Layers3 /><h1>Open a model</h1><p>Choose a model to see every layer, what is inside each one, and what happens when you change it.</p></div><ModelPicker use="Visualizer" close={() => go("Start")} done={async (t, from) => { if (from) await load(from); visualize(t.model) }} /></div>
   return <ReactFlowProvider key={own.id}><Desk model={own} /></ReactFlowProvider>
 }
 
 function Desk({ model }: { model: Model }) {
-  const { view, visualize, load, go, update, busy } = useLab(), flow = useReactFlow<AnyNode, Edge>()
+  const { view, visualize, go, update, busy } = useLab(), flow = useReactFlow<AnyNode, Edge>()
   const [data, setData] = useState<LayerReport>(), [error, setError] = useState("")
   const [scan, setScan] = useState<Scan>({}), [traced, setTraced] = useState<Traced>(), [donors, setDonors] = useState<Donor[]>([])
   const [history, setHistory] = useState<History>(begin([])), [picked, pick] = useState<Set<string>>(new Set()), [inner, setInner] = useState<string>(), [numbers, setNumbers] = useState<Record<string, Numbers[]>>({}), [reading, setReading] = useState(false), [chosenPart, choosePart] = useState<string>()
@@ -54,7 +54,7 @@ function Desk({ model }: { model: Model }) {
   const readScans = useCallback(() => { get<Scan>(`models/${model.id}/scans`).then(setScan).catch(() => undefined) }, [model.id])
   useEffect(() => {
     get<LayerReport>(`models/${model.id}/layers`).then(d => { setData(d); setHistory(drafts.get(model.id) ?? begin(original(d.layers.length))) }).catch(e => setError(say(e)))
-    readScans(); if (movable) get<Donor[]>(`models/${model.id}/donors`).then(setDonors).catch(() => undefined)
+    readScans(); if (movable) get<Donor[]>(`models/${model.id}/donors${key ? "?experiment=" + key : ""}`).then(setDonors).catch(() => undefined)
   }, [model.id])
   useEffect(() => { if (history.now.length) drafts.set(model.id, history) }, [history])
   const readSaved = useCallback(() => { if (key) get<Saved[]>(`experiments/${key}/configs`).then(s => setSaved(s.filter(x => ["arrange", "silence"].includes(x.pipeline) && x.values.model === model.id))).catch(() => undefined) }, [key, model.id])
@@ -140,7 +140,7 @@ function Desk({ model }: { model: Model }) {
   const palette = source ? donors.find(d => d.id === source) : undefined
 
   return <div className="viz">
-    <div className="vizBar"><Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" disabled={busy}><span className="gem"><Layers3 /></span><span className="pickName">{model.name}</span><ChevronDown /></button></PopoverTrigger><PopoverContent align="start" className="menuWide"><ModelMenu from={model.experiment ?? null} chosen={model.id} able={m => !!m.readable} choose={async (m, from) => { openMenu(false); if (from && from !== key) await load(from); visualize(m.id) }} /></PopoverContent></Popover>
+    <div className="vizBar"><Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" disabled={busy}><span className="gem"><Layers3 /></span><span className="pickName">{model.name}</span><ChevronDown /></button></PopoverTrigger><PopoverContent align="start" className="menuWide"><ModelMenu chosen={model.id} able={m => !!m.readable} choose={m => { openMenu(false); visualize(m.id) }} /></PopoverContent></Popover>
       <Button size="sm" variant="ghost" onClick={() => setDetails(true)}><Info /><span className="long">Model details</span></Button>
       <span className="bar1" /><Button size="icon-sm" variant="ghost" title="Undo (Ctrl+Z)" disabled={!history.past.length} onClick={() => setHistory(undo)} aria-label="Undo (Ctrl+Z)"><Undo2 /></Button><Button size="icon-sm" variant="ghost" title="Redo (Ctrl+Y)" disabled={!history.future.length} onClick={() => setHistory(redo)} aria-label="Redo (Ctrl+Y)"><Redo2 /></Button><Button size="icon-sm" variant="ghost" title="Back to the original" disabled={!dirty} onClick={() => change(() => original(count))} aria-label="Back to the original"><RotateCcw /></Button>
       <span className="bar1" /><div className="segmented" role="group" aria-label="Colour the layers by">{(Object.keys(views) as Shade[]).map(v => <button key={v} className={color === v ? "on" : ""} onClick={() => setColor(v)}>{views[v]}</button>)}</div>

@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import grading, metrics, resources, runs, store
+from . import grading, metrics, resources, runs, scope, store
 from .models import Sampling, Selection, resolve
 from .paths import ROOT
 from .usecases import task_for
@@ -110,6 +110,7 @@ def run(opts):
     if not is_control:
         target = Selection(model=opts.model, precision=opts.precision, adapter=opts.adapter, optimizations=tuned,
                            off=[x for x in opts.off.split(",") if x])  # fmt: skip
+        scope.require_targets(opts.experiment, [target])
         checkpoint = resolve(target)
     sampling = Sampling(limit=opts.limit, seed=opts.seed, temperature=opts.temperature)
     run_id = uuid.uuid4().hex

@@ -304,7 +304,7 @@ header.bare{background:none;border-color:transparent;justify-content:space-betwe
 .choices{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:10px;min-width:0}.choices .search{width:100%}.choiceList{overflow:auto;display:grid;gap:3px;align-content:start}
 .choiceList button{display:flex;gap:10px;align-items:center;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid transparent}.choiceList button>span:first-child{flex:1;min-width:0}.choiceList strong{display:block;font-weight:550;font-size:13.5px;overflow-wrap:anywhere}.choiceList small{display:block;color:var(--soft);font-family:inherit;font-size:12px;margin-top:1px}.choiceList svg{width:14px;color:#66717f}
 .choiceList button:hover:not(:disabled){background:#161d26;border-color:#2c3541}.choiceList button.on{background:#0f2422;border-color:#2a6b60}.choiceList button:disabled{opacity:.45}
-.menuWide{width:min(640px,94vw)!important;padding:8px!important;display:grid;gap:8px}.menuWide .menu2{border:0;background:none;height:min(400px,56vh)}
+.menu2.one{grid-template-columns:minmax(0,1fr)}.menu2.one .choices{grid-template-rows:auto auto minmax(0,1fr)}.menuWide{width:min(640px,94vw)!important;padding:8px!important;display:grid;gap:8px}.menuWide .menu2{border:0;background:none;height:min(400px,56vh)}
 @media(max-width:620px){.menu2{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:62vh}.sources{border-right:0;border-bottom:1px solid var(--line);grid-auto-flow:column;grid-auto-columns:max-content;overflow:auto}.sources>small{display:none}}
 
 /* --- Setting up an experiment */

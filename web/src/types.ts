@@ -293,3 +293,5 @@ export const live = (status: string) => ["queued", "running", "stopping"].includ
 /* What one experiment works with: the models it chose and the ones it made. */
 export const modelsOf = (view: View | undefined, models: Model[]) =>
   view ? models.filter(m => view.experiment.models.includes(m.id) || m.experiment === view.experiment.id) : models.filter(m => !m.experiment)
+/* An original may be looked at from anywhere. What another experiment made may not. */
+export const mayOpen = (view: View | undefined, models: Model[], m: Model) => !m.experiment || modelsOf(view, models).includes(m)

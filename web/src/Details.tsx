@@ -26,8 +26,8 @@ export function ModelDetails({ model, close }: { model: Model; close: () => void
   const [data, setData] = useState<LayerReport>(), [tests, setTests] = useState<Test[]>([]), [error, setError] = useState("")
   useEffect(() => {
     if (model.ready && model.readable) get<LayerReport>(`models/${model.id}/layers`).then(setData).catch(e => setError(say(e)))
-    get<Test[]>("tests?everywhere=true").then(t => setTests(t.filter(x => x.target?.model === model.id))).catch(() => undefined)
-  }, [model.id])
+    get<Test[]>(view ? "tests?experiment=" + view.experiment.id : "tests?everywhere=true").then(t => setTests(t.filter(x => x.target?.model === model.id))).catch(() => undefined)
+  }, [model.id, view?.experiment.id])
   const total = data?.parts.reduce((n, p) => n + p.bytes, 0) || 1, chain = data?.lineage ?? [], from = experiments.find(e => e.id === model.experiment), settings = Object.entries(model.parameters ?? {}).filter(([k, v]) => v != null && v !== "" && v !== false && !["experiment", "out", "method", "data"].includes(k))
   return <Sheet.Root open onOpenChange={v => !v && close()}><Sheet.Portal><Sheet.Overlay className="sheetBack" /><Sheet.Content className="sideSheet" aria-describedby={undefined}>
     <div className="row spread"><span className={"tag " + (model.original ? "" : "s-planned")}>{model.original ? model.guard === "changed" ? "original, but its files changed" : model.guard === "locked" ? "original, locked" : "original, never changed" : "made here"}</span><Sheet.Close asChild><Button size="icon-sm" variant="ghost" aria-label="Close details"><X /></Button></Sheet.Close></div>

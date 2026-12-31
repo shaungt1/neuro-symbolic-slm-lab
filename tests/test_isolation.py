@@ -5,12 +5,13 @@ use case written for one experiment ending up in the shared app, where everybody
 """
 
 import re
+import threading
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from lab import capabilities, store, usecases, workspace
+from lab import capabilities, pipelines, runs, scope, store, usecases, workspace
 from lab.api import app
 from lab.usecases import task_for
 
@@ -389,3 +390,60 @@ def test_a_capability_is_shared_only_when_its_owner_hands_it_over(fresh):
         client.delete(f"/api/shared/{ident}")
         capabilities.specs(None)
     assert ident not in capabilities.KINDS  # Taking it back removes it, not merely stops adding it.
+
+
+# --- Models. What one experiment made is not there for another one
+
+
+@pytest.fixture
+def pair(fresh):
+    """Two experiments. The first one made a model and an adapter, each with a name of its own."""
+    other = store.create(name="Another experiment", goal="measure").id
+    for kind, name in (("models", "made-" + fresh), ("adapters", "learned-" + fresh)):
+        (store.folder(fresh) / kind / name).mkdir(parents=True)
+    return fresh, other, "made-" + fresh, "learned-" + fresh
+
+
+def said(**request):
+    """What the lab answers to a chat or a measurement. Nothing here gets as far as loading a model."""
+    heard = []
+    runs.execute(runs.Request.model_validate(request), threading.Event(), heard.append)
+    return [e["message"] for e in heard if e["type"] == "error"]
+
+
+def test_a_model_belongs_to_the_experiment_that_made_it(pair):
+    mine, other, made, learned = pair
+    scope.require(mine, made)
+    scope.require(mine, learned, kind="adapters")
+    scope.require(other, "an-original")
+    for name, kind in ((made, "models"), (learned, "adapters")):
+        with pytest.raises(ValueError, match=f"belongs to {mine}"):
+            scope.require(other, name, kind=kind)
+        with pytest.raises(ValueError, match=f"belongs to {mine}"):
+            scope.require(None, name, kind=kind)
+    # The owner's own list is the way to hand a model over. An adapter has no such list.
+    store.update(other, dict(models=[made]))
+    scope.require(other, made)
+
+
+@pytest.mark.parametrize("op", ["chat", "load", "impact", "scan", "trace"])
+def test_nothing_runs_on_a_model_of_another_experiment(pair, op):
+    mine, other, made, learned = pair
+    asked = dict(op=op, prompt="Hello")
+    for target in (dict(model=made), dict(model="an-original", adapter=learned)):
+        assert f"belongs to {mine}" in said(experiment=other, targets=[target], **asked)[0]
+    assert "belongs to" not in " ".join(said(experiment=mine, targets=[dict(model=made)], **asked))
+
+
+def test_no_job_or_test_starts_on_a_model_of_another_experiment(pair):
+    mine, other, made, learned = pair
+    for pipeline, values in (
+        ("qlora", dict(model=made)),
+        ("benchmark", dict(model=made)),
+        ("average", dict(model=made, second=made)),
+    ):
+        with pytest.raises(ValueError, match=f"belongs to {mine}"):
+            pipelines.command(pipeline, values, other)
+        # The owner gets further: only the missing weights stop it.
+        with pytest.raises(ValueError, match="not available"):
+            pipelines.command(pipeline, values, mine)

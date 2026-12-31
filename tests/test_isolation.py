@@ -328,6 +328,35 @@ def test_a_shape_that_needs_code_gets_a_starter_in_the_experiments_own_folder(fr
     capabilities.OWNED.pop(fresh, None)
 
 
+def test_a_starter_keeps_the_options_and_limits_of_every_property(fresh):
+    """They were dropped once. The page then had a choice with nothing to choose from, and went blank."""
+    client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="engine", name="My solver"))
+    ident = store.load(fresh).designs[0].id
+    asked = [dict(name="order", label="Order", kind="choice", options=["role first", "years first"], value="role first"),
+             dict(name="depth", label="Depth", kind="number", low=1, high=5, value=2)]
+    assert client.patch(f"/api/experiments/{fresh}/designs/{ident}", json=dict(properties=asked)).status_code == 200
+    assert client.post(f"/api/experiments/{fresh}/designs/{ident}/starter").status_code == 200
+    order, depth = next(o for o in client.get(f"/api/experiments/{fresh}").json()["offers"] if o["id"] == ident)["settings"]
+    assert order["options"] == ["role first", "years first"] and order["default"] == "role first"
+    assert (depth["min"], depth["max"], depth["default"]) == (1, 5, 2)
+    # Written by hand, a choice can still name no options. It becomes a field to type in.
+    file = store.folder(fresh) / "extensions" / f"{ident}.py"
+    file.write_text(file.read_text("utf8").replace(", options=['role first', 'years first']", ""), "utf8")
+    capabilities.OWNED.pop(fresh, None)
+    offers = client.get(f"/api/experiments/{fresh}").json()["offers"]
+    assert next(o for o in offers if o["id"] == ident)["settings"][0]["kind"] == "text"
+    capabilities.OWNED.pop(fresh, None)
+
+
+def test_a_change_to_an_experiment_is_seen_at_once_and_never_shared_by_accident(fresh):
+    first = store.load(fresh)
+    first.capabilities.append("not saved")
+    assert store.load(fresh).capabilities == []
+    file = store.folder(fresh) / "experiment.yaml"
+    file.write_text(file.read_text("utf8").replace("A test experiment", "A best experiment"), "utf8")
+    assert store.load(fresh).name == "A best experiment"
+
+
 def test_a_design_with_a_mistake_is_refused_with_the_reason(fresh):
     started = client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="context-provider"))
     ident = started.json()["experiment"]["designs"][0]["id"]

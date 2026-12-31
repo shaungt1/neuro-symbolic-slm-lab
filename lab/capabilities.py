@@ -73,9 +73,11 @@ def add(id, name, where, summary, how, needs=(), settings=(), status="ready", st
         raise ValueError(f"{id}: status must be one of {', '.join(STATUSES)}, not {status!r}")
     if unknown := [n["kind"] for n in needs if n["kind"] not in resources.KINDS]:
         raise ValueError(f"{id}: not a kind of file: {', '.join(unknown)}")
+    # A choice that names no options has nothing to choose from, so it is a field to type in.
+    settings = [dict(s, kind="text") if s["kind"] == "choice" and not s.get("options") else s for s in settings]
     kinds[id] = dict(
         id=id, name=name, where=where, summary=summary, how=how, needs=list(needs),
-        settings=list(settings), status=status, stage=stage, order=order, runtime=runtime,
+        settings=settings, status=status, stage=stage, order=order, runtime=runtime,
         proof=proof, pipelines=list(pipelines), owner=None if kinds is KINDS else _owner,
     )  # fmt: skip
 
@@ -712,9 +714,9 @@ def validate(capability, experiment=None):
         if value is None:
             continue
         if s["kind"] == "number" and not (
-            isinstance(value, int | float) and s["min"] <= value <= s["max"]
+            isinstance(value, int | float) and s.get("min", value) <= value <= s.get("max", value)
         ):
-            raise ValueError(f"{s['label']} must be from {s['min']} to {s['max']}")
+            raise ValueError(f"{s['label']} must be from {s.get('min', 'any')} to {s.get('max', 'any')}")
         if s["kind"] == "choice" and value not in s["options"]:
             raise ValueError(f"{s['label']} must be one of {', '.join(s['options'])}")
         if s["kind"] in ("text", "longtext") and not isinstance(value, str):

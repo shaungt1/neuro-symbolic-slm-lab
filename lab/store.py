@@ -9,6 +9,7 @@ experiments/exp-001-short-name/
     reports/
 """
 
+import copy
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ import re
 import threading
 import time
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Literal
 
 import yaml
@@ -181,9 +183,14 @@ def folder(key):
 
 
 def load(key):
-    file = folder(key) / "experiment.yaml"
-    data = yaml.safe_load(file.read_text("utf8"))
-    return Experiment.model_validate(data)
+    return Experiment.model_validate(copy.deepcopy(parsed((folder(key) / "experiment.yaml").read_text("utf8"))))
+
+
+@lru_cache(64)
+def parsed(text):
+    """Reading YAML is slow, and one page asks for the same experiment dozens of times. The text itself is the
+    key, so a change made anywhere is always seen. The result is shared: copy it before use."""
+    return yaml.safe_load(text)
 
 
 def write(path, text):

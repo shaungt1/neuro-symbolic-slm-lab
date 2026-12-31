@@ -169,3 +169,26 @@ it("walks through defining a capability of an experiment's own", async () => {
   // The shape says whether the lab can run it without any code being written.
   expect(screen.getByText(/no code needed/)).toBeTruthy()
 })
+
+it("keeps the lab usable when one page has a fault", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined)
+  const odd = views["EXP-001"] as { experiment: { capabilities: unknown[] }; offers: unknown[] }, before = { caps: odd.experiment.capabilities, offers: odd.offers }
+  const kind = { id: "odd", name: "Odd", where: "around", place: "", how: "", summary: "", proof: "", needs: [], pipelines: [], status: "ready" }
+  odd.experiment.capabilities = [{ id: "odd", kind: "odd", name: "My odd one", description: "", expected: "", settings: {}, uses: {} }]
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  try {
+    // A choice without options is a field to type in.
+    odd.offers = [{ ...kind, settings: [{ name: "order", label: "Order", kind: "choice" }] }]
+    render(<App />)
+    fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+    expect((await screen.findByLabelText("Order")).tagName).toBe("INPUT")
+    cleanup()
+    // Anything worse says so, and the other tabs still open.
+    odd.offers = [{ ...kind, settings: undefined }]
+    render(<App />)
+    fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+    expect(await screen.findByText("This page could not be shown")).toBeTruthy()
+    fireEvent.click(screen.getByRole("tab", { name: /Notes/ }))
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy()
+  } finally { odd.experiment.capabilities = before.caps; odd.offers = before.offers }
+})

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { close, listen, open } from "./news"
 import { Provider, usePoll, type Event, type Lab, type Page } from "./session"
-import { Gate } from "./parts"
+import { Gate, Safe } from "./parts"
 import { Chat } from "./Chat"
 import { Home } from "./Home"
 import { GraphPage } from "./Graph"
@@ -145,12 +145,12 @@ export default function App() {
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}
     <div className="workspace" hidden={page !== "Chat"}><Chat key={key ?? "none"} shown={page === "Chat"} /></div>
     {start_ && <main className="scroll" id="main" tabIndex={-1}><Home /></main>}
-    {page === "Visualizer" && <Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}><Visualizer key={key ?? "none"} /></Suspense>}
-    {!["Chat", "Start", "Visualizer"].includes(page) && <main className="scroll" id="main" tabIndex={-1}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
+    {page === "Visualizer" && <Safe key={"look" + key}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}><Visualizer key={key ?? "none"} /></Suspense></Safe>}
+    {!["Chat", "Start", "Visualizer"].includes(page) && <main className="scroll" id="main" tabIndex={-1}><Safe key={page + key}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
       {page === "Models" ? <Models key={(key ?? "none") + tab} /> : page === "Library" ? <Library /> : page === "Methods" ? <MethodsPage /> : !view ? waiting ? <div className="page"><LoaderCircle className="spin" /></div> : <Gate what={page} /> :
         page === "Experiment" ? <Profile key={key} /> :
           page === "Knowledge graph" ? <GraphPage key={key} /> : page === "Pipelines" ? <Pipelines key={key} /> : <Tests key={key} view={view} build />}
-    </Suspense></main>}
+    </Suspense></Safe></main>}
     {creating && <Suspense><Wizard close={() => setCreating(false)} made={v => { setCreating(false); refresh(); load(v.experiment.id).then(() => go("Experiment")) }} /></Suspense>}
     {config && <Suspense><SettingsDialog tab={config} close={() => openSettings(undefined)} /></Suspense>}
     {help && <Suspense><HelpDialog close={() => openHelp(false)} /></Suspense>}

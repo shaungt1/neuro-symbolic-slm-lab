@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react"
+import { Component, cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react"
 import { Check, CircleQuestionMark, Copy, Eye, FlaskConical } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -49,6 +49,17 @@ export function Problem({ text }: { text?: string }) {
 }
 
 /* Shown on every page that works on one experiment while none is loaded. */
+/* One page with a fault must not take the whole app with it, or lose a running answer. */
+export class Safe extends Component<{ children: ReactNode }, { fault?: string }> {
+  state: { fault?: string } = {}
+  static getDerivedStateFromError(e: unknown) { return { fault: e instanceof Error ? e.message : String(e) } }
+  render() {
+    return this.state.fault === undefined ? this.props.children : <div className="page"><h2>This page could not be shown</h2>
+      <p>The rest of the lab still works, and nothing you saved is lost. The fault was:</p><p className="failed" role="alert">{this.state.fault}</p>
+      <div><Button onClick={() => this.setState({ fault: undefined })}>Try again</Button></div></div>
+  }
+}
+
 export function Gate({ what }: { what: string }) {
   const { experiments, load, create, online, openHelp } = useLab()
   return <div className="page gate"><FlaskConical /><h1>Open an experiment first</h1>

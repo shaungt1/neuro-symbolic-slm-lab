@@ -369,9 +369,13 @@ def starter(design, key):
         f'need("{s.role}", "{s.kind}", "{quoted(s.why or s.label)}", required={s.required})'
         for s in design.slots
     )
+    # The whole property goes along. A choice without its options cannot be shown or checked later.
     settings = ", ".join(
-        f'setting("{p.name}", "{quoted(p.label, 120)}", "{p.kind}")' for p in design.properties
-    )
+        f'setting("{p.name}", "{quoted(p.label, 120)}", "{p.kind}"'
+        + "".join(f", {k}={v!r}" for k, v in dict(options=p.options or None, min=p.low, max=p.high,
+                                                  default=p.value).items() if v is not None) + ")"
+        for p in design.properties
+    )  # fmt: skip
     return STARTER.format(
         name=design.name, shape=design.shape, key=key, simple=design.simple or "No description yet.",
         how=design.how or SHAPES.get(design.shape, ""), id=design.id,

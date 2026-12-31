@@ -74,7 +74,9 @@ export function Explain({ ident, name }: { ident: string; name?: string }) {
 }
 
 /* The whole catalogue, searchable. Opened from Help, from the Library and from any list of capabilities. */
-export function MethodBrowser({ close, start = "" }: { close: () => void; start?: string }) {
+/* With `onPick`, each method gains a button that turns it into a capability of one experiment.
+   Without it the browser is what it has always been: reference text that claims nothing. */
+export function MethodBrowser({ close, start = "", onPick }: { close: () => void; start?: string; onPick?: (id: string) => void }) {
   const [words, write] = useState(start)
   const [family, setFamily] = useState("")
   const [data, set] = useState<Methods>()
@@ -99,7 +101,9 @@ export function MethodBrowser({ close, start = "" }: { close: () => void; start?
     <DialogContent className="reader sm:max-w-4xl">
       <DialogTitle>Methods that can be added to a model</DialogTitle>
       <DialogDescription>{counts
-        ? `${counts.total} described methods: ${counts.neuro_symbolic} neuro-symbolic, ${counts.universal} universal and ${counts.optimizations} optimizations. Reference only, none of them is built here.`
+        ? `${counts.total} described methods: ${counts.neuro_symbolic} neuro-symbolic, ${counts.universal} universal and ${counts.optimizations} optimizations.` +
+          (onPick ? " Use one to start a capability of this experiment, with its properties filled in."
+                  : " Reference only, none of them is built here.")
         : "Reading the catalogue..."}</DialogDescription>
       <div className="row wrap findRow">
         <label className="row find"><Search aria-hidden="true" />
@@ -121,10 +125,13 @@ export function MethodBrowser({ close, start = "" }: { close: () => void; start?
           <strong>{m.name}</strong><small>{m.simple}</small>
           <span className="chip">{data.families[m.family]}</span>
         </button>
+        {onPick && <Button size="xs" onClick={() => onPick(m.id)}>Use this one</Button>}
         {chosen === m.id && <Entry ident={m.id} onPick={choose} />}
       </li>)}</ul>
       <div className="row spread">
-        <small className="quiet">A method here is a description. What this lab can run is on the Library page.</small>
+        <small className="quiet">{onPick
+          ? "What you add belongs to this experiment alone, and you adjust it afterwards."
+          : "A method here is a description. What this lab can run is on the Library page."}</small>
         <Button variant="secondary" onClick={close}>Close</Button>
       </div>
     </DialogContent>

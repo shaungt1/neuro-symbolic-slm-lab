@@ -416,11 +416,15 @@ def graph_data(name, data):
             g = nx.parse_graphml(text_of(data))
         except Exception as e:
             raise ValueError(f"Not valid GraphML: {str(e)[:200]}") from e
-        nodes = [dict(id=str(k), label=str(d.get("label") or d.get("name") or k),
+        # Everything else the node carries is kept. A GraphML file written from real records holds a
+        # field per column, and an ontology that names those fields can only be checked if they
+        # survive being read. Dropping them made a complete graph look like it was missing half of
+        # itself. The four the lab needs are set from their usual names and win over a repeat.
+        nodes = [dict(d, id=str(k), label=str(d.get("label") or d.get("name") or k),
                       kind=str(d.get("kind") or d.get("type") or "Thing"),
                       description=str(d.get("description") or ""))
                  for k, d in g.nodes(data=True)]  # fmt: skip
-        edges = [dict(source=str(a), target=str(b),
+        edges = [dict(d, source=str(a), target=str(b),
                       relation=str(d.get("relation") or d.get("label") or "linked to"))
                  for a, b, d in g.edges(data=True)]  # fmt: skip
         return dict(nodes=nodes, edges=edges)

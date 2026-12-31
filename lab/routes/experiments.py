@@ -12,6 +12,8 @@ from .. import (
     backup,
     benchmark,
     capabilities,
+    catalogue,
+    designs,
     explore,
     graph,
     importing,
@@ -161,6 +163,97 @@ def add_capability(key: str, body: Adopt):
     else:
         workspace.extend(key, body.kind, body.name)
     return view(key)
+
+
+# --- Capabilities this experiment defines for itself
+
+
+@router.get("/shapes")
+def shapes():
+    """What an engineer picks from when defining a capability: the shape, the family, the place."""
+    return dict(
+        shapes=[dict(id=s, text=t, runs=s in designs.RUNS_ITSELF, stage=designs.STAGE_OF[s],
+                     place=designs.PLACE_OF[s]) for s, t in designs.SHAPES.items()],
+        families=[dict(id=i, name=n) for i, n in catalogue.FAMILIES.items()],
+        places=[dict(id=i, name=n) for i, n in catalogue.PLACES.items()],
+        properties=list(designs.PROPERTY_KINDS), stages=list(designs.STAGES),
+        files=[dict(id=i, name=v["name"]) for i, v in resources.KINDS.items()],
+    )  # fmt: skip
+
+
+class Start(Body):
+    """Where a new design comes from: a described method, or a bare shape."""
+
+    source: str = Field(default="", max_length=120)  # a catalogue method id
+    shape: str = Field(default="", max_length=40)
+    name: str = Field(default="", max_length=120)
+
+
+@router.post("/experiments/{key}/designs")
+def start_design(key: str, body: Start):
+    """Begin a capability of this experiment's own, pre-filled or empty. Nothing else can see it."""
+    e = store.load(key)
+    taken = {d.id for d in e.designs} | set(capabilities.KINDS)
+    if body.source:
+        try:
+            design = designs.from_catalogue(body.source, taken)
+        except KeyError:
+            raise ValueError(f"No described method with the id {body.source}") from None
+    elif body.shape:
+        design = designs.blank(body.shape, body.name)
+    else:
+        raise ValueError("Choose a described method to start from, or a shape to define your own")
+    while design.id in taken:
+        design.id = (design.id + "_2")[:40]
+    if wrong := design.check():
+        raise ValueError(". ".join(wrong))
+    store.update(key, dict(designs=[d.model_dump() for d in e.designs] + [design.model_dump()]))
+    return view(key)
+
+
+@router.patch("/experiments/{key}/designs/{ident}")
+def change_design(key: str, ident: str, body: dict[str, Any]):
+    """Edit one. Its id never changes, because capabilities already added point at it by id."""
+    e = store.load(key)
+    found = next((d for d in e.designs if d.id == ident), None)
+    if not found:
+        raise ValueError(f"{key} has no capability of its own called {ident}")
+    design = designs.Design.model_validate(found.model_dump() | body | dict(id=ident))
+    if wrong := design.check():
+        raise ValueError(". ".join(wrong))
+    rows = [design if d.id == ident else d for d in e.designs]
+    store.update(key, dict(designs=[d.model_dump() for d in rows]))
+    return view(key)
+
+
+@router.delete("/experiments/{key}/designs/{ident}")
+def drop_design(key: str, ident: str):
+    e = store.load(key)
+    if used := [c.name for c in e.capabilities if c.kind == ident]:
+        raise ValueError(f"Remove {', '.join(used)} from this experiment first")
+    rows = [d for d in e.designs if d.id != ident]
+    if len(rows) == len(e.designs):
+        raise ValueError(f"{key} has no capability of its own called {ident}")
+    store.update(key, dict(designs=[d.model_dump() for d in rows]))
+    return view(key)
+
+
+@router.post("/experiments/{key}/designs/{ident}/starter")
+def write_starter(key: str, ident: str):
+    """Write the Python file for a shape the lab cannot run on its own, ready to be filled in."""
+    e = store.load(key)
+    design = next((d for d in e.designs if d.id == ident), None)
+    if not design:
+        raise ValueError(f"{key} has no capability of its own called {ident}")
+    if design.runs_itself():
+        raise ValueError(f"{design.name} needs no code. The lab runs it from the design itself")
+    folder = store.folder(key) / "extensions"
+    folder.mkdir(exist_ok=True)
+    file = folder / f"{ident}.py"
+    if file.exists():
+        raise ValueError(f"{file.name} is already there. Open it and fill it in")
+    file.write_text(designs.starter(design, key), encoding="utf-8")
+    return dict(wrote=f"{store.folder(key).name}/extensions/{file.name}", view=view(key))
 
 
 # --- Files
@@ -407,3 +500,30 @@ def remove_run(run: str, experiment: str | None = None):
 @router.get("/search")
 def search(q: str):
     return index.search(q)
+
+
+@router.post("/experiments/{key}/designs/{ident}/share")
+def share_design(key: str, ident: str):
+    """Hand a capability this experiment defined to every experiment. Only an owner does this."""
+    e = store.load(key)
+    design = next((d for d in e.designs if d.id == ident), None)
+    if not design:
+        raise ValueError(f"{key} has no capability of its own called {ident}")
+    file = designs.hand_over(design, key)
+    capabilities.load_templates()
+    return dict(wrote=f"templates/{file.name}", view=view(key))
+
+
+@router.delete("/shared/{ident}")
+def unshare_design(ident: str):
+    """Take a shared capability back out of the lab. Experiments that hold one keep working."""
+    designs.take_back(ident)
+    capabilities.load_templates()
+    return dict(took_back=ident)
+
+
+@router.get("/shared")
+def shared_designs():
+    """Every capability an owner handed to the whole lab, and any template that would not load."""
+    found, problems = designs.templates()
+    return dict(designs=[d.model_dump() for d in found], problems=problems)

@@ -8,7 +8,7 @@ import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import capabilities, grading, resources, store
+from . import capabilities, designs, grading, paths, resources, store
 from .paths import STATE
 
 TOKEN = r"[a-f0-9]{32}"
@@ -23,16 +23,15 @@ SEEN = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".
 def adopt(kind, taken, name="", experiment=None):
     """A new capability of this kind with the kind's default settings.
 
-    Only a kind the experiment is offered may be added. A kind it already holds keeps working even
-    after the list is narrowed, but it cannot be added again.
+    An experiment starts with none of the lab's shared kinds. Choosing one for an experiment is
+    itself the act of handing it over, so it is written into that experiment's own file and nothing
+    is ever offered without a record. Its own kinds need no handing over: they are already its own.
     """
     spec = capabilities.specs(experiment).get(kind) if experiment is not None else capabilities.KINDS.get(kind)
+    if not spec and experiment is not None and kind in capabilities.KINDS:
+        spec = capabilities.KINDS[kind]  # A shared kind this experiment has not been handed yet.
     if not spec:
-        known = capabilities.spec_for(kind, experiment)
-        raise ValueError(
-            f"{kind} is not offered to this experiment. Add it to the allowed list first"
-            if known else f"Unknown kind of capability: {kind}"
-        )
+        raise ValueError(f"Unknown kind of capability: {kind}")
     settings = {s["name"]: s["default"] for s in spec["settings"] if "default" in s}
     return store.Capability(id=store.unique((name or kind).lower().replace(" ", "-"), taken), kind=kind,
                             name=name or spec["name"], settings=settings)  # fmt: skip
@@ -48,9 +47,12 @@ def create(**fields):
 
 
 def extend(key, kind, name=""):
+    """Add a capability to an experiment, recording the handover if it is one of the lab's own."""
     with store.guard:
         e = store.load(key)
         e.capabilities.append(adopt(kind, {c.id for c in e.capabilities}, name, e))
+        if kind in capabilities.KINDS and kind not in e.allowed:
+            e.allowed = sorted(e.allowed + [kind])  # Written down, so nothing is offered in silence.
         return store.save(e).capabilities[-1]
 
 
@@ -561,6 +563,14 @@ def main(words=None):
     o.add_argument("experiment", help="for example EXP-003")
     o.add_argument("--only", nargs="*", default=None, metavar="KIND",
                    help="narrow it to these shared kinds. Give nothing after --only to offer them all")  # fmt: skip
+    d = sub.add_parser("design", help="capabilities this experiment defined for itself")
+    d.add_argument("experiment", help="for example EXP-003")
+    d.add_argument("--from", dest="source", default="", metavar="METHOD",
+                   help="start from a described method, by its catalogue id")  # fmt: skip
+    d.add_argument("--shape", default="", help=f"or define your own: one of {', '.join(designs.SHAPES)}")
+    d.add_argument("--name", default="", help="what to call it")
+    d.add_argument("--starter", default="", metavar="ID", help="write the Python starter for one of them")
+    d.add_argument("--share", default="", metavar="ID", help="hand one to every experiment")
     k = sub.add_parser("backup", help="save every experiment as a zip, without model weights")
     k.add_argument("folder", help="best on another drive")
     r = sub.add_parser("restore", help="bring back an experiment from its zip")
@@ -668,6 +678,45 @@ def main(words=None):
         print(f"{args.experiment} offers "
               + (", ".join(sorted(args.only)) if args.only else f"all {len(capabilities.KINDS)} shared kinds")
               + ". Its own kinds are always offered.")  # fmt: skip
+    elif args.action == "design":
+        e = store.load(args.experiment)
+        if args.starter:
+            design = next((x for x in e.designs if x.id == args.starter), None)
+            if not design:
+                raise ValueError(f"{args.experiment} has no capability of its own called {args.starter}")
+            if design.runs_itself():
+                raise ValueError(f"{design.name} needs no code. The lab runs it from the design itself")
+            place = store.folder(args.experiment) / "extensions"
+            place.mkdir(exist_ok=True)
+            file = place / f"{design.id}.py"
+            if file.exists():
+                raise ValueError(f"{file.name} is already there. Open it and fill it in")
+            file.write_text(designs.starter(design, args.experiment), encoding="utf-8")
+            print(f"Written: {file.relative_to(paths.ROOT)}. Open it and fill in the method.")
+        elif args.share:
+            design = next((x for x in e.designs if x.id == args.share), None)
+            if not design:
+                raise ValueError(f"{args.experiment} has no capability of its own called {args.share}")
+            file = designs.hand_over(design, args.experiment)
+            print(f"Written: {file.relative_to(paths.ROOT)}. Every experiment may now be handed it. "
+                  f"Delete that file to take it back.")  # fmt: skip
+        elif args.source or args.shape:
+            taken = {x.id for x in e.designs} | set(capabilities.KINDS)
+            made = (designs.from_catalogue(args.source, taken) if args.source
+                    else designs.blank(args.shape, args.name))  # fmt: skip
+            while made.id in taken:
+                made.id = (made.id + "_2")[:40]
+            if wrong := made.check():
+                raise ValueError(". ".join(wrong))
+            store.update(args.experiment, dict(designs=[x.model_dump() for x in e.designs] + [made.model_dump()]))
+            runs = "the lab runs it from the design" if made.runs_itself() else "needs code: use --starter " + made.id
+            print(f"{made.id}: {made.name} ({made.shape}). {runs}. It belongs to {args.experiment} alone.")
+        else:
+            for x in e.designs:
+                how = "runs from its design" if x.runs_itself() else "needs code"
+                print(f"{x.id:<22} {x.shape:<18} {how:<20} {x.simple[:60]}")
+            if not e.designs:
+                print(f"{args.experiment} has defined none. Use --from METHOD or --shape SHAPE to define one.")
     else:
         print(brief(args.experiment))
 

@@ -8,10 +8,39 @@ Most new work needs no code. Try these first:
 | To remember a method, tool or benchmark | Add a card to the [library](LIBRARY.md). By hand, with an AI, or from a table |
 | A behavior you can describe in words | Add the capability **Your own instructions**. To reuse it, make a library card with that text as its `preset` |
 | A behavior learned from examples | Add training examples and run QLoRA |
+| **Any other method, including one nobody has written up** | **Define it.** Capabilities tab → *Define a capability* |
 
 Write code only for something the lab cannot do yet.
 
-## A new kind of capability
+## Defining a capability, without writing Python first
+
+This is the usual way to add a neuro-symbolic method. Capabilities tab → **Define a capability**.
+
+Start from one of the 555 described methods, and its properties, the files it needs and all of its
+documentation arrive filled in from the catalogue's own words. Or choose a **shape** and define your
+own: name it, give it as many properties as it needs, and give it as many files to read as it needs,
+in any shape, including a shape of your own that only your code understands.
+
+What the lab does next depends on the shape:
+
+| Shape | What happens |
+|---|---|
+| `context-provider`, `measure` | **The lab runs it from the definition.** No code at all |
+| Any of the other thirteen | The lab writes `extensions/<name>.py` into your experiment, with your properties and files already wired, and the logic left for you |
+
+A defined capability belongs to the experiment that defined it. No other experiment is offered it,
+can name it, or can borrow it. Its owner can hand it to every experiment with **Share with every
+experiment**, which writes `templates/<id>.yaml`; deleting that file takes it back.
+
+An experiment also starts with **none** of the lab's shared methods. Choosing one for an experiment
+is itself the act of handing it over, and it is written into that experiment's own `allowed` list, so
+nothing is ever available without a record. `./start.sh experiment offers EXP-00X` does the same from
+a terminal.
+
+## A new kind of capability, written as code
+
+Define it first, let the lab write the starter, then fill it in. Write a file from nothing only when
+no shape fits at all.
 
 Decide first **who owns it**. This is the most important choice in the lab, and it cannot be got wrong by accident.
 

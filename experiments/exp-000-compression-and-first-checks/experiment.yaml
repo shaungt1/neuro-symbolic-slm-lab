@@ -2,12 +2,13 @@ id: EXP-000
 name: Compression and first checks
 goal: optimize
 status: concluded
+description: ''
 question: Do the lab's pipelines work, and how do the 4-bit copies of 12B, E4B and E2B compare on four
   demo questions?
 expectation: The compressed copies run faster and use less memory. Four questions cannot show how much
   quality is lost.
 created: '2026-12-29T21:54:34+00:00'
-updated: '2026-12-29T21:54:47+00:00'
+updated: '2026-12-31T05:07:17+00:00'
 models:
 - 12b
 - e4b
@@ -16,6 +17,7 @@ optimizations:
 - quantization
 - conversion
 plugin: mentor
+allowed: []
 task:
   instructions: ''
   scoring: exact
@@ -28,6 +30,7 @@ success:
   metric: accuracy
   target: null
   max_loss: null
+designs: []
 capabilities: []
 resources:
 - id: members
@@ -46,6 +49,7 @@ resources:
   reviewed_at: ''
   note: Who belongs to which association, with role, years and availability.
   about: []
+  marking: null
 - id: companies
   kind: table
   name: Companies
@@ -62,6 +66,7 @@ resources:
   reviewed_at: ''
   note: ''
   about: []
+  marking: null
 - id: expansions
   kind: table
   name: Expansions
@@ -78,6 +83,7 @@ resources:
   reviewed_at: ''
   note: Which member led which company into which market.
   about: []
+  marking: null
 - id: policies
   kind: other
   name: Policies
@@ -94,6 +100,7 @@ resources:
   reviewed_at: ''
   note: Allowed roles and minimum years per association.
   about: []
+  marking: null
 - id: vocabulary
   kind: other
   name: Vocabulary
@@ -110,6 +117,7 @@ resources:
   reviewed_at: ''
   note: Allowed words and what they mean.
   about: []
+  marking: null
 - id: demo-questions
   kind: other
   name: Demo questions
@@ -126,6 +134,7 @@ resources:
   reviewed_at: ''
   note: The four questions behind all eight tests.
   about: []
+  marking: null
 - id: demo-meanings
   kind: other
   name: Demo meanings
@@ -142,6 +151,7 @@ resources:
   reviewed_at: ''
   note: What each question asks for.
   about: []
+  marking: null
 - id: demo-answers
   kind: other
   name: Demo answers
@@ -158,6 +168,7 @@ resources:
   reviewed_at: ''
   note: Derived from the tables by the rules. No person has checked them.
   about: []
+  marking: null
 - id: mentor-instructions
   kind: prompt
   name: Mentor instructions
@@ -174,6 +185,7 @@ resources:
   reviewed_at: ''
   note: ''
   about: []
+  marking: null
 - id: Gemma-4-Model-Engineering
   kind: document
   name: Gemma 4 model engineering
@@ -192,6 +204,7 @@ resources:
   - 12b
   - e4b
   - e2b
+  marking: null
 - id: PRUNING
   kind: document
   name: Pruning guide
@@ -210,6 +223,7 @@ resources:
   - 12b
   - e4b
   - e2b
+  marking: null
 - id: optimization-approaches
   kind: document
   name: Optimization approaches
@@ -228,6 +242,7 @@ resources:
   - 12b
   - e4b
   - e2b
+  marking: null
 - id: Gemma-4-Mentor-Lab-Overview
   kind: document
   name: Mentor lab overview
@@ -243,6 +258,8 @@ resources:
   reviewed_at: ''
   note: ''
   about: []
+  marking: null
+wanted: []
 notes: |-
   This is the first work done with the lab, collected here as experiment 0.
 

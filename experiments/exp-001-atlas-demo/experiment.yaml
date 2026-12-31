@@ -2,15 +2,18 @@ id: EXP-001
 name: Atlas demo
 goal: capability
 status: active
+description: ''
 question: Can a model answer correctly from a small knowledge graph about a made-up association?
 expectation: With the graph the model names the right groups, policies and dues. Without it, it cannot
   know them.
 created: '2026-12-29T21:54:34+00:00'
-updated: '2026-12-29T21:54:47+00:00'
+updated: '2026-12-31T05:07:17+00:00'
 models:
 - e4b
 optimizations: []
 plugin: null
+allowed:
+- knowledge_graph
 task:
   instructions: ''
   scoring: contains
@@ -23,6 +26,7 @@ success:
   metric: accuracy
   target: null
   max_loss: null
+designs: []
 capabilities:
 - id: knowledge-graph
   kind: knowledge_graph
@@ -52,6 +56,7 @@ resources:
   reviewed_at: ''
   note: ''
   about: []
+  marking: null
 - id: atlas-questions
   kind: questions
   name: Atlas example questions
@@ -67,6 +72,7 @@ resources:
   reviewed_at: ''
   note: ''
   about: []
+  marking: null
 - id: atlas-things
   kind: table
   name: Atlas things
@@ -83,6 +89,7 @@ resources:
   reviewed_at: ''
   note: Members, groups, policies and associations.
   about: []
+  marking: null
 - id: atlas-links
   kind: table
   name: Atlas links
@@ -99,6 +106,7 @@ resources:
   reviewed_at: ''
   note: How the things are connected.
   about: []
+  marking: null
 - id: atlas-link-types
   kind: ontology
   name: Atlas link types
@@ -115,6 +123,8 @@ resources:
   reviewed_at: ''
   note: Which kinds of things each link may join.
   about: []
+  marking: null
+wanted: []
 notes: |-
   The first demo in the lab. Atlas and Nova are made-up associations. Maya, Leo and Sam are made-up members, and "Board" is the board of directors that Maya sits on.
 

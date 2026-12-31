@@ -332,3 +332,48 @@ def test_excel_cells_read_the_way_a_person_sees_them(old, day):
                    '<xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>')  # fmt: skip
         z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>{body}</sheetData></worksheet>")
     assert [r[0] for r in intake.sheet(file.getvalue())] == ["2026-03-01", "2026-03-01 12:00", "TRUE", "1.1", "12.5", "46082"]
+
+
+GRAPHML = """<?xml version="1.0" encoding="utf-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="k0" for="node" attr.name="kind" attr.type="string" />
+  <key id="k1" for="node" attr.name="label" attr.type="string" />
+  <key id="k2" for="node" attr.name="role" attr.type="string" />
+  <key id="k3" for="node" attr.name="years" attr.type="long" />
+  <key id="k4" for="edge" attr.name="relation" attr.type="string" />
+  <graph edgedefault="directed">
+    <node id="m1"><data key="k0">Member</data><data key="k1">Dana</data>
+      <data key="k2">mentor</data><data key="k3">9</data></node>
+    <node id="g1"><data key="k0">Group</data><data key="k1">Board</data></node>
+    <edge source="m1" target="g1"><data key="k4">participates in</data></edge>
+  </graph>
+</graphml>
+"""
+
+
+def test_a_graph_keeps_every_field_its_records_carry():
+    """A GraphML file written from real records holds a field per column. Dropping them made a
+    complete graph look like it was missing half of itself, and an ontology naming those fields
+    could not be checked at all."""
+    data = resources.graph_data("people.graphml", GRAPHML.encode())
+    member = next(n for n in data["nodes"] if n["id"] == "m1")
+    assert member["label"] == "Dana" and member["kind"] == "Member"
+    assert member["role"] == "mentor" and member["years"] == 9  # The fields the lab does not name.
+    assert data["edges"][0]["relation"] == "participates in"
+    # The four the lab needs are always there, even on a node that declares none of them.
+    group = next(n for n in data["nodes"] if n["id"] == "g1")
+    assert group["kind"] == "Group" and group["description"] == ""
+
+
+def test_an_ontology_can_check_the_fields_a_graph_carries():
+    """The point of keeping them: a kind that names its fields is checkable against the graph."""
+    graph = resources.graph_data("people.graphml", GRAPHML.encode())
+    ontology = dict(kinds=dict(Member=dict(fields=["role", "years"]), Group=dict(fields=[])),
+                    relations={"participates in": {}})  # fmt: skip
+    missing = [
+        f"{n['id']}: {f} is missing"
+        for n in graph["nodes"]
+        for f in (ontology["kinds"].get(n["kind"], {}).get("fields") or [])
+        if f not in n
+    ]
+    assert missing == []

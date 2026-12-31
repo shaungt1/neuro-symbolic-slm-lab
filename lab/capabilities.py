@@ -13,6 +13,7 @@ An experiment may also narrow the shared set: `allowed` in experiment.yaml lists
 with. Empty means every shared kind. Private kinds are always offered to their owner.
 """
 
+import hashlib
 import importlib
 import importlib.util
 import json
@@ -24,7 +25,7 @@ from collections import Counter
 
 import networkx as nx
 
-from . import extensions, grading, paths, resources, rules
+from . import designs, extensions, grading, paths, resources, rules
 from .techniques import Technique
 
 PLACES = {
@@ -512,13 +513,44 @@ add("steering", "Activation steering", "inside",
     [need("examples", "examples", "Contrasting examples of the behavior")],
     status="code", stage="generation", proof="The behavior changes and general skill does not drop.")  # fmt: skip
 
-SHARED_PROBLEMS = []  # Files in lab/extensions/ that would not load, in words.
+SHARED_PROBLEMS = []  # Files in lab/extensions/ or templates/ that would not load, in words.
 
 for module in pkgutil.iter_modules(extensions.__path__):
     try:
         importlib.import_module(f"{extensions.__name__}.{module.name}")
     except Exception as e:  # One bad shared file must not stop the whole lab from starting.
         SHARED_PROBLEMS.append(f"lab/extensions/{module.name}.py: {type(e).__name__}: {e}")
+
+
+def load_templates():
+    """Designs an owner handed from an experiment to the whole lab. Re-read when a file changes."""
+    global _templates_stamp
+    folder = paths.TEMPLATES
+    files = sorted(folder.glob("*.yaml")) if folder.is_dir() else []
+    stamp = [(f.name, f.stat().st_mtime_ns) for f in files]
+    if stamp == _templates_stamp:
+        return
+    for ident in list(SHARED_DESIGNS):  # Taking one back has to remove it, not only stop adding it.
+        KINDS.pop(ident, None)
+        CLASSES.pop(ident, None)
+    SHARED_DESIGNS.clear()
+    SHARED_PROBLEMS[:] = [p for p in SHARED_PROBLEMS if not p.startswith("templates/")]
+    found, problems = designs.templates()
+    SHARED_PROBLEMS.extend(problems)
+    for design in found:
+        if design.id in KINDS:
+            SHARED_PROBLEMS.append(f"templates/{design.id}.yaml: the lab already has a capability called {design.id}")
+            continue
+        SHARED_DESIGNS.add(design.id)
+        KINDS[design.id] = designs.kind_of(design, None)
+        if design.runs_itself():
+            CLASSES[design.id] = designs.runner(design)
+    _templates_stamp = stamp
+
+
+SHARED_DESIGNS = set()  # Ids in KINDS that came from templates/, so taking one back can remove it.
+_templates_stamp = None
+load_templates()
 
 
 # --- What one experiment may use
@@ -538,21 +570,41 @@ def folder_name(key):
         return None
 
 
-def owned(key):
-    """Kinds this experiment keeps for itself, loaded from its own extensions folder.
+def made_here(key):
+    """The designs this experiment wrote, with a fingerprint of them.
 
-    The files are read again when they change, so an engineer can edit one and see it in the app
-    without restarting the lab. A broken file is reported, never silently ignored.
+    The fingerprint is of the designs themselves, not of the file's timestamp: an experiment can be
+    saved twice inside one second, and a stale capability is worse than a slow one.
+    """
+    from . import store
+
+    try:
+        e = store.load(key)
+    except (KeyError, OSError, ValueError):
+        return [], None
+    mine = list(e.designs)
+    if not mine:
+        return [], None
+    text = json.dumps([d.model_dump() for d in mine], sort_keys=True, default=str)
+    return mine, hashlib.sha256(text.encode()).hexdigest()
+
+
+def owned(key):
+    """Kinds this experiment keeps for itself: its designs, and the Python in its extensions folder.
+
+    Both are read again when they change, so an engineer can edit one and see it in the app without
+    restarting the lab. A broken design or file is reported, never silently ignored.
     """
     global _into, _owner
     if not key:
         return {}, {}, []
     place = home(key)
-    if not place or not place.is_dir():
+    mine, changed = made_here(key)
+    files = sorted(f for f in place.glob("*.py") if not f.name.startswith("_")) if place and place.is_dir() else []
+    if not files and not mine:
         OWNED.pop(key, None)
         return {}, {}, []
-    files = sorted(f for f in place.glob("*.py") if not f.name.startswith("_"))
-    stamp = [(f.name, f.stat().st_mtime_ns) for f in files]
+    stamp = [(f.name, f.stat().st_mtime_ns) for f in files] + [("designs", changed)]
     held = OWNED.get(key)
     if held and held["stamp"] == stamp:
         return held["kinds"], held["classes"], held["problems"]
@@ -570,14 +622,26 @@ def owned(key):
             sys.modules.pop(name, None)
         finally:
             _into, _owner = None, None
+    # Designs last: a design whose code has been written is already registered by that file, and the
+    # file is what runs from then on. The rest are registered from the design itself.
+    problems += designs.register(mine, kinds, classes, key)
     OWNED[key] = dict(kinds=kinds, classes=classes, problems=problems, stamp=stamp)
     return kinds, classes, problems
 
 
 def specs(experiment=None):
-    """Every kind this experiment may use: the shared set it allows, plus its own."""
+    """Every kind this experiment may use: the shared ones handed to it, plus its own.
+
+
+    An experiment starts with none of the shared set. Nothing from the lab reaches it until its
+    owner puts it there, exactly as nothing an experiment makes reaches the lab. With no experiment
+    at all, this is the shared set itself, which is what the reference pages show.
+    """
+    load_templates()  # A capability handed over, or taken back, takes effect without a restart.
     key, allowed = keyed(experiment)
-    kinds = {k: v for k, v in KINDS.items() if not allowed or k in allowed}
+    if experiment is None:
+        return dict(KINDS)
+    kinds = {k: v for k, v in KINDS.items() if k in allowed}
     return kinds | owned(key)[0]
 
 

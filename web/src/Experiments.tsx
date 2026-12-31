@@ -11,6 +11,7 @@ import { Markdown } from "./Markdown"
 import { Tests } from "./Tests"
 import { looks } from "./Home"
 import { Kind, Planned } from "./Wizard"
+import { Designed } from "./Designer"
 import { Lookup } from "./Explain"
 import { display, get, plural, say, send, size, when, type Capability, type Experiment, type Held, type Payload, type Run, type Summary, type Turn, type View } from "./types"
 
@@ -130,16 +131,13 @@ function Capabilities({ view, done, open }: { view: View; done: (v: View) => voi
       {!plugins.own.length && !plugins.shared.length && <p className="quiet">To add one, write <code>plugins/&lt;name&gt;.py</code> in the folder above, ending with <code>TASK = YourClass</code>, then choose it here.</p>}
       {broken.map(p => <p className="failed" key={p}>This file would not load, so its capability is missing: {p}</p>)}
     </section>
-    <section><h3>Methods this experiment offers<Tip title="Methods this experiment offers">
-      <p>Which of the lab's shared methods appear when you add a capability here. Narrow it so that whoever works on this experiment sees the few that fit it, instead of all {shared.length}.</p>
-      <p>This changes the list only. A capability already added keeps working. The experiment's own methods are always offered and are never on this list.</p></Tip></h3>
-      <p>{allowed.length ? `${allowed.length} of ${shared.length} shared methods.` : `All ${shared.length} shared methods.`} Click one to add or remove it.</p>
-      <div className="options">{shared.map(s => { const on = !allowed.length || allowed.includes(s.id); return <button key={s.id} className={on ? "on" : ""} aria-pressed={on}
-        onClick={() => { const next = allowed.length ? flip(allowed, s.id) : shared.filter(x => x.id !== s.id).map(x => x.id)
-          /* An empty list means every shared method, so turning the last one off would switch them all back on. */
-          if (!next.length) return setError("Keep at least one, or use the button below to offer them all again.")
-          act(() => send<View>("PATCH", "experiments/" + key, { allowed: next })) }}><strong>{s.name}</strong><span>{s.place}</span></button> })}</div>
-      {allowed.length > 0 && <div className="row"><Button size="sm" variant="secondary" onClick={() => act(() => send<View>("PATCH", "experiments/" + key, { allowed: [] }))}>Offer all {shared.length} again</Button></div>}
+    <Designed view={view} done={done} />
+    <section><h3>Shared methods handed to this experiment<Tip title="Shared methods handed to this experiment">
+      <p>An experiment starts with none of the lab's shared methods, the same way the lab starts with none of the experiment's. Nothing is offered here until you put it here, and what you put here is written into this experiment's own file.</p>
+      <p>Adding a capability from the shared set hands its method over at the same time, so the two can never disagree. Taking one away changes the list only: a capability already added keeps working.</p></Tip></h3>
+      <p>{allowed.length ? `${allowed.length} of the lab's ${shared.length} shared methods are available here.` : `None of the lab's ${shared.length} shared methods yet. This experiment is offered only what it defined itself.`} Click one to hand it over or take it back.</p>
+      <div className="options">{shared.map(s => { const on = allowed.includes(s.id); return <button key={s.id} className={on ? "on" : ""} aria-pressed={on}
+        onClick={() => act(() => send<View>("PATCH", "experiments/" + key, { allowed: flip(allowed, s.id) }))}><strong>{s.name}</strong><span>{s.place}</span></button> })}</div>
     </section>
     {view.experiment.plugin && <section><h3>Built into this experiment</h3>{view.techniques.map(t => <div className="fileRow" key={t.id}><div><strong>{t.name}</strong><small>{t.summary}</small></div>{t.runtime && <span className="tag">{t.runtime === "gguf" ? "GGUF models" : "PyTorch"}</span>}</div>)}</section>}
     {!d.caps.length && !view.experiment.plugin && <section><p>No capability yet. A plain test needs none.</p></section>}

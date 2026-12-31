@@ -82,11 +82,33 @@ export type Task = {
   positive: string; tolerance: number
 }
 export type Wanted = { kind: string; name: string; note: string; done: boolean }
+/* One choice an engineer can make about a capability they defined, and the value it has now. */
+export type Property = {
+  name: string; label: string; kind: "text" | "number" | "choice" | "flag"; value: unknown
+  options: string[]; low: number | null; high: number | null; help: string
+}
+/* One kind of file a defined capability reads. `many` accepts several sources at once. */
+export type Slot = { role: string; label: string; kind: string; many: boolean; required: boolean; why: string }
+/* A capability this experiment defined, from a described method or from nothing. Private to it. */
+export type Design = {
+  id: string; name: string; shape: string; family: string; place: string; stage: string; source: string
+  simple: string; what: string; how: string; why: string; example: string; limits: string; cost: string
+  proof: string; properties: Property[]; slots: Slot[]; measures: string[]; shared: boolean
+}
+/* What the define-your-own form picks from. All of it comes from the lab, never from a list here. */
+export type Shapes = {
+  shapes: { id: string; text: string; runs: boolean; stage: string; place: string }[]
+  families: { id: string; name: string }[]; places: { id: string; name: string }[]
+  properties: string[]; stages: string[]; files: { id: string; name: string }[]
+}
 export type Experiment = {
   id: string; name: string; goal: string; status: string; description: string; wanted: Wanted[]; question: string; expectation: string; created: string
   updated: string; models: string[]; optimizations: string[]; plugin: string | null; task: Task
-  /* The shared capability kinds it offers. Empty means every shared kind. Its own are always offered. */
+  /* The shared capability kinds handed to this experiment. It starts with none of them: nothing from
+     the lab reaches an experiment until its owner puts it there. Its own are always offered. */
   allowed: string[]
+  /* Capability kinds this experiment defined for itself. No other experiment sees one. */
+  designs: Design[]
   success: { metric: string; target: number | null; max_loss: number | null }; capabilities: Capability[]
   resources: Resource[]; notes: string; conclusion: string; local_only: boolean
   plan_lock: { at: string; run: string } | null

@@ -8,7 +8,7 @@ import { combinations } from "./Tests"
 const model = (id: string, name: string, experiment: string | null = null) => ({ id, name, ready: true, adapters: [], can: ["chat", "test", "switch"], experiment, original: !experiment, tags: [], bytes: 1, repo: "x/" + id, layers: 2 })
 const models = [model("e4b", "Gemma 4 E4B"), model("12b", "Gemma 4 12B"), model("made", "Made in one", "EXP-001")]
 const view = (id: string, name: string, own: string[]) => ({
-  experiment: { id, name, goal: "test", status: "active", question: "", expectation: "", created: "2026-01-01", updated: "2026-01-01", models: own, optimizations: [], plugin: null, allowed: [], task: { instructions: "", scoring: "contains", labels: [], fields: [], label_field: "", positive: "", tolerance: 0 }, success: {}, capabilities: [], resources: [], notes: "", conclusion: "", local_only: false, plan_lock: null },
+  experiment: { id, name, goal: "test", status: "active", question: "", expectation: "", created: "2026-01-01", updated: "2026-01-01", models: own, optimizations: [], plugin: null, allowed: [], designs: [], task: { instructions: "", scoring: "contains", labels: [], fields: [], label_field: "", positive: "", tolerance: 0 }, success: {}, capabilities: [], resources: [], notes: "", conclusion: "", local_only: false, plan_lock: null },
   folder: "x", steps: [], techniques: [{ id: "terms", name: "Terms of " + id, summary: "" }], problems: {}, scopes: [], sets: [], graphs: [], made: [], adapters: [], controls: [], counts: { chats: 0, tests: 0, studies: 0 }, plan_changed: false,
   offers: [], own: [], own_problems: [], lab_problems: [], plugins: { own: ["my_task"], shared: [] },
   shared: [{ id: "rules", name: "Your own rules", place: "Around the model" }, { id: "examples", name: "Worked examples", place: "Around the model" }],
@@ -30,7 +30,10 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", Socket)
   vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } })
   vi.stubGlobal("fetch", async (url: string) => {
-    const path = url.replace("/api/", ""), found = path === "models" ? { models, loaded: [] } : path === "experiments" ? [summary("EXP-001", "First"), summary("EXP-002", "Second")] : views[path.replace("experiments/", "")] ?? null
+    const path = url.replace("/api/", "")
+    // What the define-your-own form picks from. It comes from the lab, so the page never lists shapes itself.
+    const shapes = { shapes: [{ id: "context-provider", text: "Puts your files into the prompt.", runs: true, stage: "prompt", place: "context" }, { id: "engine", text: "A solver works out the answer.", runs: false, stage: "verification", place: "loop" }], families: [{ id: "logic", name: "Logic and solvers" }], places: [{ id: "context", name: "Context" }], properties: ["text", "number", "choice", "flag"], stages: ["prompt", "verification"], files: [{ id: "rules", name: "Decision rules" }] }
+    const found = path === "models" ? { models, loaded: [] } : path === "shapes" ? shapes : path === "experiments" ? [summary("EXP-001", "First"), summary("EXP-002", "Second")] : views[path.replace("experiments/", "")] ?? null
     return { ok: found !== null, json: async () => found }
   })
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ scale() { }, beginPath() { }, arc() { }, fill() { } } as unknown as CanvasRenderingContext2D)
@@ -148,7 +151,21 @@ it("lets an experiment choose its own code and which shared methods it offers", 
   const chooser = await screen.findByLabelText("How it asks and grades") as HTMLSelectElement
   expect([...chooser.options].map(o => o.value)).toEqual(["", "my_task"])
   expect(chooser.value).toBe("")
-  // Every shared method is offered until the list is narrowed.
-  expect(screen.getByText(/All 2 shared methods/)).toBeTruthy()
-  expect(screen.getByRole("button", { name: /Your own rules/ }).getAttribute("aria-pressed")).toBe("true")
+  // An experiment starts with none of the lab's shared methods. Nothing is offered in silence.
+  expect(screen.getByText(/None of the lab's 2 shared methods yet/)).toBeTruthy()
+  expect(screen.getByRole("button", { name: /Your own rules/ }).getAttribute("aria-pressed")).toBe("false")
+  // And it can define a capability of its own, from a described method or from nothing.
+  expect(screen.getByRole("button", { name: /Define a capability/ })).toBeTruthy()
+})
+
+it("walks through defining a capability of an experiment's own", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+  fireEvent.click(await screen.findByRole("button", { name: /Define a capability/ }))
+  // Both ways in: one of the described methods, or a bare shape when none of them fits.
+  expect(await screen.findByRole("button", { name: /Browse every described method/ })).toBeTruthy()
+  expect(await screen.findByRole("button", { name: /context-provider/ })).toBeTruthy()
+  // The shape says whether the lab can run it without any code being written.
+  expect(screen.getByText(/no code needed/)).toBeTruthy()
 })

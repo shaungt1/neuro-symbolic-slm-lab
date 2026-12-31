@@ -84,11 +84,13 @@ def test_a_broken_file_is_reported_and_does_not_stop_the_experiment(fresh):
     place = store.folder(fresh) / "extensions"
     place.mkdir(exist_ok=True)
     (place / "wrong.py").write_text("this is not python(", encoding="utf8")
+    store.update(fresh, dict(allowed=["rules"]))
     try:
         kinds, _, problems = capabilities.owned(fresh)
         assert kinds == {}
         assert problems and "wrong.py" in problems[0]
-        assert capabilities.listing(fresh)  # The shared kinds are still offered.
+        # What it was handed is still offered. One bad file of its own takes nothing else down.
+        assert [k["id"] for k in capabilities.listing(fresh)] == ["rules"]
     finally:
         capabilities.OWNED.pop(fresh, None)
 
@@ -102,7 +104,23 @@ def test_an_edited_file_is_read_again(private):
     assert "renamed" in kinds and "only_mine" not in kinds
 
 
-# --- An experiment may narrow the shared set
+# --- Nothing of the lab's reaches an experiment until its owner puts it there
+
+
+def test_a_new_experiment_is_offered_nothing_of_the_labs(fresh):
+    """The rule the whole lab turns on: an experiment starts empty, like a new video project."""
+    assert capabilities.listing(fresh) == []
+    assert store.load(fresh).allowed == []
+    assert len(capabilities.listing()) >= 19  # The shared set itself is unchanged.
+
+
+def test_choosing_a_shared_method_writes_the_handover_into_the_experiment(fresh):
+    """Picking one for an experiment is the act of handing it over, and it is never silent."""
+    workspace.extend(fresh, "knowledge_graph")
+    assert store.load(fresh).allowed == ["knowledge_graph"]
+    assert [k["id"] for k in capabilities.listing(fresh)] == ["knowledge_graph"]
+    with pytest.raises(ValueError, match="Unknown kind"):
+        workspace.extend(fresh, "no_such_kind")
 
 
 def test_allowed_narrows_what_the_forms_offer(fresh):
@@ -110,10 +128,6 @@ def test_allowed_narrows_what_the_forms_offer(fresh):
     offered = {k["id"] for k in capabilities.listing(fresh)}
     assert offered == {"rules", "examples"}
     assert len(capabilities.listing()) > len(offered)
-    with pytest.raises(ValueError, match="not offered to this experiment"):
-        workspace.extend(fresh, "knowledge_graph")
-    with pytest.raises(ValueError, match="Unknown kind"):
-        workspace.extend(fresh, "no_such_kind")
 
 
 def test_a_capability_already_held_keeps_working_when_the_list_narrows(fresh):
@@ -231,3 +245,118 @@ def test_a_file_in_a_shape_of_its_own_can_be_read_by_the_code_written_for_it(fre
     task = task_for(fresh)
     assert task.read(rows) == [dict(a=1), dict(a=2)]
     assert task.read(deep)["depot"]["gates"] == ["north", "south"]
+
+
+# --- Capabilities an experiment defines for itself, with no Python written first
+
+
+def test_a_described_method_becomes_a_capability_of_one_experiment(fresh):
+    """The bridge the lab was missing: one of the described methods, made real inside an experiment.
+
+    Its properties are the catalogue's own words, so nothing here is invented, and the result
+    belongs to this experiment exactly as a file of its own would.
+    """
+    made = client.post(f"/api/experiments/{fresh}/designs", json=dict(source="intent-slot-parsing"))
+    assert made.status_code == 200, made.text
+    design = made.json()["experiment"]["designs"][0]
+    assert design["source"] == "intent-slot-parsing" and design["shape"] == "translator"
+    assert [p["name"] for p in design["properties"]] == [
+        "intent_set", "slot_types", "parser", "confidence_threshold"
+    ]
+    assert design["simple"] and design["how"] and design["example"]  # What the information icon shows.
+    mine = capabilities.specs(store.load(fresh))
+    assert mine[design["id"]]["owner"] == fresh
+    for other in ("EXP-000", "EXP-001"):
+        assert design["id"] not in capabilities.specs(store.load(other))
+    assert design["id"] not in capabilities.KINDS
+
+
+def test_a_capability_can_be_defined_from_nothing_with_its_own_properties(fresh):
+    """No list covers every method, so a shape plus the engineer's own properties has to be enough."""
+    started = client.post(f"/api/experiments/{fresh}/designs",
+                          json=dict(shape="context-provider", name="Plant rules"))  # fmt: skip
+    assert started.status_code == 200, started.text
+    ident = started.json()["experiment"]["designs"][0]["id"]
+    changed = client.patch(f"/api/experiments/{fresh}/designs/{ident}", json=dict(
+        simple="Adds our own plant rules to every question.",
+        properties=[dict(name="limit", label="How many lines at most", kind="number", value=40),
+                    dict(name="heading", label="Heading above them", kind="text", value="RULES")],
+        slots=[dict(role="safety", label="Safety rules", kind="rules", why="Our own"),
+               dict(role="limits", label="Operating limits", kind="table", many=True, required=False, why="Any number")],
+        measures=["rules cited"],
+    ))  # fmt: skip
+    assert changed.status_code == 200, changed.text
+    spec = capabilities.spec_for(ident, store.load(fresh))
+    assert spec["status"] == "ready" and spec["owner"] == fresh
+    assert [s["name"] for s in spec["settings"]] == ["limit", "heading"]
+    assert [n["role"] for n in spec["needs"]] == ["safety", "limits"]
+    # A shape the lab understands runs with no code at all, from the design itself.
+    assert ident in capabilities.classes(store.load(fresh))
+
+
+def test_a_defined_capability_puts_the_experiments_own_files_into_the_prompt(fresh):
+    """It has to actually run, not merely be describable."""
+    client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="context-provider", name="Rules"))
+    ident = store.load(fresh).designs[0].id
+    client.patch(f"/api/experiments/{fresh}/designs/{ident}", json=dict(
+        properties=[dict(name="limit", label="Lines at most", kind="number", value=2),
+                    dict(name="heading", label="Heading", kind="text", value="RULES")],
+        slots=[dict(role="safety", label="Safety", kind="rules", why="ours")],
+    ))  # fmt: skip
+    e = store.load(fresh)
+    spec, cls = capabilities.spec_for(ident, e), capabilities.classes(e)[ident]
+    bound = cls(spec, store.Capability(id="r", kind=ident, name="Rules"),
+                dict(safety={"lockout": "before entry", "max_temp": "85 C", "ignored": "past the limit"}))  # fmt: skip
+    text = bound.prompt(None)
+    assert text.startswith("RULES\nSafety:")
+    assert "lockout: before entry" in text and "max_temp: 85 C" in text
+    assert "ignored" not in text  # The engineer's own limit is obeyed.
+
+
+def test_a_shape_that_needs_code_gets_a_starter_in_the_experiments_own_folder(fresh):
+    """When the lab cannot run a shape, it hands over working Python instead of a dead end."""
+    client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="engine", name="My solver"))
+    ident = store.load(fresh).designs[0].id
+    assert capabilities.spec_for(ident, store.load(fresh))["status"] == "code"
+    wrote = client.post(f"/api/experiments/{fresh}/designs/{ident}/starter")
+    assert wrote.status_code == 200, wrote.text
+    file = store.folder(fresh) / "extensions" / f"{ident}.py"
+    assert file.is_dir() is False and file.exists()
+    assert "class" in file.read_text("utf8") and ident in file.read_text("utf8")
+    # Written twice would quietly overwrite the engineer's work.
+    assert client.post(f"/api/experiments/{fresh}/designs/{ident}/starter").status_code == 422
+    capabilities.OWNED.pop(fresh, None)
+
+
+def test_a_design_with_a_mistake_is_refused_with_the_reason(fresh):
+    started = client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="context-provider"))
+    ident = started.json()["experiment"]["designs"][0]["id"]
+    bad = client.patch(f"/api/experiments/{fresh}/designs/{ident}",
+                       json=dict(slots=[dict(role="x", label="X", kind="not_a_file_kind")]))  # fmt: skip
+    assert bad.status_code == 422 and "not a kind of file" in bad.json()["detail"]
+    assert client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="no_such_shape")).status_code == 422
+    assert client.post(f"/api/experiments/{fresh}/designs", json=dict(source="no-such-method")).status_code == 422
+
+
+# --- Handing one over, and taking it back
+
+
+def test_a_capability_is_shared_only_when_its_owner_hands_it_over(fresh):
+    """The other half of the rule: private by default, universal only by a deliberate act."""
+    client.post(f"/api/experiments/{fresh}/designs", json=dict(shape="context-provider", name="Shared rules"))
+    ident = store.load(fresh).designs[0].id
+    assert ident not in capabilities.KINDS  # Until it is handed over, the lab has never heard of it.
+    try:
+        handed = client.post(f"/api/experiments/{fresh}/designs/{ident}/share")
+        assert handed.status_code == 200, handed.text
+        assert handed.json()["wrote"] == f"templates/{ident}.yaml"
+        capabilities.specs(None)
+        assert ident in capabilities.KINDS  # Now every experiment may be handed it.
+        assert client.get("/api/shared").json()["problems"] == []
+        # Available is not the same as given: another experiment still holds none of it.
+        assert ident not in {k["id"] for k in capabilities.listing(store.load("EXP-000"))}
+        assert client.post(f"/api/experiments/{fresh}/designs/{ident}/share").status_code == 422
+    finally:
+        client.delete(f"/api/shared/{ident}")
+        capabilities.specs(None)
+    assert ident not in capabilities.KINDS  # Taking it back removes it, not merely stops adding it.

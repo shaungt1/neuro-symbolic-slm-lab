@@ -22,6 +22,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import paths
+from .designs import Design
 
 ID = r"^EXP-\d{3,}$"
 NAME = r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
@@ -120,6 +121,10 @@ class Experiment(Part):
     allowed: list[str] = Field(default_factory=list, max_length=200)
     task: Task = Field(default_factory=Task)
     success: Success = Field(default_factory=Success)
+    # Capability kinds this experiment defined for itself, from a described method or from nothing.
+    # They are its own, exactly like the Python in its extensions folder, and no other experiment
+    # sees one until its owner shares it.
+    designs: list[Design] = Field(default_factory=list, max_length=60)
     capabilities: list[Capability] = Field(default_factory=list, max_length=60)
     resources: list[Resource] = Field(default_factory=list, max_length=500)
     wanted: list[Wanted] = Field(default_factory=list, max_length=100)
@@ -291,7 +296,7 @@ def listing():
 EDITABLE = {
     "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
     "success", "capabilities", "notes", "conclusion", "local_only", "description", "wanted",
-    "allowed", "plugin",
+    "allowed", "plugin", "designs",
 }  # fmt: skip
 
 

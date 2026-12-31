@@ -12,6 +12,8 @@
 - **Your six capabilities need no six training runs.** They need two kinds of outside code, one test method and at most one shared adapter.
 - **Live editing works like video editing.** Switching parts on and off can be instant, like a preview. A smaller file has to be made, like a render.
 
+See also: [gap analysis of every screen](3-SCREEN-GAP-ANALYSIS.md).
+
 Contents: [words](#1-words) · [requirements](#2-the-requirements) · [the flow](#3-the-right-flow-for-an-experiment) · [eight sockets](#4-the-eight-sockets) · [choosing a technique](#5-choosing-a-technique) · [your six capabilities](#6-your-six-capabilities) · [limits](#7-what-cannot-be-done) · [your own code](#8-adding-your-own-code) · [what the big labs use](#9-what-anthropic-openai-and-others-use) · [decisions](#10-decisions-for-the-owner)
 
 ## 1. Words

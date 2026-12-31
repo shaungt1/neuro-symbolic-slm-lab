@@ -33,14 +33,14 @@ export function CopyButton({ text, label, size = "sm" }: { text: string | (() =>
     {done ? <Check /> : <Copy />}{label && (done ? "Copied" : label)}</Button>
 }
 
-/* Pick any number of named entries, used for capabilities and optimizations. */
-export function Toggles({ items, value, onChange }: { items: Option[]; value: string[]; onChange: (v: string[]) => void }) {
+/* Pick any number of named entries. A method is looked up in the catalogue. Anything else brings its own `help`. */
+export function Toggles({ items, value, onChange }: { items: (Option & { help?: string })[]; value: string[]; onChange: (v: string[]) => void }) {
   return <div className="toggles">{items.map(t => <div className="row toggle" key={t.id}>
     <label className="row grow">
       <input type="checkbox" checked={value.includes(t.id)} onChange={e => onChange(e.target.checked ? [...value, t.id] : value.filter(x => x !== t.id))} />
       <span><strong>{t.name}</strong><small>{t.summary}</small></span>
     </label>
-    <Lookup name={t.name} />
+    {t.help ? <Tip title={t.name}>{t.help}</Tip> : <Lookup name={t.name} />}
   </div>)}</div>
 }
 

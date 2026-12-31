@@ -51,7 +51,7 @@ Two experiments come with the lab:
 
 **Where this is going:** [the vision, the checklist and the roadmap](docs/vision/README.md).
 
-Plans and background: [master plan](docs/plans/00-Master-Plan.md), [optimizations and what is next](docs/plans/02-optimizations.md), [automated reports](docs/plans/03-automated-reports.md), [browser workbench roadmap](docs/plans/03-Browser-Model-Workbench-Roadmap.md), [proposal for the experiment platform](docs/plans/04-experiment-platform-proposal.md), [proposal for a method library and richer testing](docs/plans/05-library-testing-and-reports.md), [specification of the first use case](docs/Gemma-4-Mentor-Lab-Build-Spec.md).
+Plans and background: [master plan](docs/plans/00-Master-Plan.md), [optimizations and what is next](docs/plans/02-optimizations.md), [automated reports](docs/plans/03-automated-reports.md), [browser workbench roadmap](docs/plans/03-Browser-Model-Workbench-Roadmap.md), [proposal for the experiment platform](docs/plans/04-experiment-platform-proposal.md), [proposal for a method library and richer testing](docs/plans/05-library-testing-and-reports.md), [future: your own inference engine](docs/plans/2026-12-31-own-inference-engine.md), [gap analysis of every screen](docs/requirements/3-SCREEN-GAP-ANALYSIS.md), [specification of the first use case](docs/Gemma-4-Mentor-Lab-Build-Spec.md).
 
 Coding agents start with [AGENTS.md](AGENTS.md). Changes are in [CHANGELOG.md](CHANGELOG.md), and [SECURITY.md](SECURITY.md) says how to report a problem.
 

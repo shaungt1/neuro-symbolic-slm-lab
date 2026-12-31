@@ -99,3 +99,9 @@ it("searching asks the lab for the words, not the browser for a filter", async (
   fireEvent.change(box, { target: { value: "abductive" } })
   await waitFor(() => expect(asked.some(u => u.includes("find=abductive"))).toBe(true))
 })
+
+it("opens an explanation when its icon is clicked", async () => {
+  render(<MethodsPage />)
+  fireEvent.click(await screen.findByRole("button", { name: "Explain How settled it is" }))
+  expect(await screen.findByText(/says nothing about whether it suits your use case/)).toBeTruthy()
+})

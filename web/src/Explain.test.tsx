@@ -74,3 +74,10 @@ it("says so when the catalogue cannot be read, instead of showing nothing", asyn
   fireEvent.click(screen.getByRole("button", { name: "What is x?" }))
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "No method has the id x.")
 })
+
+it("explains a choice that is not a method, instead of opening the catalogue", async () => {
+  render(<Toggles items={[{ id: "plain", name: "Plain model", summary: "Nothing added", help: "Run this first." }]} value={[]} onChange={() => undefined} />)
+  fireEvent.click(screen.getByRole("button", { name: "Explain Plain model" }))
+  expect(await screen.findByText("Run this first.")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: /Look up/ })).toBeNull()
+})

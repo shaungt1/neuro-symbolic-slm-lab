@@ -3,9 +3,9 @@
    This is reference text. Nothing on this page is built or proven in this lab, and the page says so in
    three places. What the lab can actually run is on the Library page. */
 import { useEffect, useMemo, useState } from "react"
-import { Boxes, Info, Search, X } from "lucide-react"
+import { Boxes, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Problem } from "./parts"
+import { Problem, Tip } from "./parts"
 import { Entry } from "./Explain"
 import { get, type Methods as Catalogue } from "./types"
 
@@ -92,7 +92,7 @@ export function MethodsPage() {
         count={counts?.by_template} value={filters.template} pick={v => change({ template: v })} />
       <fieldset className="axis">
         <legend>How settled it is
-          <span className="tip" title="How much the method has been used outside research. It says nothing about whether it suits your use case."><Info aria-hidden="true" /></span>
+          <Tip title="How settled it is">How much the method has been used outside research. It says nothing about whether it suits your use case.</Tip>
         </legend>
         <div className="row wrap">
           {Object.entries(MATURITY).map(([id, [label, why]]) =>
@@ -141,7 +141,7 @@ function Axis({ name, labels, count, value, pick, mark }: {
 }) {
   const { title, help } = AXES[name]
   return <fieldset className="axis">
-    <legend>{title}<span className="tip" title={help}><Info aria-hidden="true" /></span></legend>
+    <legend>{title}<Tip title={title}>{help}</Tip></legend>
     <p className="quiet">{help}</p>
     <div className="row wrap">
       {Object.entries(labels).map(([id, label]) =>

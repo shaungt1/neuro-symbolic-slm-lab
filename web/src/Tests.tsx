@@ -10,11 +10,16 @@ import { AllMeasures, BringIn, Judge, Progress, Topics, Trade, Verdict } from ".
 import { get, live, modelsOf, percent, plural, precision, say, send, when, type Comparison, type Job, type Rate, type Test, type View } from "./types"
 
 export const PLANS = [
-  ["plain", "Plain model", "Nothing added. This is what everything else is compared with."],
-  ["alone", "Each capability alone", "One test per capability, so you see what each one adds by itself."],
-  ["ladder", "Add them one by one", "Starts with the first and adds the next each time."],
-  ["all", "All together", "Every capability on."],
-  ["without", "All except one", "Shows which capability is missed when it is gone."],
+  ["plain", "Plain model", "Nothing added. This is what everything else is compared with.",
+    "The model on its own, without any capability. Run this first. Without it you cannot say whether a change helped."],
+  ["alone", "Each capability alone", "One test per capability, so you see what each one adds by itself.",
+    "With three capabilities this runs three tests, each with only one of them switched on. A capability that scores no better than the plain model does not help by itself."],
+  ["ladder", "Add them one by one", "Starts with the first and adds the next each time.",
+    "With three capabilities: the first, then the first two, then all three. It shows where the score rises and where another one brings nothing more."],
+  ["all", "All together", "Every capability on.",
+    "One test with all of them at the same time. This is the full setup that you would use."],
+  ["without", "All except one", "Shows which capability is missed when it is gone.",
+    "With three capabilities this runs three tests, each with a different one switched off. If the score stays the same, you may not need that one."],
 ] as const
 const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v, null, 1))
 
@@ -52,7 +57,7 @@ function Builder({ view, started }: { view: View; started: () => void }) {
     <div><h4>Models</h4>{!usable.length && <p>No model of this experiment is ready. Choose one on its Models tab.</p>}<div className="toggles">{usable.map(m => <div className="row toggle" key={m.id}><label className="row"><input type="checkbox" checked={m.id in picked} onChange={e => pick(p => { const { [m.id]: _, ...rest } = p; return e.target.checked ? { ...rest, [m.id]: m.fixed ?? "bf16" } : rest })} /><span><strong>{m.name}</strong></span></label>
       {m.id in picked && !m.fixed && <select aria-label={"Precision of " + m.name} value={picked[m.id]} onChange={e => pick(p => ({ ...p, [m.id]: e.target.value }))}>{["bf16", "nf4", "int8"].map(k => <option key={k} value={k}>{precision(k)}</option>)}</select>}</div>)}
       {view.controls.map(c => <label className="row toggle" key={c.id}><input type="checkbox" checked={control.includes(c.id)} onChange={e => setControl(x => e.target.checked ? [...x, c.id] : x.filter(y => y !== c.id))} /><span><strong>{c.name}</strong><small>Ordinary software for comparison. If it scores as well as the model, the model is not needed for this task.</small></span></label>)}</div></div>
-    {view.techniques.length > 0 && <div><h4>What to switch on</h4><Toggles items={PLANS.map(([id, name, summary]) => ({ id, name, summary }))} value={plans} onChange={setPlans} />{plans.some(p => p !== "plain") && <details><summary>Capabilities to include ({caps.length})</summary><Toggles items={view.techniques} value={caps} onChange={setCaps} /></details>}</div>}
+    {view.techniques.length > 0 && <div><h4>What to switch on</h4><Toggles items={PLANS.map(([id, name, summary, help]) => ({ id, name, summary, help }))} value={plans} onChange={setPlans} />{plans.some(p => p !== "plain") && <details><summary>Capabilities to include ({caps.length})</summary><Toggles items={view.techniques} value={caps} onChange={setCaps} /></details>}</div>}
     <details><summary>Answer settings</summary><div className="fields"><Label text="Longest answer, in tokens" tip="An answer that is cut off counts as wrong, so set this above your longest right answer."><input type="number" min={1} max={8000} value={more.limit} onChange={e => setMore({ ...more, limit: +e.target.value })} /></Label><Label text="Temperature" tip="0 gives the same answer every time, which makes tests repeatable."><input type="number" min={0} max={2} step={.1} value={more.temperature} onChange={e => setMore({ ...more, temperature: +e.target.value })} /></Label><Label text="Seed"><input type="number" min={0} value={more.seed} onChange={e => setMore({ ...more, seed: +e.target.value })} /></Label><Label text="Label" tip="A short name that appears in front of these tests."><input value={more.label} onChange={e => setMore({ ...more, label: e.target.value })} /></Label></div></details>
     {chosen && !chosen.reviewed && <label className="row toggle"><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Run although nobody has checked the answers</strong><small>The result is marked as a draft.</small></span></label>}
     <Problem text={error} /><div className="row"><Button disabled={!jobs.length || (!!chosen && !chosen.reviewed && !draft)} onClick={start}><Play />Start {plural(jobs.length, "test")}</Button>{chosen?.count && jobs.length > 0 && <span className="muted">{jobs.length * chosen.count} answers in total</span>}</div></section>

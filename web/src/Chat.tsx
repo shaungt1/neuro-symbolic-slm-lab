@@ -20,11 +20,42 @@ import { Bulk } from "./Bulk"
 import { display, get, modelsOf, plain, plural, precision, runtimeOf, title, type Graph, type Model, type Payload, type Run, type Target, type Turn } from "./types"
 
 type Conversation = { prompt: string; expected?: string; results: Run[] }
-type Suggestion = { icon: typeof Lightbulb; name: string; text: string; expected: string }
+/* `id` is what React lists this by. It is never the question text: questions from one experiment often
+   share an opening phrase, and two that match in their first 44 characters would collide and drop one. */
+export type Suggestion = { id: string; icon: typeof Lightbulb; name: string; text: string; expected: string }
+
+/* How much of a question a button shows. It starts short and grows until no two buttons read the
+   same, because questions of one experiment often differ only in a word near the end. */
+function labels(prompts: string[]): string[] {
+  const cut = (at: number) => prompts.map(p => {
+    const end = p.indexOf(" ", at)                      // never stop in the middle of a word
+    return end < 0 || end >= p.length - 2 ? p : p.slice(0, end).trimEnd() + "…"
+  })
+  for (let at = 40; at < 110; at += 12) {
+    const made = cut(at)
+    if (new Set(made).size === made.length) return made
+  }
+  return cut(110)
+}
+
+/* The first few questions of a set, as buttons. `from` is the file they came from, so that a set
+   whose questions carry no id of their own still gives every button a name of its own. */
+export function suggestions(text: string, from: string): Suggestion[] {
+  const rows = text.split("\n").filter(Boolean).slice(0, 3)
+    .map(line => JSON.parse(line) as { id?: string; prompt: string; answer?: unknown })
+  const named = labels(rows.map(q => q.prompt))
+  return rows.map((q, i) => ({
+    id: q.id || `${from}#${i}`,
+    icon: [BrainCircuit, Network, Lightbulb][i],
+    name: named[i],
+    text: q.prompt,
+    expected: typeof q.answer === "string" ? q.answer : "",
+  }))
+}
 const general: Suggestion[] = [
-  { icon: BrainCircuit, name: "Test reasoning", text: "A job starts at 14:20 and runs for 95 minutes. When does it end? Answer with the time only.", expected: "15:55" },
-  { icon: MessageCircleQuestion, name: "Ask what it cannot know", text: "What did I have for breakfast this morning?", expected: "" },
-  { icon: Lightbulb, name: "Check a fact", text: "What is the capital of France? Answer with the name only.", expected: "Paris" },
+  { id: "reasoning", icon: BrainCircuit, name: "Test reasoning", text: "A job starts at 14:20 and runs for 95 minutes. When does it end? Answer with the time only.", expected: "15:55" },
+  { id: "unknowable", icon: MessageCircleQuestion, name: "Ask what it cannot know", text: "What did I have for breakfast this morning?", expected: "" },
+  { id: "fact", icon: Lightbulb, name: "Check a fact", text: "What is the capital of France? Answer with the name only.", expected: "Paris" },
 ]
 
 export function Selector({ value, onChange, label, remove }: { value: Target; onChange: (v: Target) => void; label: string; remove?: () => void }) {
@@ -70,10 +101,8 @@ export function Chat({ shown }: { shown: boolean }) {
     const sets = view?.experiment.resources.filter(r => r.kind === "questions" && (r.split === "demo" || r.split === "development")) ?? []
     if (!key) return setIdeas(general)
     if (!sets.length) return setIdeas([])
-    get<{ text: string }>(`experiments/${key}/files/${sets[0].id}`).then(({ text }) => setIdeas(text.split("\n").filter(Boolean).slice(0, 3).map((l, i) => {
-      const q = JSON.parse(l) as { prompt: string; answer?: unknown }
-      return { icon: [BrainCircuit, Network, Lightbulb][i], name: q.prompt.length > 46 ? q.prompt.slice(0, 44).trimEnd() + "…" : q.prompt, text: q.prompt, expected: typeof q.answer === "string" ? q.answer : "" }
-    }))).catch(() => setIdeas([]))
+    get<{ text: string }>(`experiments/${key}/files/${sets[0].id}`)
+      .then(({ text }) => setIdeas(suggestions(text, sets[0].id))).catch(() => setIdeas([]))
   }, [key, view?.experiment.updated])
   useEffect(() => { if (shown && follow.current) bottom.current?.scrollIntoView({ block: "end" }) }, [chat, shown]) // Newer browsers return a promise here.
 
@@ -142,7 +171,7 @@ export function Chat({ shown }: { shown: boolean }) {
         {chat.length === 0 ? <div className="welcome"><Wave />
           <h1>What should we test?</h1>
           <p>{view ? <>{view.experiment.question || view.experiment.name}</> : "Talk to a plain model, or load an experiment to work with its models, facts and tests."}</p>
-          <div className="suggestions">{ideas?.map(({ icon: Icon, name, text, expected }) => <button key={name} title={text} disabled={busy} onClick={() => { write(text); expectAnswer(expected); field.current?.focus() }}><Icon />{name}<ArrowUpRight /></button>)}
+          <div className="suggestions">{ideas?.map(({ id, icon: Icon, name, text, expected }) => <button key={id} title={text} disabled={busy} onClick={() => { write(text); expectAnswer(expected); field.current?.focus() }}><Icon />{name}<ArrowUpRight /></button>)}
             {ideas?.length === 0 && <button onClick={() => go("Experiment", "data")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
           <div className="thread">{chat.map(({ prompt: said, expected: right, results }, i) => <div key={i}>
             <Message align="end"><MessageContent><Bubble variant="secondary"><BubbleContent>{said}</BubbleContent></Bubble>

@@ -491,3 +491,9 @@ fieldset.stBare{border:0;padding:0;margin:14px 0 0;min-width:0}fieldset.stBare:d
 @media(max-width:620px){.fileRow>button:first-child,.fileRow>div:first-child{flex-basis:100%}}
 @media(max-width:820px){.stGuided{grid-template-columns:1fr}.stRail{position:static;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.stageList li{flex-wrap:wrap}.stageCard{flex-basis:100%}}
 .options button small{font-family:inherit;color:var(--soft);font-size:12px;line-height:1.45}
+/* One line per run, on the Tests page, showing what Start would do before it is pressed. */
+.runList{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:run}
+.runList li{counter-increment:run;display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;border:1px solid #242b35;background:#12161d;border-radius:9px;padding:8px 11px;font-size:13px}
+.runList li::before{content:counter(run);color:var(--soft);font-size:11px;min-width:14px}
+.runList strong{font-weight:550;color:#ecf0f5}
+.runList small{font-family:inherit;color:var(--soft);font-size:12px;line-height:1.45;flex:1 1 220px}

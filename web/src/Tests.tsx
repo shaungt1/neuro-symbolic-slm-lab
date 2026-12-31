@@ -7,7 +7,7 @@ import { CopyButton, Label, Problem, Tip, Toggles } from "./parts"
 import { Curve } from "./Insight"
 import { Markdown } from "./Markdown"
 import { AllMeasures, BringIn, Judge, Progress, Topics, Trade, Verdict } from "./Scoring"
-import { get, live, modelsOf, percent, plural, precision, say, send, when, type Comparison, type Job, type Rate, type Test, type View } from "./types"
+import { get, live, modelsOf, percent, plural, precision, purposeOf, say, send, when, type Comparison, type Job, type Rate, type Test, type View } from "./types"
 
 export const PLANS = [
   ["plain", "Plain model", "Nothing added. This is what everything else is compared with.",
@@ -34,8 +34,23 @@ export function combinations(plans: string[], ids: string[]) {
   return [...new Map(sets.map(s => [[...s].sort().join(), s])).values()]
 }
 
+/* Exactly what pressing Start would do, before it is pressed: one line per run, in the order they
+   are queued. Nothing here is an estimate; every number is counted from the runs themselves. */
+function Plan({ jobs, view, models, questions }: { jobs: Record<string, unknown>[]; view: View; models: { id: string; name: string }[]; questions: number }) {
+  if (!jobs.length) return <p className="quiet">Nothing to run yet. Choose at least one model above.</p>
+  const named = (id: string) => models.find(m => m.id === id)?.name ?? view.controls.find(c => c.id === id)?.name ?? id
+  const rows = jobs.map(j => j.values as { model: string; precision: string; techniques: string[] })
+  return <fieldset className="stPicks"><legend>What will run</legend>
+    <p><b>{plural(jobs.length, "run")}</b>{questions ? <> over the same {plural(questions, "question")}, <b>{jobs.length * questions} answers</b> in all</> : null}. They wait in a queue and carry on while you use other pages, and you can stop any of them.</p>
+    <ol className="runList">{rows.map((r, i) => <li key={i}>
+      <strong>{named(r.model)}</strong>{r.precision && r.precision !== "bf16" ? <span className="tag">{precision(r.precision)}</span> : null}
+      <small>{!r.techniques.length ? "Plain — no capability. This is the baseline the others are measured against."
+        : r.techniques.map(t => view.techniques.find(x => x.id === t)?.name ?? t).join(", ")}</small>
+    </li>)}</ol></fieldset>
+}
+
 function Builder({ view, started }: { view: View; started: () => void }) {
-  const { models } = useLab()
+  const { models, go } = useLab()
   const usable = modelsOf(view, models).filter(m => m.ready && m.can.includes("test"))
   const [set, setSet] = useState(view.sets.find(s => s.split !== "test")?.id ?? view.sets[0]?.id ?? "")
   const [picked, pick] = useState<Record<string, string>>({}), [plans, setPlans] = useState<string[]>(["plain"]), [caps, setCaps] = useState(view.techniques.map(t => t.id))
@@ -49,18 +64,39 @@ function Builder({ view, started }: { view: View; started: () => void }) {
     }
     return out.map(v => ({ pipeline: "benchmark", values: { ...v, ...more, "allow-draft": draft } }))
   }, [picked, plans, caps, control, set, more, draft])
+  /* A capability that needs one kind of model is left out of a run on the other kind. Saying so
+     here stops a run quietly doing less than the choices above promise. */
+  const left = useMemo(() => {
+    const out = new Map<string, string>()
+    for (const [, how] of Object.entries(picked))
+      for (const t of view.techniques)
+        if (caps.includes(t.id) && t.runtime && (t.runtime === "gguf") !== (how === "gguf"))
+          out.set(t.name, t.runtime === "gguf" ? "needs a GGUF model" : "needs a PyTorch model")
+    return [...out]
+  }, [picked, caps, view.techniques])
   async function start() { setError(""); try { await send("POST", "jobs", { experiment: view.experiment.id, jobs }); started() } catch (e) { setError(say(e)) } }
   if (!view.sets.length) return <section><h3>New test</h3><p>This experiment has no question set yet. Add one on its Data tab.</p></section>
   return <section><h3>New test<Tip title="New test">Every model answers the same questions one at a time, with the same settings. Test the plain model first. Then add capabilities alone and together to see what each one changes. Tests wait in a queue and continue while you use other pages.</Tip></h3>
-    <div className="fields"><Label text="Question set" tip="Use development questions while you build. The final test locks the plan the first time you open it."><select aria-label="Question set" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} ({s.split}{s.count ? ", " + s.count : ""})</option>)}</select></Label></div>
+    <div className="fields"><Label text="Question set" tip="Practice questions are for while you build. The final test locks the plan the first time you open it, so that later changes are visible in the report."><select aria-label="Question set" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} — {purposeOf(s.split)}{s.count ? `, ${plural(s.count, "question")}` : ""}</option>)}</select></Label></div>
     {chosen?.split === "test" && !view.experiment.plan_lock && <p className="note">This is the final test. Starting it fixes the question, the expectation and the marking of this experiment. Later changes are shown in the report.</p>}
     <div><h4>Models</h4>{!usable.length && <p>No model of this experiment is ready. Choose one on its Models tab.</p>}<div className="toggles">{usable.map(m => <div className="row toggle" key={m.id}><label className="row"><input type="checkbox" checked={m.id in picked} onChange={e => pick(p => { const { [m.id]: _, ...rest } = p; return e.target.checked ? { ...rest, [m.id]: m.fixed ?? "bf16" } : rest })} /><span><strong>{m.name}</strong></span></label>
       {m.id in picked && !m.fixed && <select aria-label={"Precision of " + m.name} value={picked[m.id]} onChange={e => pick(p => ({ ...p, [m.id]: e.target.value }))}>{["bf16", "nf4", "int8"].map(k => <option key={k} value={k}>{precision(k)}</option>)}</select>}</div>)}
       {view.controls.map(c => <label className="row toggle" key={c.id}><input type="checkbox" checked={control.includes(c.id)} onChange={e => setControl(x => e.target.checked ? [...x, c.id] : x.filter(y => y !== c.id))} /><span><strong>{c.name}</strong><small>Ordinary software for comparison. If it scores as well as the model, the model is not needed for this task.</small></span></label>)}</div></div>
-    {view.techniques.length > 0 && <div><h4>What to switch on</h4><Toggles items={PLANS.map(([id, name, summary, help]) => ({ id, name, summary, help }))} value={plans} onChange={setPlans} />{plans.some(p => p !== "plain") && <details><summary>Capabilities to include ({caps.length})</summary><Toggles items={view.techniques} value={caps} onChange={setCaps} /></details>}</div>}
+    {view.techniques.length > 0 && <>
+      <fieldset className="stPicks"><legend>Which versions of the model to compare</legend>
+        <p>Each one you choose is a separate run over the same questions. Comparing their scores is how you tell what a capability is doing.</p>
+        <Toggles items={PLANS.map(([id, name, summary, help]) => ({ id, name, summary, help }))} value={plans} onChange={setPlans} /></fieldset>
+      {plans.some(p => p !== "plain") && <fieldset className="stPicks"><legend>Capabilities these runs may use</legend>
+        <p>{plural(caps.length, "capability")} of this experiment's {view.techniques.length}. The plain run never uses any of them.</p>
+        <Toggles items={view.techniques} value={caps} onChange={setCaps} /></fieldset>}</>}
     <details><summary>Answer settings</summary><div className="fields"><Label text="Longest answer, in tokens" tip="An answer that is cut off counts as wrong, so set this above your longest right answer."><input type="number" min={1} max={8000} value={more.limit} onChange={e => setMore({ ...more, limit: +e.target.value })} /></Label><Label text="Temperature" tip="0 gives the same answer every time, which makes tests repeatable."><input type="number" min={0} max={2} step={.1} value={more.temperature} onChange={e => setMore({ ...more, temperature: +e.target.value })} /></Label><Label text="Seed"><input type="number" min={0} value={more.seed} onChange={e => setMore({ ...more, seed: +e.target.value })} /></Label><Label text="Label" tip="A short name that appears in front of these tests."><input value={more.label} onChange={e => setMore({ ...more, label: e.target.value })} /></Label></div></details>
-    {chosen && !chosen.reviewed && <label className="row toggle"><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Run although nobody has checked the answers</strong><small>The result is marked as a draft.</small></span></label>}
-    <Problem text={error} /><div className="row"><Button disabled={!jobs.length || (!!chosen && !chosen.reviewed && !draft)} onClick={start}><Play />Start {plural(jobs.length, "test")}</Button>{chosen?.count && jobs.length > 0 && <span className="muted">{jobs.length * chosen.count} answers in total</span>}</div></section>
+    {chosen && !chosen.reviewed && <div className="stPick"><input id="draft" type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} />
+      <span><strong><label htmlFor="draft">Run before anyone has confirmed these answers</label></strong>
+        <small>Nobody has said yet that the right answers in <b>{chosen.name}</b> are right, so any score from it is a draft and is labelled as one. To confirm the set instead, open it on the Data tab; it is one click.</small>
+        <Button size="sm" variant="secondary" onClick={() => go("Experiment", "data")}>Go to the Data tab</Button></span></div>}
+    {left.length > 0 && <p className="note">Left out of these runs, because of the model they need: {left.map(([name, why]) => `${name} (${why})`).join("; ")}.</p>}
+    <Plan jobs={jobs} view={view} models={usable} questions={chosen?.count ?? 0} />
+    <Problem text={error} /><div className="row"><Button disabled={!jobs.length || (!!chosen && !chosen.reviewed && !draft)} onClick={start}><Play />Start {plural(jobs.length, "test")}</Button></div></section>
 }
 
 const trains = (j: Job) => ["lora", "qlora", "dora", "dpo", "full", "distill"].includes(j.pipeline)

@@ -283,7 +283,10 @@ export const million = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n 
 export const size = (n?: number | null) =>
   n == null ? "—" : n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB"
 export const percent = (n?: number | null) => (n == null ? "—" : Math.round(n * 100) + "%")
-export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`
+/* "1 run", "2 runs", and "2 capabilities" rather than "2 capabilitys". A word ending in a
+   consonant and y takes -ies; everything else takes -s. */
+export const plural = (n: number, one: string) =>
+  `${n} ${n === 1 ? one : /[^aeiou]y$/.test(one) ? one.slice(0, -1) + "ies" : one + "s"}`
 export const when = (s: string) => new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 export const title = (t: Target, models: Model[]) => models.find(x => x.id === t.model)?.name ?? t.model
 export const precision = (p: string) => (p === "nf4" ? "4-bit NF4" : p === "int8" ? "8-bit" : p.toUpperCase())
@@ -332,6 +335,11 @@ export type Trial = {
   idle: { id: string; why: string[] }[]
 }
 export type Past = { at: string; kind: string; title: string; detail: string; state: string; link: string | null }
+/* What each kind of question set is for, in the words the whole lab uses for it. Every page that
+   names a set reads them from here, so the Data tab and the Tests page can never disagree. */
+export const PURPOSE: Record<string, string> = { development: "Practice", test: "Final test", demo: "Demonstration", calibration: "Calibration" }
+export const purposeOf = (split: string | null | undefined) => (split && PURPOSE[split]) || "Questions"
+
 /* A number of a scorecard the way a person reads it. */
 export const reads = (n: number | null | undefined, unit = "percent") =>
   n == null ? "—" : unit === "percent" ? +(n * 100).toFixed(1) + "%" : unit === "GB" ? n.toFixed(2) + " GB" : `${n >= 100 ? Math.round(n) : +n.toFixed(1)} ${unit}`

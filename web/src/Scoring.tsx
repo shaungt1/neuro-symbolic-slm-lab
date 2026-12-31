@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
-import { enc, get, percent, plural, say, send, when, type Rate, type Test, type View } from "./types"
+import { enc, get, percent, plural, purposeOf, say, send, when, type Rate, type Test, type View } from "./types"
 
 type Target = { kind: "improve" | "protect"; measure: string; name: string; state: "met" | "missed" | "open"; unit: "points" | "share"; before: number | null; after: number | null; change?: number | null; range?: [number, number] | null; limit: number; questions?: number | null; why: string }
 export type Judged = { method: string | null; name: string | null; result: "supported" | "rejected" | "open" | null; text: string; changes: string[]; notes: string[]; targets: Target[]; can_record: boolean; blocked: string[] }
@@ -87,7 +87,7 @@ export function BringIn({ view, done }: { view: View; done: () => void }) {
   }
   if (!view.sets.length) return null
   return <section><details><summary>Test a model that does not run here</summary><div className="stack"><p>For a model in the cloud or on another computer. Download the questions, let the model answer them, fill in the column <code>answer</code>, and bring the file back. The lab marks it exactly like its own tests and labels it as brought in.</p>
-    <div className="fields"><Label text="Question set"><select aria-label="Question set to take along" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} ({s.split})</option>)}</select></Label><Label text="Name of the model"><input value={model} onChange={e => setModel(e.target.value)} /></Label></div>
+    <div className="fields"><Label text="Question set"><select aria-label="Question set to take along" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} — {purposeOf(s.split)}</option>)}</select></Label><Label text="Name of the model"><input value={model} onChange={e => setModel(e.target.value)} /></Label></div>
     {chosen && !chosen.reviewed && <label className="row toggle"><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Use although nobody has checked the right answers</strong><small>The result is marked as a draft.</small></span></label>}
     <div className="row wrap"><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button><Button variant="secondary" disabled={!model.trim()} title={model.trim() ? "" : "Name the model first"} onClick={() => answers.current?.click()}><FileUp />Bring back the answers</Button>
       <input ref={answers} type="file" hidden aria-label="Choose the file with the answers" accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></details></section>

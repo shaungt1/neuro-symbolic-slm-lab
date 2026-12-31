@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { StagesTab } from "./Stages"
+import { ToolsTab } from "./Tools"
+import { Context, type Lab } from "./session"
+import { reads, type Stage, type View } from "./types"
+
+const names = [["goal", "Goal"], ["model", "Start from"], ["change", "What changes"], ["data", "Questions"], ["run", "Run"], ["result", "Result"]]
+const stage = (id: string, more = {}): Stage => ({ id, name: "Stage " + id, goal: "Find out", models: ["small"], compare: null, unchanged: true, changes: [], precision: "bf16", capabilities: [], practice: "p", final: null, result: "", failed: "", makes: [], done: null, state: "planned", steps: names.map(([id, name]) => ({ id, name, done: false, why: "" })), runs: [], ready: [], waiting: [], moved: [], results: { columns: [], rows: [] }, ...more })
+const line = { id: "right", name: "Fully right", what: "All parts", metric: "accuracy", role: "goal", target: 0.98, lower: false, unit: "percent" }
+const view = { experiment: { id: "EXP-009", name: "Nine", models: ["small"], capabilities: [], resources: [{ id: "p", kind: "questions", name: "Practice set", split: "development", count: 4, reviewed_by: "", note: "" }], plan_lock: null }, problems: {}, offers: [], own: [], plugins: { own: [], shared: [] }, folder: "x", adapters: [], sets: [], techniques: [] } as unknown as View
+const model = { id: "small", name: "Small", ready: true, bytes: 1e9, can: [], experiment: null }
+let board: { stages: Stage[]; changes: string[]; starts: { id: string; name: string; text: string }[]; scorecard: unknown[] }, plan: Record<string, unknown>, asked: { method: string; path: string; body: unknown }[]
+
+beforeEach(() => {
+  sessionStorage.clear(); asked = []
+  vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } })
+  board = { stages: [stage("one"), stage("two")], changes: [], starts: [{ id: "baseline", name: "Measure the model as it is", text: "Nothing is changed." }], scorecard: [line] }
+  plan = { action: "practice", stops: [], notes: ["A note"], questions: 4, items: [{ title: "Ask Small", does: "Alone.", gives: "A test.", pipeline: "benchmark", values: { model: "small" } }] }
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const path = url.replace("/api/experiments/EXP-009", "").replace("/api/", ""), method = init?.method ?? "GET"
+    asked.push({ method, path, body: init?.body && JSON.parse(String(init.body)) })
+    return { ok: true, json: async () => path.includes("/plan/") ? plan : path.startsWith("/stages") ? board : view }
+  })
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+const show = (page = <StagesTab view={view} done={() => undefined} open={() => undefined} />) => render(<Context.Provider value={{ models: [model], experiments: [], kinds: { splits: {}, resources: [] }, catalog: { pipelines: [], optimizations: [] } } as unknown as Lab}>{page}</Context.Provider>)
+
+it("leads through a stage and comes back to the same step after a refresh", async () => {
+  show(); fireEvent.click(await screen.findByRole("button", { name: /^2Stage two/ }))
+  const steps = await screen.findByRole("list", { name: "Steps of this stage" })
+  expect(within(steps).getByRole("button", { name: /1\. Goal/ }).getAttribute("aria-current")).toBe("step")
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Another name" } })
+  fireEvent.click(screen.getByRole("button", { name: /Save and continue/ }))
+  await waitFor(() => expect(asked.some(a => a.method === "PATCH" && a.path === "/stages/two" && (a.body as Stage).name === "Another name")).toBe(true))
+  await waitFor(() => expect(screen.getByRole("button", { name: /2\. Start from/ }).getAttribute("aria-current")).toBe("step"))
+  cleanup(); show()
+  expect((await screen.findByRole("button", { name: /2\. Start from/ })).getAttribute("aria-current")).toBe("step")
+})
+
+it("shows everything that would run, and starts nothing before the last button", async () => {
+  sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "run")
+  show(); fireEvent.click((await screen.findAllByRole("button", { name: /Show what would happen/ }))[0])
+  const dialog = await screen.findByRole("dialog")
+  expect(within(dialog).getByText("Ask Small")).toBeTruthy()
+  expect(asked.some(a => a.method === "POST")).toBe(false)
+  fireEvent.click(within(dialog).getByRole("button", { name: /Start now/ }))
+  await waitFor(() => expect(asked.filter(a => a.method === "POST").map(a => a.path)).toEqual(["/stages/one/start/practice"]))
+})
+
+it("says why something cannot start", async () => {
+  plan = { ...plan, stops: ["Choose the final test."], items: [] }
+  sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "run")
+  show(); fireEvent.click((await screen.findAllByRole("button", { name: /Show what would happen/ }))[1])
+  expect(within(await screen.findByRole("alert")).getByText("Choose the final test.")).toBeTruthy()
+  expect((screen.getByRole("button", { name: /Start now/ }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+it("never shows a missing measurement as a zero", () => {
+  expect([reads(null), reads(0), reads(0.985), reads(1234.4, "ms")]).toEqual(["—", "0%", "98.5%", "1234 ms"])
+})
+
+it("says of every tool what it needs, and closes the ones that cannot work yet", async () => {
+  show(<ToolsTab view={view} done={() => undefined} open={() => undefined} help={() => undefined} />)
+  expect(screen.getByRole("heading", { name: "Only in this experiment" })).toBeTruthy()
+  expect((screen.getByRole("button", { name: "Open: Check the data" }) as HTMLButtonElement).disabled).toBe(false)
+  expect((screen.getByRole("button", { name: "Open: Build a knowledge graph" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/Needs two tables. This experiment has 0/)).toBeTruthy()
+})

@@ -13,9 +13,11 @@ from .. import (
     benchmark,
     capabilities,
     catalogue,
+    describe,
     designs,
     explore,
     graph,
+    history,
     importing,
     index,
     library,
@@ -24,6 +26,7 @@ from .. import (
     quality,
     resources,
     runs,
+    stages,
     store,
     techniques,
     workspace,
@@ -283,6 +286,7 @@ class Commit(Body):
     files: list[Choice] = Field(max_length=500)
     source: str = ""
     made_by: str = ""
+    vouched: str = Field(default="", max_length=120)  # Who says that the answers are right.
 
 
 @router.get("/uploads/{token}/{file}")
@@ -292,7 +296,7 @@ def check_again(token: str, file: str, kind: str):
 
 @router.post("/experiments/{key}/uploads/{token}")
 def add_files(key: str, token: str, body: Commit):
-    done = workspace.commit(key, token, [c.model_dump() for c in body.files], body.source, body.made_by)
+    done = workspace.commit(key, token, [c.model_dump() for c in body.files], body.source, body.made_by, body.vouched)
     return dict(done, view=view(key))
 
 
@@ -469,7 +473,7 @@ def export(key: str):
 
 
 @router.get("/runs")
-def history(experiment: str | None = None):
+def chats(experiment: str | None = None):
     """Chats of one experiment, or the ones that belong to none."""
     if experiment:
         store.folder(experiment)
@@ -527,3 +531,95 @@ def shared_designs():
     """Every capability an owner handed to the whole lab, and any template that would not load."""
     found, problems = designs.templates()
     return dict(designs=[d.model_dump() for d in found], problems=problems)
+
+
+# --- Stages, the scorecard, the history, and what one file is
+
+
+@router.get("/experiments/{key}/stages")
+def all_stages(key: str):
+    return stages.board(key)
+
+
+class NewStage(Body):
+    start: str = "empty"
+    name: str = Field(default="", max_length=120)
+    copy_of: str | None = None
+
+
+@router.post("/experiments/{key}/stages")
+def add_stage(key: str, body: NewStage):
+    made = stages.add(key, body.start, body.name, body.copy_of)
+    return dict(stages.board(key), added=made.id)
+
+
+@router.patch("/experiments/{key}/stages/{ident}")
+def change_stage(key: str, ident: str, body: dict[str, Any]):
+    stages.edit(key, ident, body)
+    return stages.board(key)
+
+
+@router.delete("/experiments/{key}/stages/{ident}")
+def drop_stage(key: str, ident: str):
+    stages.drop(key, ident)
+    return stages.board(key)
+
+
+class Move(Body):
+    by: Literal[-1, 1]
+
+
+@router.post("/experiments/{key}/stages/{ident}/move")
+def move_stage(key: str, ident: str, body: Move):
+    stages.move(key, ident, body.by)
+    return stages.board(key)
+
+
+@router.get("/experiments/{key}/stages/{ident}/plan/{action}")
+def plan_stage(key: str, ident: str, action: str):
+    """What would run, step by step, and what still stops it. Nothing is started."""
+    return stages.plan(key, ident, action)
+
+
+@router.post("/experiments/{key}/stages/{ident}/start/{action}")
+def start_stage(key: str, ident: str, action: str):
+    stages.start(key, ident, action)
+    return stages.board(key)
+
+
+class Finish(Body):
+    result: str = Field(max_length=8000)
+    failed: str = Field(default="", max_length=8000)
+
+
+@router.post("/experiments/{key}/stages/{ident}/finish")
+def finish_stage(key: str, ident: str, body: Finish):
+    stages.finish(key, ident, body.result, body.failed)
+    return stages.board(key)
+
+
+@router.post("/experiments/{key}/stages/{ident}/reopen")
+def reopen_stage(key: str, ident: str):
+    stages.reopen(key, ident)
+    return stages.board(key)
+
+
+@router.get("/experiments/{key}/scorecard")
+def scorecard_choices(key: str):
+    """What can be measured here, and a proposal that fits the answers of this experiment."""
+    return dict(choices=stages.choices(key), proposal=stages.suggest(key))
+
+
+@router.get("/experiments/{key}/trial/{rid}")
+def try_capabilities(key: str, rid: str, number: int = 0):
+    return stages.trial(key, rid, number)
+
+
+@router.get("/experiments/{key}/history")
+def past(key: str):
+    return history.events(key)
+
+
+@router.get("/experiments/{key}/files/{rid}/about")
+def about_file(key: str, rid: str):
+    return describe.about(key, rid)

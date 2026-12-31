@@ -53,10 +53,10 @@ export function PublicSet({ view, onHeld }: { view: View; onHeld: (h: Held) => v
   const [sets, setSets] = useState<{ id: string; name: string; what: string; use_for: string[]; licence: string; link: string; why: string }[]>([]), [pick, setPick] = useState(""), [other, setOther] = useState(""), [open, setOpen] = useState<string>()
   useEffect(() => { get<{ tools: (typeof sets[0] & { recipe: unknown })[] }>("library").then(l => setSets(l.tools.filter(t => t.recipe))).catch(() => undefined) }, [])
   const one = sets.find(s => s.id === pick), repo = one ? one.link.split("/datasets/")[1] : other.trim()
-  return <section><details><summary><b>Take questions from a public test set</b></summary><div className="stack"><p>Well-known sets with right answers, for example to see whether a compressed model still calculates, follows rules or reads a text correctly. Only the rows you ask for are fetched from Hugging Face.</p>
+  return <section><div className="stack"><p>Well-known sets with right answers, for example to see whether a compressed model still calculates, follows rules or reads a text correctly. Only the rows you ask for are fetched from Hugging Face.</p>
     <div className="fields"><Label text="Set"><select aria-label="Public set" value={pick} onChange={e => setPick(e.target.value)}><option value="">Another one…</option>{sets.map(s => <option key={s.id} value={s.id}>{s.name}: {s.use_for.join(", ")}</option>)}</select></Label>{!one && <Label text="Name on Hugging Face"><input placeholder="owner/name" value={other} onChange={e => setOther(e.target.value)} /></Label>}</div>
     {one && <p className="small">{one.what} {one.why && one.why + "."} Licence: {one.licence}.</p>}
-    <div><Button size="sm" variant="secondary" disabled={!repo.includes("/")} onClick={() => setOpen(repo)}><DownloadCloud />Look at it</Button></div></div></details>
+    <div><Button size="sm" variant="secondary" disabled={!repo.includes("/")} onClick={() => setOpen(repo)}><DownloadCloud />Look at it</Button></div></div>
     {open && <Match view={view} source={{ repo: open }} close={() => setOpen(undefined)} done={onHeld} />}</section>
 }
 

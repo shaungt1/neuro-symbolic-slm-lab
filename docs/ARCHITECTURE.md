@@ -444,7 +444,7 @@ flowchart LR
 | Area | Files |
 |---|---|
 | Entry | [api.py](../lab/api.py) server and live answers · [launch.py](../lab/launch.py) starts server and pages · [routes/](../lab/routes/) one file per area |
-| Experiments | [store.py](../lab/store.py) definition, IDs, saving · [scope.py](../lab/scope.py) which models and adapters an experiment may use · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
+| Experiments | [store.py](../lab/store.py) definition, IDs, saving · [scope.py](../lab/scope.py) which models and adapters an experiment may use · [stages.py](../lab/stages.py) the steps of an experiment, what each would run, its scorecard, and a preview of capabilities without a model · [describe.py](../lab/describe.py) what one file is and what uses it · [history.py](../lab/history.py) what happened, read from the records · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
 | Catalogue | [catalogue.py](../lab/catalogue.py) reads `docs/reference/capabilities.yaml`: 555 described methods, searchable, the source of every information dialog. Reference only, nothing runs. Guide: [reference/README.md](reference/README.md) |
 | Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
@@ -496,6 +496,9 @@ flowchart TB
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
 | [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
 | [Import.tsx](../web/src/Import.tsx) | Matching columns, public question sets, marking of a set, what is in the data |
+| [Stages.tsx](../web/src/Stages.tsx) | Stages tab: the list, one guided page for each stage, and the scorecard |
+| [Tools.tsx](../web/src/Tools.tsx), [Preview.tsx](../web/src/Preview.tsx) | Tools tab, with this experiment's own programs apart from the shared tools, and the preview of capabilities |
+| [History.tsx](../web/src/History.tsx) | History tab: the timeline and the chats |
 | [Files.tsx](../web/src/Files.tsx), [Reader.tsx](../web/src/Reader.tsx) | Data and Documents tabs, upload and review, thumbnails and readers |
 | [Chat.tsx](../web/src/Chat.tsx), [Inspector.tsx](../web/src/Inspector.tsx), [Markdown.tsx](../web/src/Markdown.tsx) | Chat, its settings, the step list, formatted answers |
 | [Bulk.tsx](../web/src/Bulk.tsx) | Question lists in Chat |

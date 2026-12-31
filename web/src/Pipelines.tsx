@@ -15,7 +15,7 @@ import { get, live, modelsOf, precision, runtimeOf, say, send, size, type Field,
 type Values = Record<string, unknown>
 type Saved = { name: string; pipeline: string; values: Values }
 
-function Control({ f, values, set, view, upload }: { f: Field; values: Values; set: (v: unknown) => void; view: View; upload: () => void }) {
+export function Control({ f, values, set, view, upload }: { f: Field; values: Values; set: (v: unknown) => void; view: View; upload: () => void }) {
   const { models, catalog, kinds } = useLab()
   const mine = modelsOf(view, models), model = models.find(m => m.id === values.model), value = values[f.name] ?? f.default ?? null
   const text = f.label + (f.required ? " *" : "")

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { connected, listen } from "./news"
 import type { Assistant, Catalog, Kinds, Model, Payload, Settings, Summary, Target, View } from "./types"
 
@@ -19,6 +19,20 @@ export type Lab = {
 }
 export const Context = createContext<Lab>(null!)
 export const useLab = () => useContext(Context)
+
+/* Where you are on a page. It is kept for this browser tab, so a refresh or a look at another page changes nothing.
+   Every part of the page that uses the same name sees the change. */
+export function useKept(name: string, first: string): [string, (v: string) => void] {
+  const at = "lab.at." + name, read = () => { try { return sessionStorage.getItem(at) ?? first } catch { return first } }
+  const [value, set] = useState(read)
+  useEffect(() => {
+    set(read())
+    const hear = (e: globalThis.Event) => { const d = (e as CustomEvent<{ at: string; value: string }>).detail; if (d.at === at) set(d.value) }
+    window.addEventListener("lab-kept", hear)
+    return () => window.removeEventListener("lab-kept", hear)
+  }, [at])
+  return [value, useCallback((v: string) => { try { sessionStorage.setItem(at, v) } catch { /* Only the place is lost. */ } set(v); window.dispatchEvent(new CustomEvent("lab-kept", { detail: { at, value: v } })) }, [at])]
+}
 
 /* Runs `work` now and whenever the lab reports news about one of the subjects. Without a connection for news it
    asks every `ms`. With one it still looks now and then, so a lost message can never leave a page out of date. */

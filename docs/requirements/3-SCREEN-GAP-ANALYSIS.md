@@ -211,3 +211,33 @@ First written for one experiment, then made general. A measure needs only these 
 | 8 | History, snapshots, full report | |
 | 9 | Larger knowledge graph with its tabs | |
 | 10 | An assistant and a skill that fill the profile from documents | Needs the final fields |
+
+## 8. What is built, checked on 31 December 2026
+
+The experiment section was built and then compared with this document again.
+
+| Wish | State | Where |
+|---|---|---|
+| Stages with their own page, clickable everywhere | Built | Stages tab, strip on the Overview |
+| See what would happen before anything runs | Built | Step 5 of a stage. It lists every job, its settings, and what still stops it |
+| Scorecard, the same for every stage | Built | Stages tab. The lab proposes lines from the answers and topics of the experiment |
+| Finished stages stay as they are | Built | Settings are locked, fingerprints are kept, and a changed file is reported |
+| Tools have a place of their own | Built | Tools tab. Programs of the experiment are apart from shared tools |
+| "If I hand you data, it is checked" | Built | One choice when files are added, or one click beside the file |
+| What is this file, where is it from, what uses it | Built | Click a file on the Data tab |
+| Optimizations do not belong on the Models tab | Built | They are chosen in a stage |
+| A capability is never left out in silence | Built | It says what is missing and offers the repair |
+| What does a capability really add? | Built | Preview, without a model and without a score |
+| History | Built | History tab, with the chats |
+| Place on the page is kept after a refresh | Built for the experiment page | Tab, stage and step |
+
+**Still missing in the experiment section**
+
+| Gap | Note |
+|---|---|
+| No stage has been run with a real model yet | The jobs were checked by the same code that starts them. Running one needs the owner's word |
+| Results are not made into a report for all stages | The report of a single comparison exists on the Tests page |
+| Restoring an earlier state | A finished stage keeps fingerprints, not copies of the files |
+| Knowledge graph with its own tabs | Building one is a tool now. The graph page itself is unchanged |
+| Filling the profile from documents | Not started. The fields are final now, so it can be |
+| Main menu | Still nine entries. Shared pages are not yet apart from the pages of the experiment |

@@ -162,7 +162,7 @@ def recheck(token, file, kind):
     return resources.inspect(kind, row["path"], (folder / file).read_bytes())
 
 
-def commit(key, token, choices, source="", made_by=""):
+def commit(key, token, choices, source="", made_by="", vouched=""):
     """Add the confirmed files. Each one succeeds or explains why it did not."""
     folder, rows = held(token)
     added, failed = [], []
@@ -176,6 +176,8 @@ def commit(key, token, choices, source="", made_by=""):
                 title=c.get("title") or row["title"], source=source, made_by=made_by, about=c.get("about") or [],
                 marking=row.get("marking"),
             ))  # fmt: skip
+            if vouched and c["kind"] in resources.ROWS:
+                added[-1] = change(key, added[-1].id, dict(reviewed_by=vouched))
         except ValueError as e:
             failed.append(dict(id=c["id"], error=str(e)))
     if not failed:
@@ -232,6 +234,9 @@ def remove(key, rid):
         experiment = store.load(key)
         r = experiment.resource(rid)
         users = [c.name for c in experiment.capabilities if rid in c.uses.values()]
+        from . import stages  # It builds on the jobs, which build on this file.
+
+        users += [s.name for s in experiment.stages if rid in stages.files_of(s)]
         if users:
             raise ValueError(f"Used by {', '.join(users)}. Choose another file there first")
         home = store.folder(key)
@@ -368,8 +373,9 @@ def readiness(experiment, models):
          "Every score comes from these. 20 is a start, 100 or more gives firm results.", "data")
     if sets and not plugin:
         open_sets = [r.name for r in sets if not r.reviewed_by]
-        step("Have a person check the answers", not open_sets,
-             f"Not checked yet: {', '.join(open_sets)}" if open_sets else "Every answer was checked.", "data")
+        step("Say whether the answers are right", not open_sets,
+             f"Open for: {', '.join(open_sets)}. If you provided them and they are right, one click says so."
+             if open_sets else "Every set is confirmed.", "data")
     if goal == "train":
         step("Add training examples", experiment.of("training"),
              "Examples of exactly what you want. They must be different from the test questions.", "data")
@@ -380,14 +386,18 @@ def readiness(experiment, models):
         if lacks:
             step(f"Finish {c.name}", False, "Needs " + "; ".join(lacks), "capabilities")
     if goal == "optimize":
-        step("Choose an optimization", experiment.optimizations,
-             "For example quantization or pruning. Each one makes a new copy.", "models", True)
+        step("Choose how to make it smaller", experiment.optimizations or any(s.changes for s in experiment.stages),
+             "For example quantization or pruning. You choose it in a stage. Each one makes a new copy.", "stages", True)
         step("Add calibration prompts", experiment.of("calibration"),
              "Pruning needs them. Quantization can use them.", "data", True)
+    step("Plan the stages", experiment.stages,
+         "Each stage is one step of the work: what is done to the model, with which data, and how it is measured.", "stages", True)
+    step("Fill in the scorecard", experiment.scorecard,
+         "What you measure in every stage, and what is good enough. Decide it before you see a result.", "stages", True)
     if goal != "open":
         step("Set a target", experiment.success.target is not None,
              "The score that would count as success, decided before you see results.", "overview", True)
-    places = dict(model="models", data="data", capability="capabilities", optimization="models", other="overview")
+    places = dict(model="models", data="data", capability="capabilities", optimization="stages", other="overview")
     for w in experiment.wanted:
         step(w.name, w.done, w.note or "You planned this. Mark it as done on the Overview.", places[w.kind], True)
     step("Add a final test set", plugin or any(r.split == "test" for r in sets),

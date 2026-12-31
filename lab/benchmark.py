@@ -118,7 +118,7 @@ def run(opts):
     home.mkdir(parents=True)
     asked = [c.messages(names)[0] for c in cases]
     manifest = dict(
-        id=run_id, experiment=opts.experiment, pid=os.getpid(), label=opts.label or "",
+        id=run_id, experiment=opts.experiment, pid=os.getpid(), label=opts.label or "", stage=opts.stage,
         created=datetime.now(UTC).isoformat(), status="running", model=opts.model,
         target=target and target.model_dump(), checkpoint=checkpoint, set=opts.set, split=split,
         set_name=opts.set if experiment.plugin else experiment.resource(opts.set).name,
@@ -567,6 +567,7 @@ def parser():
     r.add_argument("--limit", type=int, default=384)
     r.add_argument("--seed", type=int, default=42)
     r.add_argument("--label", default="")
+    r.add_argument("--stage", help="the stage of the experiment that this test belongs to")
     r.add_argument("--allow-draft", action="store_true")
     a = sub.add_parser("answers", help="the answers of one test, to read or as CSV")
     a.add_argument("id")

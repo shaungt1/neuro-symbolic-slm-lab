@@ -103,6 +103,56 @@ class Wanted(Part):
     done: bool = False
 
 
+class Line(Part):
+    """One line of the scorecard: what is measured, what it means here, and what would be good enough."""
+
+    id: str = Field(pattern=NAME)
+    name: str = Field(min_length=1, max_length=120)
+    what: str = Field(default="", max_length=600)
+    # A measure of the lab, or one part of an answer (field:reason), or one topic (group:limits).
+    metric: str = Field(pattern=r"^([a-z0-9_]+|(field|group):.{1,80})$")
+    role: Literal["goal", "guard", "info"] = "goal"
+    target: float | None = None
+    lower: bool = False  # Less is better, as with time and memory.
+
+
+class Change(Part):
+    """One thing done to the model in a stage: a pipeline of the lab and its settings."""
+
+    pipeline: str = Field(max_length=40)
+    values: dict[str, Any] = Field(default_factory=dict)
+    why: str = Field(default="", max_length=600)
+
+
+class Made(Part):
+    """What a stage makes from one model. The names are given before the work starts."""
+
+    source: str
+    model: str
+    adapter: str | None = None
+
+
+class Stage(Part):
+    """One step of an experiment, with everything that belongs to it."""
+
+    id: str = Field(pattern=NAME)
+    name: str = Field(min_length=1, max_length=120)
+    goal: str = Field(default="", max_length=2000)
+    models: list[str] = Field(default_factory=list, max_length=8)
+    compare: str | None = Field(default=None, max_length=64)  # The stage its result is held against.
+    unchanged: bool = False  # Said on purpose, so that "nothing yet" and "nothing at all" stay apart.
+    changes: list[Change] = Field(default_factory=list, max_length=8)
+    precision: Literal["bf16", "int8", "nf4"] = "bf16"  # How the model is loaded for the tests.
+    capabilities: list[str] = Field(default_factory=list, max_length=60)
+    practice: str | None = Field(default=None, max_length=64)
+    final: str | None = Field(default=None, max_length=64)
+    makes: list[Made] = Field(default_factory=list, max_length=8)
+    jobs: list[str] = Field(default_factory=list, max_length=200)
+    result: str = Field(default="", max_length=8000)
+    failed: str = Field(default="", max_length=8000)  # What was tried and did not work.
+    done: dict[str, Any] | None = None  # When it was finished, with the fingerprints of that moment.
+
+
 class Experiment(Part):
     id: str = Field(pattern=ID)
     name: str = Field(min_length=1, max_length=120)
@@ -130,6 +180,8 @@ class Experiment(Part):
     capabilities: list[Capability] = Field(default_factory=list, max_length=60)
     resources: list[Resource] = Field(default_factory=list, max_length=500)
     wanted: list[Wanted] = Field(default_factory=list, max_length=100)
+    stages: list[Stage] = Field(default_factory=list, max_length=40)
+    scorecard: list[Line] = Field(default_factory=list, max_length=40)
     notes: str = Field(default="", max_length=40000)
     conclusion: str = Field(default="", max_length=20000)
     local_only: bool = False  # Never send anything from this experiment to an outside service.
@@ -303,7 +355,7 @@ def listing():
 EDITABLE = {
     "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
     "success", "capabilities", "notes", "conclusion", "local_only", "description", "wanted",
-    "allowed", "plugin", "designs",
+    "allowed", "plugin", "designs", "stages", "scorecard",
 }  # fmt: skip
 
 
@@ -354,6 +406,8 @@ def plan(experiment):
     own = {r.id: r.marking.model_dump() for r in experiment.resources if r.marking and r.split == "test"}
     if own:
         keep["marking"] = own
+    if experiment.scorecard:
+        keep["scorecard"] = [x.model_dump() for x in experiment.scorecard]
     return dict(plan=keep, hash=hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest())
 
 

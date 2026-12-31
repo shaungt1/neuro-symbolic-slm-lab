@@ -144,6 +144,8 @@ PIPELINES = [
             field("optimizations", "Speed options", "optimizations", "Changes how the model runs, not what it knows.",
                   advanced=True),
             field("label", "Label", "text", "A short name to recognize this test by."),
+            field("stage", "Stage", "text", "The stage this test belongs to. Filled in when you start it from a stage.",
+                  advanced=True),
         ],
         ["run"], module="benchmark", makes="A test with every answer, under Tests.",
         steps="Load the model, ask each question, mark each answer, add up the scores.",

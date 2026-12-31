@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react"
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Download, FileUp, Info, LoaderCircle, MoreHorizontal, Network, PenLine, ShieldCheck, TableProperties, Trash2, Upload, UserCheck } from "lucide-react"
+import { AlertTriangle, BookOpen, CheckCircle2, ClipboardCheck, Download, FileUp, Info, LoaderCircle, MoreHorizontal, Network, PenLine, ShieldCheck, TableProperties, Trash2, Upload, UserCheck, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
 import { useLab } from "./session"
-import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
+import { Confirm, CopyButton, Label, Problem, Tip, useDraft } from "./parts"
 import { DocumentGrid, Reader, fileUrl } from "./Reader"
-import { DataProfile, Marking, Match, PublicSet } from "./Import"
-import { enc, get, plural, say, send, size, upload, when, type Finding, type Held, type Report, type Resource, type ResourceKind, type View } from "./types"
+import { Marking, Match } from "./Import"
+import { enc, get, plural, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Resource, type ResourceKind, type View } from "./types"
 
 /* The exact shape of one kind of file, with an example to copy. */
 export function Shape({ kind }: { kind: ResourceKind }) {
@@ -18,10 +18,15 @@ export function Shape({ kind }: { kind: ResourceKind }) {
     {kind.rules.length > 0 && <ul>{kind.rules.map(r => <li key={r}>{r}</li>)}</ul>}</div>
 }
 
+/* Who confirms answers on this computer. Only a convenience, so it is not typed twice. */
+const signer = () => { try { return localStorage.getItem("lab.signer") ?? "The owner" } catch { return "The owner" } }
+const sign = (name: string) => { try { localStorage.setItem("lab.signer", name.trim()) } catch { /* It is asked again. */ } }
+
 /* Files wait here until a person confirms what each one is. */
 export function Review({ view, held, setHeld, done, about = [], from = "" }: { view: View; held: Held; setHeld: (h?: Held) => void; done: (v: View, added: Resource[]) => void; about?: string[]; from?: string }) {
   const { kinds } = useLab()
   const [match, setMatch] = useState<string>(), [source, setSource] = useState(held.source ?? ""), [maker, setMaker] = useState(held.made_by ?? from), [failed, setFailed] = useState<Record<string, string>>({}), [error, setError] = useState(""), [skip, setSkip] = useState<string[]>([])
+  const [mine, vouch] = useState(!from), [who, setWho] = useState(signer), asks = held.files.some(f => ["questions", "training", "preferences", "calibration", "examples"].includes(f.kind) && !f.refused)
   const key = view.experiment.id, good = held.files.filter(f => !f.refused && !f.report?.errors.length && !skip.includes(f.id))
   const change = (id: string, part: Partial<Held["files"][0]>) => setHeld({ ...held, files: held.files.map(f => f.id === id ? { ...f, ...part } : f) })
   async function kindOf(id: string, kind: string) {
@@ -30,7 +35,8 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
   async function add() {
     setError("")
     try {
-      const r = await send<{ added: Resource[]; failed: { id: string; error: string }[]; view: View }>("POST", `experiments/${key}/uploads/${held.token}`, { files: good.map(f => ({ id: f.id, kind: f.kind, split: f.split, title: f.title, about: f.kind === "document" ? about : [] })), source, made_by: maker })
+      const r = await send<{ added: Resource[]; failed: { id: string; error: string }[]; view: View }>("POST", `experiments/${key}/uploads/${held.token}`, { files: good.map(f => ({ id: f.id, kind: f.kind, split: f.split, title: f.title, about: f.kind === "document" ? about : [] })), source, made_by: maker, vouched: asks && mine ? who.trim() : "" })
+      if (asks && mine) sign(who)
       setFailed(Object.fromEntries(r.failed.map(f => [f.id, f.error])))
       setHeld(r.failed.length ? { ...held, files: held.files.filter(f => r.failed.some(x => x.id === f.id)) } : undefined)
       done(r.view, r.added)
@@ -48,8 +54,12 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
       {!f.refused && !f.marking && /\.(csv|tsv|xlsx|jsonl?)$/i.test(f.path) && (f.kind === "table" || f.kind === "other" || f.kind === "document" || !!f.report?.errors.length) && <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => setMatch(f.id)}><TableProperties />Match the columns</Button><small>Turns a table with other column names into questions or training examples.</small></div>}
       {f.report?.preview && <details><summary>Preview</summary><pre>{f.report.preview}</pre></details>}</div>)}
     <div className="fields"><Label text="Where the facts come from" tip="Shown beside the files for ever, so nobody has to wonder what they are."><input value={source} placeholder="For example our 2026 member handbook" onChange={e => setSource(e.target.value)} /></Label><Label text="Who or what made them" tip="A person, or the AI that drafted them."><input value={maker} onChange={e => setMaker(e.target.value)} /></Label></div>
+    {asks && <fieldset className="stPicks two"><legend>Are the answers in these files right?</legend>
+      <label className={"stPick" + (mine ? " on" : "")}><input type="radio" name="vouch" checked={mine} onChange={() => vouch(true)} /><span><strong>Yes, they are right</strong><small>Your word is enough. The files are marked as confirmed by you.</small></span></label>
+      <label className={"stPick" + (!mine ? " on" : "")}><input type="radio" name="vouch" checked={!mine} onChange={() => vouch(false)} /><span><strong>Not sure yet</strong><small>Scores are marked as a draft until somebody confirms the answers.</small></span></label>
+      {mine && <Label text="Confirmed by"><input value={who} maxLength={120} onChange={e => setWho(e.target.value)} /></Label>}</fieldset>}
     {!!held.left && <p className="note">{plural(held.left, "row")} could not be used. {held.left_out?.slice(0, 3).join(". ")}.</p>}{match && <Match view={view} source={{ token: held.token, file: match }} close={() => setMatch(undefined)} done={setHeld} />}
-    <Problem text={error} /><div className="row"><Button disabled={!good.length} onClick={add}>Add {plural(good.length, "file")}</Button><Button variant="secondary" onClick={() => setHeld(undefined)}>Cancel</Button></div></section>
+    <Problem text={error} /><div className="row"><Button disabled={!good.length || (asks && mine && !who.trim())} onClick={add}>Add {plural(good.length, "file")}</Button><Button variant="secondary" onClick={() => setHeld(undefined)}>Cancel</Button></div></section>
 }
 
 export function Drop({ view, onHeld, text = "Drop files here, or choose them" }: { view: View; onHeld: (h: Held) => void; text?: string }) {
@@ -83,7 +93,7 @@ export function Write({ view, done, close, start = "questions", only }: { view: 
 }
 
 const icons = { problem: AlertTriangle, note: Info, ok: CheckCircle2 }
-function Quality({ view }: { view: View }) {
+export function Quality({ view }: { view: View }) {
   const [found, setFound] = useState<Finding[]>(), [busy, setBusy] = useState(false), [error, setError] = useState("")
   const { models } = useLab()
   const [counts, setCounts] = useState<{ model: string; rows: { file: string; name: string; rows: number; prompt: number; answer: number; longest: string }[] }>()
@@ -97,30 +107,29 @@ function Quality({ view }: { view: View }) {
     {counts && <div className="table"><table><thead><tr><th>File</th><th>Rows</th><th>Longest prompt</th><th>Longest answer</th></tr></thead><tbody>{counts.rows.map(r => <tr key={r.file}><td>{r.name}</td><td>{r.rows}</td><td>{r.prompt} tokens<small>{r.longest}</small></td><td>{r.answer} tokens</td></tr>)}</tbody></table><p className="small">Counted with the tokenizer of {counts.model}, without capabilities. Set the answer limit and the training length above these numbers.</p></div>}</section>
 }
 
-function Build({ view, done }: { view: View; done: (v: View) => void }) {
+export function Build({ view, done }: { view: View; done: (v: View) => void }) {
   const tables = view.experiment.resources.filter(r => r.kind === "table"), meaning = view.experiment.resources.filter(r => r.kind === "ontology")
   const [form, set] = useState({ things: "", links: "", ontology: "", name: "" }), [error, setError] = useState("")
-  if (tables.length < 2) return null
   const pick = (k: "things" | "links" | "ontology", rows: Resource[], none: string) => <select aria-label={k} value={form[k]} onChange={e => set({ ...form, [k]: e.target.value })}><option value="">{none}</option>{rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-  return <section><details><summary><b>Build a graph from two tables</b></summary><div className="stack"><p>One table lists the things (id, label, kind, and a description if you have one). The other lists the links (source, relation, target).</p>
+  return <section><div className="stack">{tables.length < 2 && <p className="note">This needs two files of the type Table. This experiment has {tables.length}. Add them on the Data tab first.</p>}<p>One table lists the things (id, label, kind, and a description if you have one). The other lists the links (source, relation, target).</p>
     <div className="fields"><Label text="Things">{pick("things", tables, "Choose…")}</Label><Label text="Links">{pick("links", tables, "Choose…")}</Label><Label text="Check against" tip="An ontology says which kinds of things exist and what each link may join. The graph is refused if it breaks these rules.">{pick("ontology", meaning, "Nothing")}</Label><Label text="Name of the graph"><input value={form.name} onChange={e => set({ ...form, name: e.target.value })} /></Label></div>
-    <Problem text={error} /><Button size="sm" disabled={!form.things || !form.links || !form.name} onClick={async () => { setError(""); try { done(await send<View>("POST", `experiments/${view.experiment.id}/graphs`, { ...form, ontology: form.ontology || null })) } catch (e) { setError(say(e)) } }}><Network />Build</Button></div></details></section>
+    <Problem text={error} /><Button size="sm" disabled={!form.things || !form.links || !form.name} onClick={async () => { setError(""); try { done(await send<View>("POST", `experiments/${view.experiment.id}/graphs`, { ...form, ontology: form.ontology || null })) } catch (e) { setError(say(e)) } }}><Network />Build the graph</Button></div></section>
 }
 
 type SheetResult = { agree: number; total: number; accepted: boolean; names: string[]; missing: string[]; rows: { id: string; prompt: string; stored: string | null; said: string; state: string; note: string }[] }
 function Checking({ file, view, done, close }: { file: Resource; view: View; done: (v: View) => void; close: () => void }) {
-  const [name, setName] = useState(file.reviewed_by), [found, setFound] = useState<SheetResult>(), [error, setError] = useState("")
+  const [name, setName] = useState(file.reviewed_by || signer()), [found, setFound] = useState<SheetResult>(), [error, setError] = useState("")
   const url = `experiments/${view.experiment.id}/files/${enc(file.id)}`
   const sheet = useRef<HTMLInputElement>(null)
   async function back(f?: File) { if (!f) return; setError(""); try { setFound(await upload<SheetResult>(url + "/sheet", f)); done(await get<View>("experiments/" + view.experiment.id)) } catch (e) { setError(say(e)) } }
-  async function mark(by: string) { try { done(await send<View>("PATCH", url, { reviewed_by: by })); close() } catch (e) { setError(say(e)) } }
-  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>Have the answers checked</DialogTitle><DialogDescription>A score is only as good as its answers. {file.reviewed_by ? `Checked by ${file.reviewed_by} on ${when(file.reviewed_at)}.` : "Nobody has checked this set yet."}</DialogDescription>
-    <div className="selection"><strong>The strong way: without seeing the answers</strong><p>Download a sheet with the questions in mixed order and no answers. Someone who knows the subject fills it in. Bring it back and the lab compares the two.</p>
+  async function mark(by: string) { try { if (by) sign(by); done(await send<View>("PATCH", url, { reviewed_by: by })); close() } catch (e) { setError(say(e)) } }
+  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>Are the answers right?</DialogTitle><DialogDescription>A score is only as good as its answers. {file.reviewed_by ? `Confirmed by ${file.reviewed_by} on ${when(file.reviewed_at)}.` : `Nobody has confirmed the answers in ${file.name} yet, so its scores are marked as a draft.`}</DialogDescription>
+    <div className="selection"><strong>You provided them, or you know that they are right</strong><p>Your word is enough. The name and the date are kept with the file.</p><div className="row wrap"><input aria-label="Your name" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} /><Button size="sm" disabled={!name.trim()} onClick={() => mark(name.trim())}><UserCheck />The answers are right</Button>{file.reviewed_by && <Button size="sm" variant="secondary" onClick={() => mark("")}>Take this back</Button>}</div></div>
+    <div className="selection"><strong>Optional: let someone else answer them too</strong><p>This is stronger evidence for a publication. Download a sheet with the questions in mixed order and no answers. Someone who knows the subject fills it in. Bring it back and the lab compares the two.</p>
       <div className="row wrap"><Button size="sm" variant="secondary" asChild><a href={"/api/" + url + "/sheet"} download><Download />Download the sheet</a></Button><Button size="sm" variant="secondary" onClick={() => sheet.current?.click()}><Upload />Bring it back</Button>
       <input ref={sheet} type="file" accept=".csv" hidden aria-label="Choose the filled-in sheet" onChange={e => { back(e.target.files?.[0]); e.target.value = "" }} /></div>
       {found && <><p className={found.accepted ? "complete" : "note"}>{found.agree} of {found.total} answers agree. {found.accepted ? `The set is now marked as checked by ${found.names.join(", ")}.` : !found.names.length ? "Fill in the name column." : "Settle the differences below, then use a new sheet."}</p>
         {found.rows.length > 0 && <div className="table"><table><thead><tr><th>Question</th><th>Stored</th><th>Reader</th></tr></thead><tbody>{found.rows.map(r => <tr key={r.id}><td>{r.prompt}<small>{r.id}{r.note && " · " + r.note}</small></td><td>{r.stored ?? "—"}</td><td>{r.said || r.state}</td></tr>)}</tbody></table></div>}</>}</div>
-    <div className="selection"><strong>The quick way: read them yourself</strong><p>Open the file, read every question and answer, then sign with your name.</p><div className="row"><input aria-label="Your name" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} /><Button size="sm" disabled={!name.trim()} onClick={() => mark(name)}><UserCheck />I checked them all</Button>{file.reviewed_by && <Button size="sm" variant="secondary" onClick={() => mark("")}>Undo</Button>}</div></div>
     <Problem text={error} /></DialogContent></Dialog>
 }
 
@@ -138,21 +147,46 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
     {error && <Dialog open onOpenChange={() => setError("")}><DialogContent><DialogTitle>Not removed</DialogTitle><DialogDescription>{error}</DialogDescription></DialogContent></Dialog>}</>
 }
 
-export function DataTab({ view, done }: { view: View; done: (v: View) => void }) {
+/* What a set of questions is for, in words. The key is what the lab stores. */
+const PURPOSE: Record<string, string> = { development: "Practice", test: "Final test", demo: "Demonstration", calibration: "Calibration" }
+
+export function DataTab({ view, done, open: tab }: { view: View; done: (v: View) => void; open: (tab: string) => void }) {
   const { kinds } = useLab()
-  const [held, setHeld] = useState<Held>(), [write, setWrite] = useState<string>(), [open, setOpen] = useState<string>(), [check, setCheck] = useState<string>()
-  const files = view.experiment.resources.filter(r => r.kind !== "document"), file = files.find(f => f.id === open), checking = files.find(f => f.id === check)
-  return <><section><div className="row spread wrap"><h3>Data in this experiment</h3><Button size="sm" variant="secondary" onClick={() => setWrite("questions")}><PenLine />Write a file</Button></div>
-    {held ? null : <Drop view={view} onHeld={setHeld} />}
-    {kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name}<Tip title={k.name}><Shape kind={k} /></Tip></h4>
-      {mine.map(f => <div className="fileRow" key={f.id}><button onClick={() => setOpen(f.id)}><strong>{f.name}</strong><small>{f.path} · {f.count != null ? plural(f.count, "item") : size(f.bytes)}{f.made_by && " · made by " + f.made_by}</small>{(f.source || f.note) && <small>{[f.note, f.source].filter(Boolean).join(" ")}</small>}</button>
-        {f.marking && <span className="tag" title={kinds.scoring[f.marking.scoring]}>own marking</span>}{f.split && <span className="tag" title={kinds.splits[f.split]}>{f.split}</span>}{f.kind === "questions" && <Button size="xs" variant="ghost" className={f.reviewed_by ? "complete" : "note"} onClick={() => setCheck(f.id)}>{f.reviewed_by ? "Checked by " + f.reviewed_by : "Not checked"}</Button>}<Actions file={f} view={view} done={done} read={() => setOpen(f.id)} /></div>)}</div> })}
-    {!files.length && <p>No data yet. Drop files above, write one here, or give the data brief on the Overview tab to someone else.</p>}</section>
-    {held && <Review view={view} held={held} setHeld={setHeld} done={done} />}
-    {!held && <PublicSet view={view} onHeld={setHeld} />}<Quality view={view} /><DataProfile view={view} /><Build view={view} done={done} />
-    <section><h3>What each file must look like</h3>{kinds?.resources.filter(k => k.id !== "document").map(k => <details key={k.id}><summary>{k.name}</summary><Shape kind={k} /><Button size="sm" variant="secondary" onClick={() => setWrite(k.id)}><PenLine />Write one</Button></details>)}</section>
+  const [held, setHeld] = useState<Held>(), [write, setWrite] = useState<string>(), [open, setOpen] = useState<string>(), [check, setCheck] = useState<string>(), [about, setAbout] = useState<string>(), [adding, add] = useState(false), [shapes, setShapes] = useState(false)
+  const files = view.experiment.resources.filter(r => r.kind !== "document"), one = (id?: string) => files.find(f => f.id === id), file = one(open), checking = one(check), told = one(about)
+  const sets = files.filter(f => f.kind === "questions"), waiting = sets.filter(f => !f.reviewed_by)
+  return <><section><div className="row spread wrap"><div><h3>Data of this experiment</h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
+    {waiting.length > 0 && <p className="notice">The answers in {waiting.map(f => f.name).join(", ")} are not confirmed. If you provided them and they are right, click <b>Confirm the answers</b> beside the file.</p>}
+    {kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name} <small>{mine.length}</small></h4><p className="quiet">{k.what}</p>
+      {mine.map(f => <div className="fileRow" key={f.id}><button onClick={() => setAbout(f.id)}><strong>{f.name}</strong><small>{[f.count != null ? plural(f.count, "item") : size(f.bytes), f.made_by && "made by " + f.made_by].filter(Boolean).join(" · ")}</small>{(f.note || f.source) && <small>{f.note || f.source}</small>}</button>
+        {f.split && <span className="tag" title={kinds.splits[f.split]}>{PURPOSE[f.split] ?? f.split}</span>}{f.kind === "questions" && (f.reviewed_by ? <span className="tag f-ready"><CheckCircle2 aria-hidden />Answers confirmed</span> : <Button size="sm" variant="secondary" onClick={() => setCheck(f.id)}>Confirm the answers</Button>)}<Button size="sm" variant="ghost" onClick={() => setOpen(f.id)}>Read</Button><Actions file={f} view={view} done={done} read={() => setOpen(f.id)} /></div>)}</div> })}
+    {!files.length && <div className="stEmpty"><strong>There is no data yet</strong><p>Add questions with the right answers first. Every score comes from them. You can also hand the data brief from the Tools tab to another person or AI, and bring back what they make.</p><div><Button onClick={() => add(true)}><FileUp />Add data</Button></div></div>}</section>
+    {sets.length > 0 && <section><h3>Which questions are used for what<Tip title="Why more than one set">A model that has seen a question while it was trained or tuned can answer it from memory. So the questions are kept apart: some to work with, and some that stay closed until the end.</Tip></h3>
+      <div className="table stTable"><table><thead><tr><th scope="col">Purpose</th><th scope="col">What it is for</th><th scope="col">In this experiment</th></tr></thead><tbody>{Object.entries(kinds?.splits ?? {}).map(([id, text]) => { const mine = sets.filter(f => f.split === id); return <tr key={id}><th scope="row">{PURPOSE[id] ?? id}</th><td>{text}</td><td>{mine.length ? mine.map(f => `${f.name} (${plural(f.count ?? 0, "question")})`).join(", ") : "None"}</td></tr> })}</tbody></table></div></section>}
+    {adding && <Dialog open onOpenChange={v => { if (!v) { add(false); setHeld(undefined) } }}><DialogContent className="reader sm:max-w-3xl"><DialogTitle>Add data to {view.experiment.name}</DialogTitle><DialogDescription>{held ? "Step 2 of 2. Say what each file is. Nothing is added until you press the button at the bottom." : "Step 1 of 2. Bring your files as JSON, JSONL, CSV, Excel, YAML or one zip. They stay on this computer and are only added to this experiment."}</DialogDescription>
+      {held ? <Review view={view} held={held} setHeld={h => { setHeld(h); if (!h) add(false) }} done={done} /> : <><Drop view={view} onHeld={setHeld} /><div className="row wrap"><Button size="sm" variant="secondary" onClick={() => { add(false); setWrite("questions") }}><PenLine />Type it in instead</Button><Button size="sm" variant="ghost" onClick={() => setShapes(!shapes)} aria-expanded={shapes}>What must a file look like?</Button></div>
+        {shapes && kinds?.resources.filter(k => k.id !== "document").map(k => <details key={k.id}><summary>{k.name}</summary><Shape kind={k} /></details>)}</>}</DialogContent></Dialog>}
+    {told && <AboutFile file={told} view={view} done={done} close={() => setAbout(undefined)} read={() => { setAbout(undefined); setOpen(told.id) }} confirm={() => { setAbout(undefined); setCheck(told.id) }} open={t => { setAbout(undefined); tab(t) }} />}
     {file && <Reader file={file} experiment={view.experiment.id} close={() => setOpen(undefined)} saved={done} />}{checking && <Checking file={checking} view={view} done={done} close={() => setCheck(undefined)} />}
     {write && <Write view={view} start={write} done={done} close={() => setWrite(undefined)} />}</>
+}
+
+/* Everything about one file in one place. */
+function AboutFile({ file, view, done, close, read, confirm, open }: { file: Resource; view: View; done: (v: View) => void; close: () => void; read: () => void; confirm: () => void; open: (tab: string) => void }) {
+  const { kinds } = useLab(), [a, set] = useState<About>(), [leaving, leave] = useState(false), [error, setError] = useState(""), [d, put, dirty] = useDraft({ name: file.name, note: file.note, source: file.source, split: file.split }), url = `experiments/${view.experiment.id}/files/${enc(file.id)}`
+  useEffect(() => { get<About>(url + "/about").then(set).catch(e => setError(say(e))) }, [url, file.added, view.experiment.updated])
+  const save = async () => { setError(""); try { const { split, ...rest } = d; done(await send<View>("PATCH", url, split === file.split ? rest : d)) } catch (e) { setError(say(e)) } }
+  return <Dialog open onOpenChange={v => !v && (dirty ? leave(true) : close())}><DialogContent className="reader sm:max-w-4xl"><DialogTitle>{file.name}</DialogTitle><DialogDescription>{a ? `${a.kind}. ${a.what}` : "Reading the file…"}</DialogDescription><Problem text={error} />
+    <dl className="stFacts"><div><dt>How much</dt><dd>{a?.facts.map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ") || size(file.bytes)}</dd></div><div><dt>Added</dt><dd>{when(file.added)}</dd></div><div><dt>Made by</dt><dd>{file.made_by || "Not written down"}</dd></div>
+      {file.kind === "questions" && <div><dt>Answers</dt><dd>{file.reviewed_by ? `Confirmed by ${file.reviewed_by} on ${when(file.reviewed_at)}` : "Not confirmed yet"} <Button size="xs" variant="secondary" onClick={confirm}>{file.reviewed_by ? "Change" : "Confirm"}</Button></dd></div>}
+      <div><dt>Since it was added</dt><dd>{a ? a.unchanged ? "Unchanged" : "Changed outside the lab. Check it in before you use it" : "…"}</dd></div><div><dt>Used by</dt><dd>{a?.uses.length ? a.uses.map((u, i) => <button key={i} className="linkish" onClick={() => open(u.tab)}>{u.where}: {u.name}</button>) : a ? "Nothing yet" : "…"}</dd></div></dl>
+    <div className="fields"><Label text="Name"><input value={d.name} onChange={e => put({ name: e.target.value })} /></Label>{file.kind === "questions" && <Label text="Purpose" tip={kinds?.splits[d.split ?? ""]}><select value={d.split ?? ""} onChange={e => put({ split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{PURPOSE[s] ?? s}</option>)}</select></Label>}<Label text="Where the facts come from"><input value={d.source} onChange={e => put({ source: e.target.value })} /></Label></div>
+    <Label text="What this file is, in your own words"><Textarea value={d.note} placeholder="For example: cases we wrote ourselves, two versions of each, to see whether one changed fact changes the decision." onChange={e => put({ note: e.target.value })} /></Label>
+    <div className="row wrap">{dirty && <Button size="sm" onClick={save}>Save the description</Button>}<Button size="sm" variant="secondary" onClick={read}><BookOpen />Read the file</Button></div>
+    {a?.problem && <p className="failed">Its contents could not be described: {a.problem}</p>}{a?.closed && <p className="notice">This is the final test, and it has not been used yet. Its contents are not shown here, because looking at them would spoil it.</p>}
+    {!!a?.columns.length && <><h4>What is in it</h4><div className="table stTable"><table><thead><tr><th scope="col">Field</th><th scope="col">Filled in</th><th scope="col">Different values</th>{!a.closed && <th scope="col">What it contains</th>}</tr></thead><tbody>{a.columns.map(c => <tr key={c.name}><th scope="row">{c.name}<small>{c.means}</small></th><td>{c.filled} of {c.rows}</td><td>{c.different}</td>{!a.closed && <td>{c.counted ? c.values.map(([v, n]) => `${v} (${n})`).join(", ") : c.values.map(([v]) => <small key={v}>For example: {v}</small>)}</td>}</tr>)}</tbody></table></div></>}
+    <details><summary>Technical details</summary><p><code>{a?.path}</code></p><p>Fingerprint (SHA-256): <code>{a?.fingerprint}</code></p></details>
+    {leaving && <Confirm title="Close without saving?" text="The description of this file has changes that are not saved. They are lost when you close it." action="Close without saving" onClose={() => leave(false)} onDone={close} />}</DialogContent></Dialog>
 }
 
 export function DocumentsTab({ view, done }: { view: View; done: (v: View) => void }) {

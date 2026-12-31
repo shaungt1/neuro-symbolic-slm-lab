@@ -111,6 +111,7 @@ export type Experiment = {
   designs: Design[]
   success: { metric: string; target: number | null; max_loss: number | null }; capabilities: Capability[]
   resources: Resource[]; notes: string; conclusion: string; local_only: boolean
+  stages?: { id: string; name: string; models: string[]; makes?: { source: string; model: string; adapter: string | null }[] }[]; scorecard?: Line[]
   plan_lock: { at: string; run: string } | null
 }
 export type Step = { label: string; done: boolean; why: string; tab: string; optional: boolean }
@@ -257,6 +258,8 @@ export type Methods = {
 
 async function problem(res: Response) {
   const body = await res.json().catch(() => null)
+  // The server's own words for an address it has never heard of: the pages are newer than the lab that runs.
+  if (res.status === 404 && body?.detail === "Not Found") return "The lab was updated while it was running. Stop it and start it again, then this works"
   if (typeof body?.detail === "string") return body.detail as string
   if (Array.isArray(body?.detail)) return body.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join(". ") as string
   return "The lab did not accept this request"
@@ -295,3 +298,40 @@ export const modelsOf = (view: View | undefined, models: Model[]) =>
   view ? models.filter(m => view.experiment.models.includes(m.id) || m.experiment === view.experiment.id) : models.filter(m => !m.experiment)
 /* An original may be looked at from anywhere. What another experiment made may not. */
 export const mayOpen = (view: View | undefined, models: Model[], m: Model) => !m.experiment || modelsOf(view, models).includes(m)
+
+/* The stages of an experiment. The server works out what is missing, what runs and what came of it. */
+export type Change = { pipeline: string; values: Record<string, unknown>; why: string }
+export type Line = { id: string; name: string; what: string; metric: string; role: "goal" | "guard" | "info"; target: number | null; lower: boolean; unit?: string }
+export type Cell = { value: number; hits?: number | null; total?: number | null; ok: boolean | null } | null
+export type Stage = {
+  id: string; name: string; goal: string; models: string[]; compare: string | null; unchanged: boolean; changes: Change[]
+  precision: string; capabilities: string[]; practice: string | null; final: string | null; result: string; failed: string
+  makes: { source: string; model: string; adapter: string | null }[]; done: { at: string; models: Record<string, { name: string }> } | null
+  state: "planned" | "started" | "running" | "tested" | "done"; steps: { id: string; name: string; done: boolean; why: string }[]
+  runs: Job[]; ready: { source: string; model: string; adapter: string | null }[]; waiting: string[]; moved: string[]
+  results: {
+    columns: { id: string; name: string; model: string; split: string | null; set: string; help: string[]; created: string; draft: boolean; before: boolean }[]
+    rows: (Line & { unit: string; cells: Cell[] })[]
+  }
+}
+export type Board = { stages: Stage[]; changes: string[]; starts: { id: string; name: string; text: string }[]; scorecard: Line[] }
+export type StagePlan = {
+  action: string; stops: string[]; notes: string[]; questions: number
+  items: { title: string; does: string; gives: string; pipeline: string; values: Record<string, unknown> }[]
+}
+export type Measurable = { metric: string; name: string; what: string; group: string; lower: boolean; unit: string }
+export type About = {
+  kind: string; what: string; facts: [string, number][]; problem: string | null; closed: boolean; path: string; fingerprint: string; unchanged: boolean
+  sample: unknown; uses: { where: string; name: string; tab: string }[]
+  columns: { name: string; means: string; filled: number; rows: number; different: number; counted: boolean; values: [string, number][] }[]
+}
+export type Trial = {
+  number: number; questions: number; id: string; answer: string | null; instructions: boolean
+  alone: { role: string; content: string }[]; sent: { role: string; content: string }[]
+  capabilities: { id: string; name: string; adds: string; fault: string | null; verdict: ["ok" | "note" | "problem", string] }[]
+  idle: { id: string; why: string[] }[]
+}
+export type Past = { at: string; kind: string; title: string; detail: string; state: string; link: string | null }
+/* A number of a scorecard the way a person reads it. */
+export const reads = (n: number | null | undefined, unit = "percent") =>
+  n == null ? "—" : unit === "percent" ? +(n * 100).toFixed(1) + "%" : unit === "GB" ? n.toFixed(2) + " GB" : `${n >= 100 ? Math.round(n) : +n.toFixed(1)} ${unit}`

@@ -8,7 +8,7 @@ import { useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip, useDraft } from "./parts"
 import { DocumentGrid, Reader, fileUrl } from "./Reader"
 import { Marking, Match } from "./Import"
-import { enc, get, plural, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Resource, type ResourceKind, type View } from "./types"
+import { enc, get, plural, PURPOSE, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Resource, type ResourceKind, type View } from "./types"
 
 /* The exact shape of one kind of file, with an example to copy. */
 export function Shape({ kind }: { kind: ResourceKind }) {
@@ -146,9 +146,6 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
     {ask && <Confirm title={`Remove ${file.name}?`} text="It moves to the trash folder inside this experiment, so you can still get it back by hand." action="Remove" onClose={() => setAsk(false)} onDone={() => act(() => send("DELETE", url))} />}
     {error && <Dialog open onOpenChange={() => setError("")}><DialogContent><DialogTitle>Not removed</DialogTitle><DialogDescription>{error}</DialogDescription></DialogContent></Dialog>}</>
 }
-
-/* What a set of questions is for, in words. The key is what the lab stores. */
-const PURPOSE: Record<string, string> = { development: "Practice", test: "Final test", demo: "Demonstration", calibration: "Calibration" }
 
 export function DataTab({ view, done, open: tab }: { view: View; done: (v: View) => void; open: (tab: string) => void }) {
   const { kinds } = useLab()

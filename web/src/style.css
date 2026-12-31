@@ -497,3 +497,5 @@ fieldset.stBare{border:0;padding:0;margin:14px 0 0;min-width:0}fieldset.stBare:d
 .runList li::before{content:counter(run);color:var(--soft);font-size:11px;min-width:14px}
 .runList strong{font-weight:550;color:#ecf0f5}
 .runList small{font-family:inherit;color:var(--soft);font-size:12px;line-height:1.45;flex:1 1 220px}
+/* The plain sentence a measure answers, under its name in the table of measures. */
+.says{display:block;font-family:inherit;color:var(--soft);font-size:12px;line-height:1.45;margin-top:2px;max-width:46ch}

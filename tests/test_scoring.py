@@ -162,6 +162,20 @@ def test_answers_from_elsewhere_are_marked_like_any_test(fresh):
     assert bad.status_code == 422 and "q999" in bad.json()["detail"]
 
 
+def test_every_measure_says_in_words_what_it_answers(fresh):
+    """A number without its question tells nobody anything, so the page is sent the card's own sentence."""
+    rid = question_set(fresh)
+    found = bring(fresh, rid, "Somebody's model", 45)
+    rows = client.get(f"/api/tests/{found['id']}/measures").json()["measures"]
+    assert rows, "the test produced no measure at all"
+    missing = [r["id"] for r in rows if not r.get("answers", "").strip()]
+    assert not missing, f"these measures reached the page with no sentence: {missing}"
+    unreadable = [r["id"] for r in rows if not r["answers"][:1].isupper() or not r["answers"].endswith((".", "?"))]
+    assert not unreadable, f"these do not read as a finished sentence: {unreadable}"
+    assert {r["by"] for r in rows} <= {"code", "judge", "person"}  # who produced the number
+    assert next(r for r in rows if r["id"] == "accuracy")["answers"] == "How many answers are completely right?"
+
+
 def test_a_missing_answer_counts_as_wrong(fresh):
     rid = question_set(fresh, 4)
     r = client.post(f"/api/experiments/{fresh}/answers/{rid}", params=dict(file="a.csv", model="M"), content="id,answer\nq0,yes\nq1,\n").json()

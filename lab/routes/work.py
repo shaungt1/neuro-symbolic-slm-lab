@@ -172,8 +172,11 @@ def all_measures(run: str):
     """Every measure of the library this test can give, in the order of the library."""
     test = benchmark.load(run, rows=True)
     found, cards = measures.values(test), library.named(test["experiment"])
+    # `answers` is the plain sentence the card already carries. Without it the page can only show a
+    # name and a number, and nobody can tell what the number means.
     rows = [dict(id=k, name=c.name, group=getattr(c, "group", "Judged"), better=getattr(c, "better", "higher"), unit=getattr(c, "unit", ""),
-                 shape=getattr(c, "shape", "rate"), caution=getattr(c, "caution", ""), **found[k])
+                 shape=getattr(c, "shape", "rate"), caution=getattr(c, "caution", ""), answers=getattr(c, "answers", ""),
+                 by=getattr(c, "by", "code"), **found[k])
             for k, c in cards.items() if k in found]  # fmt: skip
     return dict(measures=rows, goal=verdicts.goal(test, found))
 

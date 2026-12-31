@@ -8,7 +8,10 @@ import { enc, get, percent, plural, purposeOf, say, send, when, type Rate, type 
 
 type Target = { kind: "improve" | "protect"; measure: string; name: string; state: "met" | "missed" | "open"; unit: "points" | "share"; before: number | null; after: number | null; change?: number | null; range?: [number, number] | null; limit: number; questions?: number | null; why: string }
 export type Judged = { method: string | null; name: string | null; result: "supported" | "rejected" | "open" | null; text: string; changes: string[]; notes: string[]; targets: Target[]; can_record: boolean; blocked: string[] }
-type Measured = { id: string; name: string; group: string; better: string; unit: string; shape: string; caution: string; value: number; total: number; hits?: number; range?: [number, number] }
+/* `answers` is the question this measure answers, in plain words, as its library card states it.
+   `by` says who produced the number: code, an AI judge, or a person. */
+type Measured = { id: string; name: string; group: string; better: string; unit: string; shape: string; caution: string; answers: string; by: string; value: number; total: number; hits?: number; range?: [number, number] }
+const MADE_BY: Record<string, string> = { code: "by code", judge: "by an AI judge", person: "by a person" }
 type Goal = { measure: string; target: number; value: number; range: [number, number]; state: "met" | "missed" | "open" } | null
 
 const words = { met: "Met", missed: "Missed", open: "Not clear yet" }
@@ -45,7 +48,17 @@ export function AllMeasures({ test }: { test: Test }) {
   useEffect(() => { get<{ measures: Measured[]; goal: Goal }>(`tests/${test.id}/measures`).then(set).catch(e => setError(say(e))) }, [test])
   const g = data?.goal, groups = [...new Set(data?.measures.map(m => m.group))]
   return <>{g && <p className="row wrap"><Mark state={g.state} /><span>Target of this experiment: {data!.measures.find(m => m.id === g.measure)?.name ?? g.measure} of at least {percent(g.target)}. Measured {percent(g.value)}, likely between {percent(g.range[0])} and {percent(g.range[1])}.</span></p>}<Problem text={error} />
-    {data && <details open={open} onToggle={e => show(e.currentTarget.open)}><summary>Every measure ({data.measures.length})</summary>{open && groups.map(name => <div key={name}><h4>{name}</h4><div className="table"><table><tbody>{data.measures.filter(m => m.group === name).map(m => <tr key={m.id}><td>{m.name}{m.caution && <Tip title={m.name}>{m.caution}</Tip>}</td><td className="num"><b>{number(m)}</b></td><td className="num muted">{m.hits != null ? `${m.hits} of ${m.total}` : m.total > 1 ? plural(m.total, "answer") : ""}</td><td className="num muted">{m.range && `likely ${m.shape === "score" ? m.range.map(x => x.toFixed(2)).join(" to ") : m.range.map(x => percent(x)).join(" to ")}`}</td><td className="muted small">{m.better} is better</td></tr>)}</tbody></table></div></div>)}</details>}</>
+    {data && <details open={open} onToggle={e => show(e.currentTarget.open)}>
+      <summary>What this test measured, in full ({data.measures.length} measures)</summary>
+      {open && <><p className="quiet">Each one answers a different question about the same answers. "Likely" is the range the true value is probably in, given how many answers there were.</p>
+        {groups.map(name => <div key={name}><h4>{name}</h4><div className="table"><table>
+          <thead><tr><th>What it answers</th><th className="num">Result</th><th className="num">Out of</th><th className="num">Likely</th><th>Reading it</th></tr></thead>
+          <tbody>{data.measures.filter(m => m.group === name).map(m => <tr key={m.id}>
+            <td><strong>{m.name}</strong>{m.caution && <Tip title={m.name}>{m.caution}</Tip>}{m.answers && <small className="says">{m.answers}</small>}</td>
+            <td className="num"><b>{number(m)}</b></td>
+            <td className="num muted">{m.hits != null ? `${m.hits} of ${m.total}` : m.total > 1 ? plural(m.total, "answer") : ""}</td>
+            <td className="num muted">{m.range && (m.shape === "score" ? m.range.map(x => x.toFixed(2)).join(" to ") : m.range.map(x => percent(x)).join(" to "))}</td>
+            <td className="muted small">{m.better} is better, {MADE_BY[m.by] ?? "by code"}</td></tr>)}</tbody></table></div></div>)}</>}</details>}</>
 }
 
 type Exam = { key: string; name: string; count: number; good: Rate; bad: Rate; kappa: number | null; passed: boolean; why: string[]; unsure: number; controls: Rate }

@@ -2,7 +2,7 @@
 
 import pytest
 
-from lab import scope, stages, store, workspace
+from lab import scope, stages, store
 
 
 @pytest.fixture

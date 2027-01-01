@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { ArrowRight, Bot, Eye, CheckCircle2, Circle, Download, FolderOpen, Layers3, Plus, Send, Sparkles, Trash2, Wrench } from "lucide-react"
+import { ArrowRight, Bot, Eye, CheckCircle2, Circle, Download, FileText, FolderOpen, Layers3, Plus, Send, Sparkles, Trash2, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -214,5 +214,32 @@ function Notes({ view, done }: { view: View; done: (v: View) => void }) {
   const e = view.experiment, [d, set, dirty, undo] = useDraft({ notes: e.notes, conclusion: e.conclusion }), [edit, setEdit] = useState(false), [error, setError] = useState("")
   const field = (k: "notes" | "conclusion", name: string, hint: string) => <section><h3>{name}</h3>{edit ? <Textarea aria-label={name} className="tall" value={d[k]} onChange={x => set({ [k]: x.target.value })} /> : d[k] ? <Markdown text={d[k]} /> : <p>{hint}</p>}</section>
   return <><div className="row tabHead">{edit ? <><Button size="sm" disabled={!dirty} onClick={async () => { try { done(await send<View>("PATCH", "experiments/" + e.id, d)); setEdit(false); setError("") } catch (x) { setError(say(x)) } }}>Save</Button><Button size="sm" variant="secondary" onClick={() => { undo(); setEdit(false) }}>Cancel</Button></> : <Button size="sm" variant="secondary" onClick={() => setEdit(true)}>Edit</Button>}</div><Problem text={error} />
-    {field("conclusion", "Conclusion", "Written when the experiment is finished: what was found, compared with what was expected.")}{field("notes", "Notes", "Anything worth remembering. Markdown works.")}</>
+    {field("conclusion", "Conclusion", "Written when the experiment is finished: what was found, compared with what was expected.")}{field("notes", "Notes", "Anything worth remembering. Markdown works.")}
+    <Report view={view} /></>
+}
+
+/* The write-up, built from what this experiment holds and nothing else. It is generated rather
+   than written, so it can be regenerated after any change and still be true; and it ends by
+   saying what it cannot show, because a stated gap is usable and a hidden one is not. */
+function Report({ view }: { view: View }) {
+  const key = view.experiment.id
+  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("")
+  async function make() {
+    setBusy(true); setError("")
+    try { setText((await get<{ text: string }>(`experiments/${key}/report`)).text) }
+    catch (e) { setError(say(e)) } finally { setBusy(false) }
+  }
+  return <section>
+    <div className="row spread wrap"><h3>The write-up<Tip title="The write-up">
+      <p>Everything this experiment holds, as one document: the question, what was expected, the models and their exact versions, the data and who confirmed it, every stage with its objective and what it was held against, every go that was kept or dropped, and every measured number with the range it is probably in.</p>
+      <p>It is built from the records, never composed. Where there is no answer it says so, and it ends with a list of what it cannot show. Make it again whenever anything changes.</p></Tip></h3>
+      <div className="row wrap">
+        <Button size="sm" variant="secondary" disabled={busy} onClick={make}><FileText />{busy ? "Building…" : text ? "Build it again" : "Build the write-up"}</Button>
+        {text && <><CopyButton text={text} /><Button size="sm" variant="secondary" asChild>
+          <a href={`/api/experiments/${key}/report?download=true`} download><Download />Download</a></Button></>}
+      </div></div>
+    <Problem text={error} />
+    {!text && !busy && <p className="quiet">Nothing is written until you ask for it, so it can never be out of date without you knowing.</p>}
+    {text && <Markdown text={text} />}
+  </section>
 }

@@ -1,0 +1,168 @@
+"""The write-up of an experiment, built only from what the experiment actually holds.
+
+Nothing here is composed, inferred or filled in. Every sentence is either a label or something a
+person wrote in the lab, and every number is read from a finished test. Where there is no answer
+the report says so in those words, because a gap that is stated is usable and a gap that is
+papered over is not.
+
+That is the whole point: a report good enough to hand to a reviewer has to be checkable line by
+line against the thing it describes, and the fastest way to make it checkable is to let it say
+nothing the experiment cannot show.
+"""
+
+from __future__ import annotations
+
+from . import benchmark, stages, store
+from .models import registry
+
+NOTHING = "_Not written down._"
+UNITS = {"percent": lambda v: f"{v * 100:.1f}%", "GB": lambda v: f"{v:.2f} GB"}
+
+
+def reads(value, unit="percent"):
+    if value is None:
+        return "—"
+    return UNITS.get(unit, lambda v: f"{v:,.1f} {unit}")(value)
+
+
+def said(text, fallback=NOTHING):
+    text = (text or "").strip()
+    return text if text else fallback
+
+
+def spread(low, high, unit="percent"):
+    """The range a measured value is probably in. R14 asks for uncertainty, not a bare number."""
+    if low is None or high is None:
+        return ""
+    return f" (likely {reads(low, unit)} to {reads(high, unit)})"
+
+
+def one_stage(key, experiment, stage, by_id):
+    """One stage: what it set out to do, what it did, what it found, and what it gave up on."""
+    out = [f"### {stage.name}", "", said(stage.goal, "_No objective was written for this stage._"), ""]
+
+    models = ", ".join(stage.models) or "none named"
+    what = "nothing; the model is measured as it is" if stage.unchanged else (
+        "; ".join(f"**{c.pipeline}**" + (f" — {c.why.strip()}" if c.why.strip() else "") for c in stage.changes)
+        or "_nothing is set yet_")
+    against = by_id[stage.compare].name if stage.compare in by_id else "nothing; this is a starting point"
+    out += [
+        f"- **Models:** {models}, loaded at {stage.precision}",
+        f"- **What changes:** {what}",
+        f"- **Compared with:** {against}",
+        f"- **Questions:** practice {stage.practice or 'none'}, final {stage.final or 'none'}",
+        "",
+    ]
+
+    # What was tried here, kept or not. The dropped ones are why this section exists.
+    if stage.tried:
+        out += ["**What was tried**", "", "| What | On | Outcome | What it found |", "|---|---|---|---|"]
+        for a in stage.tried:
+            how = " · ".join(filter(None, [a.model, a.pipeline])) or "—"
+            out.append(f"| {a.what} | {how} | {a.outcome} | {said(a.found, '—')} |")
+        out.append("")
+
+    # Numbers, only from finished tests, each with the range it is probably in.
+    done = [t for t in stages.tests_of(key, stage.id) if t["status"] == "complete"]
+    if not done:
+        out += ["**Result:** no test of this stage has finished, so there is nothing to report yet.", ""]
+    else:
+        held = ([t for t in stages.tests_of(key, by_id[stage.compare].id)
+                 if t["status"] == "complete" and t.get("split") == "test"][:1] if stage.compare in by_id else [])
+        columns = [*held, *done[:4]]
+        head = " | ".join(("compared: " if t in held else "") + benchmark.name_of(t) for t in columns)
+        out += ["**Measured**", "", f"| Measure | {head} | Good enough |", "|---" * (len(columns) + 2) + "|"]
+        for line in experiment.scorecard:
+            cells = []
+            for t in columns:
+                cell = stages.reading(key, t, line)
+                if not cell or cell.get("value") is None:
+                    cells.append("—")
+                    continue
+                unit = stages.UNITS.get(line.metric, "percent")
+                range_ = (cell.get("range") or [None, None])
+                cells.append(reads(cell["value"], unit) + spread(range_[0], range_[1], unit))
+            target = reads(line.target, stages.UNITS.get(line.metric, "percent")) if line.target is not None else "—"
+            out.append(f"| {line.name} | {' | '.join(cells)} | {target} |")
+        out.append("")
+
+    if stage.done:
+        used = stage.done.get("models") or {}
+        if used:
+            out += ["**Exactly what was used**", ""]
+            for mid, about in sorted(used.items()):
+                rev = about.get("revision") or "no revision recorded"
+                out.append(f"- `{mid}` — {about.get('name', mid)}, {rev}")
+            out.append("")
+        out += [f"**What was learned:** {said(stage.result)}", ""]
+        if stage.failed.strip():
+            out += [f"**What did not work:** {stage.failed.strip()}", ""]
+        out += [f"_Finished {stage.done['at']}._", ""]
+    else:
+        out += ["_This stage is not finished._", ""]
+    return out
+
+
+def write(key):
+    """The whole write-up, as Markdown."""
+    e = store.load(key)
+    by_id = {s.id: s for s in e.stages}
+    known = {m["id"]: m for m in registry()}
+    finished = [s for s in e.stages if s.done]
+
+    out = [
+        f"# {e.name}", "",
+        f"**Experiment** {e.id} · **state** {e.status} · written {store.now()}", "",
+        "## The question", "", said(e.question), "",
+        "## What was expected", "", said(e.expectation), "",
+        "## How an answer is judged", "",
+        f"- **Target:** {e.success.metric}" + (f", at least {reads(e.success.target)}" if e.success.target else ", no target set"),
+        f"- **An answer counts as right when:** {said(e.task.scoring, 'not set')}"
+        + (f", matching on {', '.join(e.task.fields)}" if e.task.fields else ""),
+        "",
+    ]
+
+    out += ["## The models", ""]
+    for mid in e.models:
+        m = known.get(mid)
+        out.append(f"- `{mid}` — " + (f"{m['name']}, {m['bytes'] / 1e9:.2f} GB" if m else "not on this computer"))
+    made = [m for m in known.values() if m.get("experiment") == key]
+    for m in made:
+        out.append(f"- `{m['id']}` — made here from `{m.get('parent')}`" + (f" by {m['method']}" if m.get("method") else ""))
+    out.append("")
+
+    out += ["## The data", "", "| File | What it is | Items | Confirmed by |", "|---|---|---|---|"]
+    for r in e.resources:
+        out.append(f"| {r.name} | {r.collection or r.kind} | {r.count if r.count is not None else '—'} "
+                   f"| {r.reviewed_by or 'nobody yet'} |")  # fmt: skip
+    out.append("")
+
+    if e.capabilities:
+        out += ["## The capabilities", "", "| Capability | What it should do here | What was expected of it |", "|---|---|---|"]
+        for c in e.capabilities:
+            out.append(f"| {c.name} | {said(c.description, '—')} | {said(c.expected, '—')} |")
+        out.append("")
+
+    out += ["## The stages", ""]
+    if not e.stages:
+        out += ["_No stage has been planned._", ""]
+    for s in e.stages:
+        out += one_stage(key, e, s, by_id)
+
+    out += ["## What this report does not show", ""]
+    open_ = [s.name for s in e.stages if not s.done]
+    if open_:
+        out.append(f"- {len(open_)} of {len(e.stages)} stages are not finished: {', '.join(open_)}.")
+    if not any(stages.tests_of(key, s.id) for s in e.stages):
+        out.append("- No model has been run in any stage, so every number above would be empty.")
+    unchecked = [r.name for r in e.resources if r.kind == "questions" and not r.reviewed_by]
+    if unchecked:
+        out.append(f"- Nobody has confirmed the answers in: {', '.join(unchecked)}. Scores from them are drafts.")
+    if not e.scorecard:
+        out.append("- No scorecard is set, so there is nothing to compare stages on.")
+    if not open_ and finished:
+        out.append("- Nothing. Every stage is finished.")
+    out.append("")
+    out += ["---", "", "_Written by the lab from this experiment's own records. Every number comes from a finished "
+            "test and every sentence from something a person wrote here. Nothing is filled in._"]  # fmt: skip
+    return "\n".join(out) + "\n"

@@ -24,6 +24,7 @@ from .. import (
     paths,
     pipelines,
     quality,
+    reports,
     resources,
     runs,
     scripts,
@@ -511,6 +512,16 @@ async def restore(request: Request):
 @router.get("/experiments/{key}/brief")
 def brief(key: str):
     return PlainTextResponse(workspace.brief(key))
+
+
+@router.get("/experiments/{key}/report")
+def report(key: str, download: bool = False):
+    """The write-up of this experiment, as Markdown, built only from what it holds."""
+    text = reports.write(key)
+    if not download:
+        return dict(text=text, name=f"{key}-report.md")
+    return Response(text, media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{key}-report.md"'})  # fmt: skip
 
 
 @router.get("/experiments/{key}/export")

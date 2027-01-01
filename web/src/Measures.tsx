@@ -9,7 +9,12 @@ import { Button } from "@/components/ui/button"
 import { CopyButton, Problem, Tip } from "./parts"
 import { get, plural, reads, say, when, type Line, type View } from "./types"
 
-export type Cell = { value: number; range?: [number, number]; hits?: number; total?: number; ok?: boolean }
+export type Cell = {
+  value: number; range?: [number, number] | null; hits?: number | null; total?: number | null; ok?: boolean | null
+  /* The last value of this measure before this run, and the lab's verdict on the difference:
+     true established, false the ranges overlap, null nothing to judge. */
+  was?: number | null; established?: boolean | null
+}
 export type Tracked = {
   tests: {
     id: string; name: string; model: string; precision: string | null; stage: string | null
@@ -48,42 +53,31 @@ export function share(line: Tracked["lines"][0], cell: Cell) {
   return most > 0 ? cell.value / most : 0
 }
 
-/* The nearest test to the left of this one that measured the same line. Two runs are only worth
-   comparing when both produced the number, so a blank column is stepped over rather than counted. */
-export function earlier(line: Tracked["lines"][0], tests: Tracked["tests"], i: number) {
-  for (let j = i - 1; j >= 0; j--) { const c = line.cells[tests[j].id]; if (c) return c }
-  return undefined
-}
+/* How the number moved against the last run that measured it, and whether the move means anything.
 
-/* Do the two 95% ranges overlap? Then the difference between the two runs is not established, and
-   saying which run is better would be reading a result out of noise. A measure with no range — a
-   single number such as peak memory or load time — has no uncertainty to compare, so it is not
-   held to this and says nothing either way. */
-export function overlaps(now: Cell, was: Cell) {
-  if (!now.range || !was.range) return false
-  return now.range[0] <= was.range[1] && was.range[0] <= now.range[1]
-}
+   Whether a difference is established is NOT decided here. The lab decides it, once, by comparing
+   the 95% ranges (lab/measures.py, established), and sends the answer with the cell. This page
+   only puts it into words, so the page, the exported table and the written report can never give
+   three different answers about the same pair of numbers.
 
-/* How the number moved, in its own unit, and whether the move means anything.
-
-   Three things in order, because getting them in the wrong order is how a dashboard lies:
-   1. Did it move at all, beyond what the unit can even show.
-   2. Is the move larger than the uncertainty on either side of it.
-   3. Only then, is the direction the good one — and on a "lower is better" line, a fall is good. */
-export function change(line: Tracked["lines"][0], now: Cell, was: Cell) {
-  const d = now.value - was.value
-  if (Math.abs(d) < (line.unit === "percent" ? 0.0005 : 0.005)) return "same as the run before"
+   `established` is true when the move is larger than the uncertainty on either side, false when
+   the ranges overlap, and null when there is nothing to judge — no earlier number, or the same
+   number twice. */
+export function change(line: Tracked["lines"][0], cell: Cell) {
+  if (cell.was == null) return ""
+  const d = cell.value - cell.was
+  if (cell.established == null || Math.abs(d) < (line.unit === "percent" ? 0.0005 : 0.005))
+    return "same as the run before"
   const size = `${d > 0 ? "up" : "down"} ${reads(Math.abs(d), line.unit)}`
-  if (overlaps(now, was)) return `${size}, but the ranges overlap: not established`
-  const better = line.lower ? d < 0 : d > 0
-  return `${size} — ${better ? "better" : "worse"}`
+  if (!cell.established) return `${size}, but the ranges overlap: not established`
+  return `${size} — ${(line.lower ? d < 0 : d > 0) ? "better" : "worse"}`
 }
 
 /* The colour of that sentence. Neutral whenever the panel is not entitled to a verdict, so the
    colour never claims more than the words do. */
-export const moved = (line: Tracked["lines"][0], now: Cell, was: Cell) =>
-  now.value === was.value || overlaps(now, was) ? ""
-    : (line.lower ? now.value < was.value : now.value > was.value) ? "complete" : "failed"
+export const moved = (line: Tracked["lines"][0], cell: Cell) =>
+  cell.was == null || !cell.established || cell.value === cell.was ? ""
+    : (line.lower ? cell.value < cell.was : cell.value > cell.was) ? "complete" : "failed"
 
 export function MeasuresTab({ view, open }: { view: View; open: (tab: string) => void }) {
   const key = view.experiment.id
@@ -115,6 +109,7 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
       "run", "run_id", "stage", "model", "precision", "adapter", "optimizations", "parts_off",
       "capabilities", "question_set", "split", "questions", "seed", "temperature", "token_limit",
       "value", "range_low", "range_high", "hits", "of", "meets_target", "answers_confirmed",
+      "value_in_previous_run", "difference_established",
       "run_at", "commit", "uncommitted_changes", "python", "gpu", "torch", "transformers",
       "prompt_hash", "case_hash", "lock_hash"]
     const rows = (held?.lines ?? []).flatMap(l => tests.map(t => {
@@ -125,6 +120,7 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
         t.set, t.split ?? "", t.questions ?? "", t.seed ?? "", t.temperature ?? "", t.limit ?? "",
         c ? c.value : "", c?.range?.[0] ?? "", c?.range?.[1] ?? "", c?.hits ?? "", c?.total ?? "",
         c?.ok == null ? "" : c.ok, !t.draft,
+        c?.was ?? "", c?.established == null ? "" : c.established,
         t.created, t.commit ?? "", t.uncommitted, t.python ?? "", t.gpu ?? "",
         t.packages.torch ?? "", t.packages.transformers ?? "",
         t.prompt_hash ?? "", t.case_hash ?? "", t.lock_hash ?? ""]
@@ -174,14 +170,14 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
           <th scope="col">Good enough</th></tr></thead>
         <tbody>{rows.map(l => <tr key={l.id}>
           <th scope="row">{l.name}{l.what && <small>{l.what}</small>}</th>
-          {tests.map((t, i) => { const c = l.cells[t.id], was = earlier(l, tests, i); return <td key={t.id}>
+          {tests.map(t => { const c = l.cells[t.id]; return <td key={t.id}>
             {c ? <>
               <b>{reads(c.value, l.unit)}</b>
               <span className={"msBar" + (l.lower ? " lower" : "")} aria-hidden="true">
                 <i style={{ width: `${(share(l, c) * 100).toFixed(1)}%` }} /></span>
               {c.hits != null && c.total != null && <small>{c.hits} of {c.total}</small>}
               {c.range && <small>likely {reads(c.range[0], l.unit)} to {reads(c.range[1], l.unit)}</small>}
-              {was && <small className={moved(l, c, was)}>{change(l, c, was)}</small>}
+              {c.was != null && <small className={moved(l, c)}>{change(l, c)}</small>}
             </> : <span className="muted" title={l.needs || undefined}>—</span>}
           </td> })}
           <td>{l.target != null ? reads(l.target, l.unit) : <span className="muted">reported</span>}</td>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest"
-import { change, earlier, moved, overlaps, share, type Cell, type Tracked } from "./Measures"
+import { change, moved, share, type Cell, type Tracked } from "./Measures"
 
 type Row = Tracked["lines"][0]
 const line = (over: Partial<Row> = {}): Row => ({
@@ -40,84 +40,59 @@ it("draws no bar at all when every number in the row is nought", () => {
   expect(share(l, cell(0))).toBe(0)
 })
 
-/* Comparing runs side by side only works if the thing on the left is a run that measured the same
-   line. A blank column is stepped over; the first run has nothing behind it. */
-it("finds nothing to compare the first run with", () => {
-  expect(earlier(line({ cells: { a: cell(0.1) } }), [test("a"), test("b")], 0)).toBeUndefined()
-})
-
-it("compares a run with the one before it", () => {
-  const l = line({ cells: { a: cell(0.1), b: cell(0.3) } })
-  expect(earlier(l, [test("a"), test("b")], 1)).toEqual(cell(0.1))
-})
-
-it("steps over a run that did not measure this line", () => {
-  const l = line({ cells: { a: cell(0.1), c: cell(0.3) } })
-  expect(earlier(l, [test("a"), test("b"), test("c")], 2)).toEqual(cell(0.1))
-})
-
 /* On a line where less is better, a number going down is good news. The word says which it is,
    because the arrow alone has fooled every reader of every dashboard ever built. */
 it("calls a rise on a goal line better", () => {
-  expect(change(line(), cell(0.6), cell(0.5))).toBe("up 10% — better")
-  expect(moved(line(), cell(0.6), cell(0.5))).toBe("complete")
+  expect(change(line(), { value: 0.6, was: 0.5, established: true })).toBe("up 10% — better")
+  expect(moved(line(), { value: 0.6, was: 0.5, established: true })).toBe("complete")
 })
 
 it("calls a rise on a line where less is better worse", () => {
   const l = line({ id: "false_approvals", lower: true })
-  expect(change(l, cell(0.6), cell(0.5))).toBe("up 10% — worse")
-  expect(moved(l, cell(0.6), cell(0.5))).toBe("failed")
+  expect(change(l, { value: 0.6, was: 0.5, established: true })).toBe("up 10% — worse")
+  expect(moved(l, { value: 0.6, was: 0.5, established: true })).toBe("failed")
 })
 
 it("calls a fall on a line where less is better better", () => {
   const l = line({ id: "response_ms", unit: "ms", lower: true })
-  expect(change(l, cell(400), cell(900))).toContain("better")
-  expect(change(l, cell(400), cell(900))).toContain("down")
+  expect(change(l, { value: 400, was: 900, established: true })).toBe("down 500 ms — better")
 })
 
-it("says plainly when nothing moved", () => {
-  expect(change(line(), cell(0.5), cell(0.5))).toBe("same as the run before")
-  expect(moved(line(), cell(0.5), cell(0.5))).toBe("")
+it("says nothing at all about the first run, which has nothing behind it", () => {
+  expect(change(line(), cell(0.6))).toBe("")
+  expect(moved(line(), cell(0.6))).toBe("")
 })
 
-it("treats a difference too small to mean anything as no difference", () => {
-  expect(change(line(), cell(0.50002), cell(0.5))).toBe("same as the run before")
-  expect(change(line({ unit: "ms", lower: true }), cell(400.001), cell(400))).toBe("same as the run before")
-})
-
-/* The part that decides whether this panel is science or decoration. Two numbers whose 95% ranges
-   overlap are not a difference; calling one of them better is reading a result out of noise.
-   These are the real numbers from EXP-002's first two runs. */
-const ranged = (value: number, low: number, high: number): Cell => ({ value, range: [low, high] })
-
-it("refuses to call a winner when the two ranges overlap", () => {
+/* Whether a difference is established is the lab's judgement, sent with the cell. The page words
+   it and never second-guesses it: that is what keeps the page, the exported table and the written
+   report from giving three answers about the same pair of numbers. */
+it("refuses to call a winner when the lab says the difference is not established", () => {
+  /* The real numbers from EXP-002's first two runs: Eligibility F1 0.72 [0.47, 0.88] then
+     0.40 [0.00, 0.70]. The ranges overlap, so there is no established difference. */
   const l = line({ id: "f1", name: "Eligibility F1" })
-  const e2b = ranged(0.72, 0.4706, 0.8824), e4b = ranged(0.4, 0, 0.6957)
-  expect(overlaps(e4b, e2b)).toBe(true)
-  expect(change(l, e4b, e2b)).toBe("down 32%, but the ranges overlap: not established")
-  expect(moved(l, e4b, e2b)).toBe("")  // And the colour claims nothing either.
+  const c: Cell = { value: 0.4, range: [0, 0.6957], was: 0.72, established: false }
+  expect(change(l, c)).toBe("down 32%, but the ranges overlap: not established")
+  expect(moved(l, c)).toBe("")  // And the colour claims nothing either.
 })
 
-it("calls a winner when the ranges are clear of each other", () => {
-  const l = line()
-  const before = ranged(0.2, 0.1, 0.3), after = ranged(0.8, 0.7, 0.9)
-  expect(overlaps(after, before)).toBe(false)
-  expect(change(l, after, before)).toBe("up 60% — better")
-  expect(moved(l, after, before)).toBe("complete")
+it("calls a winner when the lab says the difference is established", () => {
+  const c: Cell = { value: 0.8, range: [0.7, 0.9], was: 0.2, established: true }
+  expect(change(line(), c)).toBe("up 60% — better")
+  expect(moved(line(), c)).toBe("complete")
 })
 
-it("treats ranges that touch at one end as overlapping", () => {
-  expect(overlaps(ranged(0.5, 0.4, 0.6), ranged(0.3, 0.2, 0.4))).toBe(true)
+it("says nothing is to be judged when the lab says there is nothing to judge", () => {
+  const c: Cell = { value: 0.5, was: 0.5, established: null }
+  expect(change(line(), c)).toBe("same as the run before")
+  expect(moved(line(), c)).toBe("")
 })
 
-it("says nothing about uncertainty where a measure has none to report", () => {
+it("treats a difference too small for its own unit to show as no difference", () => {
+  expect(change(line(), { value: 0.50002, was: 0.5, established: true })).toBe("same as the run before")
+  expect(change(line({ unit: "ms", lower: true }), { value: 400.001, was: 400, established: true })).toBe("same as the run before")
+})
+
+it("reports a measure that has no uncertainty to report, such as peak memory", () => {
   const l = line({ id: "gpu_mb", unit: "MB", lower: true })
-  expect(overlaps(cell(4419), cell(8947))).toBe(false)  // No range: nothing to overlap.
-  expect(change(l, cell(4419), cell(8947))).toContain("better")
-})
-
-it("checks the size of the move before it checks the direction", () => {
-  /* Identical ranges and an identical value: "same", never "not established", because nothing
-     moved in the first place and a reader should not be told to doubt a non-event. */
-  expect(change(line(), ranged(0.5, 0.3, 0.7), ranged(0.5, 0.3, 0.7))).toBe("same as the run before")
+  expect(change(l, { value: 4419, was: 8947, established: true })).toBe("down 4528 MB — better")
 })

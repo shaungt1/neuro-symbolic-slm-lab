@@ -35,8 +35,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 const two = {
   tests: [test_("t1", "e2b", "2027-01-01T04:49:00Z"), test_("t2", "e4b", "2027-01-01T05:10:00Z", { draft: true })],
   lines: [
-    line("f1", "Eligibility F1", { cells: { t1: { value: 0.72, hits: 9, total: 20 }, t2: { value: 0.4 } }, measured: 2 }),
-    line("false_positives", "Approved when it should not", { lower: true, target: 0, cells: { t1: { value: 0.636 }, t2: { value: 0.273 } }, measured: 2 }),
+    line("f1", "Eligibility F1", { cells: { t1: { value: 0.72, hits: 9, total: 20 }, t2: { value: 0.4, was: 0.72, established: true } }, measured: 2 }),
+    line("false_positives", "Approved when it should not", { lower: true, target: 0, cells: { t1: { value: 0.636 }, t2: { value: 0.273, was: 0.636, established: true } }, measured: 2 }),
     // Measured in the first run and not the second: this is where a dash appears inside the table.
     line("mcc", "Better than guessing", { target: null, cells: { t1: { value: 0.263 } }, measured: 1 }),
     line("repeat_agreement", "Same answer when asked again", { target: null, needs: "A test with the majority vote switched on" }),
@@ -143,11 +143,17 @@ const withRanges = {
   ...two,
   lines: [
     line("f1", "Eligibility F1", {
-      cells: { t1: { value: 0.72, range: [0.4706, 0.8824], hits: 9, total: 20 }, t2: { value: 0.4, range: [0, 0.6957] } },
+      cells: {
+        t1: { value: 0.72, range: [0.4706, 0.8824], hits: 9, total: 20 },
+        t2: { value: 0.4, range: [0, 0.6957], was: 0.72, established: false },
+      },
       measured: 2,
     }),
     line("accuracy", "Fully right", {
-      cells: { t1: { value: 0.2, range: [0.1, 0.3] }, t2: { value: 0.8, range: [0.7, 0.9] } }, measured: 2,
+      cells: {
+        t1: { value: 0.2, range: [0.1, 0.3] },
+        t2: { value: 0.8, range: [0.7, 0.9], was: 0.2, established: true },
+      }, measured: 2,
     }),
   ],
   empty: [],

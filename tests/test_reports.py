@@ -78,3 +78,72 @@ def test_the_report_is_markdown_a_person_can_read(key):
     assert said.startswith("# ")
     assert "\n## The question\n" in said and "\n## The data\n" in said and "\n## The stages\n" in said
     assert said.endswith("\n")
+
+
+def two_runs(key, monkeypatch, values):
+    """One stage with a scorecard and two finished tests, whose measures are whatever is asked for."""
+    e = store.load(key)
+    e.stages = [store.Stage(id="s1", name="Stage 1 — measure it as it is")]
+    e.scorecard = [
+        store.Line(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=0.9, lower=False),
+        store.Line(id="valid_format", name="Valid format", what="", metric="valid_format", role="guard", target=1, lower=False),
+        store.Line(id="gpu_mb", name="GPU memory", what="", metric="gpu_mb", role="info", target=None, lower=True),
+    ]  # fmt: skip
+    store.save(e)
+    def one(i, at):
+        return dict(id=f"t{i}", status="complete", created=at, model=f"m{i}", set_name="S", split="test",
+                    draft_keys=[], stage="s1", label="", target={}, technique_names=[])  # fmt: skip
+    listed = [one(1, "2027-01-01T00:00:00+00:00"), one(2, "2027-01-02T00:00:00+00:00")]
+    monkeypatch.setattr(stages, "tests_of", lambda k, ident: [t for t in listed if t["stage"] == ident])
+    monkeypatch.setattr(stages, "taken", lambda k, t: t["id"])
+    monkeypatch.setattr(stages, "cell", lambda was, line: values.get((was, line.metric)))
+    return listed
+
+
+def test_the_report_says_which_differences_are_established(key, monkeypatch):
+    """R14: a table of numbers invites any two to be compared. Most comparisons are not differences.
+
+    The written report is what leaves the lab, so it carries the same judgement the screen shows,
+    from the same place in the code. A reader of one is never told something different by the other.
+    """
+    two_runs(key, monkeypatch, {
+        # Overlapping ranges: moved, but not established.
+        ("t1", "accuracy"): dict(value=0.72, range=[0.4706, 0.8824]),
+        ("t2", "accuracy"): dict(value=0.40, range=[0.0, 0.6957]),
+        # Clear of each other: established.
+        ("t1", "valid_format"): dict(value=0.0, range=[0.0, 0.1611]),
+        ("t2", "valid_format"): dict(value=0.65, range=[0.4329, 0.8188]),
+        # Measured once only.
+        ("t1", "gpu_mb"): dict(value=4419),
+    })  # fmt: skip
+    text = reports.write(key)
+    assert "of 3 measures on the scorecard" in text
+    assert "**1** show a difference larger than the uncertainty on either side: Valid format." in text
+    assert "**1** moved, but their likely ranges overlap, so the difference is not established: Fully right." in text
+    assert "**1** did not move, or only one of the two runs measured them." in text
+    assert "is not evidence of anything, in either direction" in text
+
+
+def test_the_report_reads_in_the_order_the_work_happened(key, monkeypatch):
+    two_runs(key, monkeypatch, {
+        ("t1", "accuracy"): dict(value=0.2, range=[0.1, 0.3]),
+        ("t2", "accuracy"): dict(value=0.8, range=[0.7, 0.9]),
+    })  # fmt: skip
+    text = reports.write(key)
+    assert text.index("m1") < text.index("m2")
+    assert "Comparing **m1** with **m2**" in text
+
+
+def test_a_stage_with_one_finished_test_claims_no_comparison(key, monkeypatch):
+    """Nothing to compare with, so nothing is said rather than a hopeful sentence."""
+    e = store.load(key)
+    e.stages = [store.Stage(id="s1", name="Stage 1 — measure it as it is")]
+    e.scorecard = [store.Line(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=0.9, lower=False)]
+    store.save(e)
+    listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m1", set_name="S",
+                   split="test", draft_keys=[], stage="s1", label="", target={}, technique_names=[])]  # fmt: skip
+    monkeypatch.setattr(stages, "tests_of", lambda k, ident: listed)
+    monkeypatch.setattr(stages, "taken", lambda k, t: t["id"])
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=0.5, range=[0.3, 0.7]))
+    text = reports.write(key)
+    assert "larger than the uncertainty" not in text

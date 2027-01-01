@@ -15,6 +15,29 @@ ELSEWHERE = dict(
     judge_agreement="Comes from the exam of a judge",
 )  # fmt: skip
 
+def established(now, was):
+    """Is the difference between two measured values larger than the uncertainty on either side?
+
+    Two 95% ranges that overlap are not a difference. Saying which of them is better is reading a
+    result out of noise, and on a small question set that is most of what a reader would be told.
+    This is the one place that decides it, so the panel, the exported table and the written report
+    cannot give three different answers about the same pair of numbers.
+
+    A measure that reports no range — a single number such as peak memory or load time — has no
+    uncertainty to compare, so nothing is claimed about it either way and it is treated as a plain
+    difference. Returns None when there is nothing to judge: no value on one side, or the same
+    value on both.
+    """
+    if not now or not was or now.get("value") is None or was.get("value") is None:
+        return None
+    if now["value"] == was["value"]:
+        return None  # Nothing moved, so there is no difference to establish or to doubt.
+    here, there = now.get("range"), was.get("range")
+    if not here or not there:
+        return True  # Nothing to overlap, so nothing is hidden by overlapping.
+    return not (here[0] <= there[1] and there[0] <= here[1])
+
+
 def needs():
     """{measure: what it needs before it can have a number at all}.
 

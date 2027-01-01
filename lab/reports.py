@@ -12,7 +12,7 @@ nothing the experiment cannot show.
 
 from __future__ import annotations
 
-from . import benchmark, stages, store
+from . import benchmark, measures, stages, store
 from .models import registry
 
 NOTHING = "_Not written down._"
@@ -35,6 +35,41 @@ def spread(low, high, unit="percent"):
     if low is None or high is None:
         return ""
     return f" (likely {reads(low, unit)} to {reads(high, unit)})"
+
+
+def sure(key, experiment, columns, was):
+    """Which of the differences in that table are larger than the uncertainty on either side.
+
+    A table of numbers invites a reader to compare any two of them. On a small question set most of
+    those comparisons are not differences at all, and saying so is the difference between a result
+    and a claim. The judgement is lab/measures.py's, the same one the Measurements panel shows, so
+    a reader of the report and a reader of the screen are never told two different things.
+    """
+    if len(columns) < 2:
+        return []
+    first, last = columns[0], columns[-1]
+    real, doubtful, same = [], [], 0
+    for line in experiment.scorecard:
+        a, b = stages.cell(was[first["id"]], line), stages.cell(was[last["id"]], line)
+        verdict = measures.established(b, a)
+        if verdict is None:
+            same += 1
+        elif verdict:
+            real.append(line.name)
+        else:
+            doubtful.append(line.name)
+    if not real and not doubtful:
+        return []
+    out = [f"Comparing **{benchmark.name_of(first)}** with **{benchmark.name_of(last)}**, of "
+           f"{len(real) + len(doubtful) + same} measures on the scorecard:"]  # fmt: skip
+    out += [f"- **{len(real)}** show a difference larger than the uncertainty on either side"
+            + (f": {', '.join(real)}." if real else ".")]  # fmt: skip
+    out += [f"- **{len(doubtful)}** moved, but their likely ranges overlap, so the difference is not established"
+            + (f": {', '.join(doubtful)}." if doubtful else ".")]  # fmt: skip
+    if same:
+        out += [f"- **{same}** did not move, or only one of the two runs measured them."]
+    out += ["", "A measure in the second group is not evidence of anything, in either direction.", ""]
+    return out
 
 
 def one_stage(key, experiment, stage, by_id):
@@ -63,7 +98,8 @@ def one_stage(key, experiment, stage, by_id):
         out.append("")
 
     # Numbers, only from finished tests, each with the range it is probably in.
-    done = [t for t in stages.tests_of(key, stage.id) if t["status"] == "complete"]
+    done = sorted((t for t in stages.tests_of(key, stage.id) if t["status"] == "complete"),
+                  key=lambda t: t["created"])  # Oldest first, so the report reads in the order the work happened.  # fmt: skip
     if not done:
         out += ["**Result:** no test of this stage has finished, so there is nothing to report yet.", ""]
     else:
@@ -85,7 +121,7 @@ def one_stage(key, experiment, stage, by_id):
                 cells.append(reads(cell["value"], unit) + spread(range_[0], range_[1], unit))
             target = reads(line.target, stages.UNITS.get(line.metric, "percent")) if line.target is not None else "—"
             out.append(f"| {line.name} | {' | '.join(cells)} | {target} |")
-        out.append("")
+        out += ["", *sure(key, experiment, columns, was)]
 
     if stage.done:
         used = stage.done.get("models") or {}

@@ -10,7 +10,17 @@ A stage has three things it can do, each started by the owner and each shown in 
 import re
 from functools import lru_cache
 
-from . import benchmark, jobs, library, measures, pipelines, resources, scope, store
+from . import (
+    benchmark,
+    jobs,
+    library,
+    measures,
+    metrics,
+    pipelines,
+    resources,
+    scope,
+    store,
+)
 from .models import registry
 from .usecases import task_for
 
@@ -456,7 +466,12 @@ def cell(taken, line):
     if name:
         rates = (summary.get("quality") or {}).get("fields") if kind == "field" else summary.get("groups")
         rate = (rates or {}).get(name)
-        got = rate and rate["total"] and dict(value=rate["rate"], hits=rate["hits"], total=rate["total"])
+        # A line that measures one part of an answer or one topic of a question set is a rate of
+        # hits over a total, so it gets the same 95% range as every other rate. Without one, nine
+        # lines of EXP-002's scorecard invited a reader to compare 11 of 20 with 6 of 20 as if the
+        # difference were certain. R14 asks for uncertainty on every number, not on the easy ones.
+        got = rate and rate["total"] and dict(value=rate["rate"], hits=rate["hits"], total=rate["total"],
+                                              range=metrics.wilson(rate["hits"], rate["total"]))  # fmt: skip
     else:
         got = found.get(line.metric)
     if not got or got.get("value") is None:
@@ -550,12 +565,18 @@ def tracked(key):
     lines, said, bands = [], measures.needs(), grouped()
     held = {t["id"]: taken(key, t) for t in done}  # Each test's files are looked at once, not once per line.
     for line in e.scorecard:
-        cells = {}
+        cells, before = {}, None
         for t in done:
             got = cell(held[t["id"]], line)
             if got and got.get("value") is not None:
+                # Against the last run that measured this line, never against the column to the
+                # left, which may not have measured it. Whether the difference is established is
+                # decided here and not in the page, so every reader of it gets the same answer.
                 cells[t["id"]] = dict(value=got["value"], range=got.get("range"),
-                                      hits=got.get("hits"), total=got.get("total"), ok=got.get("ok"))  # fmt: skip
+                                      hits=got.get("hits"), total=got.get("total"), ok=got.get("ok"),
+                                      was=before and before["value"],
+                                      established=measures.established(got, before))  # fmt: skip
+                before = got
         kind, _, part = line.metric.partition(":")
         lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
                           group=PARTS.get(kind) if part else bands.get(kind, OTHER),

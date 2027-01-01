@@ -219,3 +219,75 @@ def test_a_line_is_grouped_by_its_own_card_and_never_by_its_name(key, monkeypatc
     assert by["c"] == "Each part of the answer"
     assert by["d"] == "Each topic of the questions"
     assert by["e"] == "Everything else"  # Not lost, and not guessed at either.
+
+
+# --- Is a difference real? The one question that makes this a measurement rather than a dashboard.
+
+
+def test_two_overlapping_ranges_are_not_a_difference():
+    """The real numbers from EXP-002's first two runs. Calling one better reads noise as a result."""
+    from lab import measures
+
+    e2b = dict(value=0.72, range=[0.4706, 0.8824])
+    e4b = dict(value=0.40, range=[0.0, 0.6957])
+    assert measures.established(e4b, e2b) is False
+
+
+def test_ranges_clear_of_each_other_are_a_difference():
+    from lab import measures
+
+    assert measures.established(dict(value=0.8, range=[0.7, 0.9]), dict(value=0.2, range=[0.1, 0.3])) is True
+
+
+def test_ranges_that_touch_at_one_end_still_overlap():
+    from lab import measures
+
+    assert measures.established(dict(value=0.5, range=[0.4, 0.6]), dict(value=0.3, range=[0.2, 0.4])) is False
+
+
+def test_a_measure_with_no_range_has_no_uncertainty_to_hide():
+    """Peak memory and load time are single measurements, not rates. Nothing overlaps."""
+    from lab import measures
+
+    assert measures.established(dict(value=4419), dict(value=8947)) is True
+
+
+def test_nothing_is_judged_where_there_is_nothing_to_judge():
+    from lab import measures
+
+    assert measures.established(None, dict(value=0.5)) is None
+    assert measures.established(dict(value=0.5), None) is None
+    assert measures.established(dict(value=None), dict(value=0.5)) is None
+    assert measures.established(dict(value=0.5), dict(value=0.5)) is None  # Nothing moved.
+
+
+def test_every_rate_gets_its_uncertainty_even_a_part_or_a_topic(key, monkeypatch):
+    """Nine lines of EXP-002 compared 11 of 20 with 6 of 20 as if the difference were certain.
+
+    A line that measures one part of an answer, or one topic of a question set, is a rate over a
+    total like any other, so it gets the same 95% range. R14 asks for uncertainty on every number.
+    """
+    scored(key, [dict(id="p", name="Part: decision", what="", metric="field:decision", role="info", target=None, lower=False)])
+    listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S",
+                   split=None, draft_keys=[], stage=None, label="", target={})]  # fmt: skip
+    monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, dict(quality=dict(fields=dict(decision=dict(rate=0.55, hits=11, total=20))))))
+    got = stages.tracked(key)["lines"][0]["cells"]["t1"]
+    assert (got["hits"], got["total"]) == (11, 20)
+    assert got["range"] == [0.3421, 0.7418]  # Wilson, the same as every other rate in the lab.
+
+
+def test_each_cell_is_compared_with_the_last_run_that_measured_it(key, monkeypatch):
+    """Not with the column to its left, which may not have measured this line at all."""
+    scored(key, [dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False)])
+    def one(i):
+        return dict(id=f"t{i}", status="complete", created=f"2027-01-0{i}T00:00:00+00:00", model="m",
+                    set_name="S", split=None, draft_keys=[], stage=None, label="", target={})  # fmt: skip
+    values = {"t1": dict(value=0.2, range=[0.1, 0.3]), "t2": None, "t3": dict(value=0.8, range=[0.7, 0.9])}
+    monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: [one(1), one(2), one(3)])
+    monkeypatch.setattr(stages, "taken", lambda k, t: t["id"])
+    monkeypatch.setattr(stages, "cell", lambda was, line: values[was])
+    cells = stages.tracked(key)["lines"][0]["cells"]
+    assert "t2" not in cells
+    assert cells["t1"]["was"] is None and cells["t1"]["established"] is None
+    assert cells["t3"]["was"] == 0.2 and cells["t3"]["established"] is True

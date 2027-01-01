@@ -30,6 +30,7 @@ check: Rare labels and exact numbers suffer first.
 controls:
 - name: The original on the same questions
 undo: Use the original. This made a new model.
+described_by: weight-quantisation
 run: pipeline:quantize
 sources:
 - https://arxiv.org/abs/2305.14314

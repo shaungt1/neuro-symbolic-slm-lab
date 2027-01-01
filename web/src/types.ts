@@ -255,13 +255,15 @@ export type Method = { id: string; name: string; family: string; simple: string;
 export type MethodEntry = Method & {
   what: string; how: string; needs: string; gives: string; why: string; example: string
   cost: string; ships: string; limits: string; customize: string[]
-  family_name: string; place_names: string[]
+  family_name: string; place_names: string[]; shape_name?: string; no_code?: boolean; here?: { id: string; name: string }[]
   related: { id: string; name: string }[]
   sources: { title: string; url: string }[]
 }
 export type Methods = {
   found: number; methods: Method[]
   families: Record<string, string>; places: Record<string, string>; templates: string[]
+  shapes: Record<string, string>; texts: Record<"family" | "place" | "template", Record<string, string>>
+  inside: string[]; here: Record<string, { id: string; name: string }[]>
   counts: {
     total: number; neuro_symbolic: number; universal: number; optimizations: number; on_the_model: number
     sources: number; by_family: Record<string, number>; by_maturity: Record<string, number>

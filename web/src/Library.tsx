@@ -1,115 +1,72 @@
+/* The Library: three shelves. What runs here (LibraryUse.tsx), the reference book (Methods.tsx), and the background. */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowLeft, ArrowRight, BookOpen, Bot, Check, ExternalLink, FileUp, Inbox, ListChecks, Pencil, Plus, Search, Sparkles, Trash2, Workflow } from "lucide-react"
+import { BookOpen, Bot, Check, ExternalLink, FileUp, Inbox, ListChecks, Plus, Ruler, Sparkles, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { Lookup, MethodBrowser } from "./Explain"
-import { useLab } from "./session"
-import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
-import { enc, get, plural, say, send, type View } from "./types"
+import { About } from "./About"
+import { Editor, Results, look, text, type Shelf, type Tool } from "./cards"
+import { MethodPage, Ready } from "./LibraryUse"
+import { Book } from "./Methods"
+import { useKept, useLab } from "./session"
+import { CopyButton, Label, Problem, Tip } from "./parts"
+import { enc, get, plural, say, send, type Methods as Catalogue } from "./types"
+import "./library.css"
 
-type Fit = { state: "yes" | "needs" | "no"; stop: string[]; lacks: string[]; tried: Tried[] }
-type Tried = { family: string; model: string; result: "works" | "mixed" | "fails"; what: string; evidence: string; date: string }
-type Method = {
-  id: string; name: string; kind: string; status: string; version: number; made_by: string; tags: string[]; goal: string; how: string; run: string; preset: Record<string, string | number | boolean>
-  check: string; controls: { name: string; why: string }[]; undo: string; sources: string[]; conflicts: string[]; tried: Tried[]; targets: { kind: "improve" | "protect"; measure: string; text: string }[]; watches: string[]
-  need_names: { kind: string; name: string; why: string; minimum: number; required: boolean }[]; fields: { name: string; label: string; advice: string }[]; problems: string[]; blocked: string | null; gaps: string[]; owner: string | null; fit?: Fit
-}
-type Tool = { id: string; name: string; kind: string; use_for: string[]; what: string; status: string; why: string; licence: string; link: string; released: string; checked: string }
-type Measure = { id: string; name: string; group: string; answers: string; better: string; needs: string; caution: string; status: string }
-type Rubric = { id: string; name: string; question: string; passes: string; fails: string }
-type Family = { id: string; name: string; layout: string; chat: string; watch: string[]; tried: Tried[] }
-type Shelf = { methods: Method[]; tools: Tool[]; measures: Measure[]; rubrics: Rubric[]; families: Family[]; problems: { file: string; problem: string }[]; kinds: Record<string, string>; status: Record<string, string> }
 type Draft = { name: string; kind: string; id: string; text: string; problems: string[]; exists: boolean }
 type Item = { id: string; title: string; text: string; link: string; added: string; state: string; drafts: Draft[]; drafted_by?: string }
 type Task = { level: "broken" | "look" | "next"; card: string; what: string; do: string }
 
-const plural2: Record<string, string> = { capability: "Capabilities", optimization: "Optimizations", training: "Training", architecture: "Architecture", runtime: "Running" }
-const results = { works: "worked", mixed: "unclear", fails: "failed" }
-const look = (s: string) => "tag" + (s === "proven" || s === "used" || s === "works" ? "" : s === "fails" || s === "avoid" || s === "retired" ? " s-no" : " s-planned")
-const web = (x: string) => x.startsWith("https://")
-const text = (path: string) => fetch("/api/" + path).then(async r => { if (!r.ok) throw Error((await r.json().catch(() => null))?.detail ?? "Not found"); return r.text() })
+/* Three shelves, because people come here with three different questions. */
+const SHELVES = [
+  { id: "use", icon: Wrench, name: "Ready to use", ask: "I want to change or improve a model.", what: "Methods that are built into this lab. Open one, and a button adds it to your experiment or opens it in Pipelines." },
+  { id: "book", icon: BookOpen, name: "Look it up", ask: "I am looking for an idea, or want to know what something means.", what: "A reference book of methods from research. Reading it changes nothing. You can build a method from it in your experiment." },
+  { id: "background", icon: Ruler, name: "Measures, tools and new cards", ask: "I want to know what a number means, or add something.", what: "What a test can count, which tools and public tests exist, what is known about each kind of model, and where you add your own." },
+] as const
+
+function Overview() {
+  return <About title="What the Library is for" label="What is this page?" intro="The Library is the knowledge of this lab about changing and testing language models. It has three shelves, and only the first one holds things that run."
+    parts={[
+      { name: "Ready to use", text: <>Everything this lab can do to a model today. Each method has a card. The card says how the method works, what it needs, what must not get worse, and how to test it fairly. Its main button really does something: it adds the method to your experiment, or opens it in Pipelines with your model filled in.</> },
+      { name: "Look it up", text: <>A reference book about methods that are described in research and practice. Use it to find ideas, or to understand a word. Nothing in it runs by itself. Entries that this lab can already run are marked, and lead to the first shelf. Any other entry can be turned into a capability of your experiment. Some of those work at once, and the others give you a file to write the code in.</> },
+      { name: "Measures, tools and new cards", text: <>The background: what every number of a test means and when it misleads, the programs and public tests that were looked at, what is special about each family of models, and the place where you add your own methods.</> },
+      { name: "What a card is", text: <>One file with a fixed form that describes one method, tool or measure. Because the form is fixed, the lab can check it: a card cannot call itself proven without a result that can be opened.</> },
+      { name: "What this page never does", text: <>It does not change a model. That happens in Pipelines, or through the capabilities of your experiment, and only after you start it.</> },
+    ]} />
+}
 
 export function Library() {
-  const { models, view, assistant, openSettings } = useLab()
+  const { models, view, assistant, openSettings, tab: asked } = useLab()
   const key = view?.experiment.id, ready = models.filter(m => m.ready)
-  const [data, setData] = useState<Shelf>(), [model, setModel] = useState(""), [open, setOpen] = useState<string>(), [tab, setTab] = useState("methods"), [error, setError] = useState(""), [items, setItems] = useState<Item[]>([]), [adding, add] = useState(false)
+  const [data, setData] = useState<Shelf>(), [model, setModel] = useState(""), [open, setOpen] = useState<string>(), [error, setError] = useState(""), [items, setItems] = useState<Item[]>([]), [adding, add] = useState(false)
+  const [shelf, setShelf] = useKept("library.shelf", "use"), [part, setPart] = useKept("library.part", "measures"), [total, count] = useState<number>()
+  useEffect(() => { if (asked && SHELVES.some(s => s.id === asked)) { setShelf(asked); setOpen(undefined) } }, [asked])
   const read = () => {
     get<Shelf>(`library?${key ? "experiment=" + key : ""}${model ? "&model=" + enc(model) : ""}`).then(d => { setData(d); setError("") }).catch(e => setError(say(e)))
     get<Item[]>("library/inbox").then(setItems).catch(e => setError("The inbox could not be read. " + say(e)))
   }
   useEffect(read, [key, model])
+  useEffect(() => { get<Catalogue>("catalogue?limit=1").then(c => count(c.counts?.total)).catch(() => undefined) }, [])
   if (!data) return <div className="page wide"><h1>Library</h1>
-    {error ? <><Problem text={error} /><div><Button variant="secondary" onClick={read}>Try again</Button></div></> : <p>Reading the library…</p>}</div>
+    {error ? <><Problem text={error} /><div><Button variant="secondary" onClick={read}>Try again</Button></div></> : <p role="status">Reading the library…</p>}</div>
   const method = data.methods.find(m => m.id === open)
-  if (method) return <MethodPage key={method.id} method={method} data={data} model={model} close={() => setOpen(undefined)} changed={read} openOther={setOpen} />
-  return <div className="page wide"><div className="row spread wrap"><h1>Library</h1><Button data-guide="library.add" onClick={() => add(true)}><Plus />Add</Button></div><p>What this lab can run today: every way to change a model, how to prove that it worked, and the tools for it. Each card says what it needs, what must not get worse, and what happened when it was tried. To look up methods from research that are not built here, open the page Methods.</p><Problem text={error} />
-    <Tabs value={tab} onValueChange={setTab} className="tabbed"><TabsList><TabsTrigger value="methods">Methods you can run</TabsTrigger><TabsTrigger value="tools">Tools and benchmarks</TabsTrigger><TabsTrigger value="measures">Measures</TabsTrigger><TabsTrigger value="families">Model families</TabsTrigger><TabsTrigger value="inbox">Inbox{items.length > 0 && ` (${items.length})`}</TabsTrigger><TabsTrigger value="upkeep">Upkeep</TabsTrigger></TabsList><h2 className="sr-only">Cards and lists</h2>
-      <TabsContent value="methods"><Methods data={data} model={model} setModel={setModel} models={ready} open={setOpen} /></TabsContent>
-      <TabsContent value="tools"><Tools tools={data.tools} /></TabsContent>
-      <TabsContent value="measures"><Measures data={data} /></TabsContent>
-      <TabsContent value="families">{data.families.map(f => <section key={f.id}><h3>{f.name}</h3><p>{f.layout}</p><p>{f.chat}</p>{f.watch.length > 0 && <ul className="plainList">{f.watch.map(w => <li key={w}>{w}.</li>)}</ul>}<Results rows={f.tried} /></section>)}</TabsContent>
-      <TabsContent value="inbox"><InboxTab items={items} changed={read} add={() => add(true)} connected={assistant?.connected ? `${assistant.name} · ${assistant.model}` : ""} connect={() => openSettings("Assistant")} /></TabsContent>
-      <TabsContent value="upkeep"><Upkeep problems={data.problems} open={setOpen} known={id => data.methods.some(m => m.id === id)} /></TabsContent></Tabs>
-    {adding && <Add close={() => add(false)} done={where => { add(false); read(); if (where) setTab(where) }} />}</div>
-}
-
-function Methods({ data, model, setModel, models, open }: { data: Shelf; model: string; setModel: (m: string) => void; models: { id: string; name: string }[]; open: (id: string) => void }) {
-  const [find, setFind] = useState(""), [kind, setKind] = useState(""), [status, setStatus] = useState("")
-  const [browsing, browse] = useState(false)
-  const q = find.trim().toLowerCase()
-  const rows = data.methods.filter(m => (!kind || m.kind === kind) && (!status || m.status === status) && (!q || [m.name, m.goal, m.how, ...m.tags].join(" ").toLowerCase().includes(q)))
-  return <><section><div className="fields"><Label text="Find"><div className="row"><Search /><input aria-label="Find a method" placeholder="facts, smaller, rules…" value={find} onChange={e => setFind(e.target.value)} /></div></Label>
-      <div data-guide="library.fit"><Label text="Which ones fit this model" tip="Choose a model to see what can be used on it now, what is missing, and why the rest does not work."><select aria-label="Model" value={model} onChange={e => setModel(e.target.value)}><option value="">Any model</option>{models.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label></div>
-      <div data-guide="library.status"><Label text="Status" tip={<>{Object.entries(data.status).map(([k, v]) => <p key={k}><strong>{k}</strong> {v}.</p>)}</>}><select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{Object.keys(data.status).map(s => <option key={s}>{s}</option>)}</select></Label></div></div>
-    <div className="chips"><button className={"chip pick" + (kind ? "" : " on")} onClick={() => setKind("")}>All {data.methods.length}</button>{Object.keys(data.kinds).map(k => <button key={k} title={data.kinds[k]} className={"chip pick" + (kind === k ? " on" : "")} onClick={() => setKind(kind === k ? "" : k)}>{plural2[k]} {data.methods.filter(m => m.kind === k).length}</button>)}</div></section>
-    <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => browse(true)}><BookOpen />Browse every known method</Button>
-      <small className="quiet">The catalogue describes methods that exist in the world. The cards above are what this lab can run.</small></div>
-    {browsing && <MethodBrowser start={find} close={() => browse(false)} />}
-    {!rows.length && <section><p>Nothing found here. The catalogue above may still describe it.</p></section>}
-    <div className="catalogue">{rows.map(m => <button key={m.id} className="card" onClick={() => open(m.id)}><span className="row spread"><small>{m.kind}</small><span className={look(m.status)}>{m.status}</span></span><strong>{m.name}</strong><span>{m.goal}</span>{m.fit && <span className={"fit " + m.fit.state}>{m.fit.state === "yes" ? "Can be used now" : m.fit.state === "needs" ? "Needs: " + m.fit.lacks.join(". ") : m.fit.stop[0]}</span>}</button>)}</div></>
-}
-
-function Results({ rows }: { rows: Tried[] }) {
-  const { go } = useLab()
-  if (!rows.length) return null
-  return <><h4>What happened when it was tried</h4>{rows.map(t => <div className="fileRow" key={t.model + t.evidence + t.what}><div><strong>{t.model}</strong><small>{t.what}. {t.date}. {web(t.evidence) ? <a href={t.evidence} target="_blank" rel="noreferrer">Source</a> : t.evidence.startsWith("test:") ? <button className="link" onClick={() => go("Tests")}>From a test in this lab</button> : "Written down in " + t.evidence}</small></div><span className={look(t.result)}>{results[t.result]}</span></div>)}</>
-}
-
-type Plan = { fit: Fit; steps: { name: string; what: string }[]; questions: { have: number; advised: number | null }; also: string[] }
-function MethodPage({ method: m, data, model, close, changed, openOther }: { method: Method; data: Shelf; model: string; close: () => void; changed: () => void; openOther: (id: string) => void }) {
-  const { view, setView, openPipeline, go, models } = useLab()
-  const [error, setError] = useState(""), [note, setNote] = useState(""), [edit, setEdit] = useState<string>(), [busy, setBusy] = useState(false), [gone, remove] = useState(false), [plan, setPlan] = useState<Plan>(), [on, setOn] = useState(model || view?.experiment.models.find(id => models.some(x => x.id === id && x.ready)) || "")
-  const key = view?.experiment.id, [area, target] = m.run.split(":"), inside = view?.experiment.capabilities.some(c => c.name === m.name)
-  const act = async (work: () => Promise<string>) => { setBusy(true); setError(""); setNote(""); try { setNote(await work()) } catch (e) { setError(say(e)) } finally { setBusy(false) } }
-  useEffect(() => { setPlan(undefined); if (key && on) get<Plan>(`library/plan?method=${m.id}&model=${enc(on)}&experiment=${key}`).then(setPlan).catch(() => undefined) }, [key, on, m.version])
-  const scope = m.owner ? "?experiment=" + m.owner : ""
-  return <div className="page wide"><Button size="sm" variant="ghost" onClick={close}><ArrowLeft />Library</Button><div className="row spread wrap"><h1 className="row">{m.name}<Lookup name={m.name} /></h1><span className={look(m.status)}>{m.status}</span></div>
-    <p>{m.goal}</p><h2 className="sr-only">About this method</h2><Problem text={error || m.problems.join(". ")} />{note && <p className="complete">{note}</p>}
-    <div className="row wrap">{area === "capability" && !m.blocked && (inside ? <Button variant="secondary" onClick={() => go(inside || key ? "Experiment" : "Start")}><Check />In {key} already</Button> : key ? <Button disabled={busy} onClick={() => act(async () => { await send("POST", "library/use", { method: m.id, experiment: key }); setView(await get<View>("experiments/" + key)); const files = m.need_names.filter(n => n.required && n.kind !== "questions").map(n => n.name.toLowerCase()); return `Added to ${view!.experiment.name}. ${files.length ? "Check on the Experiments page that it has its files (" + files.join(", ") + "). Then switch" : "Switch"} it on in Chat or in a test.` })}><Plus />Add to {key}</Button> : <Button variant="secondary" onClick={() => go(inside || key ? "Experiment" : "Start")}>Load an experiment to use it</Button>)}
-      {area === "pipeline" && (key ? <Button onClick={() => openPipeline(target, { ...m.preset, ...(on ? { model: on } : {}) })}><Workflow />Open in Pipelines</Button> : <Button variant="secondary" onClick={() => go(inside || key ? "Experiment" : "Start")}>Load an experiment to use it</Button>)}
-      <Button variant="secondary" onClick={() => act(async () => { setEdit(await text(`library/cards/methods/${m.id}${scope}`)); return "" })}><Pencil />Edit card</Button><CopyButton label="Copy card" text={() => text(`library/cards/methods/${m.id}${scope}`)} />{!m.tried.length && <Button variant="ghost" aria-label="Remove this card" onClick={() => remove(true)}><Trash2 /></Button>}</div>
-    {m.blocked && <section><h3>Not usable yet</h3><p>{m.blocked}.{m.gaps.length > 0 && ` The card still needs: ${m.gaps.join(", ")}.`}</p></section>}
-    <section><h3>How it works</h3><p>{m.how || "Not written down yet."}</p>{m.fields.some(f => f.advice) && <><h4>Good values to start with</h4>{m.fields.filter(f => f.advice).map(f => <p key={f.name}><strong>{f.label}</strong> {f.advice}</p>)}</>}{Object.entries(m.preset).map(([k, v]) => <div key={k}><h4>It adds this text</h4><pre>{String(v)}</pre></div>)}{m.undo && <p><strong>To undo it</strong> {m.undo}</p>}
-      {m.sources.length > 0 && <div className="row wrap">{m.sources.map(s => <a key={s} className="row" href={web(s) ? s : undefined} target="_blank" rel="noreferrer">{s.replace(/^https:\/\//, "")}<ExternalLink /></a>)}</div>}<div className="chips">{m.tags.map(t => <span className="chip" key={t}>{t}</span>)}<span className="chip">version {m.version}</span>{m.made_by && <span className="chip">{m.made_by}</span>}{m.owner && <span className="chip">only in {m.owner}</span>}</div></section>
-    {(m.targets.length > 0 || m.need_names.length > 0) && <section><h3>When it counts as a success<Tip title="Targets">A test compares two runs that differ only in this method. Every line must hold, with enough questions that luck is ruled out. You can change the numbers on the card.</Tip></h3>
-      {m.targets.map(t => <div className="fileRow" key={t.kind + t.measure}><div><strong>{t.text}</strong><small>{t.kind === "improve" ? "What must get better" : "What must not get worse"}</small></div></div>)}{m.watches.length > 0 && <p>Also look at: {m.watches.join(", ")}.</p>}
-      {m.need_names.length > 0 && <><h4>Files it needs</h4>{m.need_names.map(n => <p key={n.kind + n.why}><strong>{n.name}{n.minimum > 1 && `, at least ${n.minimum}`}</strong> {n.why}</p>)}</>}</section>}
-    {m.controls.length > 0 && <section><h3><ListChecks />How to test it fairly</h3>{key ? <Label text="On which model"><select aria-label="On which model" value={on} onChange={e => setOn(e.target.value)}><option value="">Choose…</option>{models.filter(x => x.ready).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Label> : <p className="small">Load an experiment to see this plan for your own model and questions.</p>}
-      <ol className="steps2">{(plan?.steps ?? [...m.controls.map(c => ({ name: "Compare with", what: c.name + (c.why ? ". " + c.why : "") })), ...(m.check ? [{ name: "Often forgotten", what: m.check }] : [])]).map((s, i) => <li key={i}><strong>{s.name}</strong> {s.what}</li>)}</ol>
-      {plan && <>{plan.fit.stop.map(s => <p className="failed" key={s}>{s}.</p>)}{plan.fit.lacks.map(s => <p className="note" key={s}>Missing: {s}</p>)}{plan.questions.advised && <p>You have {plural(plan.questions.have, "development question")}. About {plan.questions.advised.toLocaleString()} are needed to prove that nothing got worse by more than this card allows. With fewer, the result will often be "not enough evidence".</p>}<div><Button size="sm" onClick={() => go("Tests")}>Go to the tests<ArrowRight /></Button></div></>}</section>}
-    {m.tried.length > 0 && <section><h3 className="sr-only">Results so far</h3><Results rows={m.tried} /></section>}
-    {m.conflicts.length > 0 && <section><p>Do not combine it with {m.conflicts.map(c => <button className="link" key={c} onClick={() => openOther(c)}>{data.methods.find(x => x.id === c)?.name ?? c}</button>)}.</p></section>}
-    {edit !== undefined && <Editor title={"Edit " + m.name} start={edit} experiment={m.owner} close={() => setEdit(undefined)} saved={() => { setEdit(undefined); changed() }} />}
-    {gone && <Confirm title={`Remove ${m.name}?`} text="The card goes to runs/trash. Nothing else changes." action="Remove" onClose={() => remove(false)} onDone={() => act(async () => { await send("DELETE", `library/cards/methods/${m.id}${scope}`); close(); changed(); return "" })} />}</div>
-}
-
-function Editor({ title, start, close, saved, experiment, item, by }: { title: string; start: string; close: () => void; saved: () => void; experiment?: string | null; item?: string; by?: string }) {
-  const [body, setBody] = useState(start), [error, setError] = useState(""), [busy, setBusy] = useState(false)
-  async function save() { setBusy(true); setError(""); try { await send("POST", "library/cards", { text: body, experiment: experiment ?? null, item: item ?? "", by: by ?? "" }); saved() } catch (e) { setError(say(e)) } finally { setBusy(false) } }
-  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>{title}</DialogTitle><DialogDescription>The lab checks every name and number in the card before it saves. A changed card gets a new version.</DialogDescription>
-    <Textarea aria-label="Card" className="codeEdit" spellCheck={false} value={body} onChange={e => setBody(e.target.value)} /><Problem text={error} /><div className="row spread"><Button variant="secondary" onClick={close}>Cancel</Button><Button disabled={busy || !body.trim()} onClick={save}><Check />Check and save</Button></div></DialogContent></Dialog>
+  const show = (id: string) => { setOpen(id); document.getElementById("main")?.scrollTo?.(0, 0) }
+  if (method) return <MethodPage key={method.id} method={method} data={data} model={model} close={() => setOpen(undefined)} changed={read} openOther={show} />
+  const size = { use: data.methods.filter(m => m.status !== "idea" && m.status !== "retired").length, book: total, background: data.measures.length + data.tools.length }
+  const unit = { use: "methods you can run", book: "methods explained", background: "measures and tools" }
+  return <div className="page wide library"><div className="row spread wrap"><h1>Library</h1><div className="row"><Overview /><Button data-guide="library.add" onClick={() => add(true)}><Plus />Add your own</Button></div></div>
+    <p>Everything you can do to a model, and how to prove that it helped. Choose what you came for.</p><Problem text={error} />
+    <Tabs value={shelf} onValueChange={setShelf}><TabsList className="shelves" aria-label="Shelves of the library" data-guide="library.shelves">{SHELVES.map(s => <TabsTrigger key={s.id} value={s.id} className="shelf"><s.icon aria-hidden /><span><strong>{s.name}</strong><em>{s.ask}</em><small>{s.what}</small>{size[s.id] !== undefined && <b>{size[s.id]} {unit[s.id]}</b>}</span></TabsTrigger>)}</TabsList>
+      <TabsContent value="use"><Ready data={data} model={model} setModel={setModel} models={ready} open={show} look_up={() => setShelf("book")} /></TabsContent>
+      <TabsContent value="book"><Book openCard={show} /></TabsContent>
+      <TabsContent value="background"><Tabs value={part} onValueChange={setPart} className="tabbed"><TabsList><TabsTrigger value="measures">Measures</TabsTrigger><TabsTrigger value="tools">Tools and benchmarks</TabsTrigger><TabsTrigger value="families">Model families</TabsTrigger><TabsTrigger value="inbox">Inbox{items.length > 0 && ` (${items.length})`}</TabsTrigger><TabsTrigger value="upkeep">Upkeep</TabsTrigger></TabsList><h2 className="sr-only">Background</h2>
+        <TabsContent value="measures"><p>A measure is one thing a test can count, such as how many answers are fully right. Each line says which question the number answers, and when it can mislead you. The Tests page shows these numbers for your own tests.</p><Measures data={data} /></TabsContent>
+        <TabsContent value="tools"><p>Programs and public question sets that were looked at for this lab, with their licence and the reason for the decision. This is a list to read. Nothing in it is installed or downloaded when you open it.</p><Tools tools={data.tools} /></TabsContent>
+        <TabsContent value="families"><p>Models of one family are built in the same way, so what works or fails for one often does for the others. Read the entry of your model before you remove layers, compress it or train it.</p>{data.families.map(f => <section key={f.id}><h3>{f.name}</h3><p>{f.layout}</p><p>{f.chat}</p>{f.watch.length > 0 && <><h4>Be careful with this</h4><ul className="plainList">{f.watch.map(w => <li key={w}>{w}.</li>)}</ul></>}<Results rows={f.tried} /></section>)}</TabsContent>
+        <TabsContent value="inbox"><InboxTab items={items} changed={read} add={() => add(true)} connected={assistant?.connected ? `${assistant.name} · ${assistant.model}` : ""} connect={() => openSettings("Assistant")} /></TabsContent>
+        <TabsContent value="upkeep"><Upkeep problems={data.problems} open={show} known={id => data.methods.some(m => m.id === id)} /></TabsContent></Tabs></TabsContent></Tabs>
+    {adding && <Add close={() => add(false)} done={where => { add(false); read(); if (where === "methods") setShelf("use"); else if (where) { setShelf("background"); setPart(where) } }} />}</div>
 }
 
 function Tools({ tools }: { tools: Tool[] }) {

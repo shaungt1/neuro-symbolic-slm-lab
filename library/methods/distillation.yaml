@@ -34,6 +34,7 @@ controls:
 - name: The teacher itself
   why: The best you can hope for
 undo: Do not select the adapter. The model itself did not change.
+described_by: model-distillation
 run: pipeline:distill
 sources:
 - https://arxiv.org/abs/1503.02531

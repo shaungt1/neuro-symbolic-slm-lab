@@ -31,4 +31,5 @@ controls:
 - name: Checks on answers that were broken on purpose
   why: Shows which mistakes slip through
 undo: Switch it off.
+described_by: rule-check-structured-answer
 run: capability:verification

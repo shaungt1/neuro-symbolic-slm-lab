@@ -32,4 +32,5 @@ undo: Switch it off.
 run: capability:instructions  # the building block that does it. Leave it out if nothing can yet
 preset:                       # values for that building block. They turn it into this method
   text: The instructions that make this method.
+described_by: property-graph       # the entry of the reference book about the same idea. Leave it out if there is none
 sources: ['https://example.com/the-paper']

@@ -17,6 +17,7 @@ makes: switch
 check: Count how often the translation itself is wrong. The solver cannot see that.
 controls:
 - name: The model answers directly
+described_by: text-to-smt
 sources:
 - https://arxiv.org/abs/2305.12295
 - https://arxiv.org/abs/2211.10435

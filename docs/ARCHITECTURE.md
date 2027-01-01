@@ -11,7 +11,7 @@ Contents: [the whole system](#1-the-whole-system) · [an experiment](#2-an-exper
 ```mermaid
 flowchart TB
   subgraph Browser["Your browser"]
-    UI["Start screen, and three sections<br/>Plan and set up: Experiment, Models, Knowledge graph, Library, Methods<br/>Change models: Visualizer, Pipelines<br/>Run and test: Chat, Tests"]
+    UI["Start screen, and three sections<br/>Plan and set up: Experiment, Models, Knowledge graph, Library<br/>Change models: Visualizer, Pipelines<br/>Run and test: Chat, Tests"]
   end
   subgraph Server["Lab server (Python), this computer only"]
     Routes["Routes<br/>lab/routes, lab/api.py"]
@@ -451,11 +451,11 @@ flowchart LR
 |---|---|
 | Entry | [api.py](../lab/api.py) server and live answers · [launch.py](../lab/launch.py) starts server and pages · [routes/](../lab/routes/) one file per area |
 | Experiments | [store.py](../lab/store.py) definition, IDs, saving · [scope.py](../lab/scope.py) which models and adapters an experiment may use · [stages.py](../lab/stages.py) the steps of an experiment, what each would run, its scorecard, and a preview of capabilities without a model · [describe.py](../lab/describe.py) what one file is and what uses it · [history.py](../lab/history.py) what happened, read from the records · [workspace.py](../lab/workspace.py) files, capabilities, what is missing, data brief, export, terminal commands · [index.py](../lab/index.py) search index · [paths.py](../lab/paths.py) locations |
-| Catalogue | [catalogue.py](../lab/catalogue.py) reads `docs/reference/capabilities.yaml`: 555 described methods, searchable, the source of every information dialog. Reference only, nothing runs. Guide: [reference/README.md](reference/README.md) |
+| Catalogue | [catalogue.py](../lab/catalogue.py) reads `docs/reference/capabilities.yaml`: 555 described methods, searchable, the source of every information dialog and of the shelf **Look it up** of the Library. It also knows which entries this lab can run, from `described_by` on the cards. Reference only, nothing runs. Guide: [reference/README.md](reference/README.md) |
 | Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
 | Capabilities | [capabilities.py](../lab/capabilities.py) the shared kinds, and the loader for an experiment's own · [tasks.py](../lab/tasks.py) asking and grading from files, and the hooks a plug-in overrides · [extensions/](../lab/extensions/) kinds every experiment may use · [usecases/](../lab/usecases/) finds the plug-in an experiment names, in its own folder first · [techniques/](../lab/techniques/) how a capability joins a prompt. An experiment's own code is in `experiments/<id>/extensions/` and `experiments/<id>/plugins/`, never here |
-| Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
+| Running models | [runs.py](../lab/runs.py) one chat request · [live.py](../lab/live.py) work that goes on when its page is closed, and following it from another page · [chats.py](../lab/chats.py) saved answers put together as whole chats · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [testguide.py](../lab/testguide.py) the same for tests · [pageguide.py](../lab/pageguide.py) the same for every page, from [guides/](../lab/guides/) · [review.py](../lab/review.py) the check before a start, for pipelines and for tests · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
@@ -524,7 +524,10 @@ flowchart TB
 | [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, topics, score against size, judges, answers from outside, progress |
 | [Insight.tsx](../web/src/Insight.tsx) | Training curve, use of experts |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
-| [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
+| [Library.tsx](../web/src/Library.tsx) | The Library and its three shelves. The third one is here: measures, tools, model families, inbox, adding, upkeep |
+| [LibraryUse.tsx](../web/src/LibraryUse.tsx), [cards.tsx](../web/src/cards.tsx) | The shelf **Ready to use** and the page of one method, and what all shelves share |
+| [Methods.tsx](../web/src/Methods.tsx) | The shelf **Look it up**: the reference book of 555 methods, and building one of them in the open experiment |
+| [About.tsx](../web/src/About.tsx), [Explain.tsx](../web/src/Explain.tsx) | The information dialog of a section, the drawing that shows where a method acts, and one entry of the reference book |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, assistant, keys, refresh, reset |
 | [Cloud.tsx](../web/src/Cloud.tsx) | Settings for rented computers, and the question before money is spent |
 | [Guide.tsx](../web/src/Guide.tsx), [Tour.tsx](../web/src/Tour.tsx), [guides.ts](../web/src/guides.ts) | The guide of the open page, the walkthrough that points at its parts, and reading the guides |
@@ -550,7 +553,8 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET /experiments/EXP/quality`, `/lengths`, `/explore` | Quality checks, and what is in the data |
 | | `POST /imports/look`, `/imports/try`, `/experiments/EXP/imports` | Columns of a table or public set, a trial of a recipe, then the result into the waiting area |
 | | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
-| Chats | `WebSocket /ws` | Chat, load, unload, measure, scan and trace layers |
+| Chats | `WebSocket /ws` | Chat, load, unload, measure, scan and trace layers. `{"op": "follow", "id": ID}` joins an answer that is still being written. A chat answer goes on when its page is closed; other work stops |
+| | `GET /chats`, `/chats/writing`, `GET DELETE /chats/ID` | Whole chats of an experiment: list, the one being answered now, open, move to the trash |
 | News | `WebSocket /events` | Everything that changes. The page can ask for the log of a job |
 | | `GET POST /bulk`, `POST /bulk/set`, `GET PUT DELETE /bulk/ID`, `POST DELETE /bulk/ID/run`, `PUT /bulk/ID/mark`, `POST /bulk/ID/keep`, `GET /bulk/ID/export` | Question lists: upload, set up, ask, stop, results, your marks, download |
 | | `GET /runs`, `DELETE /runs/ID`, `GET /studies`, `GET /search` | Saved chats, layer measurements, search |

@@ -30,6 +30,7 @@ controls:
 - name: LoRA with the same settings
   why: The only fair comparison
 undo: Do not select the adapter. The model itself did not change.
+described_by: dora
 run: pipeline:dora
 sources:
 - https://arxiv.org/abs/2402.09353

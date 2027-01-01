@@ -2,6 +2,20 @@
 
 The library is the lab's memory. It keeps one card for everything that can be done to a model, for every way to measure it, and for every tool around it. You find it on the **Library** page, and as plain files in [library/](../library/).
 
+## The page
+
+The page has three shelves, because people come with three different questions.
+
+| On the page | The question it answers | What you can do there |
+|---|---|---|
+| **Ready to use** | I want to change or improve a model | Choose what you want to reach, open a method, and press its button. The button adds the method to your experiment, or opens it in Pipelines with your model filled in |
+| **Look it up** | I am looking for an idea, or want to know what something means | Read one of 555 methods described in research. Entries that this lab can run are marked and lead to their card. Any entry can be built in your own experiment |
+| **Measures, tools and new cards** | What does a number mean? How do I add something? | Read about measures, tools and model families. Sort the inbox, add cards, see what needs upkeep |
+
+**Look it up** is a book, not a list of things that run. It comes from [docs/reference](reference/README.md), was researched by AI, and no person in the field has reviewed it.
+
+## The files
+
 | Shelf | Holds | Example |
 |---|---|---|
 | `methods` | Capabilities, optimizations, training, architecture, running | Knowledge graph, 4-bit compression, QLoRA |
@@ -30,9 +44,9 @@ All four end at the same check, so a card is equally trustworthy whoever wrote i
 
 | Way | Where | Good for |
 |---|---|---|
-| **By hand** | Library → Add → Write a card, or A table | You know what you want, or you have a list |
-| **AI in this app** | Library → Inbox → Draft with your assistant | One article or idea |
-| **Any other AI** | Library → Add → With another AI. Copy the instructions, paste the answer | ChatGPT or Claude in your browser, with long material |
+| **By hand** | Library → Add your own → Write a card, or A table | You know what you want, or you have a list |
+| **AI in this app** | Library → Measures, tools and new cards → Inbox → Draft with your assistant | One article or idea |
+| **Any other AI** | Library → Add your own → With another AI. Copy the instructions, paste the answer | ChatGPT or Claude in your browser, with long material |
 | **Agent in your code editor** | Ask it to follow the skill `add-to-library` or `curate-library` | Many items, daily upkeep, new code |
 
 What each one gets is the same: the template, the allowed names, the list of what already exists, and the rules. `./start.sh library brief` prints it.
@@ -65,6 +79,7 @@ The complete template with an explanation on every line is [library/templates/me
 - **works_with** names model families, file formats and abilities. From this the Library page works out which methods fit a model, and says why the others do not.
 - **improves** and **protects** are the targets of a test. A loss of exactly zero cannot be proven, so it is not accepted.
 - **controls** lists the fair comparisons.
+- **described_by** is the name of the entry in the [reference book](reference/README.md) that explains the idea behind this method. It gives the card its example, cost and limits, and marks that entry as something that runs here. The check refuses a name that is not in the book. Leave it out when no entry is really about the same method.
 - **tried** is filled by the lab when you record a result.
 
 ## Recipes on tool cards

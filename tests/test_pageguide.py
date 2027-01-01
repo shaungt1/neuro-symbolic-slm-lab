@@ -14,7 +14,7 @@ ALL = pageguide.guides()
 
 def test_every_page_of_the_menu_has_a_guide():
     menu = re.findall(r'\["([A-Z][a-z ]+)", [A-Z]\w+\]', (ROOT / "web/src/App.tsx").read_text("utf8"))
-    assert len(menu) >= 9
+    assert len(menu) >= 8
     assert set(menu) | {"Start"} == {g.page for g in ALL}
 
 

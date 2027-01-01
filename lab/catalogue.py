@@ -63,6 +63,53 @@ FAMILIES = {
     "universal": "Universal methods",
     "optimize": "Optimizations",
 }
+# The same three lists in everyday words, for the page that lets you narrow the book down. Every value has a name that
+# says something by itself, and a sentence or two that say what you would choose it for.
+SHAPES = {
+    "context-provider": ("Adds text to the prompt", "It looks something up, such as facts, rules or examples, and puts it in front of the question. The model itself does not change. This is the quickest shape to try, and it costs room in the prompt with every question."),
+    "translator": ("Turns words into exact form", "It turns a question or an answer into something a program can work with, such as a database query, a formula or fields with fixed names. It is needed before a solver or a rule engine can help."),
+    "engine": ("Works something out exactly", "A program, such as a rule engine, a solver or a calculator, works out the answer or a part of it. The result is as right as the rules and the data you give it."),
+    "decoder": ("Steers the choice of words", "It works while the model writes, and allows, blocks or prefers words. It can guarantee the form of an answer. It cannot guarantee that the content is true."),
+    "verifier": ("Checks the finished answer", "It reads the finished answer and says which of your rules it breaks. It finds mistakes. It does not repair them, unless it is joined with something that asks again."),
+    "controller": ("Decides what happens next", "It decides about the next step: ask again, ask another model, use a tool, or stop. Each extra step costs another answer, so it makes the whole slower."),
+    "trainer": ("Trains the model", "It changes the model by showing it examples, so it needs data, a graphics card and time. Afterwards the skill is inside the model and needs no room in the prompt."),
+    "data-maker": ("Makes training or test data", "It makes questions, examples or labels from what you already have. Its output has to be checked, because every mistake in the data is learned or measured as if it were right."),
+    "module": ("A new part inside the network", "It adds a layer or a memory to the model itself. This needs code that fits the architecture, and nearly always training."),
+    "activation-hook": ("Changes the running model", "It reads or changes the inner numbers of the model while it answers. The weights on the disk stay as they are. It needs a program that gives access to those numbers, which most servers do not."),
+    "learner": ("Learns rules from data", "It finds rules, a graph or a formula in your data, in a form that a person can read and correct."),
+    "measure": ("Only measures", "It changes nothing about the model or the answer. It tells you how good the answer is, or how sure you can be of a result."),
+    "model-operation": ("Rewrites the weights", "It makes a changed copy of the model without training, for example smaller, with layers left out, or joined with another model."),
+    "runtime": ("Changes how the model is run", "It changes the program around the model so that it answers faster or needs less memory. What the model knows stays the same."),
+    "packager": ("Packs everything for use", "It puts the model, its rules and its files together, so that they work in the same way outside the lab."),
+}
+PLACE_TEXT = {
+    "data": "The examples that the model learns from. A change here only works through training.",
+    "objective": "What counts as right during training. It can reward an answer that follows your rules, and not only one that looks like the example.",
+    "weights": "The stored numbers of the model. A change here stays in the model wherever you run it.",
+    "architecture": "The layers and how they are connected. Changes here are the deepest, and usually need training afterwards.",
+    "activations": "The inner numbers while the model is thinking. They can be read or pushed in a direction without changing the file.",
+    "decoding": "The moment the next word is chosen. Words can be blocked or preferred here.",
+    "context": "The text that the model reads before it answers, such as facts, rules and examples.",
+    "loop": "The steps around the model, such as ask, check, ask again or use a tool. Each extra step takes more time.",
+    "output": "The finished answer. It can be checked, corrected by rules, or held back.",
+    "evaluation": "The test. Nothing about the model changes, only how well you know it.",
+}
+INSIDE = ("weights", "architecture", "activations", "objective", "decoding")  # These change the model itself.
+FAMILY_TEXT = {
+    "translate": "Turn language into exact symbols, such as a query, a formula or fields, and back again.",
+    "knowledge": "Store facts and links in an exact form, and bring the right ones to the model.",
+    "logic": "Use rules and solvers that prove a result instead of guessing it.",
+    "uncertainty": "Work with facts that are only likely, and say how sure an answer is.",
+    "training": "Teach the model with examples that rules, proofs or a solver have checked, so that the skill ends up inside it.",
+    "inside": "Put memory, rules or new parts into the network itself. This is the deepest kind, and usually needs code and training.",
+    "decoding": "Control which words the model may write while it writes them.",
+    "loops": "Let the model plan, act, look at the result and try again, instead of answering in one go.",
+    "verify": "Check an answer with exact means before anybody uses it.",
+    "induce": "Learn rules, formulas or concepts from data, in a form that people can read.",
+    "world": "Join the model with things outside language, such as sensors, machines, places and time.",
+    "universal": "General methods that help any model, such as examples in the prompt or retrieval. They are not neuro-symbolic.",
+    "optimize": "Make the model smaller, faster or cheaper to run. They are not neuro-symbolic.",
+}
 TEXT = ["simple", "what", "how", "needs", "gives", "why", "example", "cost", "ships", "limits"]
 
 

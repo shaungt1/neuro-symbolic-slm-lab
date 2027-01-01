@@ -11,6 +11,7 @@ goal: Lose less quality at 4 bits.
 how: Chooses how each weight is rounded with the help of calibration text.
 changes: file
 makes: model
+described_by: weight-quantisation
 sources:
 - https://arxiv.org/abs/2309.05516
 - https://arxiv.org/abs/2210.17323

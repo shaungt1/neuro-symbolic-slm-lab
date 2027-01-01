@@ -32,6 +32,7 @@ controls:
 - name: Random passages of the same document
   why: Shows whether finding the right passage matters
 undo: Switch it off.
+described_by: keyword-retrieval-bm25
 run: capability:document_lookup
 sources:
 - https://arxiv.org/abs/2005.11401

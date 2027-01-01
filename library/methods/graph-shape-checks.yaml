@@ -13,5 +13,6 @@ how: Checks the graph against shapes, such as every person has exactly one start
   this.
 changes: test
 makes: switch
+described_by: shacl-shape-constraints
 sources:
 - https://www.w3.org/TR/shacl/

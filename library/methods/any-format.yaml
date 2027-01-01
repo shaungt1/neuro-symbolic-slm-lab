@@ -31,6 +31,7 @@ check: Read the checks on the model's page first. Then test it in the program th
 controls:
 - name: The original on the same questions
 undo: Use the original. This made a new model.
+described_by: weight-quantisation
 run: pipeline:format
 sources:
 - https://github.com/ModelCloud/GPTQModel

@@ -117,3 +117,28 @@ def test_filters_narrow_the_list(client):
     body = client.get("/api/catalogue", params={"family": "logic", "maturity": "established", "limit": 600}).json()
     assert body["found"] == len(catalogue.select(family="logic", maturity="established"))
     assert all(m["family"] == "logic" and m["maturity"] == "established" for m in body["methods"])
+
+
+def test_every_filter_value_says_what_it_is_for():
+    """Someone who does not know the words has to be able to choose."""
+    assert set(catalogue.SHAPES) == set(catalogue.TEMPLATES)
+    assert set(catalogue.PLACE_TEXT) == set(catalogue.PLACES) and set(catalogue.FAMILY_TEXT) == set(catalogue.FAMILIES)
+    assert set(catalogue.INSIDE) < set(catalogue.PLACES)
+    for text in [t for _, t in catalogue.SHAPES.values()] + [*catalogue.PLACE_TEXT.values(), *catalogue.FAMILY_TEXT.values()]:
+        assert len(text) > 50 and text.endswith("."), text
+
+
+def test_the_book_says_which_methods_run_in_this_lab():
+    from fastapi.testclient import TestClient
+
+    from lab import library
+    from lab.api import app
+
+    client = TestClient(app)
+    cards = library.cards("methods")[0]
+    assert all(catalogue.by_id(c.described_by) for c in cards.values() if c.described_by)
+    found = client.get("/api/catalogue?here=true&limit=600").json()
+    assert 20 < found["found"] < found["counts"]["total"] and {m["id"] for m in found["methods"]} == set(found["here"])
+    assert client.get("/api/catalogue/lora").json()["here"] == [dict(id="lora", name="LoRA")]
+    idea = next(c for c in cards.values() if c.status == "idea" and c.described_by == "activation-steering")
+    assert idea.described_by not in found["here"], "an idea is not something the lab can run"

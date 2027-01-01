@@ -36,6 +36,7 @@ controls:
 - name: One model trained on all the data together
   why: Simpler and smaller. If it does as well, no mixture is needed
 undo: Use the models it was made from. They were not changed.
+described_by: moe-from-models
 run: pipeline:combine
 sources:
 - https://arxiv.org/abs/2101.03961

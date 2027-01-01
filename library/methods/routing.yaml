@@ -30,4 +30,5 @@ controls:
 - name: The large model for everything
 - name: A random choice
 undo: Switch it off.
+described_by: model-routing
 run: capability:routing

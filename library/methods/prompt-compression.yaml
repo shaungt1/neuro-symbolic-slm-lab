@@ -11,5 +11,6 @@ goal: Save time and memory when prompts are long.
 how: A small model removes words that carry little meaning.
 changes: prompt
 makes: switch
+described_by: context-compression
 sources:
 - https://arxiv.org/abs/2310.05736

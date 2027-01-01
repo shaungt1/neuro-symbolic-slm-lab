@@ -1,35 +1,50 @@
 page: Library
 name: Library
 section: Plan and set up
-purpose: This page lists what this lab can run today, with one card for each method, tool and measure.
-when: Use it when you want to do something to a model and need to know how, what it costs, and how to prove that it worked.
+purpose: This page holds everything this lab knows about changing and testing models, on three shelves. Only the first shelf holds things that run.
+when: Use it when you want to change a model and need a method for it, when you look for an idea, or when you want to know what a word or a number means.
 flow:
-- {name: Find a method, icon: question, what: "You search for what you want to reach, such as smaller, facts or rules."}
-- {name: Check that it fits, icon: model, what: "You choose your model. The lab says whether the method can be used on it now, and what is missing."}
-- {name: Use it, icon: change, what: "One button adds it to your experiment, or opens it in Pipelines with good starting values."}
-- {name: Prove it, icon: test, what: "The card lists what must get better, what must not get worse, and how to test it fairly."}
+- {name: Say what you want, icon: question, what: "You choose what you want to reach, such as adding knowledge or making the model smaller."}
+- {name: Check that it fits, icon: model, what: "You choose your model. Every card then says whether the method can be used on it now, and what is missing."}
+- {name: Use it, icon: change, what: "One button adds the method to your experiment, or opens it in Pipelines with your model filled in."}
+- {name: Prove it, icon: test, what: "The card lists what must get better, what must not get worse, and the steps of a fair test."}
 - {name: Write it down, icon: save, what: "What happened is kept on the card, so that nobody has to try it blindly again."}
 parts:
-- {name: Methods you can run, at: "tab:Methods you can run", what: "One card for each thing the lab can do to a model or add to it.", how: "Open a card to read how it works, what it needs, and how to test it. Then use it with one button."}
-- {name: Which ones fit this model, at: library.fit, what: "Checks every card against one model.", how: "Each card then says that it can be used now, what it still needs, or why it does not work."}
-- {name: Status, at: library.status, what: "How far a card has come.", how: "The i beside it explains each word. Only a card that was tested here can be called proven."}
-- {name: Tools and benchmarks, at: "tab:Tools and benchmarks", what: "Programs and public question sets that were looked at, with licence and date.", how: "Used means that it is part of the lab. Avoid means that there is a reason against it. Nothing in this list is installed by itself."}
-- {name: Measures, at: "tab:Measures", what: "Everything a test can count, and the question that each count answers.", how: "Read the line that starts with Careful before you trust a number."}
-- {name: Model families, at: "tab:Model families", what: "What is special about each kind of model, and what was tried on it.", how: "Look here before you prune or convert a model of that family."}
-- {name: Inbox, at: "tab:Inbox", what: "Raw material, such as links, ideas and papers, that is not a card yet.", how: "Throw anything in. Turn it into a card by hand, with the assistant, or with any other AI."}
+- {name: The three shelves, at: library.shelves, what: "Ready to use holds methods that run in this lab. Look it up is a reference book to read. The third shelf explains the numbers and the tools, and takes in new cards.", how: "Press the shelf that fits your question. The page remembers your choice."}
+- {name: What do you want to reach, at: library.wants, what: "The five kinds of change to a model, named after their purpose.", how: "Press one to see only its methods. Press it again to see all of them. The i beside the heading explains how the five differ."}
+- {name: For which model, at: library.fit, what: "Checks every method against one model, from the files of that model.", how: "Choose a model. Each card then says that the method can be used now, what it still needs, or why it does not work."}
+- {name: Show, at: library.status, what: "Decides whether ideas that nobody has built yet are listed too.", how: "Leave it on Everything that runs here when you want to get something done. The i beside it explains every status."}
+- {name: The cards, at: library.cards, what: "One card for each method, with its purpose in one sentence.", how: "Press a card to read how it works, to use it, and to see the steps of a fair test."}
+- {name: Search in the book, at: book.find, what: "Looks through every method that is explained in the reference book.", how: "Use one or two plain words, such as rules, graph or verify."}
+- {name: What idea is behind it, at: book.family, what: "Groups the entries of the book by the idea behind them, such as logic or knowledge.", how: "The i beside it explains every group in a sentence. The number shows how many entries a group has."}
+- {name: What does it touch, at: book.place, what: "Says whether a method changes the model itself or works around it.", how: "Choose Context for methods that only add text to the prompt. Choose Weights or Layers for methods that change the model."}
+- {name: What does it do, at: book.template, what: "Says which job the method does, such as checking an answer or training the model.", how: "Two of these jobs run without any code of yours. For the others your experiment gets a file to start from."}
+- {name: How settled is it, at: book.maturity, what: "Says how much the method is used outside research.", how: "Choose In real use when you need something with maintained tools."}
+- {name: Only what runs here, at: book.here, what: "Leaves only the entries that this lab can already run.", how: "Open one, and a button leads you to its card on the first shelf."}
+- {name: The entries, at: book.list, what: "Every method that matches, with one sentence in plain words.", how: "Press one to read all of it. From there you can use it, or build it in your experiment."}
+- {name: Add your own, at: library.add, what: "Puts something new into the library.", how: "You can add an idea, a table with many rows, an answer from another AI, or a finished card. Every card is checked before it is saved."}
+- {name: Measures, at: "tab:Measures", what: "Everything a test can count, and the question that each number answers.", how: "Read the words after Careful before you trust a number."}
+- {name: Tools and benchmarks, at: "tab:Tools and benchmarks", what: "Programs and public question sets that were looked at, with their licence and the reason for the decision.", how: "Used means that it is part of the lab. Avoid means that there is a reason against it. Nothing in this list is installed by itself."}
+- {name: Model families, at: "tab:Model families", what: "What is special about each kind of model, and what was tried on it.", how: "Read the entry of your model before you remove layers, compress it or train it."}
+- {name: Inbox, at: "tab:Inbox", what: "Raw material, such as links, ideas and papers, that is not a card yet.", how: "Put anything in. Turn it into a card by hand, with the assistant, or with any other AI."}
 - {name: Upkeep, at: "tab:Upkeep", what: "What is broken, old or unfinished in the library.", how: "The list is worked out again each time you open it."}
-- {name: Add, at: library.add, what: "Puts something new into the library.", how: "You can add an idea, a table with many rows, an answer from another AI, or a finished card. Every card is checked before it is saved."}
 tasks:
-- {name: Use a method on your model, steps: ["Choose your model in the list Which ones fit this model.", "Open a card that says Can be used now.", "Read how it works and what must not get worse.", "Press Add to your experiment, or Open in Pipelines.", "Follow the part How to test it fairly."]}
-- {name: Add your own method, steps: ["Press Add and choose Write a card.", "Fill in the template. Every line says what belongs there.", "Press Check and save. The lab says what is missing."]}
+- {name: Use a method on your model, steps: ["Stay on the shelf Ready to use, and press what you want to reach.", "Choose your model in the list For which model.", "Open a card that says Can be used on this model now.", "Read the part Use it. It says what the button will do.", "Press Add to your experiment, or Open in Pipelines.", "Follow the part How you know that it helped."]}
+- {name: Build a method from the reference book, steps: ["Open an experiment.", "Choose the shelf Look it up, and search for what you need.", "Press an entry, and read when it should not be used.", "Press Build it in your experiment, and confirm.", "Choose its files and settings on the Capabilities tab of the experiment.", "Go to Tests, and compare the model with it and without it."]}
+- {name: Add your own method, steps: ["Press Add your own and choose Write a card.", "Fill in the template. Every line says what belongs there.", "Press Check and save. The lab says what is missing."]}
 rules:
-- The Library says what runs here. The page Methods says what exists in the world. A method there is not proven here.
+- The first shelf says what runs here. The reference book says what exists in the world. An entry of the book is not proven here.
+- The book was researched by an AI from papers and documentation. No expert has reviewed it yet, and its examples are invented.
 - A method that only adds text, examples or votes is a general method, and the lab does not call it neuro-symbolic.
 words:
 - {word: Card, means: "One file that describes one method, tool or measure in a fixed form, so that the lab can check it."}
 - {word: Target, means: "A number that decides whether a method worked, for example at least 5 points more right answers."}
+- {word: Capability, means: "Something your experiment adds to a model, such as facts or a check. You can switch it on and off."}
 - {word: Neuro-symbolic, means: "A model that learned from examples, joined with something exact, such as rules, a graph or a solver."}
+- {word: Runs here, means: "You can use it now. It has not been proven on a real set of questions in this lab yet."}
+- {word: Proven here, means: "It passed a real test in this lab, and the result can be opened."}
 files:
 - {what: Shared cards, where: "library/"}
 - {what: Inbox, where: "library/inbox/, only on this computer and not in Git"}
-more: [docs/LIBRARY.md, docs/TECHNIQUES.md]
+- {what: The reference book, where: docs/reference/capabilities.yaml}
+more: [docs/LIBRARY.md, docs/TECHNIQUES.md, docs/reference/README.md]

@@ -29,4 +29,5 @@ controls:
 - name: The same model before training
 - name: LoRA on the same data
 undo: Use the original. This made a new model.
+described_by: full-fine-tuning
 run: pipeline:full

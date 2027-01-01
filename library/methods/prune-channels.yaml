@@ -39,6 +39,7 @@ controls:
   why: Shows whether the ranking works
 - name: 'Rehearsal: channels silenced, not removed'
 undo: Use the original. This made a new model.
+described_by: channel-pruning
 run: pipeline:prune
 tried:
 - family: gemma4

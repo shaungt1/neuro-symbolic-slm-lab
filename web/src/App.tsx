@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, CircleQuestionMark, FlaskConical, Info, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Shapes, Workflow, X } from "lucide-react"
+import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, CircleQuestionMark, FlaskConical, Info, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Workflow, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { close, listen, open } from "./news"
@@ -22,7 +22,6 @@ const Pipelines = lazy(() => import("./Pipelines").then(m => ({ default: m.Pipel
 const Tests = lazy(() => import("./Tests").then(m => ({ default: m.Tests })))
 const Models = lazy(() => import("./Models").then(m => ({ default: m.Models })))
 const Library = lazy(() => import("./Library").then(m => ({ default: m.Library })))
-const MethodsPage = lazy(() => import("./Methods").then(m => ({ default: m.MethodsPage })))
 const SettingsDialog = lazy(() => import("./Settings").then(m => ({ default: m.SettingsDialog })))
 const Guide = lazy(() => import("./Guide").then(m => ({ default: m.Guide })))
 const HelpDialog = lazy(() => import("./Help").then(m => ({ default: m.HelpDialog })))
@@ -33,16 +32,16 @@ export const defaults: Settings = {
 }
 /* The menu follows the three kinds of work: plan and set up, change a model, then run and test what was made. */
 const sections: { name: string; what: string; pages: [Page, typeof Boxes][] }[] = [
-  { name: "Plan and set up", what: "Decide what you want, and gather the models, knowledge and methods for it.", pages: [["Experiment", FlaskConical], ["Models", Boxes], ["Knowledge graph", Network], ["Library", LibraryBig], ["Methods", Shapes]] },
+  { name: "Plan and set up", what: "Decide what you want, and gather the models, knowledge and methods for it.", pages: [["Experiment", FlaskConical], ["Models", Boxes], ["Knowledge graph", Network], ["Library", LibraryBig]] },
   { name: "Change models", what: "Look inside a model, choose what to change, and make a new version.", pages: [["Visualizer", Layers3], ["Pipelines", Workflow]] },
   { name: "Run and test", what: "Ask the models you made, and measure which one is better.", pages: [["Chat", MessageSquare], ["Tests", ChartNoAxesColumn]] },
 ]
-const free: Page[] = ["Chat", "Visualizer", "Models", "Library", "Methods"]  // What works without an experiment.
+const free: Page[] = ["Chat", "Visualizer", "Models", "Library"]  // What works without an experiment.
 const KEEP = "lab.experiment", PLACE = "lab.place"
 const BUILD = "lab.build"  // The server build this page last spoke to.
 /* The last experiment is remembered for the start screen. The place is kept for this tab, so a refresh changes nothing. */
 const remembered = () => { try { return localStorage.getItem(KEEP) } catch { return null } }
-const place = (): { page?: Page; key?: string; visual?: string } => { try { const p = JSON.parse(sessionStorage.getItem(PLACE) ?? "{}"); return p.page === "Benchmarks" ? { ...p, page: "Tests" } : p } catch { return {} } }  // The page Tests was called Benchmarks before.
+const place = (): { page?: Page; key?: string; visual?: string } => { try { const p = JSON.parse(sessionStorage.getItem(PLACE) ?? "{}"); const now = { Benchmarks: "Tests", Methods: "Library" }[p.page as string]; return now ? { ...p, page: now } : p } catch { return {} } }  // Names of pages from before.
 
 export default function App() {
   const [start] = useState(place), [page, setPage] = useState<Page>(start.page ?? "Start"), [tab, setTab] = useState<string>()
@@ -177,7 +176,7 @@ export default function App() {
     {start_ && <main className="scroll" id="main" tabIndex={-1}><Home /></main>}
     {page === "Visualizer" && <Safe key={"look" + key}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}><Visualizer key={key ?? "none"} /></Suspense></Safe>}
     {!["Chat", "Start", "Visualizer"].includes(page) && <main className="scroll" id="main" tabIndex={-1}><Safe key={page + key}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>
-      {page === "Models" ? <Models key={(key ?? "none") + tab} /> : page === "Library" ? <Library /> : page === "Methods" ? <MethodsPage /> : !view ? waiting ? <div className="page"><LoaderCircle className="spin" /></div> : <Gate what={page} /> :
+      {page === "Models" ? <Models key={(key ?? "none") + tab} /> : page === "Library" ? <Library /> : !view ? waiting ? <div className="page"><LoaderCircle className="spin" /></div> : <Gate what={page} /> :
         page === "Experiment" ? <Profile key={key} /> :
           page === "Knowledge graph" ? <GraphPage key={key} /> : page === "Pipelines" ? <Pipelines key={key} /> : <Tests key={key} view={view} build />}
     </Suspense></Safe></main>}

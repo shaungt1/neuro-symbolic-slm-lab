@@ -30,4 +30,5 @@ controls:
   why: Shows whether it helped at all
 - name: The graph without the ontology
 undo: Switch it off.
+described_by: ontology-background-knowledge
 run: capability:ontology

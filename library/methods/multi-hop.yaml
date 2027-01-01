@@ -33,4 +33,5 @@ controls:
 - name: The knowledge graph alone
   why: Shows whether the ready-made chains add anything
 undo: Switch it off.
+described_by: graph-path-retrieval
 run: capability:multi_hop

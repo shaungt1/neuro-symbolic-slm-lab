@@ -33,6 +33,7 @@ controls:
   why: Shows whether the reason helps, or only the second try. Set "What the model is told" to "only to check again"
 - name: Answer checking alone
 undo: Switch it off.
+described_by: symbolic-feedback-refinement
 run: capability:answer_repair
 sources:
 - https://arxiv.org/abs/2303.17651

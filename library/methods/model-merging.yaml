@@ -27,6 +27,7 @@ controls:
 - name: One model trained on all the data together
   why: If it does as well, averaging was not needed
 undo: Use the models it was made from. They were not changed.
+described_by: weight-averaging
 run: pipeline:average
 sources:
 - https://arxiv.org/abs/2212.04089

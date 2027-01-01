@@ -36,6 +36,7 @@ controls:
 - name: All facts at once
   why: Shows whether finding the right facts matters
 undo: Switch it off.
+described_by: property-graph
 run: capability:knowledge_graph
 sources:
 - https://arxiv.org/abs/2005.11401

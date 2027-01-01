@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Info, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Where } from "./About"
 import { Problem } from "./parts"
 import { get, type Method, type MethodEntry, type Methods } from "./types"
 
@@ -37,9 +38,10 @@ export function Entry({ ident, onPick }: { ident: string; onPick?: (id: string) 
     <div className="chipRow">
       <span className="chip">{entry.family_name}</span>
       <span className="chip">Acts on {entry.place_names.join(", ")}</span>
-      <span className="chip">Template: {entry.template}</span>
+      <span className="chip">{entry.shape_name ?? entry.template}</span>
       <span className="chip" title={PLAIN[entry.maturity]}>{PLAIN[entry.maturity] ?? entry.maturity}</span>
     </div>
+    <Where places={entry.attaches} />
     <dl>{rows.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
     <dl><div><dt>How to customize it</dt><dd><ul>{entry.customize.map(c => <li key={c}>{c}</li>)}</ul></dd></div></dl>
     {entry.related.length > 0 && <p className="quiet">Related:{" "}

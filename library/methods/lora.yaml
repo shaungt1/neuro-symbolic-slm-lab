@@ -34,6 +34,7 @@ controls:
 - name: QLoRA with the same settings
   why: Shows whether full precision was worth the memory
 undo: Do not select the adapter. The model itself did not change.
+described_by: lora
 run: pipeline:lora
 sources:
 - https://arxiv.org/abs/2106.09685

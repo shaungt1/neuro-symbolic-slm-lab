@@ -32,6 +32,7 @@ controls:
   why: Shows whether it helped at all
 - name: The same model with a longer answer limit only
 undo: Switch it off.
+described_by: chain-of-thought
 run: capability:instructions
 sources:
 - https://arxiv.org/abs/2201.11903

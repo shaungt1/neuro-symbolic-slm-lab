@@ -36,6 +36,7 @@ controls:
 - name: The original on the same questions
 - name: The same type without calibration
 undo: Use the original. This made a new model.
+described_by: gguf-k-quants
 run: pipeline:gguf
 tried:
 - family: gemma4

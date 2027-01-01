@@ -35,4 +35,5 @@ controls:
 - name: The rules alone, without a model
   why: A model that does not beat them has not earned its cost
 undo: Switch it off.
+described_by: rule-policy-base
 run: capability:rules

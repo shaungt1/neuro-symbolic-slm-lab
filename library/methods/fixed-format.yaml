@@ -34,6 +34,7 @@ controls:
 - name: Asking for the format in words only
   why: A good model may not need the block
 undo: Switch it off.
+described_by: json-schema-decoding
 run: capability:constrained_output
 sources:
 - https://arxiv.org/abs/2307.09702

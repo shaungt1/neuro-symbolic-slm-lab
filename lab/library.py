@@ -35,7 +35,7 @@ from pydantic import (
     model_validator,
 )
 
-from . import capabilities, optimizations, resources, store
+from . import capabilities, catalogue, optimizations, resources, store
 from .paths import ROOT, STATE
 
 HOME = ROOT / "library"
@@ -138,6 +138,7 @@ class Method(Card):
     controls: list[Control] = []
     conflicts: list[str] = []
     undo: str = ""
+    described_by: str = ""  # The entry of the reference book (lab/catalogue.py) that explains the same idea.
     run: str = Field(default="", pattern=r"^((capability|pipeline|optimization):[a-z0-9_-]+)?$")
     tried: list[Tried] = []
     sources: list[str] = []
@@ -340,6 +341,8 @@ def check(card, experiment=None):
         out.append(f"There is no model family called {', '.join(sorted(extra))}")
     if card.works_with.ability and card.works_with.ability not in ABILITIES:
         out.append(f"There is no ability called {card.works_with.ability}")
+    if card.described_by and not catalogue.by_id(card.described_by):
+        out.append(f"The reference book has no entry called {card.described_by}")
     spec, problem = target(card)
     if card.run and not spec:
         out.append(problem)

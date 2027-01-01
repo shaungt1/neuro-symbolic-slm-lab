@@ -31,6 +31,7 @@ controls:
 - name: LoRA on the better answers alone
   why: Shows whether the worse answers added anything
 undo: Do not select the adapter. The model itself did not change.
+described_by: preference-optimisation
 run: pipeline:dpo
 sources:
 - https://arxiv.org/abs/2305.18290

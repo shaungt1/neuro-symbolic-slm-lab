@@ -22,5 +22,6 @@ protects:
 controls:
 - name: The large model alone
 undo: Switch it off.
+described_by: speculative-decoding
 sources:
 - https://arxiv.org/abs/2211.17192

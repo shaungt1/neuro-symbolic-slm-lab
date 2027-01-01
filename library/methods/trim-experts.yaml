@@ -37,4 +37,5 @@ controls:
 - name: The original compressed to the same size
   why: Compressing is simpler. Removing experts has to beat it
 undo: Use the original. This made a new model.
+described_by: expert-pruning
 run: pipeline:trim-experts

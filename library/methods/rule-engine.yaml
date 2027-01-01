@@ -34,6 +34,7 @@ controls:
 - name: The rules on perfect fields
   why: The best the engine can reach
 undo: Switch it off.
+described_by: policy-engine
 run: capability:symbolic_executor
 tried:
 - family: gemma4

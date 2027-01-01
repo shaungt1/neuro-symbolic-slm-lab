@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-/* The Methods page: the catalogue has to be browsable, not only searchable, and it must never
-   look like a list of things this lab can run. */
+/* The reference book on the Library page: it can be searched and narrowed down, every filter explains itself, it never
+   looks like a list of things that run, and what does run leads to its card. */
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { MethodsPage } from "./Methods"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { faults } from "./access"
+import { Book } from "./Methods"
+import { Provider, type Lab } from "./session"
 
 const entry = {
   id: "abductive-reasoning", name: "Abductive reasoning", family: "logic", family_name: "Logic and solvers",
@@ -21,7 +23,9 @@ const listing = {
   methods: [{ id: entry.id, name: entry.name, family: entry.family, simple: entry.simple, attaches: entry.attaches, template: entry.template, maturity: entry.maturity }],
   families: { logic: "Logic and solvers", knowledge: "Knowledge" },
   places: { loop: "Loop", weights: "Weights", context: "Context" },
-  templates: ["engine", "context-provider"],
+  templates: ["engine", "context-provider"], shapes: { engine: "Works something out exactly", "context-provider": "Adds text to the prompt" },
+  texts: { family: { logic: "Rules and solvers that prove a result.", knowledge: "Facts and links." }, place: { weights: "The stored numbers." }, template: { engine: "A program works it out." } },
+  inside: ["weights"], here: { "abductive-reasoning": [{ id: "guess", name: "Best guess" }] },
   counts: {
     total: 555, neuro_symbolic: 442, universal: 35, optimizations: 78, on_the_model: 157, sources: 1151,
     by_family: { logic: 45, knowledge: 40 }, by_maturity: { established: 157, emerging: 138, research: 173 },
@@ -31,77 +35,59 @@ const asked: string[] = []
 
 beforeEach(() => {
   asked.length = 0
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    asked.push(url)
+  vi.stubGlobal("fetch", vi.fn(async (url: string, how?: RequestInit) => {
+    asked.push((how?.method ?? "GET") + " " + url)
     return { ok: true, headers: { get: () => "application/json" }, json: async () => (url.includes("catalogue/") ? entry : listing) }
   }))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-it("shows how many methods there are and what they are made up of", async () => {
-  render(<MethodsPage />)
-  expect(await screen.findByText(/555 described/)).toBeTruthy()
-  expect(screen.getByText(/442 neuro-symbolic/)).toBeTruthy()
-  // The figure that matters to an engineer: how many change the model itself.
+const openCard = vi.fn(), go = vi.fn(), setView = vi.fn()
+const show = (view?: unknown) => render(<Provider value={{ view, go, setView } as unknown as Lab}><Book openCard={openCard} /></Provider>)
+const mine = { experiment: { id: "EXP-009", name: "Mine" } }
+
+it("says how many methods are explained and that this is text to read", async () => {
+  show()
+  expect(await screen.findByText(/555 methods are explained here: 442 neuro-symbolic/)).toBeTruthy()
   expect(screen.getByText(/157 of the neuro-symbolic ones change the model itself/)).toBeTruthy()
+  expect(screen.getByText(/not a list of things that are switched on/)).toBeTruthy()
+  expect(screen.getByText(/has not been reviewed by a person in this field/)).toBeTruthy()
 })
-
-it("says plainly that nothing on the page is built or proven here", async () => {
-  render(<MethodsPage />)
-  expect(await screen.findByText(/Nothing here is built or proven in this lab/)).toBeTruthy()
-  expect(screen.getByText(/has not\s+been reviewed by a person in this field/)).toBeTruthy()
+it("asks the lab for the words and the filters, and can clear them again", async () => {
+  show()
+  const logic = await screen.findByLabelText("What idea is behind it?") as HTMLSelectElement
+  expect(screen.getByRole("option", { name: "Logic and solvers (45)" })).toBeTruthy()
+  fireEvent.change(logic, { target: { value: "logic" } })
+  fireEvent.change(screen.getByLabelText("Search every method"), { target: { value: "abductive" } })
+  await waitFor(() => expect(asked.some(u => u.includes("find=abductive") && u.includes("family=logic"))).toBe(true))
+  fireEvent.click(screen.getByLabelText("Only what already runs in this lab"))
+  await waitFor(() => expect(asked.some(u => u.includes("here=true"))).toBe(true))
+  fireEvent.click(screen.getByRole("button", { name: /Clear the filters/ }))
+  expect(logic.value).toBe("")
 })
-
-/* Each axis is a labelled group, so a screen reader says which question the tiles answer. */
-const axis = (name: RegExp) => within(screen.getByRole("group", { name }))
-const KIND = /What kind of method it is/, WHERE = /Where it acts on the model/
-
-it("offers both axes as tiles, with a count on each kind of method", async () => {
-  render(<MethodsPage />)
-  expect(await screen.findByRole("group", { name: KIND })).toBeTruthy()
-  expect(screen.getByRole("group", { name: WHERE })).toBeTruthy()
-  expect(screen.getByRole("group", { name: /What shape the part has/ })).toBeTruthy()
-  const logic = axis(KIND).getByRole("button", { name: /Logic and solvers/ })
-  expect(logic.querySelector("small")?.textContent).toBe("45")
+it("explains every value of a filter", async () => {
+  show()
+  await screen.findByLabelText("What idea is behind it?")
+  fireEvent.click(screen.getByRole("button", { name: "Explain What idea is behind it?" }))
+  expect(await screen.findByText("Rules and solvers that prove a result.")).toBeTruthy()
 })
-
-it("filtering by a tile asks the lab for that filter and marks the tile as pressed", async () => {
-  render(<MethodsPage />)
-  await screen.findByRole("group", { name: KIND })
-  const logic = axis(KIND).getByRole("button", { name: /Logic and solvers/ })
-  fireEvent.click(logic)
-  await waitFor(() => expect(asked.some(u => u.includes("family=logic"))).toBe(true))
-  expect(logic.getAttribute("aria-pressed")).toBe("true")
-  fireEvent.click(axis(WHERE).getByRole("button", { name: /^Weights/ }))
-  await waitFor(() => expect(asked.some(u => u.includes("place=weights"))).toBe(true))
-})
-
-it("a method opens its full description in place", async () => {
-  render(<MethodsPage />)
+it("opens the whole description, and leads to the card when the lab can run it", async () => {
+  show()
   fireEvent.click(await screen.findByRole("button", { name: /Abductive reasoning/ }))
-  expect(await screen.findByText(entry.what)).toBeTruthy()
-  expect(screen.getByText(entry.limits)).toBeTruthy()
-  expect(screen.getByText(entry.cost)).toBeTruthy()
+  expect(await screen.findByText(entry.limits)).toBeTruthy()
+  expect(screen.getByText("Runs in this lab")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /open the card Best guess/ }))
+  expect(openCard).toHaveBeenCalledWith("guess")
+  expect(faults(document.body)).toEqual([])
 })
-
-it("the filters can be cleared again", async () => {
-  render(<MethodsPage />)
-  await screen.findByRole("group", { name: KIND })
-  fireEvent.click(axis(KIND).getByRole("button", { name: /Logic and solvers/ }))
-  fireEvent.click(await screen.findByRole("button", { name: /Clear the filters/ }))
-  await waitFor(() =>
-    expect(axis(KIND).getByRole("button", { name: /Logic and solvers/ }).getAttribute("aria-pressed")).toBe("false"))
-})
-
-it("searching asks the lab for the words, not the browser for a filter", async () => {
-  render(<MethodsPage />)
-  const box = await screen.findByLabelText("Search every method")
-  fireEvent.change(box, { target: { value: "abductive" } })
-  await waitFor(() => expect(asked.some(u => u.includes("find=abductive"))).toBe(true))
-})
-
-it("opens an explanation when its icon is clicked", async () => {
-  render(<MethodsPage />)
-  fireEvent.click(await screen.findByRole("button", { name: "Explain How settled it is" }))
-  expect(await screen.findByText(/says nothing about whether it suits your use case/)).toBeTruthy()
+it("builds a method in the open experiment only after it said what will happen", async () => {
+  show(mine)
+  fireEvent.click(await screen.findByRole("button", { name: /Abductive reasoning/ }))
+  fireEvent.click(await screen.findByRole("button", { name: /Build it in EXP-009/ }))
+  expect(await screen.findByText(/No model is changed, and nothing is switched on/)).toBeTruthy()
+  expect(screen.getByText(/This kind also needs some code/)).toBeTruthy()
+  expect(asked.some(u => u.startsWith("POST"))).toBe(false)
+  fireEvent.click(screen.getByRole("button", { name: "Build it" }))
+  await waitFor(() => expect(go).toHaveBeenCalledWith("Experiment", "capabilities"))
+  expect(asked).toContain("POST /api/experiments/EXP-009/designs")
 })

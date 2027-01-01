@@ -32,6 +32,7 @@ controls:
 - name: The original on the same questions
 - name: The same number of other layers
 undo: Use the original. This made a new model.
+described_by: layer-pruning
 run: pipeline:drop-layers
 sources:
 - https://arxiv.org/abs/2403.03853

@@ -27,7 +27,7 @@ An experiment is a folder with a question, its models, data, documents, capabili
 | **Knowledge graph** | Look at the facts and links of this experiment |
 | **Pipelines** | Train, distill, prune, compress or convert a copy, with a live log. Choose from 21 file formats |
 | **Tests** | Find out how good a model is and whether a change helped: set up, watch, read every answer, compare, print a report. [How it works](docs/guides/TESTS.md) |
-| **Library** | Every method, tool and measure the lab knows, what fits your model, and what worked |
+| **Library** | What you can do to a model and how to start it, a reference book of 555 methods, and what every measure means. [How it works](docs/LIBRARY.md) |
 
 Two experiments come with the lab:
 

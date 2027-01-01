@@ -10,8 +10,7 @@ This is the same text that the app shows when you press the information button a
 | [Experiment](#experiment) | This page holds everything about one piece of work, from the question to the result. |
 | [Models](#models) | This page shows every model you can use, where it came from, and what can be done with it. |
 | [Knowledge graph](#knowledge-graph) | This page draws the things your experiment knows about, and how they belong together. |
-| [Library](#library) | This page lists what this lab can run today, with one card for each method, tool and measure. |
-| [Methods](#methods) | This page is a reference book of methods that are described in research and practice. It explains them, and it runs nothing. |
+| [Library](#library) | This page holds everything this lab knows about changing and testing models, on three shelves. Only the first shelf holds things that run. |
 | [Visualizer](#visualizer) | This page opens a model and shows its layers, its parts and its numbers. You can plan a change here and see its effect before anything is made. |
 | [Pipelines](#pipelines) | This page makes a new version of a model. You choose the work, and the lab does it in the background. |
 | [Chat](#chat) | On this page you ask a model directly, and you see exactly how each answer was made. |
@@ -293,51 +292,71 @@ Use it to check whether your knowledge is complete and correct before a model ge
 
 *Plan and set up*
 
-This page lists what this lab can run today, with one card for each method, tool and measure.
+This page holds everything this lab knows about changing and testing models, on three shelves. Only the first shelf holds things that run.
 
-Use it when you want to do something to a model and need to know how, what it costs, and how to prove that it worked.
+Use it when you want to change a model and need a method for it, when you look for an idea, or when you want to know what a word or a number means.
 
 ### How it works
 
-1. **Find a method.** You search for what you want to reach, such as smaller, facts or rules.
-2. **Check that it fits.** You choose your model. The lab says whether the method can be used on it now, and what is missing.
-3. **Use it.** One button adds it to your experiment, or opens it in Pipelines with good starting values.
-4. **Prove it.** The card lists what must get better, what must not get worse, and how to test it fairly.
+1. **Say what you want.** You choose what you want to reach, such as adding knowledge or making the model smaller.
+2. **Check that it fits.** You choose your model. Every card then says whether the method can be used on it now, and what is missing.
+3. **Use it.** One button adds the method to your experiment, or opens it in Pipelines with your model filled in.
+4. **Prove it.** The card lists what must get better, what must not get worse, and the steps of a fair test.
 5. **Write it down.** What happened is kept on the card, so that nobody has to try it blindly again.
 
 ### The parts of the page
 
 | Part | What it is | How to use it |
 |---|---|---|
-| Methods you can run | One card for each thing the lab can do to a model or add to it. | Open a card to read how it works, what it needs, and how to test it. Then use it with one button. |
-| Which ones fit this model | Checks every card against one model. | Each card then says that it can be used now, what it still needs, or why it does not work. |
-| Status | How far a card has come. | The i beside it explains each word. Only a card that was tested here can be called proven. |
-| Tools and benchmarks | Programs and public question sets that were looked at, with licence and date. | Used means that it is part of the lab. Avoid means that there is a reason against it. Nothing in this list is installed by itself. |
-| Measures | Everything a test can count, and the question that each count answers. | Read the line that starts with Careful before you trust a number. |
-| Model families | What is special about each kind of model, and what was tried on it. | Look here before you prune or convert a model of that family. |
-| Inbox | Raw material, such as links, ideas and papers, that is not a card yet. | Throw anything in. Turn it into a card by hand, with the assistant, or with any other AI. |
+| The three shelves | Ready to use holds methods that run in this lab. Look it up is a reference book to read. The third shelf explains the numbers and the tools, and takes in new cards. | Press the shelf that fits your question. The page remembers your choice. |
+| What do you want to reach | The five kinds of change to a model, named after their purpose. | Press one to see only its methods. Press it again to see all of them. The i beside the heading explains how the five differ. |
+| For which model | Checks every method against one model, from the files of that model. | Choose a model. Each card then says that the method can be used now, what it still needs, or why it does not work. |
+| Show | Decides whether ideas that nobody has built yet are listed too. | Leave it on Everything that runs here when you want to get something done. The i beside it explains every status. |
+| The cards | One card for each method, with its purpose in one sentence. | Press a card to read how it works, to use it, and to see the steps of a fair test. |
+| Search in the book | Looks through every method that is explained in the reference book. | Use one or two plain words, such as rules, graph or verify. |
+| What idea is behind it | Groups the entries of the book by the idea behind them, such as logic or knowledge. | The i beside it explains every group in a sentence. The number shows how many entries a group has. |
+| What does it touch | Says whether a method changes the model itself or works around it. | Choose Context for methods that only add text to the prompt. Choose Weights or Layers for methods that change the model. |
+| What does it do | Says which job the method does, such as checking an answer or training the model. | Two of these jobs run without any code of yours. For the others your experiment gets a file to start from. |
+| How settled is it | Says how much the method is used outside research. | Choose In real use when you need something with maintained tools. |
+| Only what runs here | Leaves only the entries that this lab can already run. | Open one, and a button leads you to its card on the first shelf. |
+| The entries | Every method that matches, with one sentence in plain words. | Press one to read all of it. From there you can use it, or build it in your experiment. |
+| Add your own | Puts something new into the library. | You can add an idea, a table with many rows, an answer from another AI, or a finished card. Every card is checked before it is saved. |
+| Measures | Everything a test can count, and the question that each number answers. | Read the words after Careful before you trust a number. |
+| Tools and benchmarks | Programs and public question sets that were looked at, with their licence and the reason for the decision. | Used means that it is part of the lab. Avoid means that there is a reason against it. Nothing in this list is installed by itself. |
+| Model families | What is special about each kind of model, and what was tried on it. | Read the entry of your model before you remove layers, compress it or train it. |
+| Inbox | Raw material, such as links, ideas and papers, that is not a card yet. | Put anything in. Turn it into a card by hand, with the assistant, or with any other AI. |
 | Upkeep | What is broken, old or unfinished in the library. | The list is worked out again each time you open it. |
-| Add | Puts something new into the library. | You can add an idea, a table with many rows, an answer from another AI, or a finished card. Every card is checked before it is saved. |
 
 ### Step by step
 
 **Use a method on your model**
 
-1. Choose your model in the list Which ones fit this model.
-2. Open a card that says Can be used now.
-3. Read how it works and what must not get worse.
-4. Press Add to your experiment, or Open in Pipelines.
-5. Follow the part How to test it fairly.
+1. Stay on the shelf Ready to use, and press what you want to reach.
+2. Choose your model in the list For which model.
+3. Open a card that says Can be used on this model now.
+4. Read the part Use it. It says what the button will do.
+5. Press Add to your experiment, or Open in Pipelines.
+6. Follow the part How you know that it helped.
+
+**Build a method from the reference book**
+
+1. Open an experiment.
+2. Choose the shelf Look it up, and search for what you need.
+3. Press an entry, and read when it should not be used.
+4. Press Build it in your experiment, and confirm.
+5. Choose its files and settings on the Capabilities tab of the experiment.
+6. Go to Tests, and compare the model with it and without it.
 
 **Add your own method**
 
-1. Press Add and choose Write a card.
+1. Press Add your own and choose Write a card.
 2. Fill in the template. Every line says what belongs there.
 3. Press Check and save. The lab says what is missing.
 
 ### Good to know
 
-- The Library says what runs here. The page Methods says what exists in the world. A method there is not proven here.
+- The first shelf says what runs here. The reference book says what exists in the world. An entry of the book is not proven here.
+- The book was researched by an AI from papers and documentation. No expert has reviewed it yet, and its examples are invented.
 - A method that only adds text, examples or votes is a general method, and the lab does not call it neuro-symbolic.
 
 ### Words
@@ -346,7 +365,10 @@ Use it when you want to do something to a model and need to know how, what it co
 |---|---|
 | Card | One file that describes one method, tool or measure in a fixed form, so that the lab can check it. |
 | Target | A number that decides whether a method worked, for example at least 5 points more right answers. |
+| Capability | Something your experiment adds to a model, such as facts or a check. You can switch it on and off. |
 | Neuro-symbolic | A model that learned from examples, joined with something exact, such as rules, a graph or a solver. |
+| Runs here | You can use it now. It has not been proven on a real set of questions in this lab yet. |
+| Proven here | It passed a real test in this lab, and the result can be opened. |
 
 ### Where it is kept
 
@@ -354,72 +376,13 @@ Use it when you want to do something to a model and need to know how, what it co
 |---|---|
 | Shared cards | `library/` |
 | Inbox | `library/inbox/, only on this computer and not in Git` |
+| The reference book | `docs/reference/capabilities.yaml` |
 
 ### Read more
 
 - [LIBRARY.md](../LIBRARY.md)
 - [TECHNIQUES.md](../TECHNIQUES.md)
-
-## Methods
-
-*Plan and set up*
-
-This page is a reference book of methods that are described in research and practice. It explains them, and it runs nothing.
-
-Use it when you look for an idea, or when you meet a word such as abduction or constrained decoding and want to know what it means.
-
-### How it works
-
-1. **Need.** You know what the model should do better.
-2. **Look it up.** You search, or you narrow the list down by kind, by place and by shape.
-3. **Read.** You read what it does, what it needs, what it costs and where it fails.
-4. **Define it.** You define it as a capability in your experiment, with your own files.
-5. **Test it.** Only your own test shows whether it helps with your task.
-
-### The parts of the page
-
-| Part | What it is | How to use it |
-|---|---|---|
-| Search | Looks through every described method. | Use one or two plain words, such as rules, smaller or verify. |
-| What kind of method it is | Groups the methods by the idea behind them. | Press a tile to see only that group. Press it again to see everything. |
-| Where it acts on the model | Says what a method touches. Some change the model itself, and others work around it. | Weights, layers and hidden states are inside the model. Context, loop and output are around it. |
-| What shape the part has | Says how a method is built, and so how much work it takes. | Two shapes run in the lab without any code. For the others, your experiment gets a file to start from. |
-| The list | Every method that matches, with a sentence in plain words. | Press one to open the full description. |
-
-### Step by step
-
-**Turn a method into something you can test**
-
-1. Find a method here and read where it fails.
-2. Open your experiment and go to the tab Capabilities.
-3. Press Define a capability and choose the same method.
-4. Give it your own files and settings.
-5. Go to Tests and compare the model with it and without it.
-
-### Good to know
-
-- Every entry was researched by an AI from papers and documentation. No expert has reviewed it yet.
-- The examples and numbers in an entry are invented to explain the idea. They are not results.
-- What the lab can really run is on the page Library.
-
-### Words
-
-| Word | Meaning |
-|---|---|
-| Established | There are maintained tools, and it is used in real work outside this lab. |
-| Emerging | There is usable code, but little real use. |
-| Research | There are mostly papers, and often no maintained code. |
-
-### Where it is kept
-
-| What | Where |
-|---|---|
-| The reference | `docs/reference/capabilities.yaml` |
-
-### Read more
-
 - [README.md](../reference/README.md)
-- [Applied-Neurosymbolic-Techniques.md](../Applied-Neurosymbolic-Techniques.md)
 
 ## Visualizer
 

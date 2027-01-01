@@ -11,5 +11,6 @@ goal: Make up fewer facts, without training.
 how: Prefers words whose probability grows from early to late layers.
 changes: runtime
 makes: switch
+described_by: layer-contrast-decoding
 sources:
 - https://arxiv.org/abs/2309.03883

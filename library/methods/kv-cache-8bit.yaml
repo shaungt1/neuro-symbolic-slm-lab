@@ -31,6 +31,7 @@ check: Use long questions. With short ones there is nothing to see.
 controls:
 - name: The original on the same questions
 undo: Switch it off.
+described_by: kv-cache-quantisation
 run: optimization:kv_q8
 sources:
 - https://arxiv.org/abs/2402.02750

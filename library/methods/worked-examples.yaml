@@ -34,6 +34,7 @@ controls:
 - name: Examples from another subject
   why: Shows whether the content or only the form helps
 undo: Switch it off.
+described_by: few-shot-examples
 run: capability:examples
 sources:
 - https://arxiv.org/abs/2005.14165

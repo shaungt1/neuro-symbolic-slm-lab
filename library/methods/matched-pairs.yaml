@@ -29,6 +29,7 @@ controls:
 - name: The ordinary score on the same questions
   why: A large gap means lucky answers
 undo: Switch it off.
+described_by: matched-pair-scoring
 run: capability:counterfactual
 sources:
 - https://arxiv.org/abs/1909.12434

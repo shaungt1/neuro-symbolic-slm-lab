@@ -30,6 +30,7 @@ controls:
   why: Shows whether it helped at all
 - name: A random direction of the same strength
 undo: Switch it off.
+described_by: activation-steering
 run: capability:steering
 sources:
 - https://arxiv.org/abs/2308.10248

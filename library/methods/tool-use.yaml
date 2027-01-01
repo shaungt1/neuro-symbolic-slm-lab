@@ -28,6 +28,7 @@ controls:
 - name: A tool that returns a wrong result on purpose
   why: Shows whether the model uses the result
 undo: Switch it off.
+described_by: tool-function-calling
 run: capability:tool_use
 sources:
 - https://arxiv.org/abs/2302.04761

@@ -27,6 +27,7 @@ controls:
   why: Shows whether it helped at all
 - name: One answer with the same total time
 undo: Switch it off.
+described_by: self-consistency
 run: capability:self_consistency
 sources:
 - https://arxiv.org/abs/2203.11171

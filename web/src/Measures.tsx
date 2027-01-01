@@ -3,9 +3,10 @@
    The stage board answers "how did this step do". This answers the other question: how has this
    number moved across everything run so far. A single score says almost nothing; the same score
    beside the one before it is the whole of whether a change helped. */
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { ChartNoAxesColumn } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { usePoll } from "./session"
 import { CopyButton, Problem, Tip } from "./parts"
 import { get, plural, reads, say, when, type Line, type View } from "./types"
 
@@ -83,9 +84,11 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
   const key = view.experiment.id
   const [held, setHeld] = useState<Tracked>(), [error, setError] = useState("")
   const [only, setOnly] = useState(true)
-  useEffect(() => {
-    get<Tracked>(`experiments/${key}/measures`).then(setHeld).catch(e => setError(say(e)))
-  }, [key])
+  /* Reads itself again when the lab says a test of this experiment finished, and slowly anyway, so
+     a run that ends while this tab is open appears as a new column without anybody pressing
+     anything, and a lost message can never leave the table a run behind. */
+  usePoll(() => { get<Tracked>(`experiments/${key}/measures`).then(x => { setHeld(x); setError("") }).catch(e => setError(say(e))) },
+    20000, [key], ["experiments", "jobs"])  // fmt: skip
 
   const tests = held?.tests ?? []
   const lines = (held?.lines ?? []).filter(l => !only || l.measured)

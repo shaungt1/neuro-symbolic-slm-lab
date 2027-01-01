@@ -8,6 +8,13 @@ import { faults } from "./access"
 import { MeasuresTab } from "./Measures"
 import type { View } from "./types"
 
+/* The lab's news channel, so a test can say "a run finished" instead of waiting for the slow look. */
+const heard: ((n: { type: string; key: string }) => void)[] = []
+vi.mock("./news", () => ({
+  connected: () => true,
+  listen: (f: (n: { type: string; key: string }) => void) => { heard.push(f); return () => heard.splice(heard.indexOf(f), 1) },
+}))
+
 const view = { experiment: { id: "EXP-009", name: "Mine" } } as unknown as View
 const open = vi.fn()
 
@@ -27,7 +34,7 @@ const line = (id: string, name: string, over: object = {}) => ({
 
 let answer: object
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.clearAllMocks(); heard.length = 0
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => answer })))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -208,4 +215,26 @@ it("offers the whole result in a shape a report can use", async () => {
   expect(rows[0]).toContain("0.4706")   // Its uncertainty travels with the number.
   expect(rows[0]).toContain("c3f40e3517")
   expect(rows.every(r => r.split(",").length === head.split(",").length)).toBe(true)
+})
+
+/* R16: the table keeps itself current. A run that finishes while this tab is open becomes a new
+   column on its own, because the lab announces the change and the panel reads itself again. */
+it("shows a run that finished while the tab was open, without anybody pressing anything", async () => {
+  answer = { tests: [], lines: [line("f1", "Eligibility F1")], empty: [{ name: "Eligibility F1", needs: "" }] }
+  render(<MeasuresTab view={view} open={open} />)
+  expect(await screen.findByText(/No finished test yet/)).toBeTruthy()
+  answer = two
+  heard.forEach(f => f({ type: "experiments", key: "EXP-009" }))  // The lab: a test of this experiment changed.
+  await waitFor(() => expect(screen.queryByText(/No finished test yet/)).toBeNull())
+  expect(screen.getAllByText("Eligibility F1").length).toBeGreaterThan(0)
+})
+
+it("ignores news that has nothing to do with a measurement", async () => {
+  answer = two
+  render(<MeasuresTab view={view} open={open} />)
+  await screen.findAllByText("Eligibility F1")
+  const before = (globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length
+  heard.forEach(f => f({ type: "chats", key: "EXP-009" }))
+  await new Promise(r => setTimeout(r, 300))
+  expect((globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(before)
 })

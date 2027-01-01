@@ -72,6 +72,8 @@ export type Resource = {
   id: string; kind: string; name: string; path: string; bytes: number; added: string; split: string | null
   count: number | null; source: string; made_by: string; reviewed_by: string; reviewed_at: string; note: string
   about: string[]; experiment?: string; marking?: Task | null
+  /* The owner's own name for a group of files. Empty means it belongs to none. */
+  collection?: string
 }
 export type Capability = {
   id: string; kind: string; name: string; description: string; expected: string
@@ -121,6 +123,8 @@ export type View = {
   scopes: { id: string; name: string; members: { id: string; name: string }[] }[]; sets: QuestionSet[]
   graphs: { id: string; name: string; source: string }[]; made: string[]; adapters: string[]
   controls: { id: string; name: string }[]; counts: { chats: number; tests: number; studies: number }
+  /* The names this experiment groups its files under, with how many each holds. */
+  collections?: { name: string; files: number }[]
   plan_changed: boolean
   /* What belongs to this experiment alone: capability kinds in its own extensions folder, and any
      file there the lab could not load. Nothing here is visible to another experiment. */

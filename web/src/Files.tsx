@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AlertTriangle, BookOpen, CheckCircle2, ClipboardCheck, Download, FileUp, Info, LoaderCircle, MoreHorizontal, Network, PenLine, ShieldCheck, TableProperties, Trash2, Upload, UserCheck, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
-import { useLab } from "./session"
+import { useKept, useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip, useDraft } from "./parts"
 import { DocumentGrid, Reader, fileUrl } from "./Reader"
 import { Marking, Match } from "./Import"
-import { enc, get, plural, PURPOSE, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Resource, type ResourceKind, type View } from "./types"
+
+export const LOOSE = "Not in a collection"
+
+/* Files under the names their owner gave them. A collection with nothing in it is left out, and
+   anything in no collection is gathered at the end rather than hidden. */
+export function grouped(files: Resource[], named: { name: string }[] = []): [string, Resource[]][] {
+  const out = new Map<string, Resource[]>()
+  for (const c of named) out.set(c.name, [])
+  for (const f of files) {
+    const where = f.collection || LOOSE
+    out.set(where, [...(out.get(where) ?? []), f])
+  }
+  return [...out].filter(([, v]) => v.length)
+}
+import { enc, get, plural, PURPOSE, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Kinds, type Resource, type ResourceKind, type View } from "./types"
 
 /* The exact shape of one kind of file, with an example to copy. */
 export function Shape({ kind }: { kind: ResourceKind }) {
@@ -141,10 +155,36 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
   return <><Popover><PopoverTrigger asChild><Button size="icon-sm" variant="ghost" title={"More for " + file.name} aria-label={"More for " + file.name}><MoreHorizontal /></Button></PopoverTrigger><PopoverContent align="end" className="stack">
     <Label text="Name"><input aria-label="File name" defaultValue={file.name} onBlur={e => e.target.value.trim() && e.target.value !== file.name && act(() => send("PATCH", url, { name: e.target.value }))} /></Label>
     <Label text="Note"><input aria-label="Note" defaultValue={file.note} onBlur={e => e.target.value !== file.note && act(() => send("PATCH", url, { note: e.target.value }))} /></Label>
+    <Label text="Collection" tip="Your own name for a group of files, so that twenty of them read as one thing. Type a new name to start a group, or leave it empty to belong to none.">
+      <input aria-label="Collection" list="collectionsHere" placeholder="None"
+        defaultValue={file.collection ?? ""}
+        onBlur={e => e.target.value.trim() !== (file.collection ?? "") && act(() => send("PATCH", url, { collection: e.target.value.trim() }))} />
+    </Label>
+    <datalist id="collectionsHere">{(view.collections ?? []).map(c => <option key={c.name} value={c.name} />)}</datalist>
     {file.kind === "document" && <Label text="About these models" tip="The document also appears on the page of every model you tick."><div className="checks">{models.filter(m => m.original || m.experiment === view.experiment.id).map(m => <label className="row" key={m.id}><input type="checkbox" checked={file.about.includes(m.id)} onChange={e => act(() => send("PATCH", url, { about: e.target.checked ? [...file.about, m.id] : file.about.filter(x => x !== m.id) }))} />{m.name}</label>)}</div></Label>}
     <Problem text={error} /><div className="row wrap">{file.kind === "questions" && <Marking view={view} file={file} save={marking => act(() => send("PATCH", url, { marking }))} />}{read && <Button size="sm" variant="secondary" onClick={read}>Open</Button>}<Button size="sm" variant="secondary" asChild><a href={fileUrl(view.experiment.id, file) + "/raw?download=true"} download><Download />Download</a></Button><Button size="sm" variant="outline" onClick={() => setAsk(true)}><Trash2 />Remove</Button></div></PopoverContent></Popover>
     {ask && <Confirm title={`Remove ${file.name}?`} text="It moves to the trash folder inside this experiment, so you can still get it back by hand." action="Remove" onClose={() => setAsk(false)} onDone={() => act(() => send("DELETE", url))} />}
     {error && <Dialog open onOpenChange={() => setError("")}><DialogContent><DialogTitle>Not removed</DialogTitle><DialogDescription>{error}</DialogDescription></DialogContent></Dialog>}</>
+}
+
+/* One file, wherever it is listed. The same row under a collection and under a type, so that
+   changing how they are grouped never changes what you can do to one. */
+function Row({ f, view, done, kinds, setAbout, setOpen, setCheck }: {
+  f: Resource; view: View; done: (v: View) => void; kinds?: Kinds
+  setAbout: (id: string) => void; setOpen: (id: string) => void; setCheck: (id: string) => void
+}) {
+  return <div className="fileRow">
+    <button onClick={() => setAbout(f.id)}><strong>{f.name}</strong>
+      <small>{[f.count != null ? plural(f.count, "item") : size(f.bytes), f.made_by && "made by " + f.made_by].filter(Boolean).join(" · ")}</small>
+      {(f.note || f.source) && <small>{f.note || f.source}</small>}</button>
+    {f.collection && <span className="tag">{f.collection}</span>}
+    {f.split && <span className="tag" title={kinds?.splits[f.split]}>{PURPOSE[f.split] ?? f.split}</span>}
+    {f.kind === "questions" && (f.reviewed_by
+      ? <span className="tag f-ready"><CheckCircle2 aria-hidden />Answers confirmed</span>
+      : <Button size="sm" variant="secondary" onClick={() => setCheck(f.id)}>Confirm the answers</Button>)}
+    <Button size="sm" variant="ghost" onClick={() => setOpen(f.id)}>Read</Button>
+    <Actions file={f} view={view} done={done} read={() => setOpen(f.id)} />
+  </div>
 }
 
 export function DataTab({ view, done, open: tab }: { view: View; done: (v: View) => void; open: (tab: string) => void }) {
@@ -152,11 +192,21 @@ export function DataTab({ view, done, open: tab }: { view: View; done: (v: View)
   const [held, setHeld] = useState<Held>(), [write, setWrite] = useState<string>(), [open, setOpen] = useState<string>(), [check, setCheck] = useState<string>(), [about, setAbout] = useState<string>(), [adding, add] = useState(false), [shapes, setShapes] = useState(false)
   const files = view.experiment.resources.filter(r => r.kind !== "document"), one = (id?: string) => files.find(f => f.id === id), file = one(open), checking = one(check), told = one(about)
   const sets = files.filter(f => f.kind === "questions"), waiting = sets.filter(f => !f.reviewed_by)
+  /* Grouped by the owner's own collections when there are any, because those are the names they
+     think in. By type otherwise, which is what the lab knows before anyone has said anything. */
+  const [by, setBy] = useKept("dataGroupedBy", (view.collections ?? []).length ? "collection" : "kind")
+  const groups = useMemo(() => grouped(files, view.collections), [files, view.collections])
   return <><section><div className="row spread wrap"><div><h3>Data of this experiment</h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
     {waiting.length > 0 && <p className="notice">The answers in {waiting.map(f => f.name).join(", ")} are not confirmed. If you provided them and they are right, click <b>Confirm the answers</b> beside the file.</p>}
-    {kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name} <small>{mine.length}</small></h4><p className="quiet">{k.what}</p>
-      {mine.map(f => <div className="fileRow" key={f.id}><button onClick={() => setAbout(f.id)}><strong>{f.name}</strong><small>{[f.count != null ? plural(f.count, "item") : size(f.bytes), f.made_by && "made by " + f.made_by].filter(Boolean).join(" · ")}</small>{(f.note || f.source) && <small>{f.note || f.source}</small>}</button>
-        {f.split && <span className="tag" title={kinds.splits[f.split]}>{PURPOSE[f.split] ?? f.split}</span>}{f.kind === "questions" && (f.reviewed_by ? <span className="tag f-ready"><CheckCircle2 aria-hidden />Answers confirmed</span> : <Button size="sm" variant="secondary" onClick={() => setCheck(f.id)}>Confirm the answers</Button>)}<Button size="sm" variant="ghost" onClick={() => setOpen(f.id)}>Read</Button><Actions file={f} view={view} done={done} read={() => setOpen(f.id)} /></div>)}</div> })}
+    {(view.collections ?? []).length > 0 && <fieldset className="stPicks"><legend>How to group these files</legend>
+      <p>By collection shows them under the names you gave. By type shows them under what the lab does with each.</p>
+      <div className="row wrap">{([["collection", "By collection"], ["kind", "By type"]] as const).map(([id, name]) =>
+        <Button key={id} size="sm" variant={by === id ? "default" : "secondary"} aria-pressed={by === id} onClick={() => setBy(id)}>{name}</Button>)}</div></fieldset>}
+    {by === "collection" && groups.map(([name, mine]) => <div key={name}><h4>{name} <small>{mine.length}</small></h4>
+      <p className="quiet">{name === LOOSE ? "Not in any collection yet. Use the dots beside a file to put it in one." : `${plural(mine.length, "file")} you grouped under this name.`}</p>
+      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} />)}</div>)}
+    {by === "kind" && kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name} <small>{mine.length}</small></h4><p className="quiet">{k.what}</p>
+      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} />)}</div> })}
     {!files.length && <div className="stEmpty"><strong>There is no data yet</strong><p>Add questions with the right answers first. Every score comes from them. You can also hand the data brief from the Tools tab to another person or AI, and bring back what they make.</p><div><Button onClick={() => add(true)}><FileUp />Add data</Button></div></div>}</section>
     {sets.length > 0 && <section><h3>Which questions are used for what<Tip title="Why more than one set">A model that has seen a question while it was trained or tuned can answer it from memory. So the questions are kept apart: some to work with, and some that stay closed until the end.</Tip></h3>
       <div className="table stTable"><table><thead><tr><th scope="col">Purpose</th><th scope="col">What it is for</th><th scope="col">In this experiment</th></tr></thead><tbody>{Object.entries(kinds?.splits ?? {}).map(([id, text]) => { const mine = sets.filter(f => f.split === id); return <tr key={id}><th scope="row">{PURPOSE[id] ?? id}</th><td>{text}</td><td>{mine.length ? mine.map(f => `${f.name} (${plural(f.count ?? 0, "question")})`).join(", ") : "None"}</td></tr> })}</tbody></table></div></section>}

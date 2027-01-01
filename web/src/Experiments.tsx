@@ -13,6 +13,7 @@ import { looks } from "./Home"
 import { Planned } from "./Wizard"
 import { Designed } from "./Designer"
 import { StagesTab, StageStrip } from "./Stages"
+import { ScriptsTab } from "./Scripts"
 import { ToolsTab } from "./Tools"
 import { HistoryTab } from "./History"
 import { Preview } from "./Preview"
@@ -20,7 +21,7 @@ import { Lookup } from "./Explain"
 import { display, get, plural, say, send, size, when, type Capability, type CapabilityKind, type Experiment, type Held, type Kinds, type Payload, type Run, type Summary, type Turn, type View } from "./types"
 
 /* In the order in which the work is done. The text says what each tab is for. */
-const tabs = [["overview", "Overview", "What this experiment is about and what is still missing"], ["stages", "Stages", "The steps of the work, one after another"], ["models", "Models", "The models it uses and the ones it made"], ["data", "Data", "Questions, examples, rules and graphs"], ["documents", "Documents", "Papers, notes and pictures"], ["capabilities", "Capabilities", "What is added to a model or around it"], ["tools", "Tools", "Programs for the data of this experiment"], ["tests", "Tests", "Scored tests and comparisons"], ["history", "History", "Everything that happened, and the chats"], ["notes", "Notes", "Your notes and the conclusion"]] as const
+const tabs = [["overview", "Overview", "What this experiment is about and what is still missing"], ["stages", "Stages", "The steps of the work, one after another"], ["models", "Models", "The models it uses and the ones it made"], ["data", "Data", "Questions, examples, rules and graphs"], ["documents", "Documents", "Papers, notes and pictures"], ["capabilities", "Capabilities", "What is added to a model or around it"], ["tools", "Tools", "Programs for the data of this experiment"], ["scripts", "Code", "Scripts this experiment keeps and runs itself"], ["tests", "Tests", "Scored tests and comparisons"], ["history", "History", "Everything that happened, and the chats"], ["notes", "Notes", "Your notes and the conclusion"]] as const
 
 /* The loaded experiment: what it is about, its files, what it adds and what it found. */
 export function Profile() {
@@ -37,6 +38,7 @@ export function Profile() {
       <TabsContent value="models"><ModelsTab view={shown} done={done} open={setTab} /></TabsContent>
       <TabsContent value="data"><DataTab view={shown} done={done} open={setTab} /></TabsContent>
       <TabsContent value="tools"><Safe><ToolsTab view={shown} done={done} open={setTab} help={() => setHelp(true)} /></Safe></TabsContent>
+      <TabsContent value="scripts"><Safe><ScriptsTab view={shown} done={done} /></Safe></TabsContent>
       <TabsContent value="documents"><DocumentsTab view={shown} done={done} /></TabsContent>
       <TabsContent value="capabilities"><Safe><Capabilities view={shown} done={done} open={setTab} /></Safe></TabsContent>
       <TabsContent value="tests"><Tests view={shown} /></TabsContent>

@@ -551,3 +551,7 @@ header nav{gap:0;align-items:stretch}.navPart{display:grid;grid-template-rows:au
 input[type=search]{width:200px}.page .row>select[aria-label^="Which"],.page .row>select[aria-label=Topic]{width:auto;max-width:100%}
 .tsJourney .sideBySide>div{max-height:340px;overflow:auto}
 .plDocs .md table{overflow-wrap:break-word}.plDocs .md td:nth-child(3),.plDocs .md th:nth-child(3){min-width:72px}
+/* A script's own code, and what it printed when it ran. */
+.code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;tab-size:4}
+.log{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:340px;overflow:auto;border:1px solid #242b35;background:#0f1319;border-radius:9px;padding:10px 12px;margin:0 0 8px}
+.log.failed{border-color:#5a2f33;background:#190f11}

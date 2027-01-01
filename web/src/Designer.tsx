@@ -17,6 +17,33 @@ import { get, say, send, type Design, type Property, type Shapes, type Slot, typ
 const STEPS = ["Start", "What it is", "Properties", "Files it reads", "Ready"] as const
 
 /* Every capability this experiment defined, and the way in to define another. */
+/* Everything a defined capability says about itself, on one "i". A described method opens its
+   catalogue entry; a capability defined here has no catalogue entry, and these nine fields were
+   written when it was defined. Until now they were collected, stored, and shown nowhere. */
+const SAYS: [keyof Design, string][] = [
+  ["simple", "In one sentence"],
+  ["what", "What it is"],
+  ["how", "How it works"],
+  ["why", "Why it helps"],
+  ["example", "An example"],
+  ["limits", "When not to use it"],
+  ["cost", "What it costs"],
+  ["proof", "How to prove it helped"],
+]
+
+function Explains({ design }: { design: Design }) {
+  const said = SAYS.filter(([k]) => String(design[k] ?? "").trim())
+  return <Tip title={design.name}>
+    <p className="quiet">{design.shape}{design.family && ` · ${design.family}`}{design.place && ` · ${design.place}`}
+      {design.source && ` · from the described method ${design.source}`}</p>
+    {said.map(([k, name]) => <p key={k}><b>{name}.</b> {String(design[k])}</p>)}
+    {design.properties.length > 0 && <p><b>What you can set.</b> {design.properties.map(x => x.label).join(", ")}</p>}
+    {design.slots.length > 0 && <p><b>Files it reads.</b> {design.slots.map(x => `${x.label}${x.required ? "" : " (optional)"}`).join(", ")}</p>}
+    {design.measures.length > 0 && <p><b>Measured by.</b> {design.measures.join(", ")}</p>}
+    {!said.length && <p>Nothing was written about this one yet. Open it and fill in what it is for, so that the next person does not have to read the code.</p>}
+  </Tip>
+}
+
 export function Designed({ view, done }: { view: View; done: (v: View) => void }) {
   const [making, make] = useState(false), [editing, edit] = useState<Design | null>(null)
   const [error, setError] = useState(""), [wrote, setWrote] = useState("")
@@ -46,7 +73,7 @@ export function Designed({ view, done }: { view: View; done: (v: View) => void }
     <Problem text={error} />
     {wrote && <p className="mint">Written: <code>{wrote}</code>. Open it and fill in the method.</p>}
     {designs.map(d => { const spec = offers.find(o => o.id === d.id); return <div className="fileRow" key={d.id}>
-      <div><strong>{d.name}</strong><small>{d.simple || d.what || d.shape} · {d.shape}{d.source && " · from " + d.source}</small></div>
+      <div><strong>{d.name}<Explains design={d} /></strong><small>{d.simple || d.what || d.shape} · {d.shape}{d.source && " · from " + d.source}</small></div>
       <span className={"tag" + (spec?.status === "ready" ? "" : " s-planned")}>{spec?.status === "ready" ? "runs from its definition" : "needs code"}</span>
       {spec?.status !== "ready" && !(view.own ?? []).includes(d.id) &&
         <Button size="xs" variant="secondary" onClick={() => starter(d)}><FileCode2 />Write the starter</Button>}

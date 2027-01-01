@@ -73,11 +73,17 @@ def test_the_lock_that_guards_an_experiment_can_be_taken_twice_by_one_thread():
             assert True
 
 
-def test_the_api_is_started_before_the_page_and_waited_for():
+def test_the_api_is_started_before_the_page_and_waited_for(monkeypatch, tmp_path):
     """Started together, the page is served before the API answers and the first requests it
     makes are refused. The terminal then fills with proxy errors that look like a broken lab."""
     from lab import launch
 
+    # The order is what is tested here. It must not depend on the pages being installed on this computer.
+    vite = tmp_path / "web/node_modules/vite/bin/vite.js"
+    vite.parent.mkdir(parents=True)
+    vite.touch()
+    monkeypatch.setattr(launch, "ROOT", tmp_path)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: name)
     jobs = launch.commands("all", open_browser=False)
     assert launch.API in jobs and launch.UI in jobs
     order = sorted(jobs, key=lambda p: p != launch.API)

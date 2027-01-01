@@ -170,7 +170,7 @@ def test_only_the_chosen_files_are_packed(lab, tmp_path):
     first = cloud.pack("lora", j["values"], j["experiment"], target)
     with tarfile.open(target) as t:
         names = t.getnames()
-        plan = t.extractfile(next(n for n in names if n.endswith("experiment.yaml"))).read().decode()
+        plan = t.extractfile(next(n for n in names if n.startswith("experiments/") and n.endswith("/experiment.yaml"))).read().decode()
     assert any(n.endswith("data/chosen.jsonl") for n in names) and not any("private" in n for n in names)
     assert "private" not in plan.lower() and "lab/cloud.py" in names
     allowed = ("lab/", "library/", "experiments/", "pyproject.toml", "uv.lock", "README.md")

@@ -78,10 +78,13 @@ class Question:
             result["labels"] = list(labels)
         if (found := result.get("assisted")) and self.key is not None:
             gold = self.key if isinstance(self.key, dict) else parse_json(resources.as_text(self.key))[0]
-            if gold is not None:
-                found["correct"] = all(gold.get(k) == v for k, v in found["outcome"].items() if k in gold)
-            else:
-                found["correct"] = resources.same(found["decision"]) == resources.same(str(self.key))
+            # A capability of an experiment writes `assisted` itself, so neither key is guaranteed.
+            # A missing one leaves `correct` unset instead of ending the whole answer.
+            outcome, decision = found.get("outcome"), found.get("decision")
+            if gold is not None and isinstance(outcome, dict):
+                found["correct"] = all(gold.get(k) == v for k, v in outcome.items() if k in gold)
+            elif gold is None and decision is not None:
+                found["correct"] = resources.same(decision) == resources.same(str(self.key))
         return result
 
 

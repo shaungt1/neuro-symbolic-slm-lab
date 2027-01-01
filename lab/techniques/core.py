@@ -73,4 +73,4 @@ class ConstrainedOutput(Technique):
 class Counterfactual(Technique):
     id, name, order = "counterfactual", "Counterfactual pairs", 80
     stage = "evaluation"
-    summary = "Benchmarks score matched pairs together, so one lucky answer earns nothing."
+    summary = "Tests score matched pairs together, so one lucky answer earns nothing."

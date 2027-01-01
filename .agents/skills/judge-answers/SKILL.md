@@ -15,4 +15,4 @@ You are the judge here. Your marks are suggestions until you agree with a person
 6. Save: `./start.sh judge take TEST_ID marks.json --by "YOUR EXACT MODEL NAME" --rubric same_meaning`. Never save marks under another name, and never as a person.
 7. Run step 1 again and report the exam as it is. If it failed, say why. Do not change marks to pass it.
 
-A model must not judge its own answers. The exam needs at least 20 answers marked by a person, with at least 5 right and 5 wrong ones. If there are fewer, ask the person to mark some on the Benchmarks page.
+A model must not judge its own answers. The exam needs at least 20 answers marked by a person, with at least 5 right and 5 wrong ones. If there are fewer, ask the person to mark some on the Tests page.

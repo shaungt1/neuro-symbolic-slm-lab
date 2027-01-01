@@ -26,7 +26,7 @@ export function Inspector({ graph, run, expand, online }: { graph?: Graph; run?:
         {(!run || run.status === "running") && <div className="row pending"><CircleDashed />{run ? "Processing…" : online ? "Awaiting prompt" : "Waiting for API"}</div>}</div>
     </section>
     <section className="metrics">
-      <h3><Activity />Run metrics<Tip title="Run metrics">Measured on this computer for the chosen answer. {run?.beside ? "Other models were answering at the same time, so speed is lower than when it runs alone. " : ""}For fair speed comparisons use Benchmarks, which runs one model at a time.</Tip></h3>
+      <h3><Activity />Run metrics<Tip title="Run metrics">Measured on this computer for the chosen answer. {run?.beside ? "Other models were answering at the same time, so speed is lower than when it runs alone. " : ""}For fair speed comparisons use the Tests page, which runs one model at a time.</Tip></h3>
       {measures.map(([Icon, label, key, unit, tip]) => <div className="row" key={label}><Icon />{label}<Tip title={label}>{tip}</Tip><code>{metrics?.[key] ?? "—"} <span>{unit}</span></code></div>)}
     </section></aside>
 }

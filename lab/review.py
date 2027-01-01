@@ -7,7 +7,7 @@ When something is not known, it says so and does not guess.
 import shutil
 import statistics
 
-from . import devices, export, jobs, pipelines, store
+from . import benchmark, devices, export, jobs, metrics, pipelines, store
 from .models import locate, registry
 
 ADAPTERS = ("qlora", "lora", "dora", "distill", "dpo")
@@ -113,6 +113,92 @@ def look(name, values, experiment):
     steps = [s.strip().rstrip(".") for s in spec["steps"].split(",")]
     return dict(stop=stop, checks=checks, steps=[s[0].upper() + s[1:] for s in steps if s], makes=spec["makes"],
                 kind="adapter" if name in ADAPTERS else "report" if name in QUIET else "folder" if name == "handover" else "model", command=line)  # fmt: skip
+
+
+def tests(items, experiment):
+    """The same for a plan of tests: may they start, how sure will the score be, does it fit, how long will it take."""
+    about, models, stop, lines, checks = store.load(experiment), {m["id"]: m for m in registry()}, None, [], []
+
+    def say(state, title, text):
+        checks.append(dict(state=state, title=title, text=text))
+
+    try:
+        for v in items:
+            lines.append(pipelines.command("benchmark", v, experiment)[1][2:])
+        say("ok", "The settings are complete", "Every model and every question set can be used for a test.")
+    except (ValueError, KeyError) as e:
+        stop = str(e.args[0]) if isinstance(e, ValueError) else "A model or file in these settings is not there any more"
+        say("stop", "Something has to be corrected first", stop.rstrip(".") + ".")
+    sets, known = {}, {s["id"]: s for s in pipelines.sets_of(about)}
+    for rid in dict.fromkeys(v.get("set") for v in items):
+        if rid not in known:
+            continue
+        try:
+            found = benchmark.look_at(experiment, rid, 0)
+        except (ValueError, KeyError, OSError) as e:
+            stop = stop or f"{known[rid]['name']}: {e.args[0] if e.args else e}"
+            say("stop", "The questions cannot be read", f"{known[rid]['name']}: {e.args[0] if e.args else e}.")
+            continue
+        sets[rid] = found
+        name, n = known[rid]["name"], found["count"]
+        if not n:
+            stop = stop or f"{name} has no questions"
+            say("stop", "No questions", f"{name} is empty.")
+            continue
+        if found["draft"]:
+            allowed = all(v.get("allow-draft") for v in items if v.get("set") == rid)
+            say("note" if allowed else "stop", "Nobody has confirmed the right answers", f"{name}: the score will be labelled as a draft."
+                if allowed else f"{name}: confirm them on the Data tab of the experiment, or allow a draft score below.")  # fmt: skip
+            if not allowed:
+                stop = stop or f"Nobody has confirmed the right answers of {name}"
+        if found["split"] == "test" and not about.plan_lock:
+            say("note", "This is the final test", f"{name}: starting it fixes the plan of the experiment. The report shows everything that is changed later. Run it only when you have finished building.")
+        low, high = metrics.wilson(round(n / 2), n)
+        gap = ((1.96 + 0.84) ** 2 * 0.1 / n) ** 0.5
+        say("note" if n < 50 else "ok", "How sure the score will be",
+            f"{name} has {n} {'question' if n == 1 else 'questions'}. A score of about 50% would then mean: the true share is probably between {low:.0%} and {high:.0%}. "
+            + (f"Between two tests, a difference of less than about {gap * 100:.0f} points would probably stay undecided, if one answer in ten changes." if gap < 0.6 else "That is far too few to compare two models."))  # fmt: skip
+    for (ident, precision) in dict.fromkeys((v.get("model"), v.get("precision") or "bf16") for v in items):
+        model = models.get(ident)
+        mb, card = model and (model.get("memory_mb") or {}).get(precision), max(devices.nvidia(), key=lambda g: g["total_mb"], default=None)
+        if not model:
+            continue
+        if not mb or not card:
+            say("note", "Graphics card", f"The lab does not know how much graphics memory {model['name']} needs." if card else "No NVIDIA graphics card was found. The model runs on the processor, which is slow.")
+        elif mb > card["total_mb"] * 0.9:
+            say("note", "Graphics card", f"{model['name']} takes about {amount(mb * 2**20)}, and your {card['name']} has {card['total_mb'] / 1024:.0f} GB. Parts will move to normal memory, and every answer will be slow.")
+        else:
+            say("ok", "Graphics card", f"{model['name']} takes about {amount(mb * 2**20)} of the {card['total_mb'] / 1024:.0f} GB on your {card['name']}.")
+    total, answers, unknown = duration(items, sets, experiment)
+    if total:
+        say("ok", "Time", f"About {spell(total)} for {answers} answers, going by earlier tests in this experiment."
+            + (f" {unknown} of the tests have never run here and are not counted." if unknown else ""))  # fmt: skip
+    else:
+        say("note", "Time", "These models were not tested in this experiment yet, so there is no time to go by. You see the progress as soon as it runs, and can stop it.")
+    if waiting := sum(j["status"] in ("queued", "running") for j in jobs.listing(limit=400) if j.get("lane", "model") == "model"):
+        say("note", "Queue", f"{waiting} other {'job is' if waiting == 1 else 'jobs are'} waiting or running. This starts after them.")
+    return dict(stop=stop, checks=checks, commands=lines)
+
+
+def duration(items, sets, experiment):
+    """(seconds, answers counted, tests without an earlier time). Uses the median answer time of earlier tests of the same model."""
+    before = {}
+    for t in benchmark.listing(experiment):
+        speed = (t.get("summary") or {}).get("performance")
+        if speed:
+            key = (t["model"], (t.get("target") or {}).get("precision"))
+            before.setdefault(key, []).append((speed["latency_ms_median"], t.get("load_ms") or 0))
+    offered, total, answers, unknown = benchmark.controls(store.load(experiment)), 0, 0, 0
+    for v in items:
+        n = (sets.get(v.get("set")) or {}).get("count") or 0
+        if v.get("model") in offered:
+            continue
+        if found := before.get((v.get("model"), v.get("precision") or "bf16")):
+            total += (statistics.median(x[0] for x in found) * n + statistics.median(x[1] for x in found)) / 1000
+            answers += n
+        else:
+            unknown += 1
+    return total, answers, unknown
 
 
 def amount(size):

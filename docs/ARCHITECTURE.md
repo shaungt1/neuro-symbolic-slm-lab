@@ -11,7 +11,7 @@ Contents: [the whole system](#1-the-whole-system) · [an experiment](#2-an-exper
 ```mermaid
 flowchart TB
   subgraph Browser["Your browser"]
-    UI["Start screen, and three sections<br/>Plan and set up: Experiment, Models, Knowledge graph, Library, Methods<br/>Change models: Visualizer, Pipelines<br/>Run and test: Chat, Benchmarks"]
+    UI["Start screen, and three sections<br/>Plan and set up: Experiment, Models, Knowledge graph, Library, Methods<br/>Change models: Visualizer, Pipelines<br/>Run and test: Chat, Tests"]
   end
   subgraph Server["Lab server (Python), this computer only"]
     Routes["Routes<br/>lab/routes, lab/api.py"]
@@ -247,6 +247,8 @@ A test is the exception to "nothing half-finished stays": its answers are saved 
 
 What each pipeline does, every setting, and how it can go wrong is in [guides/PIPELINES.md](guides/PIPELINES.md). That file is written by `./start.sh manual` from [manual.py](../lab/manual.py) and [pipelines.py](../lab/pipelines.py), and `./start.sh check` fails when it is out of date. The Pipelines page shows the same text. Before a start, [review.py](../lab/review.py) says whether the work fits on the drive and the card, and how long it took before.
 
+Tests are documented the same way: [guides/TESTS.md](guides/TESTS.md) is written by the same command from [testguide.py](../lab/testguide.py), and the Tests page shows it under "How it works". For every answer, a test also saves the steps the lab took and when, so that one answer can be opened and followed from the question to the mark. A test that is running can be read but not renamed, repeated or compared.
+
 Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
 
 ### Other formats
@@ -296,7 +298,7 @@ flowchart LR
 
 Scores on the page are always worked out again from the raw answers.
 
-**Kinds of comparison**, all from the Benchmarks page: the plain model, one capability alone, each one added in turn, all together, all but one, and software without any model. Comparing warns you when two tests used different questions, prompts or limits.
+**Kinds of comparison**, all from the Tests page: the plain model, one capability alone, each one added in turn, all together, all but one, and software without any model. Comparing warns you when two tests used different questions, prompts or limits.
 
 **The final test is protected.** The first time a `test` set is opened, the question, target and marking are recorded. The page shows it if you change them later.
 
@@ -454,7 +456,7 @@ flowchart LR
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
-| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [review.py](../lab/review.py) the check before a start · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [testguide.py](../lab/testguide.py) the same for tests · [review.py](../lab/review.py) the check before a start, for pipelines and for tests · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
@@ -513,7 +515,10 @@ flowchart TB
 | [PipelineSetup.tsx](../web/src/PipelineSetup.tsx), [Control.tsx](../web/src/Control.tsx), [Formats.tsx](../web/src/Formats.tsx) | Set up: choose the work, settings, name, check and start. One setting as a field. Choosing a format, and the checks of a copy |
 | [PipelineWork.tsx](../web/src/PipelineWork.tsx), [Versions.tsx](../web/src/Versions.tsx) | Running work with its log and settings, and the family tree of the versions |
 | [PipelineManual.tsx](../web/src/PipelineManual.tsx), [manual.ts](../web/src/manual.ts), [Pictures.tsx](../web/src/Pictures.tsx) | The documentation in the app, names that say what was done, and the before and after drawings |
-| [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
+| [Tests.tsx](../web/src/Tests.tsx), [testing.ts](../web/src/testing.ts) | The five parts of the Tests page, and its shared types and sums. An experiment's own Tests tab is the same component without "Set up" |
+| [TestSetup.tsx](../web/src/TestSetup.tsx), [TestWork.tsx](../web/src/TestWork.tsx) | Set up in four steps with the check before a start, and running tests question by question |
+| [TestResults.tsx](../web/src/TestResults.tsx), [TestDetail.tsx](../web/src/TestDetail.tsx), [TestCompare.tsx](../web/src/TestCompare.tsx) | The list of results, one opened test with every step of every answer, and two tests side by side |
+| [TestManual.tsx](../web/src/TestManual.tsx), [TestPictures.tsx](../web/src/TestPictures.tsx) | The documentation in the app, and the drawings |
 | [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, topics, score against size, judges, answers from outside, progress |
 | [Insight.tsx](../web/src/Insight.tsx) | Training curve, use of experts |
 | [Models.tsx](../web/src/Models.tsx), [Folders.tsx](../web/src/Folders.tsx) | Models, family tree, optimization coverage, downloads, model folders |
@@ -591,7 +596,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 
 ## 15. Known limits
 
-- One model job runs at a time, because each needs the graphics card. Benchmarks ask one question after another, so their speed numbers stay comparable.
+- One model job runs at a time, because each needs the graphics card. Tests ask one question after another, so their speed numbers stay comparable.
 - Text only. The picture and sound parts of Gemma are not loaded.
 - The Netron graph viewer shows a file. It does not edit it. Editing layers happens in the Visualizer.
 - Moving, copying and borrowing layers works for models whose layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there layers can only be switched off.

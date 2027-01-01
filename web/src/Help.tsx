@@ -28,7 +28,7 @@ const PAGES: [string, string, [string, string, string][]][] = [
   ["Run and test", "Ask the models you made, and measure which one is better.", [
     ["Chat", "Ask one model, or up to six side by side, with the capabilities switched on or off.",
       "Start with everything off. That answer is the one every later change has to beat."],
-    ["Benchmarks", "Scored tests over a list of questions, and the comparison between two tests.",
+    ["Tests", "Find out how good a model is and whether a change helped. A model answers a list of questions, the lab marks every answer, and you see what was gained and lost.",
       "A test question is never used for training. A final test is never opened to tune something."]]],
 ]
 

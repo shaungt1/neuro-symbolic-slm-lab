@@ -1,5 +1,7 @@
 # Scoring
 
+How to make, read and compare a test, step by step, is in [Tests: how they work](guides/TESTS.md). This document is about the rules behind it.
+
 How the lab decides whether an answer is right, how sure a score is, and whether a change worked.
 
 ## 1. One answer: right or wrong
@@ -39,7 +41,7 @@ A judge that passed still makes mistakes. The test page shows its score correcte
 
 Four ways to get marks:
 
-1. **By hand** on the Benchmarks page, **Answers**.
+1. **By hand** on the Tests page, **Answers**.
 2. **The connected assistant**, with **Judge with …** on the same page. It says first what leaves the computer.
 3. **Any other AI**: **Copy for another AI**, then **Paste its marks**.
 4. **A coding agent in this project**: skill `judge-answers`.
@@ -73,7 +75,7 @@ The comparison also shows:
 
 ## 5. A model that does not run here
 
-**Test a model that does not run here** on the Benchmarks page gives you the questions as a file. Let any model answer them, fill in the column `answer`, and bring the file back. It is scored like every other test and labelled as brought in. The right answers are not in the file.
+**Mark the answers of a model that runs somewhere else** on the Tests page gives you the questions as a file. Let any model answer them, fill in the column `answer`, and bring the file back. It is scored like every other test and labelled as brought in. The right answers are not in the file.
 
 ## Where the formulas come from
 

@@ -32,13 +32,13 @@ export const defaults: Settings = {
 const sections: { name: string; what: string; pages: [Page, typeof Boxes][] }[] = [
   { name: "Plan and set up", what: "Decide what you want, and gather the models, knowledge and methods for it.", pages: [["Experiment", FlaskConical], ["Models", Boxes], ["Knowledge graph", Network], ["Library", LibraryBig], ["Methods", Shapes]] },
   { name: "Change models", what: "Look inside a model, choose what to change, and make a new version.", pages: [["Visualizer", Layers3], ["Pipelines", Workflow]] },
-  { name: "Run and test", what: "Ask the models you made, and measure which one is better.", pages: [["Chat", MessageSquare], ["Benchmarks", ChartNoAxesColumn]] },
+  { name: "Run and test", what: "Ask the models you made, and measure which one is better.", pages: [["Chat", MessageSquare], ["Tests", ChartNoAxesColumn]] },
 ]
 const free: Page[] = ["Chat", "Visualizer", "Models", "Library", "Methods"]  // What works without an experiment.
 const KEEP = "lab.experiment", PLACE = "lab.place"
 /* The last experiment is remembered for the start screen. The place is kept for this tab, so a refresh changes nothing. */
 const remembered = () => { try { return localStorage.getItem(KEEP) } catch { return null } }
-const place = (): { page?: Page; key?: string; visual?: string } => { try { return JSON.parse(sessionStorage.getItem(PLACE) ?? "{}") } catch { return {} } }
+const place = (): { page?: Page; key?: string; visual?: string } => { try { const p = JSON.parse(sessionStorage.getItem(PLACE) ?? "{}"); return p.page === "Benchmarks" ? { ...p, page: "Tests" } : p } catch { return {} } }  // The page Tests was called Benchmarks before.
 
 export default function App() {
   const [start] = useState(place), [page, setPage] = useState<Page>(start.page ?? "Start"), [tab, setTab] = useState<string>()

@@ -179,9 +179,9 @@ def from_set(experiment, key):
     if r.kind != "questions":
         raise ValueError(f"{r.name} is not a question set")
     if r.split == "test":
-        raise ValueError("This is the final test of the experiment. Run it once, on the Benchmarks page")
+        raise ValueError("This is the final test of the experiment. Run it once, on the Tests page")
     if e.plugin:
-        raise ValueError("These questions are about people in this experiment's records. Run them on the Benchmarks page")
+        raise ValueError("These questions are about people in this experiment's records. Run them on the Tests page")
     from .usecases import task_for
 
     table = task_for(experiment).read(key)

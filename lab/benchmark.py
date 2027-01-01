@@ -159,7 +159,8 @@ def run(opts):
                     verdict["score"] = {**verdict["score"], "total": False}
                 row = dict(id=case.id, status=result["status"], prompt=question(case), messages=messages,
                            answer=result["answer"], error=result["trace"][-1]["detail"] if failed else verdict["error"],
-                           metrics=result["metrics"], meta=case.meta, **{k: result[k] for k in ("votes", "repair") if k in result},
+                           metrics=result["metrics"], meta=case.meta, trace=steps_of(result["trace"]),
+                           **{k: result[k] for k in ("votes", "repair") if k in result},
                            **{k: v for k, v in verdict.items() if k != "error"})  # fmt: skip
                 rows.append(row)
                 out.write(json.dumps(row) + "\n")
@@ -180,6 +181,11 @@ def run(opts):
         runs.engine.clear()
     print("Test", run_id, flush=True)
     return run_id
+
+
+def steps_of(trace):
+    """What happened for one answer, step by step. The exact prompt is already kept as the messages."""
+    return [dict(t, detail=str(t["detail"])[:4000]) for t in trace if t["label"] != "Exact prompt"]
 
 
 def ask_elsewhere(key, rid, techniques=()):
@@ -326,6 +332,43 @@ def load(run_id, rows=False, place=None):
         data["rows"] = found
     data["name"] = name_of(data)
     return data
+
+
+def rename(run_id, label):
+    """Your own name for a test. What was tested stays visible beside it."""
+    home, _ = find(run_id)
+    with store.guard:
+        data = json.loads((home / "manifest.json").read_bytes())
+        if data["status"] == "running" and psutil.pid_exists(data.get("pid", -1)):
+            raise ValueError("This test is still running. Give it a name when it is finished")
+        write(home / "manifest.json", data | dict(label=label.strip()))
+    return load(run_id)
+
+
+def again(run_id):
+    """The settings of a test, to run exactly the same once more."""
+    data = load(run_id)
+    if data.get("brought"):
+        raise ValueError("These answers came from outside the lab, so the lab cannot ask the model again")
+    target = data.get("target") or {}
+    values = dict(model=data["model"], set=data["set"], techniques=data["techniques"], limit=data["limit"], seed=data["seed"],
+                  temperature=(data.get("sampling") or {}).get("temperature", 0), label=data.get("label") or None, stage=data.get("stage"),
+                  precision=target.get("precision") or "bf16", adapter=target.get("adapter"), off=",".join(target.get("off") or []) or None,
+                  optimizations=target.get("optimizations") or [])  # fmt: skip
+    values["allow-draft"] = bool(data.get("draft_keys"))
+    return data["experiment"], values
+
+
+def look_at(key, rid, count=5):
+    """The first questions of a set with their right answers, so that a person knows what will be asked. Not for a final test."""
+    experiment = store.load(key)
+    task, mark = task_for(key).for_set(rid), experiment.marking(rid)
+    split = rid if experiment.plugin else experiment.resource(rid).split
+    cases = task.cases(rid, True)
+    shown = [] if split == "test" else cases[:count]
+    return dict(id=rid, split=split, count=len(cases), draft=any(c.draft for c in cases), scoring=None if experiment.plugin else mark.scoring,
+                labels=mark.labels, instructions=mark.instructions, hidden=split == "test",
+                questions=[dict(id=c.id, prompt=question(c), expected=expected(c.judge("", []))) for c in shown])  # fmt: skip
 
 
 def listing(experiment=None, everywhere=False):

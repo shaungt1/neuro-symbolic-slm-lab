@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { connected, listen } from "./news"
 import type { Assistant, Catalog, Kinds, Model, Payload, Settings, Summary, Target, View } from "./types"
 
-export type Page = "Start" | "Experiment" | "Models" | "Visualizer" | "Knowledge graph" | "Pipelines" | "Chat" | "Benchmarks" | "Library" | "Methods"
+export type Page = "Start" | "Experiment" | "Models" | "Visualizer" | "Knowledge graph" | "Pipelines" | "Chat" | "Tests" | "Library" | "Methods"
 export type Event = { type: string; index: number; [key: string]: unknown }
 
 /* Everything the pages share. `view` is the loaded experiment. Nothing of any other one is in here. */

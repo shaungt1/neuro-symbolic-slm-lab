@@ -62,7 +62,7 @@ Open the model in the **Visualizer**. Click layers to switch them off or remove 
 1. Test the parent on your development questions.
 2. Run **Prune channels** at 5%, ranked by activation, with Rehearsal ticked. Benchmark it.
 3. Run the same cut without Rehearsal. The answers should match the rehearsal closely.
-4. Compare all three on the Benchmarks page. Read the "lost" list first. A better average can hide a lost case.
+4. Compare all three on the Tests page. Read the "lost" list first. A better average can hide a lost case.
 5. If it lost cases, train a recovery adapter with **QLoRA**, merge it, and benchmark again.
 6. Tag it `keep` or `rejected`, and write why in the note.
 

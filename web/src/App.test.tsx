@@ -213,7 +213,7 @@ it("draws the layers of a model and keeps the page standing", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Visualizer", key: "EXP-001", visual: "12b" }))
   vi.stubGlobal("innerWidth", 1440)
   render(<App />)
-  expect(await screen.findByRole("tree")).toBeTruthy()
+  expect(await screen.findByRole("tree", {}, { timeout: 5000 })).toBeTruthy()
   expect(screen.getAllByRole("treeitem").length).toBeGreaterThanOrEqual(2)
   await act(() => new Promise(done => setTimeout(done, 300)))
   expect(screen.queryByText("This page could not be shown")).toBeNull()

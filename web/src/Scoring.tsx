@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { BookCheck, Check, CircleDashed, FileDown, FileUp, Gavel, Minus, Play, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -43,14 +43,13 @@ export function Verdict({ first, second, letter }: { first: string; second: stri
     {saved ? <p className="complete">{saved}</p> : v.result && <div className="row wrap"><Button size="sm" variant="secondary" disabled={!v.can_record} onClick={record}><BookCheck />Write this on the library card</Button>{!v.can_record && <span className="small muted">{v.blocked[0]}.</span>}</div>}</div>
 }
 
-export function AllMeasures({ test }: { test: Test }) {
+export function AllMeasures({ test, flat }: { test: Test; flat?: boolean }) {
   const [data, set] = useState<{ measures: Measured[]; goal: Goal }>(), [open, show] = useState(false), [error, setError] = useState("")
   useEffect(() => { get<{ measures: Measured[]; goal: Goal }>(`tests/${test.id}/measures`).then(set).catch(e => setError(say(e))) }, [test])
   const g = data?.goal, groups = [...new Set(data?.measures.map(m => m.group))]
   return <>{g && <p className="row wrap"><Mark state={g.state} /><span>Target of this experiment: {data!.measures.find(m => m.id === g.measure)?.name ?? g.measure} of at least {percent(g.target)}. Measured {percent(g.value)}, likely between {percent(g.range[0])} and {percent(g.range[1])}.</span></p>}<Problem text={error} />
-    {data && <details open={open} onToggle={e => show(e.currentTarget.open)}>
-      <summary>What this test measured, in full ({data.measures.length} measures)</summary>
-      {open && <><p className="quiet">Each one answers a different question about the same answers. "Likely" is the range the true value is probably in, given how many answers there were.</p>
+    {data && <Fold flat={flat} open={open} show={show} name={`What this test measured, in full (${data.measures.length} measures)`}>
+      {(open || flat) && <><p className="quiet">Each one answers a different question about the same answers. "Likely" is the range the true value is probably in, given how many answers there were.</p>
         {groups.map(name => <div key={name}><h4>{name}</h4><div className="table"><table>
           <thead><tr><th>What it answers</th><th className="num">Result</th><th className="num">Out of</th><th className="num">Likely</th><th>Reading it</th></tr></thead>
           <tbody>{data.measures.filter(m => m.group === name).map(m => <tr key={m.id}>
@@ -58,8 +57,9 @@ export function AllMeasures({ test }: { test: Test }) {
             <td className="num"><b>{number(m)}</b></td>
             <td className="num muted">{m.hits != null ? `${m.hits} of ${m.total}` : m.total > 1 ? plural(m.total, "answer") : ""}</td>
             <td className="num muted">{m.range && (m.shape === "score" ? m.range.map(x => x.toFixed(2)).join(" to ") : m.range.map(x => percent(x)).join(" to "))}</td>
-            <td className="muted small">{m.better} is better, {MADE_BY[m.by] ?? "by code"}</td></tr>)}</tbody></table></div></div>)}</>}</details>}</>
+            <td className="muted small">{m.better} is better, {MADE_BY[m.by] ?? "by code"}</td></tr>)}</tbody></table></div></div>)}</>}</Fold>}</>
 }
+const Fold = ({ flat, open, show, name, children }: { flat?: boolean; open: boolean; show: (v: boolean) => void; name: string; children: ReactNode }) => flat ? <>{children}</> : <details open={open} onToggle={e => show(e.currentTarget.open)}><summary>{name}</summary>{children}</details>
 
 type Exam = { key: string; name: string; count: number; good: Rate; bad: Rate; kappa: number | null; passed: boolean; why: string[]; unsure: number; controls: Rate }
 type JudgeState = { rubric: { id: string; name: string; question: string; passes: string; fails: string }; exams: Exam[]; rules: { marks: number; each: number }; needed: number; left: number; all: number; people: number; judges: { name: string; marks: number; current: boolean }[] }
@@ -96,14 +96,19 @@ export function BringIn({ view, done }: { view: View; done: () => void }) {
   const answers = useRef<HTMLInputElement>(null)
   async function upload(f: File) {
     setError(""); setNote("")
-    try { const r = await fetch(`/api/${path}?file=${enc(f.name)}&model=${enc(model)}&draft=${draft}`, { method: "POST", body: f }), body = await r.json(); if (!r.ok) throw Error(body.detail); setNote(`Marked ${plural(body.summary.cases, "answer")} of ${model}. The test is in the list below.`); done() } catch (e) { setError(say(e)) }
+    try { const r = await fetch(`/api/${path}?file=${enc(f.name)}&model=${enc(model)}&draft=${draft}`, { method: "POST", body: f }), body = await r.json(); if (!r.ok) throw Error(body.detail); setNote(`Marked ${plural(body.summary.cases, "answer")} of ${model}.`); done() } catch (e) { setError(say(e)) }
   }
   if (!view.sets.length) return null
-  return <section><details><summary>Test a model that does not run here</summary><div className="stack"><p>For a model in the cloud or on another computer. Download the questions, let the model answer them, fill in the column <code>answer</code>, and bring the file back. The lab marks it exactly like its own tests and labels it as brought in.</p>
-    <div className="fields"><Label text="Question set"><select aria-label="Question set to take along" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} — {purposeOf(s.split)}</option>)}</select></Label><Label text="Name of the model"><input value={model} onChange={e => setModel(e.target.value)} /></Label></div>
-    {chosen && !chosen.reviewed && <label className="row toggle"><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Use although nobody has checked the right answers</strong><small>The result is marked as a draft.</small></span></label>}
-    <div className="row wrap"><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button><Button variant="secondary" disabled={!model.trim()} title={model.trim() ? "" : "Name the model first"} onClick={() => answers.current?.click()}><FileUp />Bring back the answers</Button>
-      <input ref={answers} type="file" hidden aria-label="Choose the file with the answers" accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></details></section>
+  return <ol className="tsJourney">
+    <li className="tsStep"><b aria-hidden>1</b><div><h4>Take the questions along</h4><p className="small">You get a table with the exact text for every question. The right answers are not in it.</p>
+      <Label text="Question set"><select aria-label="Question set to take along" value={set} onChange={e => setSet(e.target.value)}>{view.sets.map(s => <option key={s.id} value={s.id}>{s.name} ({purposeOf(s.split).toLowerCase()})</option>)}</select></Label>
+      <div><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button></div></div></li>
+    <li className="tsStep"><b aria-hidden>2</b><div><h4>Let the other model answer</h4><p className="small">Give it the text in the column <code>prompt</code>, one row at a time, and write what it says into the column <code>answer</code>. Do not change the column <code>id</code>.</p></div></li>
+    <li className="tsStep"><b aria-hidden>3</b><div><h4>Bring the answers back</h4><p className="small">The lab marks them exactly like its own tests, and labels the result as brought in. CSV, TSV, Excel, JSON and JSONL files work.</p>
+      <Label text="Name of the model that answered"><input value={model} onChange={e => setModel(e.target.value)} /></Label>
+      {chosen && !chosen.reviewed && <label className={"stPick" + (draft ? " on" : "")}><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Mark them although nobody has confirmed the right answers</strong><small>The score will be labelled as a draft. To confirm the answers instead, open the Data tab of the experiment.</small></span></label>}
+      <div className="row wrap"><Button disabled={!model.trim() || (!!chosen && !chosen.reviewed && !draft)} onClick={() => answers.current?.click()}><FileUp />Bring back the answers</Button>{!model.trim() && <span className="small muted">Name the model first.</span>}
+        <input ref={answers} type="file" hidden aria-label="Choose the file with the answers" accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></li></ol>
 }
 
 /* The same questions by topic. Darker is better, and every cell says its number. */

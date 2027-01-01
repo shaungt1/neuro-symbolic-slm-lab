@@ -19,6 +19,7 @@ from .. import (
     pipelines,
     review,
     store,
+    testguide,
     verdicts,
     workspace,
 )
@@ -139,6 +140,30 @@ def tests(experiment: str | None = None, everywhere: bool = False):
     return benchmark.listing(experiment, everywhere)
 
 
+@router.get("/tests/manual")
+def tests_manual():
+    """What a test is and how to read it. The same text as docs/guides/TESTS.md."""
+    return testguide.explained()
+
+
+class TestPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    experiment: str
+    tests: list[dict] = Field(min_length=1, max_length=200)
+
+
+@router.post("/tests/review")
+def review_tests(body: TestPlan):
+    """Whether these tests can start, how sure their score will be, and how long they take. Nothing runs."""
+    return review.tests(body.tests, body.experiment)
+
+
+@router.get("/experiments/{key}/questions/{rid}")
+def questions(key: str, rid: str):
+    """The first questions of a set. Those of a final test stay closed."""
+    return benchmark.look_at(key, rid)
+
+
 @router.get("/tests/compare")
 def compare(ids: str):
     result = benchmark.compare(ids.split(",")[:12])
@@ -185,6 +210,23 @@ def export_answers(run: str):
 @router.get("/tests/{run}")
 def detail(run: str):
     return benchmark.load(run, rows=True)
+
+
+class Label(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    label: str = Field(max_length=80)
+
+
+@router.put("/tests/{run}/name")
+def name_test(run: str, body: Label):
+    return benchmark.rename(run, body.label)
+
+
+@router.post("/tests/{run}/again")
+def test_again(run: str):
+    """The same test once more, with the same settings."""
+    experiment, values = benchmark.again(run)
+    return jobs.batch([dict(pipeline="benchmark", values=values)], experiment)[0]
 
 
 @router.get("/tests/{run}/measures")

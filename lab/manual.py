@@ -386,16 +386,22 @@ def document():
 
 
 def main():
-    p = argparse.ArgumentParser(description="Write the documentation of the pipelines.")
-    p.add_argument("--check", action="store_true", help="only say whether the file is up to date")
+    from . import testguide
+
+    p = argparse.ArgumentParser(description="Write the documentation of the pipelines and the tests.")
+    p.add_argument("--check", action="store_true", help="only say whether the files are up to date")
     a = p.parse_args()
+    for guide in (document, testguide.document):
+        file, text = (FILE if guide is document else testguide.FILE), guide()
+        name = file.relative_to(ROOT).as_posix()
+        if not a.check:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(text, encoding="utf8", newline="\n")
+            print("Written:", name)
+        elif not file.exists() or file.read_text("utf8") != text:
+            raise SystemExit(f"{name} is out of date. Run ./start.sh manual")
     if a.check:
-        if not FILE.exists() or FILE.read_text("utf8") != document():
-            raise SystemExit("docs/guides/PIPELINES.md is out of date. Run ./start.sh manual")
-        return print("Up to date")
-    FILE.parent.mkdir(parents=True, exist_ok=True)
-    FILE.write_text(document(), encoding="utf8", newline="\n")
-    print("Written:", FILE.relative_to(ROOT))
+        print("Up to date")
 
 
 if __name__ == "__main__":

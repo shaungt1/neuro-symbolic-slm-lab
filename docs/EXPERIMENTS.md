@@ -34,7 +34,7 @@ The profile's **Overview** lists what this kind of work still needs. Steps marke
 
 1. **Test the plain model first.** Every capability is off when you load an experiment. This result is what everything else is compared with.
 2. **Add one capability and test it alone.** Then you know what it does by itself.
-3. **Test combinations.** The Benchmarks page can queue them for you: each one alone, one more each time, all together, or all but one.
+3. **Test combinations.** The Tests page can queue them for you: each one alone, one more each time, all together, or all but one.
 4. **Compare.** Look at the questions that were lost, not only at the average.
 5. **Change the model last.** Prune, train or compress a copy, then run the same questions again.
 6. **Open the final test once**, when you have stopped changing things.

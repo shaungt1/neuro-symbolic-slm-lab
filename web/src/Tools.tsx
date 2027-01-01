@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { BarChart3, Bot, DownloadCloud, Eye, FileCode2, FileText, Hash, Network, PackageOpen, PenLine, ShieldCheck, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { CopyButton, Problem } from "./parts"
+import { CopyButton, Problem, Tip } from "./parts"
 import { Build, Quality, Review, Write } from "./Files"
 import { DataProfile, PublicSet } from "./Import"
 import { Preview } from "./Preview"
@@ -35,12 +35,17 @@ export function ToolsTab({ view, done, open, help }: { view: View; done: (v: Vie
   ]
   const one = tools.find(t => t.id === at), scripts = [...(view.own ?? []).map(id => ["extensions/" + id + ".py", view.offers?.find(k => k.id === id)?.summary ?? "A capability", "Capability"]), ...(view.plugins?.own ?? []).map(n => [`plugins/${n}.py`, "How this experiment asks its questions and marks the answers", e.plugin === n ? "In use" : "Not in use"])]
   const card = (t: Tool) => <li key={t.id} className="stTool"><div className="row"><t.icon aria-hidden /><h4>{t.name}</h4></div><p>{t.what}</p><dl className="stFacts"><div><dt>Needs</dt><dd>{t.needs}</dd></div><div><dt>You get</dt><dd>{t.gives}</dd></div><div><dt>Uses</dt><dd>{t.model}</dd></div></dl>{t.missing && <small className="note">{t.missing}</small>}<div><Button size="sm" variant="secondary" disabled={!!t.missing} aria-label={`Open: ${t.name}`} onClick={() => t.id === "assistant" ? help() : set(t.id)}>Open</Button></div></li>
-  return <><section><h3><FileCode2 />Only in this experiment</h3><p>Programs kept in the folder of this experiment. No other experiment can see or use them.</p>
+  return <><section><h3><FileCode2 />Only in this experiment<Tip title="Only in this experiment">
+    <p>Code written for this experiment and nothing else. No other experiment is offered it, can name it or can copy it.</p>
+    <p>Each one says what it does, what it needs before it will run, and what you get back. Open one to run it.</p>
+    <p>To add your own, write it into this experiment's folder and it appears here. A script you run yourself goes on the Code tab instead.</p></Tip></h3><p>Programs kept in the folder of this experiment. No other experiment can see or use them.</p>
       {scripts.map(([file, what, state]) => <div className="fileRow" key={file}><div><strong>{what}</strong><small><code>{file}</code></small></div><span className="tag">{state}</span></div>)}
       {!!view.own_problems?.length && view.own_problems.map(p => <p className="failed" key={p}>This program could not be loaded: {p}</p>)}
       {!scripts.length && <p>None yet. This experiment uses only the shared tools below.</p>}
       <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => open("capabilities")}>Open the capabilities</Button><CopyButton label="Copy the folder" text={view.folder} /></div></section>
-    <section><h3><Hash />In every experiment</h3><p>Shared tools of the lab. They work only on the data of the experiment that is open, which is now <b>{e.name}</b>.</p>
+    <section><h3><Hash />In every experiment<Tip title="In every experiment">
+    <p>Tools the whole lab shares. They are the same everywhere, but each one only ever touches the data of the experiment you have open.</p>
+    <p>Use these for the ordinary jobs: checking data, counting tokens, building a graph from tables, writing the brief for whoever prepares data.</p></Tip></h3><p>Shared tools of the lab. They work only on the data of the experiment that is open, which is now <b>{e.name}</b>.</p>
       {[...new Set(tools.map(t => t.group))].map(g => <div key={g}><h4>{g}</h4><ul className="stTools">{tools.filter(t => t.group === g).map(card)}</ul></div>)}</section>
     {one && (one.id === "write" ? one.body(() => set(undefined)) : <Dialog open onOpenChange={v => { if (!v) { set(undefined); setHeld(undefined) } }}><DialogContent className={"reader " + (one.wide ? "sm:max-w-5xl" : "sm:max-w-3xl")}><DialogTitle>{one.name}</DialogTitle><DialogDescription>{one.what}</DialogDescription>{one.body(() => set(undefined))}</DialogContent></Dialog>)}</>
 }

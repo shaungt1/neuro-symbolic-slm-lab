@@ -56,7 +56,9 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
       done(r.view, r.added)
     } catch (e) { setError(say(e)) }
   }
-  return <section className="review"><h3><ClipboardCheck />Check before adding</h3><p>The lab guessed what each file is. Correct it here. Nothing joins {key} until you press Add.</p>
+  return <section className="review"><h3><ClipboardCheck />Check before adding<Tip title="Check before adding">
+    <p>The lab reads each file and guesses what it is. Nothing joins this experiment until you press Add, so this is the moment to correct it.</p>
+    <p>Get the type right: it decides how the file is checked, what can use it, and how its answers are marked. A question set also needs to say what it is for, because a set used for practice must never be the one used for the final score.</p></Tip></h3><p>The lab guessed what each file is. Correct it here. Nothing joins {key} until you press Add.</p>
     {held.files.map(f => <div className="held" key={f.id}><div className="row wrap"><input aria-label="Name" value={f.title} disabled={!!f.refused} onChange={e => change(f.id, { title: e.target.value })} />
       <select aria-label="Type" value={f.kind} disabled={!!f.refused} onChange={e => kindOf(f.id, e.target.value)}>{kinds?.resources.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
       {f.kind === "questions" && <select aria-label="Purpose" title={kinds?.splits[f.split]} value={f.split} onChange={e => change(f.id, { split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{s}</option>)}</select>}
@@ -196,7 +198,9 @@ export function DataTab({ view, done, open: tab }: { view: View; done: (v: View)
      think in. By type otherwise, which is what the lab knows before anyone has said anything. */
   const [by, setBy] = useKept("dataGroupedBy", (view.collections ?? []).length ? "collection" : "kind")
   const groups = useMemo(() => grouped(files, view.collections), [files, view.collections])
-  return <><section><div className="row spread wrap"><div><h3>Data of this experiment</h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
+  return <><section><div className="row spread wrap"><div><h3>Data of this experiment<Tip title="Data of this experiment">
+    <p>Every file this experiment holds, and no other experiment's. Click one to see where it came from, what is in it, and which capabilities and tests use it.</p>
+    <p>The dots beside a file rename it, describe it, put it in a collection, confirm its answers, or take it away. Group by collection to see them under your own names, or by type to see them under what the lab does with each.</p></Tip></h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
     {waiting.length > 0 && <p className="notice">The answers in {waiting.map(f => f.name).join(", ")} are not confirmed. If you provided them and they are right, click <b>Confirm the answers</b> beside the file.</p>}
     {(view.collections ?? []).length > 0 && <fieldset className="stPicks"><legend>How to group these files</legend>
       <p>By collection shows them under the names you gave. By type shows them under what the lab does with each.</p>
@@ -251,6 +255,8 @@ export function ModelDocuments({ model, name }: { model: string; name: string })
   const [files, setFiles] = useState<(Resource & { experiment: string })[]>(), { view } = useLab()
   useEffect(() => { get<typeof files>(`models/${model}/documents`).then(setFiles).catch(() => setFiles([])) }, [model, view?.experiment.updated])
   const mine = files?.filter(f => !view || f.experiment === view.experiment.id), elsewhere = files && mine ? files.length - mine.length : 0
-  return <section><h3>Documents about {name}</h3>{mine && <DocumentGrid files={mine} />}{mine?.length === 0 && <p>None in {view ? view.experiment.name : "any experiment"}. Add a document to an experiment, then tick this model under the three dots.</p>}
+  return <section><h3>Documents about {name}<Tip title="Documents about this model">
+    <p>Papers and notes that somebody marked as being about this model, from the dots beside a document on the Documents tab.</p>
+    <p>They are here to be read. A document only reaches a model in a prompt if a capability is connected to it.</p></Tip></h3>{mine && <DocumentGrid files={mine} />}{mine?.length === 0 && <p>None in {view ? view.experiment.name : "any experiment"}. Add a document to an experiment, then tick this model under the three dots.</p>}
     {elsewhere > 0 && <p className="small">{plural(elsewhere, "document")} about this model in other experiments. Load that experiment to read them.</p>}</section>
 }

@@ -27,6 +27,6 @@ export function Preview({ view }: { view: View }) {
       {t.idle.map(c => <div className="finding note" key={c.id}><Info aria-hidden /><div><strong>{view.experiment.capabilities.find(x => x.id === c.id)?.name ?? c.id}: Not ready</strong><p>{c.why.join("; ")}</p></div></div>)}
       {!t.instructions && <div className="finding note"><Info aria-hidden /><div><strong>The model gets no instructions</strong><p>Nothing tells it what its task is or how to answer. Write the instructions on the Overview, under Asking and marking.</p></div></div>}
       <div className="row spread wrap"><h4>Question {t.number + 1} of {t.questions}</h4><div className="row"><Button size="sm" variant="secondary" disabled={busy || !t.number} onClick={() => go(t.number - 1)}><ArrowLeft />Previous</Button><Button size="sm" variant="secondary" disabled={busy || t.number >= t.questions - 1} onClick={() => go(t.number + 1)}>Next<ArrowRight /></Button></div></div>
-      <div className="stBeside"><div><h4>Without capabilities</h4><Talk turns={t.alone} /></div><div><h4>With all capabilities</h4><Talk turns={t.sent} /></div></div>
+      <div className="stBeside"><div><h4>Without capabilities</h4><p className="quiet">What the model is asked when nothing is added.</p><Talk turns={t.alone} /></div><div><h4>With all capabilities</h4><p className="quiet">The same question with everything this experiment adds.</p><Talk turns={t.sent} /></div></div>
       {t.answer && <details><summary>The right answer</summary><pre>{t.answer}</pre></details>}</>}</div>
 }

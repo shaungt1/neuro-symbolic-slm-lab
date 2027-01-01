@@ -1,5 +1,5 @@
 import { Component, cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react"
-import { Check, CircleQuestionMark, Copy, Eye, FlaskConical } from "lucide-react"
+import { Check, CircleQuestionMark, Copy, FlaskConical, Info } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -8,9 +8,12 @@ import { useLab } from "./session"
 import type { Option } from "./types"
 
 /* The small eye beside a setting. It opens an explanation and changes nothing. */
+/* The one information icon of the whole lab. It is an "i", never an eye: an eye says "look at the
+   thing", and every one of these says "here is what this is". 68 of them sit across 26 screens,
+   so they are all the same shape, in the same place, and open the same way. */
 export function Tip({ title, children }: { title?: string; children: ReactNode }) {
   return <Popover>
-    <PopoverTrigger asChild><button type="button" className="tip" aria-label={"Explain " + (title ?? "this")} onClick={e => e.stopPropagation()}><Eye /></button></PopoverTrigger>
+    <PopoverTrigger asChild><button type="button" className="tip" aria-label={"Explain " + (title ?? "this")} onClick={e => e.stopPropagation()}><Info /></button></PopoverTrigger>
     <PopoverContent className="tipText">{title && <strong>{title}</strong>}<div>{children}</div></PopoverContent>
   </Popover>
 }

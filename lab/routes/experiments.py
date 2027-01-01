@@ -110,6 +110,10 @@ def view(key: str):
         experiment=e.model_dump(), folder=str(store.folder(key)), steps=workspace.readiness(e, models),
         techniques=offered, problems=problems, scopes=scopes, sets=sets, graphs=graphs,
         offers=capabilities.listing(e), own=sorted(own), own_problems=broken,
+        # The names this experiment groups its files under, each with how many it holds. The list
+        # is read from the files themselves, so naming a new one needs nothing set up first.
+        collections=[dict(name=c, files=sum(1 for r in e.resources if r.collection == c))
+                     for c in sorted({r.collection for r in e.resources if r.collection})],
         shared=[dict(id=k["id"], name=k["name"], place=k["place"]) for k in capabilities.listing()],
         plugins=dict(own=mine, shared=shared_plugins), lab_problems=list(capabilities.SHARED_PROBLEMS),
         made=[m["id"] for m in models if m["experiment"] == key],
@@ -321,6 +325,16 @@ def write_file(key: str, body: Written):
 def change_file(key: str, rid: str, body: dict[str, Any]):
     workspace.change(key, rid, body)
     return view(key)
+
+
+@router.post("/experiments/{key}/reseal")
+def reseal_files(key: str, only: list[str] | None = None):
+    """Read this experiment's files again after one of its own scripts rewrote them.
+
+    Each file is checked exactly as an upload is checked. A file that no longer fits its kind is
+    refused with the reason and the experiment keeps the record it had.
+    """
+    return dict(view(key), resealed=workspace.reseal(key, tuple(only or ())))
 
 
 @router.delete("/experiments/{key}/files/{rid}")

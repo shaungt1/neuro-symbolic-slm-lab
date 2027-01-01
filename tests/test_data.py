@@ -416,3 +416,32 @@ def test_a_rewritten_file_that_no_longer_fits_is_refused_and_the_old_record_kept
     assert found["state"] == "refused" and found["why"]
     kept = next(x for x in store.load(key).resources if x.id == r.id)
     assert kept.count == 4 and kept.sha256 == r.sha256  # the experiment keeps what it had
+
+
+def test_files_can_be_grouped_into_collections_the_owner_names(key):
+    """Twenty files of one kind are unreadable as twenty rows. A collection is the owner's own name
+    for a group of them, invented when they name it and never required."""
+    a = add(key, "first.jsonl", [dict(prompt="One?", answer="1")])
+    b = add(key, "second.jsonl", [dict(prompt="Two?", answer="2")])
+    assert store.load(key).resource(a.id).collection == ""   # nothing is grouped until it is said
+
+    workspace.change(key, a.id, {"collection": "Reviewed answers"})
+    workspace.change(key, b.id, {"collection": "Reviewed answers"})
+    held = store.load(key)
+    assert {r.collection for r in held.resources if r.id in (a.id, b.id)} == {"Reviewed answers"}
+
+    workspace.change(key, b.id, {"collection": ""})           # and a file can leave one
+    assert store.load(key).resource(b.id).collection == ""
+
+
+def test_a_collection_is_listed_with_how_many_it_holds(key):
+    a = add(key, "first.jsonl", [dict(prompt="One?", answer="1")])
+    b = add(key, "second.jsonl", [dict(prompt="Two?", answer="2")])
+    for rid in (a.id, b.id):
+        workspace.change(key, rid, {"collection": "Source records"})
+    from fastapi.testclient import TestClient
+
+    from lab.api import app
+
+    found = TestClient(app).get(f"/api/experiments/{key}").json()["collections"]
+    assert found == [dict(name="Source records", files=2)]

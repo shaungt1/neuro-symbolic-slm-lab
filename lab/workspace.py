@@ -238,7 +238,7 @@ def write_text(key, name, text, kind, split=None, about=()):
 
 def change(key, rid, changes):
     """Edit what is known about a file. Changing its text makes it unreviewed again."""
-    allowed = {"name", "note", "about", "split", "reviewed_by", "source", "text", "marking"}
+    allowed = {"name", "note", "about", "split", "reviewed_by", "source", "text", "marking", "collection"}
     if extra := set(changes) - allowed:
         raise ValueError("Cannot be edited: " + ", ".join(sorted(extra)))
     with store.guard:

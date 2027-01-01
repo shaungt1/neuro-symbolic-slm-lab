@@ -82,6 +82,10 @@ class Resource(Part):
     note: str = Field(default="", max_length=2000)
     about: list[str] = Field(default_factory=list, max_length=40)  # Models a document describes.
     marking: Task | None = None  # How the answers of this question set are marked, if not like the rest.
+    # A name the owner of the experiment gives a group of files, so that a set of twenty can be
+    # read as one thing. A file belongs to at most one. The lab never invents or requires one: an
+    # experiment with no collections reads exactly as it did before.
+    collection: str = Field(default="", max_length=80)
 
 
 class Capability(Part):

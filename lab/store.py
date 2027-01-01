@@ -136,6 +136,26 @@ class Made(Part):
     adapter: str | None = None
 
 
+class Attempt(Part):
+    """One thing tried in a stage, and what came of it.
+
+    A stage usually takes several goes. Most of them are worth keeping a record of precisely
+    because they did not work: knowing that a setting was already tried, on which model, and what
+    it did, is what stops the same ground being covered twice and is what a report has to show.
+    An attempt is never deleted by the lab; the person who made it decides.
+    """
+
+    id: str = Field(pattern=NAME)
+    at: str  # When it was written down.
+    what: str = Field(min_length=1, max_length=2000)  # What was tried, in words.
+    model: str = Field(default="", max_length=80)  # The model it was tried on, if it was one.
+    pipeline: str = Field(default="", max_length=40)  # The operation used, if any.
+    values: dict[str, Any] = Field(default_factory=dict)  # The settings it was tried with.
+    found: str = Field(default="", max_length=4000)  # What happened, measured or observed.
+    outcome: Literal["open", "kept", "dropped"] = "open"
+    tests: list[str] = Field(default_factory=list, max_length=40)  # Scored tests that belong to it.
+
+
 class Stage(Part):
     """One step of an experiment, with everything that belongs to it."""
 
@@ -153,7 +173,9 @@ class Stage(Part):
     makes: list[Made] = Field(default_factory=list, max_length=8)
     jobs: list[str] = Field(default_factory=list, max_length=200)
     result: str = Field(default="", max_length=8000)
-    failed: str = Field(default="", max_length=8000)  # What was tried and did not work.
+    failed: str = Field(default="", max_length=8000)  # What was tried and did not work, in summary.
+    # Every go at this stage, kept or not. `failed` says it in a sentence; this says it one by one.
+    tried: list[Attempt] = Field(default_factory=list, max_length=200)
     done: dict[str, Any] | None = None  # When it was finished, with the fingerprints of that moment.
 
 

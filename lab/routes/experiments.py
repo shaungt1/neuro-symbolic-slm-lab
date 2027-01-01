@@ -640,6 +640,25 @@ class Finish(Body):
     failed: str = Field(default="", max_length=8000)
 
 
+@router.post("/experiments/{key}/stages/{ident}/tried")
+def add_attempt(key: str, ident: str, body: dict[str, Any]):
+    """Write down one thing tried in this stage, whether it worked or not."""
+    stages.tried(key, ident, body.pop("what", ""), **body)
+    return stages.board(key)
+
+
+@router.patch("/experiments/{key}/stages/{ident}/tried/{attempt}")
+def change_attempt(key: str, ident: str, attempt: str, body: dict[str, Any]):
+    stages.retry(key, ident, attempt, body)
+    return stages.board(key)
+
+
+@router.delete("/experiments/{key}/stages/{ident}/tried/{attempt}")
+def drop_attempt(key: str, ident: str, attempt: str):
+    stages.forget(key, ident, attempt)
+    return stages.board(key)
+
+
 @router.post("/experiments/{key}/stages/{ident}/finish")
 def finish_stage(key: str, ident: str, body: Finish):
     stages.finish(key, ident, body.result, body.failed)

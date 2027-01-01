@@ -328,6 +328,68 @@ def start(key, ident, action):
     return queued
 
 
+# --- Every go at a stage, kept or not
+
+
+def tried(key, ident, what, **more):
+    """Write down one thing tried in a stage. Nothing here is ever removed by the lab.
+
+    A stage takes several goes, and most of them are worth recording precisely because they did
+    not work: what was tried, on which model, with what settings, and what it did. That is what
+    stops the same ground being covered twice, and it is what a report has to be able to show.
+    """
+    if not str(what).strip():
+        raise ValueError("Say what was tried, in a sentence")
+    with store.guard:
+        e = store.load(key)
+        stage = find(e, ident)
+        if more.get("model"):
+            scope.require(key, more["model"])
+        if (p := more.get("pipeline")) and p not in pipelines.BY_ID:
+            raise ValueError(f"There is no operation called {p}")
+        made = store.Attempt(
+            id=store.unique(store.slug(str(what)[:40]) or "try", {a.id for a in stage.tried}),
+            at=store.now(), what=str(what).strip(),
+            model=more.get("model") or "", pipeline=more.get("pipeline") or "",
+            values=more.get("values") or {}, found=(more.get("found") or "").strip(),
+            outcome=more.get("outcome") or "open", tests=list(more.get("tests") or []),
+        )  # fmt: skip
+        stage.tried.append(made)
+        store.update(key, dict(stages=[x.model_dump() for x in e.stages]))
+        return made
+
+
+def retry(key, ident, attempt, changes):
+    """Change what is written about one attempt: usually what it found, and whether it was kept."""
+    allowed = {"what", "found", "outcome", "model", "pipeline", "values", "tests"}
+    if extra := set(changes) - allowed:
+        raise ValueError("Cannot be edited: " + ", ".join(sorted(extra)))
+    with store.guard:
+        e = store.load(key)
+        stage = find(e, ident)
+        one = next((a for a in stage.tried if a.id == attempt), None)
+        if not one:
+            raise ValueError(f"{ident} has nothing tried called {attempt}")
+        if changes.get("model"):
+            scope.require(key, changes["model"])
+        stage.tried = [store.Attempt.model_validate(a.model_dump() | changes) if a.id == attempt else a
+                       for a in stage.tried]  # fmt: skip
+        store.update(key, dict(stages=[x.model_dump() for x in e.stages]))
+        return next(a for a in stage.tried if a.id == attempt)
+
+
+def forget(key, ident, attempt):
+    """Take one attempt off the record. Only a person does this, never the lab."""
+    with store.guard:
+        e = store.load(key)
+        stage = find(e, ident)
+        if not any(a.id == attempt for a in stage.tried):
+            raise ValueError(f"{ident} has nothing tried called {attempt}")
+        stage.tried = [a for a in stage.tried if a.id != attempt]
+        store.update(key, dict(stages=[x.model_dump() for x in e.stages]))
+        return stage
+
+
 # --- What came of it
 
 

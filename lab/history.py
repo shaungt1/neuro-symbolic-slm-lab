@@ -29,6 +29,12 @@ def events(key):
     for r in index.listing("run", key, limit=500):
         add(r["created"], "chat", (r["request"].get("prompt") or "A chat")[:160], r["target"]["model"], r["status"], r["id"])
     for s in e.stages:
+        # Every go at a stage, kept or not. One that was dropped belongs here most of all: it is
+        # how somebody later sees that the ground was already covered, and what it cost.
+        for a in s.tried:
+            done = {"kept": "done", "dropped": "failed"}.get(a.outcome, "")
+            add(a.at, "stage", f"{s.name}: {a.what[:140]}",
+                " · ".join(filter(None, [a.model, a.pipeline, a.found[:200]])), done, s.id)  # fmt: skip
         if s.done:
             add(s.done["at"], "stage", f"{s.name} was finished", s.result[:300], "done", s.id)
     if e.plan_lock:

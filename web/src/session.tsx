@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { connected, listen } from "./news"
-import type { Assistant, Catalog, Kinds, Model, Payload, Settings, Summary, Target, View } from "./types"
+import type { Assistant, Catalog, Follow, Kinds, Model, Payload, Settings, Summary, Target, View } from "./types"
 
 export type Page = "Start" | "Experiment" | "Models" | "Visualizer" | "Knowledge graph" | "Pipelines" | "Chat" | "Tests" | "Library"
 export type Event = { type: string; index: number; [key: string]: unknown }
@@ -11,7 +11,7 @@ export type Lab = {
   experiments: Summary[]; view?: View; setView: (v: View) => void; load: (key: string | null, target?: Target) => Promise<void>
   last: string | null; create: () => void; visual?: string; visualize: (model: string, changes?: boolean) => void
   refresh: () => void; go: (page: Page, tab?: string) => void; tab?: string; settings: Settings; update: (s: Partial<Settings>) => void
-  talk: (req: Payload, on: (e: Event) => void, closed?: (clean: boolean) => void) => void; cancel: () => void
+  talk: (req: Payload | Follow, on: (e: Event) => void, closed?: (clean: boolean) => void) => void; cancel: () => void
   prefill?: { pipeline: string; values: Record<string, unknown> }
   openPipeline: (pipeline: string, values?: Record<string, unknown>) => void
   assistant?: Assistant; setAssistant: (a: Assistant) => void; openSettings: (tab?: string) => void

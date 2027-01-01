@@ -2,7 +2,7 @@ page: Chat
 name: Chat
 section: Run and test
 purpose: On this page you ask a model directly, and you see exactly how each answer was made.
-when: Use it to get a feeling for a model, to compare several, and to try out a capability before you test it properly.
+when: Use it to get a feeling for a model, to compare several, to try out a capability before you test it properly, and as the place from which you start to change a model.
 flow:
 - {name: Your question, icon: question, what: "You write a question. You can also say which answer you expect."}
 - {name: Capabilities, icon: change, what: "Everything you switched on adds its part, such as facts from a graph. With everything off, you see the plain model."}
@@ -10,9 +10,12 @@ flow:
 - {name: Checks, icon: test, what: "Rules and checks look at the answer, and the lab compares it with the one you expected."}
 - {name: The record, icon: save, what: "Every step, every setting and the time it took are kept with the answer."}
 parts:
+- {name: Plan, at: chat.plan, what: "The question of your experiment and its stages. The button names the stage you are working on.", how: "Open it when you are not sure what to try next. From there you can go to a stage, or chat with a model that a stage has made. It is only shown when an experiment is open."}
 - {name: The model, at: chat.model, what: "Shows which model answers. Click it to choose another one.", how: "In the same menu you set the precision, attach an adapter, or load a new model."}
+- {name: Change, at: chat.change, what: "The ways to make this model better: add knowledge or checks, teach it, make it smaller, look at its layers, join it with another model, or measure it.", how: "Each button opens the page that does the work, with your model filled in. If something cannot be done with this model, the reason is written there."}
 - {name: Chat or Question list, at: chat.mode, what: "Chat asks one question at a time. Question list asks a whole table of questions and marks the answers.", how: "Use the list when one answer is not enough to judge. You can upload a table or type the questions."}
 - {name: Compare, at: chat.compare, what: "Asks several models the same question and shows the answers beside each other.", how: "Switch it on, and then choose the models. When compared, earlier messages are not sent along, so that every model starts from the same point."}
+- {name: Your chats, at: chat.keep, what: "Begins a new chat, opens an earlier one, or makes something from the chat you have open.", how: "The third button turns your questions into a list that several models can answer, or into examples for training. You check every right answer yourself. The reply of a model is never taken for right by itself."}
 - {name: The questions to start with, at: chat.ideas, what: "Example questions from your experiment.", how: "Click one to put it into the text field. They never come from a final test."}
 - {name: Graph context, at: chat.graph, what: "Adds facts from the knowledge graph of the experiment to your question.", how: "It can be used when the experiment has a graph. Ask once without it and once with it, and compare."}
 - {name: Parameters, at: chat.parameters, what: "How the answer is written, for example how long it may be and how much chance is allowed.", how: "With temperature 0, the same question gives the same answer. That is best for testing."}
@@ -21,8 +24,12 @@ parts:
 tasks:
 - {name: See whether a capability helps, steps: ["Ask a question with every capability off.", "Press Capabilities and switch on one of them.", "Press the round arrow under the last answer to ask the same again.", "Compare the two answers, and read the steps in the side panel.", "One question proves nothing. Use the page Tests to be sure."]}
 - {name: Compare two models, steps: ["Switch on Compare.", "Choose the second model and press Done.", "Ask your question.", "Click the name above each answer to see its time and its steps."]}
+- {name: Turn a chat into a test, steps: ["Ask your questions one by one, and see which ones are difficult for the model.", "Press the button Make test questions or training examples from this chat.", "Choose A list of questions, and write down the right answers.", "Rewrite questions that only make sense after the one before them, because each question is asked alone.", "Press Make a list. The list opens, and you choose which models answer it.", "Press Keep as a question set if you want to use the questions in Tests."]}
+- {name: Go from a chat to a training, steps: ["Press the button Make test questions or training examples from this chat.", "Choose Examples for training, and write down the right answer for each question.", "Press Save. The examples are on the Data tab of your experiment.", "Press Set up the training. Pipelines opens with the model and the examples filled in, and nothing starts until you press Start there."]}
 - {name: Ask a whole list, steps: ["Press Question list.", "Upload a table or type your questions.", "Say which column holds the question and which one the right answer.", "Choose who answers, and start.", "Look through the replies that were marked wrong."]}
 rules:
+- You can refresh or close the page while a model answers. The lab finishes the answer, and the chat is there when you come back.
+- The chosen models, capabilities and parameters are kept in this browser tab. They go back to the start when you load another experiment.
 - The first question takes longer, because the model is loaded into memory first.
 - A single good answer is not proof. Use Tests before you decide anything.
 - When you change a setting, only the next answer changes. Every old answer keeps its own record.
@@ -35,4 +42,5 @@ words:
 files:
 - {what: Chats of an experiment, where: "runs/ in the folder of the experiment"}
 - {what: Chats without an experiment, where: runs/}
+- {what: Chats that you removed, where: "trash/ in the folder of the experiment, or runs/trash/"}
 more: [docs/TECHNIQUES.md, docs/SCORING.md]

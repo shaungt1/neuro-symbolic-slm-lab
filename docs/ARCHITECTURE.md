@@ -507,6 +507,7 @@ flowchart TB
 | [History.tsx](../web/src/History.tsx) | History tab: the timeline and the chats |
 | [Files.tsx](../web/src/Files.tsx), [Reader.tsx](../web/src/Reader.tsx) | Data and Documents tabs, upload and review, thumbnails and readers |
 | [Chat.tsx](../web/src/Chat.tsx), [Inspector.tsx](../web/src/Inspector.tsx), [Markdown.tsx](../web/src/Markdown.tsx) | Chat, its settings, the step list, formatted answers |
+| [ChatTools.tsx](../web/src/ChatTools.tsx) | What surrounds a chat: the plan, the ways to change the model, earlier chats, and making test questions or training examples from a chat |
 | [Bulk.tsx](../web/src/Bulk.tsx) | Question lists in Chat |
 | [Visualizer.tsx](../web/src/Visualizer.tsx), [Nodes.tsx](../web/src/Nodes.tsx), [Panels.tsx](../web/src/Panels.tsx) | The layer canvas, its blocks, and the panels for a layer, the result and measuring |
 | [Tree.tsx](../web/src/Tree.tsx), [Units.tsx](../web/src/Units.tsx), [Changes.tsx](../web/src/Changes.tsx) | The model as a tree, the channels and heads of a layer, and what changed against the parent. Read by [insides.py](../lab/insides.py) |

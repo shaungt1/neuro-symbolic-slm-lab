@@ -25,8 +25,9 @@ export type Turn = { role: "user" | "assistant"; content: string }
 export type Payload = Partial<Settings> & {
   op: "chat" | "load" | "unload" | "impact" | "scan" | "trace" | "bulk"; targets: Target[]; experiment: string | null
   prompt?: string; expected?: string; history?: Turn[]; part?: string; texts?: string[]; design?: string
-  bulk?: string; variants?: string[][]; first?: number | null
+  bulk?: string; variants?: string[][]; first?: number | null; conversation?: string; turn?: number
 }
+export type Follow = { op: "follow"; id: string }  // Join an answer that is already being written.
 export type Trace = { label: string; detail: string; ms: number }
 export type Check = { name: string; ok: boolean; detail: string }
 export type Verdict = {

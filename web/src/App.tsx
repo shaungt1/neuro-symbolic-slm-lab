@@ -11,7 +11,7 @@ import { Gate, Safe } from "./parts"
 import { Chat } from "./Chat"
 import { Home } from "./Home"
 import { GraphPage } from "./Graph"
-import { enc, get, modelsOf, plain, say, type Assistant, type Catalog, type Kinds, type Model, type Payload, type Settings, type Summary, type Target, type View } from "./types"
+import { enc, get, modelsOf, plain, say, type Assistant, type Catalog, type Follow, type Kinds, type Model, type Payload, type Settings, type Summary, type Target, type View } from "./types"
 
 /* Pages load when they are first opened, so Chat is ready sooner. */
 const Profile = lazy(() => import("./Experiments").then(m => ({ default: m.Profile })))
@@ -37,11 +37,21 @@ const sections: { name: string; what: string; pages: [Page, typeof Boxes][] }[] 
   { name: "Run and test", what: "Ask the models you made, and measure which one is better.", pages: [["Chat", MessageSquare], ["Tests", ChartNoAxesColumn]] },
 ]
 const free: Page[] = ["Chat", "Visualizer", "Models", "Library"]  // What works without an experiment.
-const KEEP = "lab.experiment", PLACE = "lab.place"
+const KEEP = "lab.experiment", PLACE = "lab.place", SETTINGS = "lab.settings"
 const BUILD = "lab.build"  // The server build this page last spoke to.
 /* The last experiment is remembered for the start screen. The place is kept for this tab, so a refresh changes nothing. */
 const remembered = () => { try { return localStorage.getItem(KEEP) } catch { return null } }
 const place = (): { page?: Page; key?: string; visual?: string } => { try { const p = JSON.parse(sessionStorage.getItem(PLACE) ?? "{}"); const now = { Benchmarks: "Tests", Methods: "Library" }[p.page as string]; return now ? { ...p, page: now } : p } catch { return {} } }  // Names of pages from before.
+
+/* The models, capabilities and parameters you chose, for this tab. A refresh brings them back. Loading another experiment does not. */
+const chosen = (key?: string): Settings | undefined => { try { const k = JSON.parse(sessionStorage.getItem(SETTINGS) ?? "null"); return k && k.key === (key ?? null) ? { ...defaults, ...k.settings } : undefined } catch { return undefined } }
+/* What you chose may be gone by now: a model that was removed, or a capability that was taken out. Only what is still there comes back. */
+export function still(s: Settings, models: Model[], view?: View): Settings | undefined {
+  const targets = s.targets.flatMap(t => { const m = models.find(m => m.id === t.model && m.ready); return m ? [{ ...t, adapter: t.adapter && m.adapters.includes(t.adapter) && (!view || view.adapters.includes(t.adapter)) ? t.adapter : null }] : [] })
+  if (!targets.length) return undefined
+  const scope = view?.scopes.find(x => x.id === s.org) ?? view?.scopes[0], member = scope?.members.some(m => m.id === s.member) ? s.member : ""
+  return { ...s, targets, org: scope?.id ?? "", member, graph: view?.graphs.some(g => g.id === s.graph) ? s.graph : null, techniques: s.techniques.filter(id => view?.techniques.some(t => t.id === id)) }
+}
 
 export default function App() {
   const [start] = useState(place), [page, setPage] = useState<Page>(start.page ?? "Start"), [tab, setTab] = useState<string>()
@@ -53,7 +63,7 @@ export default function App() {
   const [models, setModels] = useState<Model[]>([]), [loaded, setLoaded] = useState<Target[]>([])
   const [catalog, setCatalog] = useState<Catalog>(), [kinds, setKinds] = useState<Kinds>()
   const [experiments, setExperiments] = useState<Summary[]>([]), [view, setView] = useState<View>()
-  const [settings, configure] = useState<Settings>(defaults)
+  const [settings, configure] = useState<Settings>(() => chosen(start.key) ?? defaults)
   const [busy, setBusy] = useState(false), [assistant, setAssistant] = useState<Assistant>()
   const [prefill, setPrefill] = useState<Lab["prefill"]>(), [config, openSettings] = useState<string>()
   const [guide, openGuide] = useState(false), [help, openHelp] = useState(false), [said, say_] = useState("")
@@ -69,14 +79,14 @@ export default function App() {
     }).catch(() => setOnline(false))
   }, [])
   /* A new session: this experiment's first model, its own files, and every capability off, so the plain model is seen first. */
-  const load = useCallback(async (id: string | null, target?: Target) => {
+  const load = useCallback(async (id: string | null, target?: Target, before?: Settings) => {
     try {
       const found = id ? await get<View>("experiments/" + id) : undefined
       if (id) { setLast(id); try { localStorage.setItem(KEEP, id) } catch { /* Private windows have no storage. */ } }
       const own = modelsOf(found, known.current).filter(m => m.ready && m.can.includes("chat"))
       const first = own[0] ?? known.current.find(m => m.ready && !m.experiment)
       const scope = found?.scopes[0]
-      configure({ ...defaults, targets: [target ?? plain(first)], org: scope?.id ?? "", member: "" })
+      configure((before && still(before, known.current, found)) ?? { ...defaults, targets: [target ?? plain(first)], org: scope?.id ?? "", member: "" })
       setView(found)
     } catch (e) { warn(say(e)); if (id) { setPage("Start"); setLast(null); try { localStorage.removeItem(KEEP) } catch { /* Nothing to forget. */ } } } finally { setWaiting(false) }
   }, [])
@@ -104,7 +114,7 @@ export default function App() {
     if (!online) return
     get<Catalog>("pipelines").then(c => setCatalog(c.pipelines ? c : undefined)).catch(e => warn("The pipelines could not be read. " + say(e)))
     get<Assistant>("assistant").then(setAssistant).catch(e => warn("The assistant settings could not be read. " + say(e)))
-    if (start.key && !view) load(start.key)
+    if (start.key && !view) load(start.key, undefined, chosen(start.key))
   }, [online])
   useEffect(() => { if (key) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(e => warn(say(e))) }, [page])
   /* The forms offer what THIS experiment may use: the shared kinds it allows, plus the ones in its own
@@ -117,8 +127,9 @@ export default function App() {
 
   useEffect(() => { const soon = setTimeout(() => wizard().catch(() => undefined), 600); return () => clearTimeout(soon) }, [])  // So the first click opens it at once.
   useEffect(() => { try { sessionStorage.setItem(PLACE, JSON.stringify({ page, key, visual })) } catch { /* Only the place is lost. */ } }, [page, key, visual])
+  useEffect(() => { if (!waiting) try { sessionStorage.setItem(SETTINGS, JSON.stringify({ key: key ?? null, settings })) } catch { /* Only the choice is lost. */ } }, [settings, key, waiting])
 
-  const talk = useCallback((req: Payload, on: (e: Event) => void, closed?: (clean: boolean) => void) => {
+  const talk = useCallback((req: Payload | Follow, on: (e: Event) => void, closed?: (clean: boolean) => void) => {
     if (socket.current) return
     warn(""); setBusy(true)
     const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/ws")
@@ -127,7 +138,7 @@ export default function App() {
     ws.onopen = () => ws.send(JSON.stringify(req))
     ws.onmessage = ({ data }) => {
       const event = JSON.parse(data) as Event
-      if (event.type === "error") warn(String(event.message))
+      if (event.type === "error" && req.op !== "follow") warn(String(event.message))  // A followed answer that has just ended is read from its file.
       if (event.type === "error" || event.type === "done") clean = true
       on(event)
     }
@@ -172,7 +183,7 @@ export default function App() {
       <button aria-label="Dismiss" onClick={() => setStale(false)}><X /></button></div>}
     {error && <div className="alert row" role="alert">{error}<button aria-label="Dismiss" onClick={() => warn("")}><X /></button></div>}
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}
-    <div className="workspace" hidden={page !== "Chat"}><Chat key={key ?? "none"} shown={page === "Chat"} /></div>
+    <div className="workspace" hidden={page !== "Chat"}>{waiting && online ? <main><p className="chatWait" role="status"><LoaderCircle className="spin stInline" /> Opening the experiment…</p></main> : <Chat key={key ?? "none"} shown={page === "Chat"} />}</div>
     {start_ && <main className="scroll" id="main" tabIndex={-1}><Home /></main>}
     {page === "Visualizer" && <Safe key={"look" + key}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}><Visualizer key={key ?? "none"} /></Suspense></Safe>}
     {!["Chat", "Start", "Visualizer"].includes(page) && <main className="scroll" id="main" tabIndex={-1}><Safe key={page + key}><Suspense fallback={<div className="page"><LoaderCircle className="spin" /></div>}>

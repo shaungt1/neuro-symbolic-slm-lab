@@ -1,0 +1,6 @@
+/* The information dialog and the drawing of where a method acts. Used by About.tsx on every page. */
+.aboutParts{display:grid;gap:14px;margin:0}.aboutParts dt{font-weight:600;font-size:14px;color:#ecf0f5;margin-bottom:3px}.aboutParts dd{margin:0;font-size:13.5px;line-height:1.65;color:#b9c3d0}.row.end{justify-content:flex-end}
+.about{overflow:auto}
+.where{margin:4px 0;display:grid;gap:10px}.where ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}.where li{position:relative;border:1px solid #29313c;border-radius:9px;background:#0d1117;color:#8f9bab;font-size:12px;text-align:center;padding:9px 4px}.where li+li:before{content:"";position:absolute;left:-15px;top:50%;width:11px;height:2px;background:#33404f}
+.where li.on{border-color:var(--mint);color:#eafff9;background:#12332d;box-shadow:0 0 0 3px #60e2c51c;font-weight:600}.where figcaption{font-size:12.5px;line-height:1.6;color:#a7b2c0}.where figcaption strong{color:#dfe5ec}
+@media(max-width:820px){.where ol{grid-template-columns:repeat(3,minmax(0,1fr))}.where li:nth-child(4):before{display:none}}

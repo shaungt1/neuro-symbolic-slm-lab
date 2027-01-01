@@ -528,7 +528,7 @@ Use it to train, shrink, compress, combine or check a model.
 
 On this page you ask a model directly, and you see exactly how each answer was made.
 
-Use it to get a feeling for a model, to compare several, and to try out a capability before you test it properly.
+Use it to get a feeling for a model, to compare several, to try out a capability before you test it properly, and as the place from which you start to change a model.
 
 ### How it works
 
@@ -542,9 +542,12 @@ Use it to get a feeling for a model, to compare several, and to try out a capabi
 
 | Part | What it is | How to use it |
 |---|---|---|
+| Plan | The question of your experiment and its stages. The button names the stage you are working on. | Open it when you are not sure what to try next. From there you can go to a stage, or chat with a model that a stage has made. It is only shown when an experiment is open. |
 | The model | Shows which model answers. Click it to choose another one. | In the same menu you set the precision, attach an adapter, or load a new model. |
+| Change | The ways to make this model better: add knowledge or checks, teach it, make it smaller, look at its layers, join it with another model, or measure it. | Each button opens the page that does the work, with your model filled in. If something cannot be done with this model, the reason is written there. |
 | Chat or Question list | Chat asks one question at a time. Question list asks a whole table of questions and marks the answers. | Use the list when one answer is not enough to judge. You can upload a table or type the questions. |
 | Compare | Asks several models the same question and shows the answers beside each other. | Switch it on, and then choose the models. When compared, earlier messages are not sent along, so that every model starts from the same point. |
+| Your chats | Begins a new chat, opens an earlier one, or makes something from the chat you have open. | The third button turns your questions into a list that several models can answer, or into examples for training. You check every right answer yourself. The reply of a model is never taken for right by itself. |
 | The questions to start with | Example questions from your experiment. | Click one to put it into the text field. They never come from a final test. |
 | Graph context | Adds facts from the knowledge graph of the experiment to your question. | It can be used when the experiment has a graph. Ask once without it and once with it, and compare. |
 | Parameters | How the answer is written, for example how long it may be and how much chance is allowed. | With temperature 0, the same question gives the same answer. That is best for testing. |
@@ -568,6 +571,22 @@ Use it to get a feeling for a model, to compare several, and to try out a capabi
 3. Ask your question.
 4. Click the name above each answer to see its time and its steps.
 
+**Turn a chat into a test**
+
+1. Ask your questions one by one, and see which ones are difficult for the model.
+2. Press the button Make test questions or training examples from this chat.
+3. Choose A list of questions, and write down the right answers.
+4. Rewrite questions that only make sense after the one before them, because each question is asked alone.
+5. Press Make a list. The list opens, and you choose which models answer it.
+6. Press Keep as a question set if you want to use the questions in Tests.
+
+**Go from a chat to a training**
+
+1. Press the button Make test questions or training examples from this chat.
+2. Choose Examples for training, and write down the right answer for each question.
+3. Press Save. The examples are on the Data tab of your experiment.
+4. Press Set up the training. Pipelines opens with the model and the examples filled in, and nothing starts until you press Start there.
+
 **Ask a whole list**
 
 1. Press Question list.
@@ -578,6 +597,8 @@ Use it to get a feeling for a model, to compare several, and to try out a capabi
 
 ### Good to know
 
+- You can refresh or close the page while a model answers. The lab finishes the answer, and the chat is there when you come back.
+- The chosen models, capabilities and parameters are kept in this browser tab. They go back to the start when you load another experiment.
 - The first question takes longer, because the model is loaded into memory first.
 - A single good answer is not proof. Use Tests before you decide anything.
 - When you change a setting, only the next answer changes. Every old answer keeps its own record.
@@ -598,6 +619,7 @@ Use it to get a feeling for a model, to compare several, and to try out a capabi
 |---|---|
 | Chats of an experiment | `runs/ in the folder of the experiment` |
 | Chats without an experiment | `runs/` |
+| Chats that you removed | `trash/ in the folder of the experiment, or runs/trash/` |
 
 ### Read more
 

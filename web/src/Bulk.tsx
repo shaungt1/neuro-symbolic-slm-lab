@@ -4,7 +4,7 @@ import { ArrowLeft, BookmarkCheck, BookmarkPlus, Check, CircleHelp, Download, Fi
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { listen } from "./news"
-import { useLab, usePoll } from "./session"
+import { useKept, useLab, usePoll } from "./session"
 import { Confirm,Label, Problem, Tip } from "./parts"
 import { PLANS, combinations } from "./Tests"
 import { display, enc, get, percent, plural, purposeOf, runtimeOf, say, send, upload, when, type BulkAnswer, type BulkRun } from "./types"
@@ -26,11 +26,17 @@ export function Bulk({ parameters, chooseModels }: { parameters: () => void; cho
   const [first, setFirst] = useState(50), [plans, setPlans] = useState<string[]>(["plain"]), [progress, setProgress] = useState<[number, number]>(), [filter, setFilter] = useState("all"), [shown, setShown] = useState(50), [open, setOpen] = useState<string>()
   const input = useRef<HTMLInputElement>(null), last = useRef(0), asking = !!run?.running
   const list = useCallback(() => { get<Listed[]>("bulk" + (key ? "?experiment=" + key : "")).then(r => setPast(Array.isArray(r) ? r : [])).catch(() => undefined) }, [key])
-  const act = async (work: () => Promise<BulkRun | void>) => { setError(""); setWait(true); try { const r = await work(); if (r) setRun(r) } catch (e) { setError(say(e)) } finally { setWait(false) } }
+  /* Which list is open is kept, so a refresh comes back to it. A list that was made from a chat is opened the same way. */
+  const [at, setAt] = useKept("chat.list." + (key ?? "none"), "")
+  const act = async (work: () => Promise<BulkRun | void>) => { setError(""); setWait(true); try { const r = await work(); if (r) { setRun(r); setAt(r.id) } } catch (e) { setError(say(e)) } finally { setWait(false) } }
   const add = (name: string, data: Blob) => act(() => upload<BulkRun>(`bulk?name=${enc(name)}${key ? "&experiment=" + key : ""}`, data))
   const reload = (id: string) => get<BulkRun>("bulk/" + id).then(r => { setRun(old => old?.id === id ? r : old); setProgress(r.running ? [r.running.done, r.running.total] : undefined); if (r.error) setError(r.error) }).catch(e => setError(say(e)))
   // The lab asks in the background, so leaving or reloading the page stops nothing.
   const id = run?.id
+  useEffect(() => {
+    if (!at || at === id) return
+    get<BulkRun>("bulk/" + at).then(r => { setError(""); setRun(r); setProgress(r.running ? [r.running.done, r.running.total] : undefined) }).catch(() => setAt(""))
+  }, [at])
   useEffect(() => id ? listen(n => {
     if (n.type !== "bulk" || n.key !== id) return
     if (!n.running) { last.current = 0; reload(id); return list() }
@@ -67,9 +73,9 @@ export function Bulk({ parameters, chooseModels }: { parameters: () => void; cho
     {past.length > 0 && <section><h3>Earlier lists</h3>{past.map(p => <div className="fileRow" key={p.id}><button onClick={() => act(async () => { const r = await get<BulkRun>("bulk/" + p.id); if (r.running) setProgress([r.running.done, r.running.total]); return r })}><strong>{p.name}</strong><small>{when(p.created)} · {plural(p.count, "question")} · {p.models.length ? plural(p.models.length, "run") : "not asked yet"}</small>{p.running && <span className="chip"><LoaderCircle className="spin" />being asked now</span>}</button></div>)}</section>}</div>
 
   const locked = run.answers.length > 0
-  return <div className="bulk"><div className="row spread wrap"><div className="row"><Button size="icon-sm" variant="ghost" title="All lists" onClick={() => { setRun(undefined); setProgress(undefined); setError(""); list() }} aria-label="All lists"><ArrowLeft /></Button><h2>{run.name}</h2><span className="chip">{plural(run.rows.length, "question")}</span></div>
+  return <div className="bulk"><div className="row spread wrap"><div className="row"><Button size="icon-sm" variant="ghost" title="All lists" onClick={() => { setRun(undefined); setAt(""); setProgress(undefined); setError(""); list() }} aria-label="All lists"><ArrowLeft /></Button><h2>{run.name}</h2><span className="chip">{plural(run.rows.length, "question")}</span></div>
     {dropping && <Confirm title={`Delete ${run.name}?`} text={`${plural(run.answers.length, "answer")} go with it. This cannot be undone.`} action="Delete"
-      onClose={() => setDropping(false)} onDone={() => { setDropping(false); act(async () => { await send("DELETE", "bulk/" + run.id); setRun(undefined); list() }) }} />}
+      onClose={() => setDropping(false)} onDone={() => { setDropping(false); act(async () => { await send("DELETE", "bulk/" + run.id); setRun(undefined); setAt(""); list() }) }} />}
     <div className="row">{view && !view.scopes.length && (kept === run.id ? <span className="chip on"><BookmarkCheck />Question set of {view.experiment.id}</span> : <Button size="sm" variant="ghost" disabled={wait} title={`Adds these questions to ${view.experiment.name}, so you can run scored tests with them`} onClick={() => act(async () => { await send("POST", `bulk/${run.id}/keep`, { experiment: view.experiment.id }); setKept(run.id); setView(await get("experiments/" + view.experiment.id)) })}><BookmarkPlus />Keep as a question set</Button>)}<Button size="sm" variant="ghost" asChild><a href={`/api/bulk/${run.id}/export`} download><Download />Excel table</a></Button><Button size="sm" variant="ghost" asChild><a href={`/api/bulk/${run.id}/export?form=jsonl`} download>JSONL</a></Button><Button size="icon-sm" variant="ghost" title="Delete this list and its answers" disabled={asking} onClick={() => setDropping(true)} aria-label="Delete this list and its answers"><Trash2 /></Button></div></div>{error && <div className="stay"><Problem text={error} /></div>}
     <section><details open={!locked}><summary><strong>1. What the table means</strong></summary><div className="stack"><div className="fields">{roles.map(([id, name, what]) => <Label key={id} text={name} tip={what}><select aria-label={name} disabled={asking || (locked && ["prompt", "context", "id"].includes(id))} value={run.columns[id] ?? ""} onChange={e => change({ columns: { ...run.columns, [id]: e.target.value } })}><option value="">Not in the table</option>{run.heads.map(h => <option key={h}>{h}</option>)}</select></Label>)}</div>
       <h4>When is a reply right?</h4><div className="options">{Object.entries(run.methods).map(([id, text]) => <button key={id} className={run.method === id ? "on" : ""} disabled={asking} onClick={() => change({ method: id })}><strong>{names[id] ?? id}</strong><span>{text}</span></button>)}</div>

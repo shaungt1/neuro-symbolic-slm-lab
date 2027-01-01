@@ -5,6 +5,8 @@ import { Info } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 
+import "./about.css"
+
 export type Told = { name: string; text: ReactNode }
 
 export function About({ title, intro, parts = [], picture, label, children }: {

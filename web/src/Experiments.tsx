@@ -14,6 +14,7 @@ import { Planned } from "./Wizard"
 import { Designed, Shared } from "./Designer"
 import { StagesTab, StageStrip } from "./Stages"
 import { ScriptsTab } from "./Scripts"
+import { MeasuresTab } from "./Measures"
 import { ToolsTab } from "./Tools"
 import { HistoryTab } from "./History"
 import { Preview } from "./Preview"
@@ -21,7 +22,7 @@ import { Lookup } from "./Explain"
 import { display, get, plural, say, send, size, when, type Capability, type CapabilityKind, type Experiment, type Held, type Kinds, type Payload, type Run, type Summary, type Turn, type View } from "./types"
 
 /* In the order in which the work is done. The text says what each tab is for. */
-const tabs = [["overview", "Overview", "What this experiment is about and what is still missing"], ["stages", "Stages", "The steps of the work, one after another"], ["models", "Models", "The models it uses and the ones it made"], ["data", "Data", "Questions, examples, rules and graphs"], ["documents", "Documents", "Papers, notes and pictures"], ["capabilities", "Capabilities", "What is added to a model or around it"], ["tools", "Tools", "Programs for the data of this experiment"], ["scripts", "Code", "Scripts this experiment keeps and runs itself"], ["tests", "Tests", "Scored tests and comparisons"], ["history", "History", "Everything that happened, and the chats"], ["notes", "Notes", "Your notes and the conclusion"]] as const
+const tabs = [["overview", "Overview", "What this experiment is about and what is still missing"], ["stages", "Stages", "The steps of the work, one after another"], ["models", "Models", "The models it uses and the ones it made"], ["data", "Data", "Questions, examples, rules and graphs"], ["documents", "Documents", "Papers, notes and pictures"], ["capabilities", "Capabilities", "What is added to a model or around it"], ["tools", "Tools", "Programs for the data of this experiment"], ["scripts", "Code", "Scripts this experiment keeps and runs itself"], ["tests", "Tests", "Scored tests and comparisons"], ["measures", "Measurements", "Every measurement so far, run beside run"], ["history", "History", "Everything that happened, and the chats"], ["notes", "Notes", "Your notes and the conclusion"]] as const
 
 /* The loaded experiment: what it is about, its files, what it adds and what it found. */
 export function Profile() {
@@ -44,11 +45,12 @@ export function Profile() {
       <TabsContent value="documents"><DocumentsTab view={shown} done={done} /></TabsContent>
       <TabsContent value="capabilities"><Safe><Capabilities view={shown} done={done} open={setTab} /></Safe></TabsContent>
       <TabsContent value="tests"><Tests view={shown} /></TabsContent>
+      <TabsContent value="measures"><Safe><MeasuresTab view={shown} open={setTab} /></Safe></TabsContent>
       <TabsContent value="history"><HistoryTab view={shown} open={setTab} chats={<Chats view={shown} />} /></TabsContent>
       <TabsContent value="notes"><Notes view={shown} done={done} /></TabsContent></Tabs>
     {help && <Helper view={shown} done={done} close={() => setHelp(false)} />}</div>
 }
-const count = (v: View, tab: string) => ({ stages: v.experiment.stages?.length ?? 0, models: v.experiment.models.length + v.made.length, data: v.experiment.resources.filter(r => r.kind !== "document").length, documents: v.experiment.resources.filter(r => r.kind === "document").length, capabilities: v.experiment.capabilities.length, tests: v.counts.tests, history: 0 })[tab] ?? 0
+const count = (v: View, tab: string) => ({ stages: v.experiment.stages?.length ?? 0, models: v.experiment.models.length + v.made.length, data: v.experiment.resources.filter(r => r.kind !== "document").length, documents: v.experiment.resources.filter(r => r.kind === "document").length, capabilities: v.experiment.capabilities.length, tests: v.counts.tests, measures: v.counts.tests, history: 0 })[tab] ?? 0
 
 /* --- Overview */
 function Overview({ view, done, open, help }: { view: View; done: (v: View) => void; open: (tab: string) => void; help: () => void }) {

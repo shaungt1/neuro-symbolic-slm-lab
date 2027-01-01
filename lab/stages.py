@@ -464,6 +464,40 @@ def results(key, experiment, stage, compared=None):
     )  # fmt: skip
 
 
+def tracked(key):
+    """Every finished test of an experiment against every line of its scorecard.
+
+    The stage board answers "how did this stage do". This answers the other question: how has
+    this measure moved across everything that has been run, in the order it was run. One is for
+    judging a step, the other for seeing a trend, and a trend over two numbers is the only way to
+    tell a real change from a run that happened to go well.
+
+    Nothing is computed twice: the same cached per-test measures the board reads.
+    """
+    e = store.load(key)
+    named = {s.id: s.name for s in e.stages}
+    done = [t for t in benchmark.listing(key) if t["status"] == "complete"]
+    done.sort(key=lambda t: t["created"])
+    tests = [dict(
+        id=t["id"], name=benchmark.name_of(t), model=t["model"], precision=(t.get("target") or {}).get("precision"),
+        stage=t.get("stage"), stage_name=named.get(t.get("stage") or "", ""), set=t.get("set_name"),
+        split=t.get("split"), created=t["created"], draft=bool(t["draft_keys"]),
+        capabilities=t.get("technique_names") or [],
+    ) for t in done]  # fmt: skip
+    lines = []
+    for line in e.scorecard:
+        cells = {}
+        for t in done:
+            cell = reading(key, t, line)
+            if cell and cell.get("value") is not None:
+                cells[t["id"]] = dict(value=cell["value"], range=cell.get("range"),
+                                      hits=cell.get("hits"), total=cell.get("total"), ok=cell.get("ok"))  # fmt: skip
+        lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
+                          measured=len(cells), needs=measures.needs(line.metric.partition(":")[0]) if not cells else ""))  # fmt: skip
+    return dict(tests=tests, lines=lines,
+                empty=[dict(name=x["name"], needs=x["needs"]) for x in lines if not x["measured"]])  # fmt: skip
+
+
 def board(key):
     """Every stage with what is set, what is missing, what runs and what came of it."""
     e, models = store.load(key), registry()

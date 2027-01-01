@@ -7,7 +7,7 @@ import pytest
 
 WEB = Path(__file__).resolve().parents[1] / "web" / "src"
 # The screens of the experiment section. Each is one tab or a part of one.
-SCREENS = ["Experiments", "Files", "Stages", "Designer", "Tools", "Scripts", "Import", "History", "Preview"]
+SCREENS = ["Experiments", "Files", "Stages", "Designer", "Tools", "Scripts", "Measures", "Import", "History", "Preview"]
 # A section is an h3. An h4 is a part of one, and is covered by whatever explains the section it
 # sits in, so requiring an icon on every one of those produces noise rather than understanding.
 HEAD = re.compile(r"<(h3)[^>]*>(.*?)</\1>(.{0,120})", re.S)

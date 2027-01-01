@@ -694,6 +694,12 @@ def reopen_stage(key: str, ident: str):
     return stages.board(key)
 
 
+@router.get("/experiments/{key}/measures")
+def measures_of(key: str):
+    """Every finished test of this experiment against every line of its scorecard, oldest first."""
+    return stages.tracked(key)
+
+
 @router.get("/experiments/{key}/scorecard")
 def scorecard_choices(key: str):
     """What can be measured here, and a proposal that fits the answers of this experiment."""

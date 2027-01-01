@@ -376,6 +376,18 @@ def browse(text=""):
 # --- Moving
 
 
+def into_place(temp, dest, tries=20):
+    """Give a finished copy its real name. Windows refuses this while another program reads one of the new files,
+    so it is tried for up to ten seconds before a copy that may have taken an hour is given up."""
+    for left in reversed(range(tries)):
+        try:
+            return temp.rename(dest)
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.5)
+
+
 def move(model, target):
     """Copy a model to another folder, compare every byte, and only then remove the first copy."""
     from . import models, originals
@@ -415,7 +427,7 @@ def move(model, target):
             originals.writable([copy], True)  # A read-only file could not be cleaned up after a failure.
             if store.digest(copy) != store.digest(f):
                 raise ValueError(f"{f.name} was not copied correctly. Nothing was removed")
-        temp.rename(dest)
+        into_place(temp, dest)
     except BaseException:
         shutil.rmtree(temp, ignore_errors=True)
         raise

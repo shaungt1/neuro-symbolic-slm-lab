@@ -2,6 +2,7 @@
 
 import json
 import struct
+from pathlib import Path
 
 import pytest
 import torch
@@ -172,6 +173,22 @@ def test_moving_keeps_the_name_and_every_byte(drive):
     assert {p.name: store.digest(p) for p in (drive / "tiny").iterdir()} == want
     folders.move("tiny", str(models.MODELS))
     assert models.locate("tiny") == source and not (drive / "tiny").exists() and found()["tiny"]["ready"]
+
+
+def test_a_move_waits_for_a_program_that_reads_the_new_files(drive, monkeypatch):
+    source, rename, refused = original(models.MODELS / "tiny"), Path.rename, []
+
+    def busy(self, target):
+        if self.name.endswith(".moving") and len(refused) < 2:
+            refused.append(self)
+            raise PermissionError(5, "Access is denied")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", busy)
+    monkeypatch.setattr(folders.time, "sleep", lambda s: None)
+    folders.add(str(drive))
+    folders.move("tiny", str(drive))
+    assert len(refused) == 2 and not source.exists() and models.locate("tiny") == drive / "tiny"
 
 
 def test_a_bad_copy_never_costs_the_original(drive, monkeypatch):

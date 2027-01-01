@@ -7,7 +7,7 @@ import { Context, type Lab } from "./session"
 import { reads, type Stage, type View } from "./types"
 
 const names = [["goal", "Goal"], ["model", "Start from"], ["change", "What changes"], ["data", "Questions"], ["run", "Run"], ["result", "Result"]]
-const stage = (id: string, more = {}): Stage => ({ id, name: "Stage " + id, goal: "Find out", models: ["small"], compare: null, unchanged: true, changes: [], precision: "bf16", capabilities: [], practice: "p", final: null, result: "", failed: "", makes: [], done: null, state: "planned", steps: names.map(([id, name]) => ({ id, name, done: false, why: "" })), runs: [], ready: [], waiting: [], moved: [], results: { columns: [], rows: [] }, ...more })
+const stage = (id: string, more = {}): Stage => ({ id, name: "Stage " + id, goal: "Find out", models: ["small"], compare: null, unchanged: true, changes: [], precision: "bf16", capabilities: [], practice: "p", final: null, result: "", failed: "", tried: [], makes: [], done: null, state: "planned", steps: names.map(([id, name]) => ({ id, name, done: false, why: "" })), runs: [], ready: [], waiting: [], moved: [], results: { columns: [], rows: [] }, ...more })
 const line = { id: "right", name: "Fully right", what: "All parts", metric: "accuracy", role: "goal", target: 0.98, lower: false, unit: "percent" }
 const view = { experiment: { id: "EXP-009", name: "Nine", models: ["small"], capabilities: [], resources: [{ id: "p", kind: "questions", name: "Practice set", split: "development", count: 4, reviewed_by: "", note: "" }], plan_lock: null }, problems: {}, offers: [], own: [], plugins: { own: [], shared: [] }, folder: "x", adapters: [], sets: [], techniques: [] } as unknown as View
 const model = { id: "small", name: "Small", ready: true, bytes: 1e9, can: [], experiment: null }
@@ -67,4 +67,43 @@ it("says of every tool what it needs, and closes the ones that cannot work yet",
   expect((screen.getByRole("button", { name: "Open: Check the data" }) as HTMLButtonElement).disabled).toBe(false)
   expect((screen.getByRole("button", { name: "Open: Build a knowledge graph" }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByText(/Needs two tables. This experiment has 0/)).toBeTruthy()
+})
+
+it("keeps every go at a stage, and the dropped ones most of all", async () => {
+  board.stages[1] = stage("two", {
+    tried: [
+      { id: "r32", at: "2027-01-01T10:00:00", what: "Adapter rank 32", model: "small", pipeline: "lora", values: {}, found: "No better, twice as slow.", outcome: "dropped", tests: [] },
+      { id: "r8", at: "2027-01-01T11:00:00", what: "Adapter rank 8", model: "small", pipeline: "lora", values: {}, found: "", outcome: "open", tests: [] },
+    ],
+  })
+  show()
+  fireEvent.click(await screen.findByRole("button", { name: /^2Stage two/ }))
+  fireEvent.click(within(await screen.findByRole("list", { name: "Steps of this stage" })).getByRole("button", { name: /Result/ }))
+
+  expect(await screen.findByText("Adapter rank 32")).toBeTruthy()
+  // The one that failed is marked as such, and is still on the page.
+  expect(screen.getByTitle("It did not work, or it was not worth what it cost.").textContent).toBe("Dropped")
+  expect((screen.getByLabelText("How Adapter rank 32 ended") as HTMLSelectElement).value).toBe("dropped")
+  expect((screen.getByLabelText("What Adapter rank 32 found") as HTMLInputElement).value).toBe("No better, twice as slow.")
+  expect(screen.getByText("Adapter rank 8")).toBeTruthy()
+})
+
+it("writes down a new go, and what an earlier one found", async () => {
+  board.stages[1] = stage("two", {
+    tried: [{ id: "r8", at: "2027-01-01T11:00:00", what: "Adapter rank 8", model: "", pipeline: "", values: {}, found: "", outcome: "open", tests: [] }],
+  })
+  show()
+  fireEvent.click(await screen.findByRole("button", { name: /^2Stage two/ }))
+  fireEvent.click(within(await screen.findByRole("list", { name: "Steps of this stage" })).getByRole("button", { name: /Result/ }))
+
+  fireEvent.click(await screen.findByRole("button", { name: "Write one down" }))
+  fireEvent.change(screen.getByLabelText("What are you trying"), { target: { value: "Pruned 10% of channels" } })
+  fireEvent.click(screen.getByRole("button", { name: "Add it" }))
+  await waitFor(() => expect(asked.some(a => a.method === "POST" && a.path.endsWith("/tried")
+    && (a.body as { what: string }).what === "Pruned 10% of channels")).toBe(true))
+
+  const found = screen.getByLabelText("What Adapter rank 8 found")
+  fireEvent.blur(found, { target: { value: "Lost 4 points." } })
+  await waitFor(() => expect(asked.some(a => a.method === "PATCH" && a.path.endsWith("/tried/r8")
+    && (a.body as { found: string }).found === "Lost 4 points.")).toBe(true))
 })

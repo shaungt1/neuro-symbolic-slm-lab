@@ -158,11 +158,58 @@ function Run({ view, stage: s, dirty, set, reload }: { view: View; stage: Stage;
       <Problem text={error} /><div className="row"><Button disabled={!!plan.stops.length || !plan.items.length || !!busy} onClick={start}>{busy ? <LoaderCircle className="spin" /> : <Play />}Start now</Button><Button variant="secondary" onClick={() => show(undefined)}>{plan.stops.length ? "Close" : "Not now"}</Button></div></DialogContent></Dialog>}</div>
 }
 
+/* Every go at this stage, kept or not. A stage takes several, and the ones that failed are the
+   ones worth keeping: they are how somebody later sees that the ground was already covered. */
+const OUTCOMES: Record<string, [string, string]> = {
+  open: ["Still open", "Tried, and what it did is not settled yet."],
+  kept: ["Kept", "It worked, and it stayed in."],
+  dropped: ["Dropped", "It did not work, or it was not worth what it cost."],
+}
+
+function Tries({ view, stage: s, act }: { view: View; stage: Stage; act: (w: () => Promise<Board>) => Promise<boolean> }) {
+  const url = `experiments/${view.experiment.id}/stages/${s.id}/tried`
+  const [what, setWhat] = useState(""), [adding, setAdding] = useState(false)
+  const tried = s.tried ?? []
+  return <section className="stBare">
+    <div className="row spread wrap"><h4>What has been tried here
+      <Tip title="What has been tried here">
+        <p>One line for each go at this stage, whether it worked or not.</p>
+        <p>The ones that did not work matter most. Knowing that a setting was already tried, on which model, and what it did, is what stops the same ground being covered twice, and it is what a write-up has to be able to show.</p>
+        <p>Write it when you start and fill in what it found afterwards. Nothing here is removed unless you remove it.</p></Tip></h4>
+      {!adding && <Button size="sm" variant="secondary" onClick={() => setAdding(true)}><Plus />Write one down</Button>}</div>
+
+    {adding && <div className="stack">
+      <Label text="What are you trying?"><input aria-label="What are you trying" autoFocus value={what}
+        placeholder="For example: adapter rank 32 instead of 8" onChange={e => setWhat(e.target.value)} /></Label>
+      <div className="row"><Button size="sm" disabled={!what.trim()}
+        onClick={async () => { if (await act(() => send("POST", url, { what: what.trim() }))) { setWhat(""); setAdding(false) } }}>Add it</Button>
+        <Button size="sm" variant="secondary" onClick={() => { setWhat(""); setAdding(false) }}>Cancel</Button></div></div>}
+
+    {!tried.length && !adding && <p className="quiet">Nothing written down yet. The first thing you try here is worth a line, even before you know whether it works.</p>}
+
+    <ol className="runList">{tried.map(a => <li key={a.id}>
+      <strong>{a.what}</strong>
+      <span className={"tag" + (a.outcome === "kept" ? " f-ready" : a.outcome === "dropped" ? " s-planned" : "")}
+        title={OUTCOMES[a.outcome]?.[1]}>{OUTCOMES[a.outcome]?.[0] ?? a.outcome}</span>
+      <small>{[a.model, a.pipeline, when(a.at)].filter(Boolean).join(" · ")}</small>
+      <label className="grow"><span className="sr-only">What {a.what} found</span>
+        <input aria-label={"What " + a.what + " found"} defaultValue={a.found} placeholder="What did it do? Numbers if you have them."
+          onBlur={e => e.target.value !== a.found && act(() => send("PATCH", `${url}/${a.id}`, { found: e.target.value }))} /></label>
+      <select aria-label={"How " + a.what + " ended"} value={a.outcome}
+        onChange={e => act(() => send("PATCH", `${url}/${a.id}`, { outcome: e.target.value }))}>
+        {Object.entries(OUTCOMES).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}</select>
+      <Button size="icon-sm" variant="ghost" aria-label={"Remove " + a.what} title="Take this off the record"
+        onClick={() => act(() => send("DELETE", `${url}/${a.id}`))}><Trash2 /></Button>
+    </li>)}</ol>
+  </section>
+}
+
 function Result({ view, stage: s, act, done }: { view: View; stage: Stage; act: (w: () => Promise<Board>) => Promise<boolean>; done: (v: View) => void }) {
   const [text, put] = useDraft({ result: s.result, failed: s.failed }), { columns, rows } = s.results, url = `experiments/${view.experiment.id}/stages/${s.id}`
   const finish = async (path: string, body?: unknown) => { if (await act(() => send("POST", `${url}/${path}`, body))) done(await get<View>("experiments/" + view.experiment.id)) }
   return <div className="stack">{columns.length ? rows.length ? <div className="table stTable"><table><caption>Scorecard. A dash means that this test cannot say it.</caption><thead><tr><th scope="col">Measurement</th>{columns.map(c => <th scope="col" key={c.id}>{c.before ? "Compared with: " : ""}{c.name}<small>{c.split === "test" ? "Final test" : "Practice"}: {c.set}. {c.help.length ? "With " + c.help.join(", ") : "The model alone"}. {when(c.created)}{c.draft && ". Draft, the answers are not confirmed"}</small></th>)}<th scope="col">Good enough</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.id}><th scope="row">{r.name}<small>{ROLES[r.role][0]}. {r.what}</small></th>{r.cells.map((c, i) => <td key={i}>{reads(c?.value, r.unit)}{c?.total != null && c.hits != null && <small>{c.hits} of {c.total}</small>}{c?.ok != null && <small className={c.ok ? "complete" : "failed"}>{c.ok ? "Good enough" : "Not good enough"}</small>}</td>)}<td>{limit(r)}</td></tr>)}</tbody></table></div> : <p className="note">There are tests, but the scorecard is empty. Set it up on step 4.</p> : <p>No finished test yet. Results appear here by themselves.</p>}
+    <Tries view={view} stage={s} act={act} />
     <fieldset className="stBare" disabled={!!s.done}><Label text="What did you learn?"><Textarea value={text.result} placeholder="One or two sentences are enough. Say what the numbers mean for your goal." onChange={e => put({ result: e.target.value })} /></Label><Label text="What did not work?" tip="Write it down, so that nobody tries it a second time."><Textarea value={text.failed} onChange={e => put({ failed: e.target.value })} /></Label></fieldset>
     <div className="row wrap">{s.done ? <><Button variant="secondary" onClick={() => finish("reopen")}><Undo2 />Reopen this stage</Button><small>Finished {when(s.done.at)}</small></> : <><Button disabled={!text.result.trim() || s.runs.some(j => live(j.status))} onClick={() => finish("finish", text)}><Check />Finish this stage</Button><small>Locks the settings and keeps a fingerprint of the data and models used.</small></>}</div></div>
 }

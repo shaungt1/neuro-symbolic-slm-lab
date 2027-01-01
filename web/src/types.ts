@@ -319,8 +319,15 @@ export const mayOpen = (view: View | undefined, models: Model[], m: Model) => !m
 export type Change = { pipeline: string; values: Record<string, unknown>; why: string }
 export type Line = { id: string; name: string; what: string; metric: string; role: "goal" | "guard" | "info"; target: number | null; lower: boolean; unit?: string }
 export type Cell = { value: number; hits?: number | null; total?: number | null; ok: boolean | null } | null
+/* One go at a stage, kept or not. The ones that were dropped are the point: they are how
+   somebody later sees that the ground was already covered, and what it cost. */
+export type Attempt = {
+  id: string; at: string; what: string; model: string; pipeline: string; values: Record<string, unknown>
+  found: string; outcome: "open" | "kept" | "dropped"; tests: string[]
+}
 export type Stage = {
   id: string; name: string; goal: string; models: string[]; compare: string | null; unchanged: boolean; changes: Change[]
+  tried: Attempt[]
   precision: string; capabilities: string[]; practice: string | null; final: string | null; result: string; failed: string
   makes: { source: string; model: string; adapter: string | null }[]; done: { at: string; models: Record<string, { name: string }> } | null
   state: "planned" | "started" | "running" | "tested" | "done"; steps: { id: string; name: string; done: boolean; why: string }[]

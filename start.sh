@@ -7,11 +7,63 @@ export HF_HUB_DISABLE_TELEMETRY=1
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0}"
 
 if [[ $# == 0 ]]; then
-  printf '\nNeuroSLM Lab\n  1  Start the lab and open the browser\n  2  Start the API only\n  3  Start the UI only\n  4  Install or update dependencies\n  5  Run every check\n  6  Download a model\n  7  Show models on this computer\n  8  Check the data of an experiment\n  0  Exit\n'
+  printf '\nNeuroSLM Lab\n  1  Start the lab and open the browser\n  2  Start the API only\n  3  Start the UI only\n  4  Install or update dependencies\n  5  Run every check\n  6  Download a model\n  7  Show models on this computer\n  8  Check the data of an experiment\n  9  Everything else this can do\n  0  Exit\n'
   read -rp "Choose an option: " choice
   set -- "$choice"
 fi
+
+# Every command this script takes, in one place, so the menu, the help and the error can never
+# disagree. A test reads this list and fails if the case below accepts a word that is not here.
+usage() {
+  cat <<'TEXT'
+NeuroSLM Lab — ./start.sh COMMAND [ARGUMENTS]
+
+Start and stop
+  1, all          Start the API and the page, and open the browser
+  2, api          Start the API only, on port 8000
+  3, ui           Start the page only, on port 5173
+  7, status       Say what is running and what is loaded
+  0, exit         Leave this menu
+
+Set up and check
+  4, setup        Install or update everything this needs
+  5, check        Run every check: data, manual, quality, ruff, tests, build
+  audit           Ask public databases about known problems in the packages
+  parts           Write the parts lists (CycloneDX) used to audit where software comes from
+
+Experiments
+  experiment ...  list, create, show, add, capability, design, plugin, reseal, backup, restore
+  8, quality KEY  Check one experiment's data, for example: quality EXP-001
+  explore KEY     Look at what is in an experiment's data
+  data ...        Check or convert data files
+  formats ...     Check one file against the format it claims to be
+  import ...      Bring in a public question set: import look OWNER/NAME, import add KEY SET
+  grade ...       Mark answers with the lab's own marking
+
+Models
+  6, download ...  A pinned model (e4b, 12b, e2b, all) or a Hugging Face name
+  search WORDS    Search Hugging Face for a model
+  folders ...     Where models are kept on this computer
+  originals ...   The untouched models, and their fingerprints
+  compress ...    Quantized and converted copies
+  passport ...    What a model is and where it came from
+  pipeline ...    Train, prune, quantize, merge and the rest
+
+Tests and results
+  benchmark ...   Run a scored test
+  verdict A B     Whether the difference between two tests is real
+  judge ...       Marks by an AI judge, and its own exam
+  library ...     Every method, measure and target the lab knows
+  catalogue ...   The 555 described methods: find, show, list, counts
+  manual ...      The written manual, and a check that it matches the code
+  cloud ...       Training somewhere else
+
+Anything that takes ... has its own --help.
+TEXT
+}
+
 case "$1" in
+  9|help|-h|--help) usage; exit ;;
   1|all) action=all ;;
   2|api) action=api ;;
   3|ui) action=ui ;;
@@ -30,7 +82,7 @@ case "$1" in
   parts) action=parts ;;
   data|quality|benchmark|pipeline|download|formats|experiment|folders|library|catalogue|verdict|judge|grade|explore|import|manual|originals|passport|compress|cloud) action=$1 ;;
   0|exit) exit ;;
-  *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|cloud check|library ...|catalogue find WORDS|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
+  *) echo "./start.sh: there is no command called '$1'." >&2; echo >&2; usage >&2; exit 2 ;;
 esac
 shift
 python_bin=.venv/Scripts/python.exe

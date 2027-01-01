@@ -124,3 +124,17 @@ def test_the_server_says_which_copy_of_the_code_it_is_running():
     assert found["build"].isdigit() and int(found["build"]) > 0
     assert found["files"] > 10, "the lab has more Python than that"
     assert found["since"] >= 0
+
+
+def test_the_server_does_not_print_a_line_for_every_request():
+    """A line per request buries everything worth reading.
+
+    The pages ask for news every few seconds, so with the access log on the terminal fills with
+    200 OK and a real error scrolls past before anybody sees it. Warnings, errors and the startup
+    lines stay; only the per-request chatter goes.
+    """
+    from lab import launch
+
+    args, _ = launch.commands("api", open_browser=False)[launch.API]
+    assert "--no-access-log" in args, "the terminal floods without this"
+    assert "--log-level" not in args, "errors and warnings must still be printed"

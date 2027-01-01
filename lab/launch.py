@@ -29,6 +29,10 @@ def commands(mode, open_browser=True):
                 str(API),
                 "--ws-max-size",
                 "1048576",
+                # One line per request buries everything worth reading. The pages ask for news
+                # every few seconds, so the terminal fills with 200 OK and a real error scrolls
+                # away before anybody sees it. Warnings, errors and the startup lines stay.
+                "--no-access-log",
             ],
             ROOT,
         )

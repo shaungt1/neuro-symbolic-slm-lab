@@ -117,12 +117,12 @@ function Designer({ view, close, done }: { view: View; close: () => void; done: 
     <DialogTitle>Define a capability</DialogTitle>
     <DialogDescription>It belongs to {key} alone. Start from a method that has been described, or define your own.</DialogDescription>
     <Problem text={error} />
-    <section><h4>From a described method<Tip title="From a described method">Its properties, what it needs, and every word of its documentation are filled in from the catalogue. You then change what you like. Nothing is invented.</Tip></h4>
+    <section><h3>From a described method<Tip title="From a described method">Its properties, what it needs, and every word of its documentation are filled in from the catalogue. You then change what you like. Nothing is invented.</Tip></h3>
       <p>The catalogue describes methods from published work. Picking one here turns it into a real capability of this experiment, with its properties ready to adjust.</p>
       <div className="row wrap"><Button variant="secondary" onClick={() => browse(true)}><BookOpen />Browse every described method</Button>
         <input aria-label="Method id" placeholder="Or type its id, such as intent-slot-parsing" value={chosen} onChange={e => choose(e.target.value.trim())} />
         <Button disabled={!chosen || busy} onClick={() => start({ source: chosen })}><Plus />Use it</Button></div></section>
-    <section><h4>Or define your own<Tip title="Or define your own">No catalogue covers every method. Choose the shape that fits what you have in mind; the shape decides what the lab can do with it on its own.</Tip></h4>
+    <section><h3>Or define your own<Tip title="Or define your own">No catalogue covers every method. Choose the shape that fits what you have in mind; the shape decides what the lab can do with it on its own.</Tip></h3>
       <Label text="What will you call it?"><input aria-label="Name" value={name} onChange={e => setName(e.target.value)} placeholder="For example: Plant safety rules" /></Label>
       <div className="options">{shapes?.shapes.map(s => <button key={s.id} aria-pressed={false} disabled={busy}
         onClick={() => start({ shape: s.id, name: name || undefined })}>

@@ -33,6 +33,8 @@ export function Profile() {
   return <div className="page wide"><div className={"profileHead look-" + look}><span className="expIcon"><Icon /></span><div><small className="mint">{e.id} · {e.status}</small><h1>{e.name}</h1>{(e.description || e.question) && <p>{e.description || e.question}</p>}</div>
       <div className="row wrap"><Button variant="secondary" onClick={() => go("Visualizer")}><Layers3 />Visualize</Button><Button onClick={() => go("Chat")}>Open Chat<ArrowRight /></Button></div></div>
     <Tabs value={tab} onValueChange={setTab} className="tabbed"><TabsList>{tabs.map(([id, name, what]) => { const n = count(shown, id); return <TabsTrigger key={id} value={id} title={what}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>
+      {tabs.map(([id, name, what]) => <TabsContent key={id + "-head"} value={id} className="tabHeading" forceMount={undefined}>
+        <h2 className="sr-only">{name}. {what}</h2></TabsContent>)}
       <TabsContent value="overview"><Overview view={shown} done={done} open={setTab} help={() => setHelp(true)} /></TabsContent>
       <TabsContent value="stages"><Safe><StagesTab view={shown} done={done} open={setTab} /></Safe></TabsContent>
       <TabsContent value="models"><ModelsTab view={shown} done={done} open={setTab} /></TabsContent>
@@ -184,8 +186,8 @@ function AddCapability({ own, files, close, pick, children }: { own: CapabilityK
   const rest = (all?.capabilities ?? []).filter(k => !own.some(o => o.id === k.id))
   return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="reader sm:max-w-4xl"><DialogTitle>Add a capability</DialogTitle><DialogDescription>Choose a method. It is added to this experiment only. You connect its files and settings next, and nothing runs yet.</DialogDescription><Problem text={error} />
     {!all && !error && <p role="status">Reading the methods…</p>}
-    {own.length > 0 && <div><h4>Made in this experiment</h4><div className="options">{own.map(card)}</div></div>}
-    {kinds?.places.filter(p => rest.some(k => k.where === p.id)).map(p => <div key={p.id}><h4>{p.name}</h4><p className="quiet">{p.text}</p><div className="options">{rest.filter(k => k.where === p.id).map(card)}</div></div>)}
+    {own.length > 0 && <div><h3>Made in this experiment</h3><div className="options">{own.map(card)}</div></div>}
+    {kinds?.places.filter(p => rest.some(k => k.where === p.id)).map(p => <div key={p.id}><h3>{p.name}</h3><p className="quiet">{p.text}</p><div className="options">{rest.filter(k => k.where === p.id).map(card)}</div></div>)}
     {children}</DialogContent></Dialog>
 }
 

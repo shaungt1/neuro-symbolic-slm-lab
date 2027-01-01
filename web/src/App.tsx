@@ -36,6 +36,7 @@ const sections: { name: string; what: string; pages: [Page, typeof Boxes][] }[] 
 ]
 const free: Page[] = ["Chat", "Visualizer", "Models", "Library", "Methods"]  // What works without an experiment.
 const KEEP = "lab.experiment", PLACE = "lab.place"
+const BUILD = "lab.build"  // The server build this page last spoke to.
 /* The last experiment is remembered for the start screen. The place is kept for this tab, so a refresh changes nothing. */
 const remembered = () => { try { return localStorage.getItem(KEEP) } catch { return null } }
 const place = (): { page?: Page; key?: string; visual?: string } => { try { const p = JSON.parse(sessionStorage.getItem(PLACE) ?? "{}"); return p.page === "Benchmarks" ? { ...p, page: "Tests" } : p } catch { return {} } }  // The page Tests was called Benchmarks before.
@@ -46,7 +47,7 @@ export default function App() {
   const [waiting, setWaiting] = useState(!!start.key)
   /* Moving to a page also says its name, for anyone who cannot see that it changed. */
   const go = useCallback((to: Page, open?: string) => { setTab(open); setPage(to); say_(to + " page") }, [])
-  const [online, setOnline] = useState(false), [error, warn] = useState("")
+  const [online, setOnline] = useState(false), [error, warn] = useState(""), [stale, setStale] = useState(false)
   const [models, setModels] = useState<Model[]>([]), [loaded, setLoaded] = useState<Target[]>([])
   const [catalog, setCatalog] = useState<Catalog>(), [kinds, setKinds] = useState<Kinds>()
   const [experiments, setExperiments] = useState<Summary[]>([]), [view, setView] = useState<View>()
@@ -81,6 +82,18 @@ export default function App() {
   usePoll(refresh, 15000, [refresh], ["models", "experiments"])
   // An agent or a terminal command changed the loaded experiment. A field you are typing in is left alone.
   useEffect(() => listen(n => { if (n.type === "experiments" && n.key === key && !document.activeElement?.matches("input, textarea")) get<View>("experiments/" + key).then(v => setView(old => old?.experiment.id === key ? v : old)).catch(e => warn(say(e))) }), [key])
+  /* This page reloads itself whenever a file changes. The server does not, so the two drift apart
+     and the server then answers a newer page with older data, which reads on screen as a damaged
+     experiment rather than as a server that needs restarting. The page asks once at startup and
+     again whenever it reconnects, and says which it is instead of letting it look like your fault. */
+  useEffect(() => {
+    if (!online) return
+    get<{ build: string }>("build").then(({ build }) => {
+      const was = sessionStorage.getItem(BUILD)
+      if (was && was !== build) location.reload()        // the server was restarted: catch up quietly
+      else sessionStorage.setItem(BUILD, build)
+    }).catch(() => setStale(true))                        // no such answer: the server predates this page
+  }, [online])
   useEffect(() => {
     if (!online) return
     get<Catalog>("pipelines").then(c => setCatalog(c.pipelines ? c : undefined)).catch(e => warn("The pipelines could not be read. " + say(e)))
@@ -145,6 +158,11 @@ export default function App() {
         <Button variant="ghost" size="icon" onClick={() => openSettings("This computer")} title="Lab settings" aria-label="Lab settings"><Settings2 /></Button></div>
     </header>
     <div className="sr-only" aria-live="polite">{said}</div>
+    {stale && <div className="alert row" role="alert">
+      <span><strong>The lab's server is older than this page.</strong> It is still answering, but with the code it
+        started with, so an experiment can look damaged here when nothing is wrong with it. Stop the lab and start
+        it again, with <code>./start.sh</code>, and this goes away.</span>
+      <button aria-label="Dismiss" onClick={() => setStale(false)}><X /></button></div>}
     {error && <div className="alert row" role="alert">{error}<button aria-label="Dismiss" onClick={() => warn("")}><X /></button></div>}
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}
     <div className="workspace" hidden={page !== "Chat"}><Chat key={key ?? "none"} shown={page === "Chat"} /></div>

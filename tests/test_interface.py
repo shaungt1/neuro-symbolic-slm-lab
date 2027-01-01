@@ -110,3 +110,17 @@ def test_every_capability_in_a_list_can_be_looked_up():
     """A list of capabilities with no explanation is the gap the owner asked to close."""
     assert "<Lookup" in SOURCE["parts.tsx"], "Toggles no longer offers an explanation per item"
     assert "Explain" in SOURCE["Explain.tsx"] and "catalogue/" in SOURCE["Explain.tsx"]
+
+
+def test_the_server_says_which_copy_of_the_code_it_is_running():
+    """A page reloads itself when a file changes; this server does not. When the two drift the
+    server answers a newer page with older data, which reads as a damaged experiment rather than
+    as a server needing a restart. The page asks, so it can say which it is."""
+    from fastapi.testclient import TestClient
+
+    from lab.api import app
+
+    found = TestClient(app).get("/api/build").json()
+    assert found["build"].isdigit() and int(found["build"]) > 0
+    assert found["files"] > 10, "the lab has more Python than that"
+    assert found["since"] >= 0

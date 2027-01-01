@@ -1,13 +1,15 @@
 """This computer, the session, and the optional assistant."""
 
+import time
 from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import assistant, cloud, devices, folders, index, keys, machine, runs
+from .. import assistant, cloud, devices, folders, index, keys, machine, paths, runs
 
 router = APIRouter(prefix="/api")
+STARTED = time.time()  # When this server began, so a page can say how long it has been out of date.
 
 
 @router.get("/devices")
@@ -18,6 +20,29 @@ def device_report():
 @router.get("/machine")
 def profile():
     return machine.profile()
+
+
+@router.get("/build")
+def build():
+    """Which copy of the lab's own code this server is running.
+
+    The page in a browser reloads itself whenever a file changes; this server does not. The two can
+    therefore drift apart, and when they do the server answers a newer page with older data, which
+    the page reports as a damaged experiment rather than as an out-of-date server. That happened
+    twice and cost hours both times, so the page now asks, and says which it is.
+
+    The answer is the newest change time of the lab's own Python, which needs nothing installed and
+    no version to remember to raise.
+    """
+    newest, count = 0.0, 0
+    for file in paths.ROOT.joinpath("lab").rglob("*.py"):
+        try:
+            newest = max(newest, file.stat().st_mtime)
+            count += 1
+        except OSError:  # A file being written as this runs is not worth failing for.
+            continue
+    return dict(build=f"{int(newest)}", files=count, started=STARTED,
+                since=round(time.time() - STARTED, 1))  # fmt: skip
 
 
 @router.post("/refresh")

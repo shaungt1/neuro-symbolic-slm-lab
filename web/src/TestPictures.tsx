@@ -5,9 +5,9 @@ import { percent, type Test } from "./types"
 import { MARKED, mark, wilson } from "./testing"
 
 const ON = "#3f9c8c", NEW = "#60e2c5", BLUE = "#6f8fd0", LINE = "#8c98a8"
-const box = (x: number, y: number, w: number, fill: string, text: string) => <g key={x + text}><rect x={x} y={y} width={w} height={26} rx={6} fill={fill} /><text x={x + w / 2} y={y + 17} fontSize={10.5} textAnchor="middle" fill="#071a16">{text}</text></g>
+const box = (x: number, y: number, w: number, fill: string, text: string) => <g key={`${x},${y}`}><rect x={x} y={y} width={w} height={26} rx={6} fill={fill} /><text x={x + w / 2} y={y + 17} fontSize={10.5} textAnchor="middle" fill="#071a16">{text}</text></g>
 const sheet = <g fill="none" stroke={LINE} strokeWidth={1.6}><rect x={10} y={16} width={48} height={62} rx={5} /><path d="M19 30h30M19 42h30M19 54h30M19 66h20" /></g>
-const arrow = (x: number, y: number, x2: number, y2: number) => <path key={`${x},${y},${y2}`} d={`M${x} ${y}L${x2} ${y2}`} stroke={LINE} strokeWidth={1.5} markerEnd="url(#tsTip)" />
+const arrow = (x: number, y: number, x2: number, y2: number) => <path key={`${x},${y},${x2},${y2}`} d={`M${x} ${y}L${x2} ${y2}`} stroke={LINE} strokeWidth={1.5} markerEnd="url(#tsTip)" />
 const meter = (y: number, share: number, fill: string) => <g key={y}><rect x={180} y={y} width={50} height={8} rx={4} fill="#26303b" /><rect x={180} y={y} width={50 * share} height={8} rx={4} fill={fill} /></g>
 const art: Record<string, [ReactNode, string]> = {
   one: [<>{sheet}{arrow(64, 47, 84, 47)}{box(90, 34, 58, ON, "model")}{arrow(152, 47, 172, 47)}{meter(43, .7, ON)}</>, "Questions go to one model, and a score comes out."],
@@ -17,6 +17,7 @@ const art: Record<string, [ReactNode, string]> = {
   software: [<>{sheet}{arrow(64, 42, 84, 30)}{arrow(64, 52, 84, 66)}{box(90, 16, 58, ON, "model")}<rect x={90} y={54} width={58} height={26} rx={6} fill="none" stroke={BLUE} strokeWidth={1.6} /><text x={119} y={71} fontSize={10.5} textAnchor="middle" fill="#dfe5ec">program</text>{arrow(152, 29, 172, 29)}{arrow(152, 67, 172, 67)}{meter(25, .8, ON)}{meter(63, .8, BLUE)}</>, "The same questions go to a model and to an ordinary program, and give two scores."],
   outside: [<>{sheet}{arrow(64, 47, 88, 47)}<path d="M104 62a12 12 0 0 1-1-24 17 17 0 0 1 32-3 14 14 0 0 1 3 27z" fill="none" stroke={LINE} strokeWidth={1.8} />{arrow(152, 47, 172, 47)}{meter(43, .75, ON)}</>, "The questions leave as a file, a model elsewhere answers them, and the lab marks the answers."],
 }
+export const GOAL_PICTURES = Object.keys(art)
 export function GoalPicture({ kind }: { kind: string }) {
   const found = art[kind]
   return found ? <svg className="tsPicture" viewBox="0 0 240 94" role="img" aria-label={found[1]}><defs><marker id="tsTip" viewBox="0 0 8 8" refX={6} refY={4} markerWidth={6} markerHeight={6} orient="auto"><path d="M1 1l5 3-5 3" fill="none" stroke={LINE} strokeWidth={1.4} /></marker></defs>{found[0]}</svg> : null

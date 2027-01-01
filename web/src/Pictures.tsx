@@ -31,6 +31,7 @@ const art: Record<string, [ReactNode, string, ReactNode, string]> = {
   graph: [stack(25, full(6)), "The model as layers.", <g stroke="#8c98a8" fill={NEW}><path d="M184 14v60M184 32l-26 16 26 12M184 32l26 16-26 12" fill="none" />{[[184, 14], [184, 32], [158, 48], [210, 48], [184, 60], [184, 76]].map(([x, y]) => <circle key={x + "," + y} cx={x} cy={y} r={5.5} stroke="none" />)}</g>, "Every single step of the calculation."],
 }
 
+export const PICTURES = Object.keys(art)
 export function Picture({ kind, words = true }: { kind: string; words?: boolean }) {
   const found = art[kind]
   if (!found) return null

@@ -162,3 +162,60 @@ def test_a_line_that_was_measured_carries_no_reason(key, monkeypatch):
     monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
     monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=0.8))
     assert stages.tracked(key)["lines"][0]["needs"] == ""
+
+
+def test_each_run_carries_enough_to_be_made_again(key, monkeypatch):
+    """R14: exact versions and settings beside every number, or it is an anecdote."""
+    scored(key, [dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False)])
+    listed = [dict(
+        id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S", split="development",
+        draft_keys=[], stage=None, label="", cases=20, seed=7, limit=256,
+        target=dict(precision="nf4", adapter="tone", optimizations=["qlora"], off=["layer:12"]),
+        sampling=dict(seed=7, temperature=0.7, limit=256),
+        code=dict(commit="abc123", dirty=True), placement={"cuda:0": 4000},
+        environment=dict(python="3.12.10", gpu="RTX 4070", packages=dict(torch="2.10.0")),
+        prompt_hash="p" * 64, case_hash="c" * 64, lock_hash="l" * 64,
+    )]  # fmt: skip
+    monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=1.0))
+    t = stages.tracked(key)["tests"][0]
+    assert (t["seed"], t["temperature"], t["limit"], t["questions"]) == (7, 0.7, 256, 20)
+    assert (t["adapter"], t["optimizations"], t["off"]) == ("tone", ["qlora"], ["layer:12"])
+    assert t["commit"] == "abc123" and t["uncommitted"] is True
+    assert t["gpu"] == "RTX 4070" and t["packages"]["torch"] == "2.10.0"
+    assert t["prompt_hash"] and t["case_hash"] and t["lock_hash"]
+
+
+def test_a_run_that_wrote_nothing_down_claims_nothing(key, monkeypatch):
+    """An older run with no record gets empty fields, never invented ones."""
+    scored(key, [dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False)])
+    listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S",
+                   split=None, draft_keys=[], stage=None, label="", target={})]  # fmt: skip
+    monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=1.0))
+    t = stages.tracked(key)["tests"][0]
+    assert (t["commit"], t["gpu"], t["temperature"]) == (None, None, None)
+    assert t["uncommitted"] is False and t["packages"] == {} and t["where"] == {}
+
+
+def test_a_line_is_grouped_by_its_own_card_and_never_by_its_name(key, monkeypatch):
+    """R8: shared code must not know the name of a measure, a capability or a use case."""
+    from lab import library
+
+    cards = library.cards("measures")[0]
+    scored(key, [
+        dict(id="a", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False),
+        dict(id="b", name="Writing speed", what="", metric="tokens_per_second", role="info", target=None, lower=False),
+        dict(id="c", name="Part: decision", what="", metric="field:decision", role="info", target=None, lower=False),
+        dict(id="d", name="Topic: policy", what="", metric="group:policy", role="info", target=None, lower=False),
+        dict(id="e", name="Invented here", what="", metric="nothing_the_lab_knows", role="info", target=None, lower=False),
+    ])  # fmt: skip
+    monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: [])
+    by = {x["id"]: x["group"] for x in stages.tracked(key)["lines"]}
+    assert by["a"] == cards["accuracy"].group
+    assert by["b"] == cards["tokens_per_second"].group
+    assert by["c"] == "Each part of the answer"
+    assert by["d"] == "Each topic of the questions"
+    assert by["e"] == "Everything else"  # Not lost, and not guessed at either.

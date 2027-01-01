@@ -7,7 +7,7 @@
   by: code
   shape: rate
   better: higher
-  needs: An experiment that marks the fields separately, such as EXP-000
+  needs: An experiment whose marking scores this part of the answer on its own
 - type: measure
   format: 1
   id: decision
@@ -17,7 +17,7 @@
   by: code
   shape: rate
   better: higher
-  needs: An experiment that marks the decision separately, such as EXP-000
+  needs: An experiment whose marking scores the decision on its own
 - type: measure
   format: 1
   id: evidence
@@ -27,7 +27,7 @@
   by: code
   shape: rate
   better: higher
-  needs: An experiment that marks the evidence separately, such as EXP-000
+  needs: An experiment whose marking scores the evidence on its own
 - type: measure
   format: 1
   id: assisted_decision

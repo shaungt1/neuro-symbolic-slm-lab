@@ -14,21 +14,31 @@ export type Tracked = {
   tests: {
     id: string; name: string; model: string; precision: string | null; stage: string | null
     stage_name: string; set: string; split: string | null; created: string; draft: boolean; capabilities: string[]
+    /* Exactly how the run was made, written down by the run itself. R14: a number with no record
+       of its settings and versions cannot be checked, and therefore is not a measurement. */
+    adapter: string | null; optimizations: string[]; off: string[]
+    seed: number | null; temperature: number | null; limit: number | null; questions: number | null
+    commit: string | null; uncommitted: boolean; python: string | null; gpu: string | null
+    packages: Record<string, string>; where: Record<string, number>
+    prompt_hash: string | null; case_hash: string | null; lock_hash: string | null
   }[]
-  lines: (Line & { unit: string; cells: Record<string, Cell>; measured: number; needs: string })[]
+  lines: (Line & { unit: string; cells: Record<string, Cell>; measured: number; needs: string; group: string })[]
   empty: { name: string; needs: string }[]
 }
 
-/* Measures are grouped the way somebody reads them, not the way they are stored. */
-const BANDS: [string, (id: string) => boolean][] = [
-  ["Against the target", id => ["accuracy", "precision", "recall", "f1", "macro_f1", "mcc"].includes(id)],
-  ["Mistakes that cost the most", id => id.startsWith("false_")],
-  ["Each part of the answer", id => id.startsWith("part_")],
-  ["The six capabilities", id => id.startsWith("cap") || id === "abstention"],
-  ["Beside the model, never inside its score", id => ["rules_engine", "checker_caught", "checker_overreach"].includes(id)],
-  ["Can the answer be read at all", id => ["valid_format", "content_right", "failed_answers", "cut_off", "repeat_agreement"].includes(id)],
-  ["What size and speed cost", () => true],
-]
+/* Lines are grouped under the heading their own measure card gives, which the lab reads from
+   library/measures/. Nothing here knows the name of a measure, a capability or a use case: a
+   heading this app has never seen simply appears, and an experiment that invents a measure of its
+   own gets a heading too. The order is the order the owner put the lines in. */
+export function bandsOf(lines: Tracked["lines"][0][]) {
+  const order: string[] = [], by = new Map<string, Tracked["lines"][0][]>()
+  for (const line of lines) {
+    const band = line.group || "Everything else"
+    if (!by.has(band)) { by.set(band, []); order.push(band) }
+    by.get(band)!.push(line)
+  }
+  return order.map(band => [band, by.get(band)!] as const)
+}
 
 /* How far along a bar a value sits. A rate is already 0 to 1; anything else is shown against the
    largest this experiment has seen, because there is no natural maximum for seconds or gigabytes. */
@@ -45,16 +55,35 @@ export function earlier(line: Tracked["lines"][0], tests: Tracked["tests"], i: n
   return undefined
 }
 
-/* How the number moved, in its own unit. "lower" lines (mistakes, seconds, gigabytes) are better
-   when they fall, so the word, not the sign, says whether the move was good. */
-export function change(line: Tracked["lines"][0], now: number, was: number) {
-  const d = now - was
-  if (Math.abs(d) < (line.unit === "percent" ? 0.0005 : 0.005)) return "same as the run before"
-  const better = line.lower ? d < 0 : d > 0
-  return `${d > 0 ? "up" : "down"} ${reads(Math.abs(d), line.unit)} — ${better ? "better" : "worse"}`
+/* Do the two 95% ranges overlap? Then the difference between the two runs is not established, and
+   saying which run is better would be reading a result out of noise. A measure with no range — a
+   single number such as peak memory or load time — has no uncertainty to compare, so it is not
+   held to this and says nothing either way. */
+export function overlaps(now: Cell, was: Cell) {
+  if (!now.range || !was.range) return false
+  return now.range[0] <= was.range[1] && was.range[0] <= now.range[1]
 }
-export const moved = (line: Tracked["lines"][0], now: number, was: number) =>
-  now === was ? "" : (line.lower ? now < was : now > was) ? "complete" : "failed"
+
+/* How the number moved, in its own unit, and whether the move means anything.
+
+   Three things in order, because getting them in the wrong order is how a dashboard lies:
+   1. Did it move at all, beyond what the unit can even show.
+   2. Is the move larger than the uncertainty on either side of it.
+   3. Only then, is the direction the good one — and on a "lower is better" line, a fall is good. */
+export function change(line: Tracked["lines"][0], now: Cell, was: Cell) {
+  const d = now.value - was.value
+  if (Math.abs(d) < (line.unit === "percent" ? 0.0005 : 0.005)) return "same as the run before"
+  const size = `${d > 0 ? "up" : "down"} ${reads(Math.abs(d), line.unit)}`
+  if (overlaps(now, was)) return `${size}, but the ranges overlap: not established`
+  const better = line.lower ? d < 0 : d > 0
+  return `${size} — ${better ? "better" : "worse"}`
+}
+
+/* The colour of that sentence. Neutral whenever the panel is not entitled to a verdict, so the
+   colour never claims more than the words do. */
+export const moved = (line: Tracked["lines"][0], now: Cell, was: Cell) =>
+  now.value === was.value || overlaps(now, was) ? ""
+    : (line.lower ? now.value < was.value : now.value > was.value) ? "complete" : "failed"
 
 export function MeasuresTab({ view, open }: { view: View; open: (tab: string) => void }) {
   const key = view.experiment.id
@@ -66,8 +95,7 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
 
   const tests = held?.tests ?? []
   const lines = (held?.lines ?? []).filter(l => !only || l.measured)
-  const bands = BANDS.map(([name, holds]) => [name, lines.filter(l => holds(l.id))] as const)
-    .filter(([, rows], i, all) => rows.length && !all.slice(0, i).some(([, before]) => before.some(b => rows.includes(b))))
+  const bands = bandsOf(lines)
 
   function asText() {
     const head = ["Measure", "Unit", ...tests.map(t => t.name)].join("\t")
@@ -78,18 +106,50 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
     return [head, ...rows].join("\n")
   }
 
+  /* One row per measure per run, with its uncertainty, what it rests on, and exactly how the run
+     was made. This is the shape a result goes into a paper or a review in: a reader can check a
+     number, see how sure it is, and make the run again. A wide grid cannot carry that; a long one
+     can. Anything not written down is left empty, never filled in with a plausible value. */
+  function asCsv() {
+    const head = ["measure", "measure_id", "group", "unit", "lower_is_better", "target",
+      "run", "run_id", "stage", "model", "precision", "adapter", "optimizations", "parts_off",
+      "capabilities", "question_set", "split", "questions", "seed", "temperature", "token_limit",
+      "value", "range_low", "range_high", "hits", "of", "meets_target", "answers_confirmed",
+      "run_at", "commit", "uncommitted_changes", "python", "gpu", "torch", "transformers",
+      "prompt_hash", "case_hash", "lock_hash"]
+    const rows = (held?.lines ?? []).flatMap(l => tests.map(t => {
+      const c = l.cells[t.id]
+      return [l.name, l.id, l.group, l.unit, l.lower, l.target ?? "",
+        t.name, t.id, t.stage_name, t.model, t.precision ?? "", t.adapter ?? "",
+        t.optimizations.join(" "), t.off.join(" "), t.capabilities.join(" "),
+        t.set, t.split ?? "", t.questions ?? "", t.seed ?? "", t.temperature ?? "", t.limit ?? "",
+        c ? c.value : "", c?.range?.[0] ?? "", c?.range?.[1] ?? "", c?.hits ?? "", c?.total ?? "",
+        c?.ok == null ? "" : c.ok, !t.draft,
+        t.created, t.commit ?? "", t.uncommitted, t.python ?? "", t.gpu ?? "",
+        t.packages.torch ?? "", t.packages.transformers ?? "",
+        t.prompt_hash ?? "", t.case_hash ?? "", t.lock_hash ?? ""]
+    }))
+    const quote = (v: unknown) => {
+      const text = v == null ? "" : String(v)
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    }
+    return [head, ...rows].map(r => r.map(quote).join(",")).join("\n")
+  }
+
   return <>
     <section>
       <div className="row spread wrap">
         <div><h3><ChartNoAxesColumn />Every measurement so far<Tip title="Every measurement so far">
           <p>Each line of this experiment's scorecard, against every test that has finished, oldest on the left.</p>
           <p>One score says almost nothing. The same score beside the one before it is how you tell a change that helped from a run that happened to go well.</p>
-          <p>A line with no number yet is waiting for a capability to be switched on, for the same questions to be asked twice, or for a baseline to hold it against. Nothing here is computed for this page: it is read from the finished tests.</p></Tip></h3>
+          <p><strong>A difference is only called better or worse when it is larger than the uncertainty on either side of it.</strong> Where the two likely ranges overlap, the panel says the difference is not established and leaves the colour neutral, because naming a winner there is reading a result out of noise. On a small question set most differences will say exactly that, and that is the honest answer rather than a fault.</p>
+          <p>A line with no number yet says underneath what would fill it, in the words of its own measure. Nothing here is worked out for this page: every number, and its range, is read back from a finished test.</p></Tip></h3>
           <p>{tests.length ? `${tests.length} finished ${tests.length === 1 ? "test" : "tests"}, ${lines.length} of ${held?.lines.length} measures with a number.` : "Nothing has finished yet."}</p></div>
         <div className="row wrap">
           <Button size="sm" variant={only ? "default" : "secondary"} aria-pressed={only} onClick={() => setOnly(!only)}>
             {only ? "Showing only what has a number" : "Showing every measure"}</Button>
-          {tests.length > 0 && <CopyButton text={asText()} />}
+          {tests.length > 0 && <CopyButton text={asText()} label="Copy the table" />}
+          {tests.length > 0 && <CopyButton text={asCsv()} label="Copy for a report (CSV)" />}
         </div>
       </div>
       <Problem text={error} />
@@ -121,13 +181,39 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
                 <i style={{ width: `${(share(l, c) * 100).toFixed(1)}%` }} /></span>
               {c.hits != null && c.total != null && <small>{c.hits} of {c.total}</small>}
               {c.range && <small>likely {reads(c.range[0], l.unit)} to {reads(c.range[1], l.unit)}</small>}
-              {was && <small className={moved(l, c.value, was.value)}>{change(l, c.value, was.value)}</small>}
+              {was && <small className={moved(l, c, was)}>{change(l, c, was)}</small>}
             </> : <span className="muted" title={l.needs || undefined}>—</span>}
           </td> })}
           <td>{l.target != null ? reads(l.target, l.unit) : <span className="muted">reported</span>}</td>
         </tr>)}</tbody>
       </table></div>
     </section>)}
+
+    {tests.length > 0 && <section>
+      <h4>Exactly how each run was made<Tip title="Exactly how each run was made">
+        <p>A score with no record of what produced it cannot be checked by anybody, including you in a month. Everything here was written down by the run itself; none of it is worked out afterwards.</p>
+        <p><strong>Code</strong> is the version of this lab the run used. <strong>Uncommitted changes</strong> means the working copy held edits that are not in that version, so the run cannot be reproduced from the version alone.</p>
+        <p><strong>The three hashes</strong> fix what was actually asked: the prompt, the questions and their expected answers, and the settings that were locked. If a hash differs between two runs, they did not face the same test, whatever the names say.</p></Tip></h4>
+      <div className="table stTable msTable"><table>
+        <caption className="sr-only">The settings and versions of every finished run</caption>
+        <thead><tr><th scope="col">Run</th><th scope="col">Asked</th><th scope="col">Sampling</th>
+          <th scope="col">Where it ran</th><th scope="col">Code</th><th scope="col">What it faced</th></tr></thead>
+        <tbody>{tests.map(t => <tr key={t.id}>
+          <th scope="row">{t.name}<small>{t.stage_name || "no stage"}<br />{when(t.created)}</small></th>
+          <td>{t.set}<small>{t.split ?? "no split"} · {plural(t.questions ?? 0, "question")}</small>
+            <small>{t.capabilities.length ? t.capabilities.join(", ") : "no capability switched on"}</small></td>
+          <td>seed {t.seed ?? "—"}<small>temperature {t.temperature ?? "—"}</small><small>at most {t.limit ?? "—"} word pieces</small></td>
+          <td>{t.gpu ?? "—"}<small>{Object.entries(t.where).map(([place, mb]) => `${place} ${mb} MB`).join(" · ") || "not written down"}</small></td>
+          <td><code>{t.commit ? t.commit.slice(0, 10) : "—"}</code>
+            <small>{t.uncommitted ? "with uncommitted changes" : "clean working copy"}</small>
+            <small>python {t.python ?? "—"} · torch {t.packages.torch ?? "—"} · transformers {t.packages.transformers ?? "—"}</small></td>
+          <td><small>prompt <code>{(t.prompt_hash ?? "").slice(0, 8) || "—"}</code></small>
+            <small>questions <code>{(t.case_hash ?? "").slice(0, 8) || "—"}</code></small>
+            <small>settings <code>{(t.lock_hash ?? "").slice(0, 8) || "—"}</code></small>
+            <small className={t.draft ? "failed" : "complete"}>{t.draft ? "answers unconfirmed" : "answers confirmed"}</small></td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
 
     {held && held.empty.length > 0 && <section>
       <h4>{plural(held.empty.length, "measure")} with no number yet<Tip title="Measures with no number yet">

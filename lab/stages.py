@@ -10,7 +10,7 @@ A stage has three things it can do, each started by the owner and each shown in 
 import re
 from functools import lru_cache
 
-from . import benchmark, jobs, measures, pipelines, resources, scope, store
+from . import benchmark, jobs, library, measures, pipelines, resources, scope, store
 from .models import registry
 from .usecases import task_for
 
@@ -480,6 +480,52 @@ def results(key, experiment, stage, compared=None):
     )  # fmt: skip
 
 
+# What a measure belongs under when it is not one of the library's own. A line can also measure one
+# part of an answer or one topic of a question set, and those are the experiment's, not the lab's.
+PARTS = dict(field="Each part of the answer", group="Each topic of the questions")
+OTHER = "Everything else"
+
+
+@lru_cache(1)
+def _grouped(stamp):
+    return {k: card.group for k, card in library.cards("measures")[0].items()}
+
+
+def grouped():
+    """{measure: the heading it belongs under}, from the library's own cards.
+
+    The lab never decides how an experiment's measures are grouped by naming them: it asks the
+    cards. An experiment that measures something the lab has never heard of gets its line under
+    "Everything else" rather than silently losing it.
+    """
+    home = library.HOME / "measures"
+    try:
+        stamp = tuple(sorted((f.name, f.stat().st_mtime_ns) for f in home.glob("*.yaml")))
+    except OSError:
+        return {}
+    return _grouped(stamp)
+
+
+def settled(test):
+    """Exactly how one run was made, so that somebody else could make it again.
+
+    R14 asks for exact versions and settings beside every number. A score with no record of the
+    seed, the sampling, the code it ran on or the questions it was asked is an anecdote; the run
+    already writes all of it down, so it is carried here rather than left in a file nobody opens.
+    """
+    target, sampling, code = test.get("target") or {}, test.get("sampling") or {}, test.get("code") or {}
+    return dict(
+        adapter=target.get("adapter"), optimizations=target.get("optimizations") or [], off=target.get("off") or [],
+        seed=sampling.get("seed", test.get("seed")), temperature=sampling.get("temperature"),
+        limit=sampling.get("limit", test.get("limit")), questions=test.get("cases"),
+        commit=code.get("commit"), uncommitted=bool(code.get("dirty")),
+        packages=(test.get("environment") or {}).get("packages") or {},
+        gpu=(test.get("environment") or {}).get("gpu"), python=(test.get("environment") or {}).get("python"),
+        where=test.get("placement") or {},
+        prompt_hash=test.get("prompt_hash"), case_hash=test.get("case_hash"), lock_hash=test.get("lock_hash"),
+    )  # fmt: skip
+
+
 def tracked(key):
     """Every finished test of an experiment against every line of its scorecard.
 
@@ -495,13 +541,13 @@ def tracked(key):
     named = {s.id: s.name for s in e.stages}
     done = [t for t in benchmark.listing(key) if t["status"] == "complete"]
     done.sort(key=lambda t: t["created"])
-    tests = [dict(
+    tests = [dict(settled(t),
         id=t["id"], name=benchmark.name_of(t), model=t["model"], precision=(t.get("target") or {}).get("precision"),
         stage=t.get("stage"), stage_name=named.get(t.get("stage") or "", ""), set=t.get("set_name"),
         split=t.get("split"), created=t["created"], draft=bool(t["draft_keys"]),
         capabilities=t.get("technique_names") or [],
     ) for t in done]  # fmt: skip
-    lines, said = [], measures.needs()
+    lines, said, bands = [], measures.needs(), grouped()
     held = {t["id"]: taken(key, t) for t in done}  # Each test's files are looked at once, not once per line.
     for line in e.scorecard:
         cells = {}
@@ -510,8 +556,10 @@ def tracked(key):
             if got and got.get("value") is not None:
                 cells[t["id"]] = dict(value=got["value"], range=got.get("range"),
                                       hits=got.get("hits"), total=got.get("total"), ok=got.get("ok"))  # fmt: skip
+        kind, _, part = line.metric.partition(":")
         lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
-                          measured=len(cells), needs="" if cells else said.get(line.metric.partition(":")[0], "")))  # fmt: skip
+                          group=PARTS.get(kind) if part else bands.get(kind, OTHER),
+                          measured=len(cells), needs="" if cells else said.get(kind, "")))  # fmt: skip
     return dict(tests=tests, lines=lines,
                 empty=[dict(name=x["name"], needs=x["needs"]) for x in lines if not x["measured"]])  # fmt: skip
 

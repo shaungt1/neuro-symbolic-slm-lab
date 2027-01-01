@@ -13,11 +13,16 @@ const open = vi.fn()
 
 const test_ = (id: string, model: string, at: string, over: object = {}) => ({
   id, name: `${model} + bf16`, model, precision: "bf16", stage: "s1", stage_name: "Stage 2 — the raw models",
-  set: "Practice", split: "development", created: at, draft: false, capabilities: [], ...over,
+  set: "Practice", split: "development", created: at, draft: false, capabilities: [],
+  adapter: null, optimizations: [], off: [], seed: 42, temperature: 0, limit: 384, questions: 20,
+  commit: "c3f40e3517", uncommitted: false, python: "3.12.10", gpu: "RTX 4070",
+  packages: { torch: "2.10.0+cu128", transformers: "5.27.1" }, where: { "cuda:0": 4348 },
+  prompt_hash: "93d50b06", case_hash: "fe9da489", lock_hash: "ad6dd55f",
+ ...over,
 })
 const line = (id: string, name: string, over: object = {}) => ({
   id, name, what: `What ${name} is for.`, metric: id, role: "goal", target: 0.95, lower: false,
-  unit: "percent", cells: {}, measured: 0, needs: "", ...over,
+  unit: "percent", cells: {}, measured: 0, needs: "", group: "Labels", ...over,
 })
 
 let answer: object
@@ -129,4 +134,72 @@ it("is readable by somebody who cannot see the colours or the bars", async () =>
   const { container } = render(<MeasuresTab view={view} open={open} />)
   await screen.findAllByText(/Eligibility F1/)
   expect(faults(container)).toEqual([])
+})
+
+/* The three things that make this a research instrument rather than a dashboard: it refuses a
+   verdict it cannot support, it records exactly how each run was made, and it hands the whole
+   thing over in a shape a report can use. */
+const withRanges = {
+  ...two,
+  lines: [
+    line("f1", "Eligibility F1", {
+      cells: { t1: { value: 0.72, range: [0.4706, 0.8824], hits: 9, total: 20 }, t2: { value: 0.4, range: [0, 0.6957] } },
+      measured: 2,
+    }),
+    line("accuracy", "Fully right", {
+      cells: { t1: { value: 0.2, range: [0.1, 0.3] }, t2: { value: 0.8, range: [0.7, 0.9] } }, measured: 2,
+    }),
+  ],
+  empty: [],
+}
+
+it("refuses to call a winner in the table when the two ranges overlap", async () => {
+  answer = withRanges
+  render(<MeasuresTab view={view} open={open} />)
+  await screen.findAllByText("Eligibility F1")
+  expect(screen.getByText(/down 32%, but the ranges overlap: not established/)).toBeTruthy()
+  expect(screen.queryByText(/down 32% — worse/)).toBeNull()
+})
+
+it("still calls a winner when the ranges are clear of each other", async () => {
+  answer = withRanges
+  render(<MeasuresTab view={view} open={open} />)
+  await screen.findAllByText("Fully right")
+  expect(screen.getByText(/up 60% — better/)).toBeTruthy()
+})
+
+it("shows exactly how each run was made, without working any of it out", async () => {
+  answer = two
+  render(<MeasuresTab view={view} open={open} />)
+  const heading = await screen.findByText(/Exactly how each run was made/)
+  const table = heading.closest("section")!.querySelector("table")!
+  const body = table.textContent ?? ""
+  for (const fact of ["seed 42", "temperature 0", "c3f40e3517", "RTX 4070", "2.10.0+cu128", "93d50b06", "20 questions"])
+    expect(body).toContain(fact)
+  expect(body).toContain("answers unconfirmed")  // The E4B run, which nobody has checked.
+})
+
+it("groups lines under the heading their own measure card gives", async () => {
+  answer = { ...two, lines: two.lines.map((l, i) => ({ ...l, group: i === 0 ? "Labels" : "Reliability" })) }
+  render(<MeasuresTab view={view} open={open} />)
+  expect(await screen.findByRole("heading", { name: "Labels" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: "Reliability" })).toBeTruthy()
+})
+
+it("offers the whole result in a shape a report can use", async () => {
+  answer = withRanges
+  const written: string[] = []
+  Object.assign(navigator, { clipboard: { writeText: async (t: string) => { written.push(t) } } })
+  render(<MeasuresTab view={view} open={open} />)
+  const button = await screen.findByRole("button", { name: /Copy for a report/ })
+  button.click()
+  await waitFor(() => expect(written.length).toBe(1))
+  const [head, ...rows] = written[0].split("\n")
+  expect(head.split(",")).toContain("range_low")
+  expect(head.split(",")).toContain("commit")
+  expect(head.split(",")).toContain("answers_confirmed")
+  expect(rows.length).toBe(4)  // Two measures x two runs: one row each, never a wide grid.
+  expect(rows[0]).toContain("0.4706")   // Its uncertainty travels with the number.
+  expect(rows[0]).toContain("c3f40e3517")
+  expect(rows.every(r => r.split(",").length === head.split(",").length)).toBe(true)
 })

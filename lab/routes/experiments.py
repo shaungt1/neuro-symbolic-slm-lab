@@ -26,6 +26,7 @@ from .. import (
     quality,
     resources,
     runs,
+    scripts,
     stages,
     store,
     techniques,
@@ -325,6 +326,39 @@ def write_file(key: str, body: Written):
 def change_file(key: str, rid: str, body: dict[str, Any]):
     workspace.change(key, rid, body)
     return view(key)
+
+
+@router.get("/experiments/{key}/scripts")
+def all_scripts(key: str):
+    """Every script this experiment keeps, with the first sentence of what each is for."""
+    return dict(scripts=scripts.listing(key), folder=str(scripts.home(key)))
+
+
+@router.get("/experiments/{key}/scripts/{name}")
+def read_script(key: str, name: str):
+    return dict(name=name, text=scripts.read(key, name))
+
+
+@router.put("/experiments/{key}/scripts/{name}")
+def write_script(key: str, name: str, body: dict[str, Any]):
+    scripts.write(key, name, body.get("text") or "")
+    return dict(scripts=scripts.listing(key))
+
+
+@router.delete("/experiments/{key}/scripts/{name}")
+def remove_script(key: str, name: str):
+    return dict(scripts=scripts.remove(key, name))
+
+
+@router.post("/experiments/{key}/scripts/{name}/run")
+def run_script(key: str, name: str, body: dict[str, Any] | None = None):
+    """Run one of this experiment's own scripts and say exactly what happened.
+
+    The lab reads the experiment's files again afterwards, because most of these write one.
+    """
+    body = body or {}
+    found = scripts.run(key, name, tuple(body.get("args") or ()), int(body.get("seconds") or scripts.LIMIT))
+    return dict(found, view=view(key))
 
 
 @router.post("/experiments/{key}/reseal")

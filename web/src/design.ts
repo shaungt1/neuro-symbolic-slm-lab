@@ -135,3 +135,8 @@ export function named(base: string, end: string, models: Model[], used: string[]
   while (taken.has(name)) name = `${stem}-${n++}`
   return name
 }
+/* What the lab would run, as a command that can be pasted into a terminal. The lab answers ["-m", "lab.operations", ...]. */
+export function terminal(args: string[]) {
+  const tool = ({ "lab.benchmark": "benchmark", "lab.formats": "compress" } as Record<string, string>)[args[1]] ?? "pipeline"
+  return ["./start.sh", tool, ...args.slice(2).map(a => /^[\w\-=.,:/+@]+$/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`)].join(" ")
+}

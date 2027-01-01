@@ -205,11 +205,26 @@ it("offers only the models of the open experiment, and says whose they are", asy
   expect(box.textContent).not.toContain("First")
 })
 
+it("draws the layers of a model and keeps the page standing", async () => {
+  const tensor = (name: string, part: string) => ({ name, part, dtype: "BF16", shape: [4, 4], parameters: 16, bytes: 32 })
+  const layer = (index: number) => ({ index, type: null, parameters: 32, bytes: 64, tensors: [tensor(`model.layers.${index}.self_attn.o_proj.weight`, "Attention"), tensor(`model.layers.${index}.mlp.down_proj.weight`, "Feed-forward")] })
+  views["models/12b/layers"] = { model: "12b", runtime: "pytorch", layers: [layer(0), layer(1)], parts: [], config: { vocab_size: 9, num_attention_heads: 2 }, lineage: ["12b"] }
+  views["models/12b/scans"] = {}; views["models/12b/studies"] = []
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Visualizer", key: "EXP-001", visual: "12b" }))
+  vi.stubGlobal("innerWidth", 1440)
+  render(<App />)
+  expect(await screen.findByRole("tree")).toBeTruthy()
+  expect(screen.getAllByRole("treeitem").length).toBeGreaterThanOrEqual(2)
+  await act(() => new Promise(done => setTimeout(done, 300)))
+  expect(screen.queryByText("This page could not be shown")).toBeNull()
+})
+
 it("uses the one model at the top of Pipelines for every pipeline", async () => {
   const field = (name: string, kind: string) => ({ name, label: name === "model" ? "Model" : name, kind, help: "", required: name === "model" })
   const pipe = (id: string, name: string, needs: string) => ({ id, name, group: "Shrink", needs, summary: "", steps: "", makes: "", presets: [], fields: [field("model", "model"), field("out", "text")] })
   const old = fetch, posted: { jobs: { pipeline: string; values: Record<string, unknown> }[] }[] = []
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/pipelines/review") return { ok: true, json: async () => ({ stop: null, checks: [{ state: "ok", title: "Space", text: "There is enough space." }], steps: ["Load the model"], makes: "", kind: "adapter", command: null }) }
     if (init?.method === "POST") { posted.push(JSON.parse(String(init.body))); return { ok: true, json: async () => ({}) } }
     if (url === "/api/catalog" || url === "/api/pipelines") return { ok: true, json: async () => ({ optimizations: [], pipelines: [pipe("qlora", "Learn", "chat"), pipe("prune", "Cut", "prune")] }) }
     return url.includes("/jobs") || url.includes("/configs") || url.includes("/optimizations") ? { ok: true, json: async () => [] } : old(url)
@@ -221,11 +236,19 @@ it("uses the one model at the top of Pipelines for every pipeline", async () => 
   // Nowhere else on the page can a model be chosen.
   expect(screen.queryByLabelText("Model")).toBeNull()
   fireEvent.change(top, { target: { value: "made" } })
+  // What this model cannot do stays visible, says why, and cannot be chosen.
+  expect(screen.getByText("Not possible with Made in one. This model does not support it.")).toBeTruthy()
+  expect((screen.getByRole("button", { name: "Choose: Cut" }) as HTMLButtonElement).disabled).toBe(true)
+  // Four steps: the work, its settings, a name that says what was done, and the check before the start.
+  fireEvent.click(screen.getByRole("button", { name: "Choose: Learn" }))
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+  expect((screen.getByLabelText("Name of the result") as HTMLInputElement).value).toBe("made-trained")
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+  expect(await screen.findByText(/There is enough space/)).toBeTruthy()
+  expect(posted).toHaveLength(0)
   fireEvent.click(screen.getByRole("button", { name: "Start" }))
-  await waitFor(() => expect(posted[0].jobs[0]).toMatchObject({ pipeline: "qlora", values: { model: "made" } }))
-  // The choice stays when the pipeline changes, and what this model cannot do says so instead of starting.
-  fireEvent.click(screen.getByRole("button", { name: "Cut" }))
+  await waitFor(() => expect(posted[0].jobs[0]).toMatchObject({ pipeline: "qlora", values: { model: "made", out: "made-trained" } }))
+  // The same model is still chosen for the next piece of work.
   expect((screen.getByLabelText("Model you are working on") as HTMLSelectElement).value).toBe("made")
-  expect(screen.getByText("Made in one cannot be used for this. This model does not support it.")).toBeTruthy()
-  expect((screen.getByRole("button", { name: "Start" }) as HTMLButtonElement).disabled).toBe(true)
 })

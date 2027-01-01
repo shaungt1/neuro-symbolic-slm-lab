@@ -33,7 +33,7 @@ def cannot(meta):
     if not entry["reader"] or not way["runs_here"]:
         return f"{entry['name']} {way['name']} does not run on this computer. {entry['check']}"
     if entry["where"] == "own" and not installed(entry["tool"]):
-        return f"The program that reads {entry['name']} is not installed. Install it under Pipelines, Compress to any format"
+        return f"The program that reads {entry['name']} is not installed. Install it under Pipelines, Quantize, For another program"
     if way["runs_on_gpu"] and cuda() is None:
         return f"{entry['name']} {way['name']} needs a usable NVIDIA graphics card"
     return None

@@ -14,8 +14,10 @@ from .. import (
     jobs,
     judges,
     library,
+    manual,
     measures,
     pipelines,
+    review,
     store,
     verdicts,
     workspace,
@@ -58,6 +60,24 @@ def start(body: Batch):
 def check(body: Batch):
     """What would run, without running it."""
     return [args[2:] for _, _, args, _ in jobs.planned([j.model_dump() for j in body.jobs], body.experiment)]
+
+
+class Plan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    experiment: str | None = None
+    pipeline: str
+    values: dict
+
+
+@router.post("/pipelines/review")
+def review_pipeline(body: Plan):
+    """What this would do, and whether it fits, before it is started. Nothing runs."""
+    return review.look(body.pipeline, body.values, body.experiment)
+
+
+@router.get("/pipelines/manual")
+def pipeline_manual():
+    return manual.explained()
 
 
 @router.get("/jobs/{job}/log")

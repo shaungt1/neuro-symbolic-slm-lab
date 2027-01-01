@@ -32,6 +32,12 @@ QUANTS = {
     "Q2_K": "About 3 bits. Expect serious loss.",
     "IQ2_M": "2.7 bits. Use calibration prompts. Expect serious loss.",
 }
+def room(size, quant):
+    """Bytes on the drive while it works: the 16-bit file, and the small file that is written beside it."""
+    bits = float(re.search(r"[\d.]+", QUANTS.get(quant, "16"))[0])
+    return round(size * 1.05 * (1 if quant == "BF16" else 1 + bits / 16))
+
+
 PARTS = ("BF16", "Q8_0", "Q6_K", "Q5_K", "Q4_K")
 
 

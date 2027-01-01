@@ -150,26 +150,26 @@ PIPELINES = [
         ["run"], module="benchmark", makes="A test with every answer, under Tests.",
         steps="Load the model, ask each question, mark each answer, add up the scores.",
     ),
-    pipeline("qlora", "QLoRA", "Train",
+    pipeline("qlora", "Fine-tune (QLoRA)", "Train",
              "Train a small add-on (adapter) while the model itself stays compressed to 4 bits. Lowest memory use.",
              [MODEL, DATA, OUT, DORA, *TUNING, REASON], ["--precision", "nf4"], needs="train", presets=STARTS,
              makes="An adapter. The model does not change. Test the model with and without it.",
              steps="Load the model in 4 bits, freeze it, train the adapter on your examples, save the adapter."),
-    pipeline("lora", "LoRA", "Train",
+    pipeline("lora", "Fine-tune (LoRA)", "Train",
              "Train an adapter on the full-precision model. Slightly more exact than QLoRA, needs far more memory.",
              [MODEL, DATA, OUT, field("rslora", "Rank-stabilized scaling", "flag", "Keeps high ranks (32 and up) from "
               "becoming unstable. No use at low ranks.", advanced=True), *TUNING, REASON], needs="train",
              presets=STARTS, makes="An adapter.",
              steps="Load the model, freeze it, train the adapter on your examples, save the adapter."),
-    pipeline("dora", "DoRA", "Train", "LoRA that also learns the strength of each weight group. Slower than LoRA.",
+    pipeline("dora", "Fine-tune (DoRA)", "Train", "LoRA that also learns the strength of each weight group. Slower than LoRA.",
              [MODEL, DATA, OUT, *TUNING, REASON], needs="train", presets=STARTS, makes="An adapter.",
-             steps="Like LoRA, with one extra learned value per weight group."),
-    pipeline("full", "Full fine-tuning", "Train",
+             steps="Load the model, freeze it, train the adapter and one strength for each row of weights, save the adapter."),
+    pipeline("full", "Fine-tune every weight", "Train",
              "Change every weight. Needs several times the model's size in GPU memory, so only very small models fit here.",
              [MODEL, DATA, OUT, *(({**f, "default": 0.00001} if f["name"] == "lr" else f)
                                   for f in TUNING if f["name"] not in ADAPTER_ONLY), REASON],
              needs="train", makes="A new full-size model.", steps="Load the model, train all weights, save a new copy."),
-    pipeline("distill", "Distillation", "Train",
+    pipeline("distill", "Learn from a larger model (distillation)", "Train",
              "A larger model (the teacher) helps train a smaller one (the student).",
              [{**MODEL, "label": "Student: the model that learns", "help": "The smaller model. It is trained on your "
                "examples plus what the teacher adds. The original stays unchanged."},
@@ -202,8 +202,7 @@ PIPELINES = [
                     "the common choice.", default=0.1, min=0.01, max=2, step="any"),
               *(({**f, "default": 0.00005} if f["name"] == "lr" else f) for f in TUNING), REASON],
              needs="train", makes="An adapter. Use it after ordinary training, to correct tone, caution or typical mistakes.",
-             steps="Read both answers of every pair, note how likely the model finds them now, then train the adapter. The loss "
-                   "starts near 0.69, which means no preference. Lower is better."),
+             steps="Read both answers of every pair, note how likely the model finds them now, then train the adapter."),
     pipeline("combine", "Combine models into experts", "Train",
              "Build one model whose layers hold the feed-forward blocks of two to four models (mixture of experts). A router "
              "picks the experts for every word.",
@@ -221,7 +220,7 @@ PIPELINES = [
               OUT, REASON],
              gpu=False, needs="quantize", makes="A new model as large as all its experts together, and how often its router "
              "found the right one. Test it against each expert alone.",
-             steps="Read the example texts, train a small router for every layer, put the blocks of all models side by side, save."),
+             steps="Read the example texts, train a small router for every layer, put the blocks of all models side by side, save a new copy."),
     pipeline("average", "Average models", "Train",
              "Take the mean of two to four models that were trained from the same original. The result is as small and fast "
              "as one of them.",
@@ -230,7 +229,7 @@ PIPELINES = [
               field("third", "Third model", "model", "Optional."), field("fourth", "Fourth model", "model", "Optional."),
               OUT, REASON],
              gpu=False, needs="quantize", makes="One new model. Test it on what each of them could do.",
-             steps="Load one model after another, add up their weights, divide, save."),
+             steps="Load one model after another, add up their weights, divide by the number of models, save a new copy."),
     pipeline("merge", "Merge an adapter", "Train", "Write a trained adapter into the model for good.",
              [MODEL, field("adapter", "Adapter", "adapter", "The adapter to build in.", required=True), OUT, REASON],
              gpu=False, needs="train", makes="A new full-size model that needs no adapter. It can then be converted.",
@@ -252,11 +251,11 @@ PIPELINES = [
                "for all its layers."},
               OUT, MUST],
              needs="prune", makes="A smaller model and a list of every channel that was removed.",
-             steps="Watch the prompts, rank the channels, cut the lowest, save a new copy and a list of the cuts.",
+             steps="Measure every channel, rank them, cut the lowest in every layer, save a new copy and a list of the cuts.",
              presets=[preset("Rehearse 5%", "No size change. Test this first.", fraction=0.05, mask=True),
                       preset("Cut 5%", "A careful first cut.", fraction=0.05, mask=False),
                       preset("Cut 15%", "Expect damage that needs training to repair.", fraction=0.15, mask=False)]),
-    pipeline("drop-layers", "Remove whole layers", "Shrink",
+    pipeline("drop-layers", "Remove layers", "Shrink",
              "Delete complete layers. Try them in the Visualizer first, where you can switch layers off and chat.",
              [MODEL, field("layers", "Layer numbers", "text", "Counted from 0, separated by commas. Middle layers often "
                            "matter less than the first and last ones, but measure it.", required=True,
@@ -274,7 +273,7 @@ PIPELINES = [
               OUT, MUST],
              needs="trim_experts", makes="A smaller model and a list of every expert that was removed.",
              steps="Watch which experts your texts use, keep the most used ones, save a new copy."),
-    pipeline("arrange", "Build a layer design", "Shrink",
+    pipeline("arrange", "Build a changed layer plan", "Shrink",
              "Make a model from the design you drew in the Visualizer: layers left out, moved, repeated, or taken from "
              "another model of the same shape.",
              [MODEL, field("design", "Layers in order", "text", "Numbers from the original, counted from 0. 0-11,13,12 "
@@ -291,21 +290,21 @@ PIPELINES = [
                            hint="For example layer:12,mlp:3"), OUT, MUST],
              gpu=False, needs="silence", makes="A model of the same size that behaves like your preview.",
              steps="Load the model, set the output of each part to zero, save a new copy."),
-    pipeline("quantize", "Compress for PyTorch", "Shrink",
+    pipeline("quantize", "Quantize for PyTorch", "Shrink",
              "Save a copy with fewer bits per number (quantization) that still works in PyTorch.",
              [MODEL, field("precision", "Precision", "choice", "nf4: 4 bits, about a third of the size. int8: 8 bits, "
                            "about half, with less loss.", options=["nf4", "int8"], default="nf4"), KEEP, OUT, REASON],
              needs="quantize", makes="A smaller model for PyTorch.",
              steps="Load the model compressed, save it that way."),
-    pipeline("gguf", "Compress to GGUF", "Shrink",
-             "Convert and compress for llama.cpp, the fastest way to run a model on this computer. Needs free disk space "
-             "of about three times the model while it works.",
-             [MODEL, field("quant", "Compression", "choice", "Fewer bits make a smaller, faster file that loses more "
+    pipeline("gguf", "Quantize (GGUF)", "Shrink",
+             "Store the model with fewer bits in one file for llama.cpp, the fastest way to run a model on this computer. "
+             "While it works, it needs free disk space of about one and a half times the model.",
+             [MODEL, field("quant", "How many bits for each number", "choice", "Fewer bits make a smaller, faster file that loses more "
                            "quality. Q4_K_M is the usual start. Test it against the original.",
                            options=list(QUANTS), notes=QUANTS, default="Q4_K_M"),
               {**CALIBRATION, "help": CALIBRATION["help"] + " Helps most below 5 bits."},
               field("embedding-type", "Word table precision", "choice", "Stores the word table with more bits than the "
-                    "rest. Uses more space and can protect quality. Empty follows the compression above.",
+                    "rest. Uses more space and can protect quality. Empty follows the number of bits above.",
                     options=["", *PARTS], default="", advanced=True),
               field("output-type", "Final layer precision", "choice", "The same for the last layer. It has no effect in "
                     "models that reuse the word table there.", options=["", *PARTS], default="", advanced=True),
@@ -313,11 +312,11 @@ PIPELINES = [
                           options=list(PARTS), default="Q8_0", advanced=True),
               OUT, REASON],
              needs="convert", makes="One .gguf file that runs in llama.cpp.",
-             steps="Convert to GGUF at full precision, watch the calibration prompts if given, compress, save.",
+             steps="Convert to a GGUF file with 16 bits, watch the calibration prompts if given, store the numbers with fewer bits, save the small file.",
              presets=[preset("Balanced", "About a third of the size.", quant="Q4_K_M"),
                       preset("Careful", "Larger, with very small loss.", quant="Q6_K"),
                       preset("Smallest worth trying", "Use calibration prompts and test carefully.", quant="IQ3_M")]),
-    pipeline("format", "Compress to any format", "Shrink",
+    pipeline("format", "Quantize for another program", "Shrink",
              "Choose where the model will run, then the format, then the number of bits. Every known format is here: "
              "GPTQ, AWQ, vLLM, TensorRT-LLM, EXL3, OpenVINO, ONNX, Apple, phones, NPUs and more.",
              [MODEL, *WAY, {**CALIBRATION, "help": "Typical texts, without answers. The tool watches the model read them and "
@@ -329,16 +328,15 @@ PIPELINES = [
                     max=1000, step=1, advanced=True)],
              ["make"], needs="convert", module="formats",
              makes="A compressed copy, checked against the original. You can chat with it and test it when its program runs here.",
-             steps="Run the tool in its own environment, save the copy, then compare its files, words and answers with the "
-             "original."),
+             steps="Run the tool in its own environment, save the copy, compare the copy with the original."),
     pipeline("handover", "Folder for another computer", "Shrink",
              "For formats that need a Mac, Linux or an account with the maker. Writes the script, your calibration texts "
              "and the steps. Nothing is converted here.",
              [MODEL, *WAY, CALIBRATION, field("with-model", "Put a copy of the model in the folder", "flag",
                                               "Makes the folder as large as the model."), OUT],
-             ["handover"], gpu=False, needs="convert", module="formats", makes="A folder in the experiment, under handovers.",
-             steps="Write the script from the tool's own pages. It was not tried in this lab."),
-    pipeline("check", "Check a compressed copy", "Shrink",
+             ["handover"], gpu=False, needs="convert", module="formats", makes="A folder in the experiment, under handovers. The script in it follows the tool's own pages and was not tried in this lab.",
+             steps="Write the script from the tool's own pages, add your calibration texts, add the steps in words, save the folder."),
+    pipeline("check", "Check a quantized copy", "Shrink",
              "Compares a copy with its original: files, layers, bits, words, answers. Works for every format.",
              [MODEL, field("data", "Your own texts", "data", "Used for the comparison instead of the lab's six short texts. "
                            "More texts give a better picture.", accepts=["calibration"]),

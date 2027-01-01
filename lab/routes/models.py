@@ -12,6 +12,7 @@ from .. import (
     folders,
     formats,
     hub,
+    insides,
     optimizations,
     passport,
     runs,
@@ -21,7 +22,7 @@ from .. import (
     workbench,
 )
 from ..formats import work
-from ..models import NAME, lineage, locate, notes_file, registry
+from ..models import NAME, lineage, locate, notes, notes_file, registry
 
 router = APIRouter(prefix="/api")
 
@@ -106,6 +107,34 @@ def layer_numbers(model: str, index: int):
     return workbench.statistics(model, index)
 
 
+@router.get("/models/{model}/layers/{index}/units")
+def layer_units(model: str, index: int):
+    """The channels and heads inside one layer, and how strong each one is."""
+    known(model)
+    return insides.units(model, index)
+
+
+@router.get("/models/{model}/cut")
+def cut_preview(model: str, fraction: float):
+    """What pruning this share of the channels would remove. Nothing is made."""
+    known(model)
+    return insides.cut(model, fraction)
+
+
+@router.get("/models/{model}/difference")
+def difference(model: str, adapter: str | None = None):
+    """This model beside the one it was made from, layer by layer. Reads file headers only."""
+    known(model)
+    return insides.difference(model, adapter)
+
+
+@router.get("/models/{model}/difference/{index}")
+def layer_difference(model: str, index: int, adapter: str | None = None):
+    """How far the numbers of one layer moved. A page asks for one layer after another."""
+    known(model)
+    return insides.moved(model, index, adapter)
+
+
 class Design(BaseModel):
     model_config = ConfigDict(extra="forbid")
     design: str = Field(default="", max_length=4000)
@@ -151,6 +180,7 @@ class Notes(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     tags: list[str] = Field(default_factory=list, max_length=12)
     note: str = Field(default="", max_length=2000)
+    title: str | None = Field(default=None, max_length=80)  # None leaves the name as it is.
 
 
 @router.put("/models/{model}/notes")
@@ -158,8 +188,12 @@ def save_notes(model: str, body: Notes):
     if any(not re.fullmatch(NAME, t) for t in body.tags):
         raise ValueError("Tags use letters, numbers, - and _")
     known(model)
-    store.write(notes_file(model), body.model_dump_json(indent=2))
-    return body
+    title = notes(model)["title"] if body.title is None else body.title
+    if title and any(m["name"].lower() == title.lower() and m["id"] != model for m in registry()):
+        raise ValueError(f"Another model is already called {title}")
+    saved = dict(body.model_dump(), title=title)
+    store.write(notes_file(model), json.dumps(saved, indent=2, ensure_ascii=False))
+    return saved
 
 
 @router.get("/folders")

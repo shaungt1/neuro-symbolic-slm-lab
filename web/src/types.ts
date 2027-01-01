@@ -203,6 +203,15 @@ export type Numbers = {
   name: string; part: string; shape: number[]; spread: number; largest: number; near_zero: number; outliers: number
   error_8: number; error_4: number; error_3: number; bars: number[]
 }
+/* The channels and heads of one layer. A score of 1 is the average of that layer. */
+export type Units = { layer: number; basis: string; channels: { count: number; scores: number[]; silenced: number[] } | null; heads: { count: number; width: number; scores: number[] } | null }
+export type Cut = { before: number; after: number; layers: number; parameters: number; bytes: number; share: number }
+/* A model beside the one it was made from. `Moved` says how far the numbers of one layer went. */
+export type Side = { index: number; bytes: number; parameters: number; bits: number | null; channels: number | null; type: string | null }
+export type DiffRow = { before: Side; after: Side; donor: string | null; off: string[]; silenced: number; touched: boolean }
+export type Whole = { layers: number; parameters: number; bytes: number }
+export type Difference = { model: string; base: string; adapter: string | null; method: string | null; reason: string | null; created: string | null; measurable: string | null; detail: string; rows: DiffRow[]; removed: Side[]; before: Whole; after: Whole }
+export type Moved = { layer: number; whole: number | null; attention: number | null; mlp: number | null; tensors: { name: string; part: string; change: number | null; shape: number[] }[] }
 export type Scan = Record<string, StudyRow & { own_texts: boolean; created: string }>
 export type BulkAnswer = { run: string; row: string; status: string; answer: string; result: "right" | "wrong" | "unclear"; why: string; scored_by: string; ms?: number | null; tokens_s?: number | null; checks: { name: string; ok: boolean; detail?: string }[]; cut?: boolean }
 export type BulkRow = { id: string; prompt: string; context: string; answer: unknown; accept: string[]; reject: string[]; intent: string }

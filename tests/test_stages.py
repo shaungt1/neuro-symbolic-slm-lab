@@ -138,7 +138,7 @@ def test_a_change_without_its_file_is_not_called_filled_in(ready):
     stages.edit(key, stage.id, dict(changes=[dict(pipeline="lora")]))
     assert not next(x for x in stages.board(key)["stages"][0]["steps"] if x["id"] == "change")["done"]
     found = stages.plan(key, stage.id, "make")
-    assert found["stops"] == ['LoRA: fill in "Training examples" on step 3.'] and found["items"] == []
+    assert found["stops"] == ['Fine-tune (LoRA): fill in "Training examples" on step 3.'] and found["items"] == []
 
 
 def test_the_model_is_tested_alone_and_with_help(ready):

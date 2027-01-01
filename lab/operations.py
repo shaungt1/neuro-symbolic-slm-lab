@@ -196,16 +196,14 @@ def prune(model, fraction, active=None, ledger=None, mask=False, only=None):
     """
     import torch
 
+    from . import insides
+
     if not 0 < fraction < 1:
         raise ValueError("Prune fraction must be between zero and one")
     if only is not None and len(only) < len(model.model.layers) and not mask:
         raise ValueError(ONE_WIDTH)
     old = model.config.intermediate_size
-    # Block quantizers pack rows in groups of 256. Other widths would be stored less compactly.
-    block = 256 if old % 256 == 0 else 1
-    width = round(old * (1 - fraction) / block) * block
-    if not 0 < width < old:
-        raise ValueError(f"This share leaves {width} of {old} channels. Choose another share")
+    width = insides.cut_width(old, fraction)
     before = model.num_parameters()
     with torch.no_grad():
         for index, layer in enumerate(model.model.layers):
@@ -219,11 +217,7 @@ def prune(model, fraction, active=None, ledger=None, mask=False, only=None):
                 raise ValueError("Requires a dense gated, bias-free MLP")
             count = width * (up.out_features // old)
             if active is None:
-                rank = (
-                    up.weight.float().norm(dim=1)
-                    * gate.weight.float().norm(dim=1)
-                    * down.weight.float().norm(dim=0)
-                )
+                rank = insides.weight_rank(up.weight, gate.weight, down.weight)
             else:
                 rank = active[index].to(down.weight.device) * down.weight.float().norm(
                     dim=0
@@ -573,7 +567,13 @@ def run(opts):
     if adapter and manifest(locate(opts.model)).get("precision"):
         raise ValueError("Train on the unquantized parent and choose the precision here")
     needed = sum(size_of(locate(m)) for m in {opts.model, *(m for m, _ in others if method == "combine")})
-    check_space(dest, 0 if adapter else needed * (0.6 if method == "quantize" else 1.05))
+    if method == "gguf":
+        from .export import room
+
+        needed = room(needed, opts.quant)
+    else:
+        needed = 0 if adapter else needed * (0.6 if method == "quantize" else 1.05)
+    check_space(dest, needed)
     staging = dest.with_name(f".{info['id']}.{os.getpid()}")  # lab/jobs.py cleans up after a crash.
     try:
         if method in ("gguf", "onnx"):

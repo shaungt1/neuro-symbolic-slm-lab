@@ -55,7 +55,7 @@ HQQ, torchao, AutoRound, AQLM and SpQR are other ways to round. Use them to comp
 
 ## In the app
 
-**Pipelines, Compress to any format**: choose where the model will run, then the format, then the number of bits. **Install its tool** appears when the tool is missing. For another computer, choose **Make a folder for the other computer**.
+**Pipelines, Quantize, For another program**: choose where the model will run, then the format, then the number of bits. **Install its tool** appears when the tool is missing. For another computer, choose **Make a folder for the other computer**.
 
 The copy is checked as soon as it is made. You can then chat with it, ask it a question list and test it like any other model. The lab starts the format's own program in the background and talks to it. This works for every format marked Lab or Own, except the ONNX files for a graphics card or the browser.
 

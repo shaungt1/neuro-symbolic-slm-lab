@@ -11,7 +11,7 @@ Contents: [the whole system](#1-the-whole-system) · [an experiment](#2-an-exper
 ```mermaid
 flowchart TB
   subgraph Browser["Your browser"]
-    UI["Pages: Start screen, Experiment, Models, Visualizer,<br/>Knowledge graph, Pipelines, Chat, Benchmarks, Library"]
+    UI["Start screen, and three sections<br/>Plan and set up: Experiment, Models, Knowledge graph, Library, Methods<br/>Change models: Visualizer, Pipelines<br/>Run and test: Chat, Benchmarks"]
   end
   subgraph Server["Lab server (Python), this computer only"]
     Routes["Routes<br/>lab/routes, lab/api.py"]
@@ -239,11 +239,13 @@ A test is the exception to "nothing half-finished stays": its answers are saved 
 | Group | Pipelines | Result |
 |---|---|---|
 | Measure | Test a model | A test with every answer |
-| Train | QLoRA, LoRA, DoRA, full fine-tuning, distillation, merge an adapter | An adapter, or a new model |
-| Shrink | Prune channels, remove whole layers, build a layer design, save switched-off parts, compress for PyTorch, compress to GGUF, compress to any format | A new model. For a format this computer cannot make: a hand-over folder |
-| Check | Check a compressed copy against its parent | `checks.json` beside the copy |
-| Look inside | Export a graph to look at | An ONNX file |
+| Train | Fine-tune (QLoRA, LoRA, DoRA, or every weight), learn from a larger model, learn from preferences, merge an adapter, average or combine models | An adapter, or a new model |
+| Shrink | Prune channels, remove layers, remove unused experts, build a changed layer plan, save switched-off parts, quantize (GGUF), quantize for PyTorch, quantize for another program | A new model. For a format this computer cannot make: a hand-over folder |
+| Check | Check a quantized copy against its parent | `checks.json` beside the copy |
+| Look inside | Measure the experts, export a graph to look at | A count on the page of the model, or an ONNX file |
 | Models | Download a model, move a model to another drive, protect an original, make a full copy | An original in `models/` or in your chosen folder, or a copy in the experiment |
+
+What each pipeline does, every setting, and how it can go wrong is in [guides/PIPELINES.md](guides/PIPELINES.md). That file is written by `./start.sh manual` from [manual.py](../lab/manual.py) and [pipelines.py](../lab/pipelines.py), and `./start.sh check` fails when it is out of date. The Pipelines page shows the same text. Before a start, [review.py](../lab/review.py) says whether the work fits on the drive and the card, and how long it took before.
 
 Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
 
@@ -375,7 +377,7 @@ flowchart LR
 - Pruning chosen layers only is possible as a rehearsal. A smaller file needs the same cut in all layers, because every layer has to keep the same width.
 
 - **Measure** compares the next-token predictions of the model with and without the parts, on short sample texts. It shows damage quickly. It does not replace a test.
-- **Remove whole layers** makes a smaller, faster model. It works where layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there you use **Save switched-off parts**, which keeps the size.
+- **Remove layers** makes a smaller, faster model. It works where layers do not depend on each other. Gemma 4 E2B and E4B share information between layers, so there you use **Save switched-off parts**, which keeps the size.
 - Switches work on PyTorch models. A GGUF file cannot be changed this way, so start from the original.
 
 ## 10. Models in memory
@@ -452,7 +454,7 @@ flowchart LR
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
-| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [review.py](../lab/review.py) the check before a start · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
@@ -503,10 +505,14 @@ flowchart TB
 | [Chat.tsx](../web/src/Chat.tsx), [Inspector.tsx](../web/src/Inspector.tsx), [Markdown.tsx](../web/src/Markdown.tsx) | Chat, its settings, the step list, formatted answers |
 | [Bulk.tsx](../web/src/Bulk.tsx) | Question lists in Chat |
 | [Visualizer.tsx](../web/src/Visualizer.tsx), [Nodes.tsx](../web/src/Nodes.tsx), [Panels.tsx](../web/src/Panels.tsx) | The layer canvas, its blocks, and the panels for a layer, the result and measuring |
+| [Tree.tsx](../web/src/Tree.tsx), [Units.tsx](../web/src/Units.tsx), [Changes.tsx](../web/src/Changes.tsx) | The model as a tree, the channels and heads of a layer, and what changed against the parent. Read by [insides.py](../lab/insides.py) |
 | [design.ts](../web/src/design.ts), [Services.tsx](../web/src/Services.tsx) | The layer design as data with undo, and turning it into a list of jobs |
 | [Details.tsx](../web/src/Details.tsx) | Everything about one model, and its optimization panel |
 | [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
-| [Pipelines.tsx](../web/src/Pipelines.tsx), [Formats.tsx](../web/src/Formats.tsx) | Forms, JSON, saved settings, job log. Choosing a format, and the checks of a copy |
+| [Pipelines.tsx](../web/src/Pipelines.tsx) | The one model you work on, and the four parts of the page |
+| [PipelineSetup.tsx](../web/src/PipelineSetup.tsx), [Control.tsx](../web/src/Control.tsx), [Formats.tsx](../web/src/Formats.tsx) | Set up: choose the work, settings, name, check and start. One setting as a field. Choosing a format, and the checks of a copy |
+| [PipelineWork.tsx](../web/src/PipelineWork.tsx), [Versions.tsx](../web/src/Versions.tsx) | Running work with its log and settings, and the family tree of the versions |
+| [PipelineManual.tsx](../web/src/PipelineManual.tsx), [manual.ts](../web/src/manual.ts), [Pictures.tsx](../web/src/Pictures.tsx) | The documentation in the app, names that say what was done, and the before and after drawings |
 | [Tests.tsx](../web/src/Tests.tsx) | Tests, combinations, grading, comparison, report |
 | [Scoring.tsx](../web/src/Scoring.tsx) | Verdicts, every measure, topics, score against size, judges, answers from outside, progress |
 | [Insight.tsx](../web/src/Insight.tsx) | Training curve, use of experts |
@@ -548,7 +554,7 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET /models/ID/experts` | How often each expert was chosen at the last measurement |
 | | `GET /models/ID/card`, `/parts` | Model card and parts list to download |
 | | `GET POST /viewer` | Graph viewer |
-| Pipelines | `GET /pipelines`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `/jobs/ID/curve`, `POST /jobs/ID/again`, `DELETE /jobs/ID` | Forms, start, check only, log, training curve, start again, stop |
+| Pipelines | `GET /pipelines`, `GET /pipelines/manual`, `POST /pipelines/review`, `GET POST /jobs`, `POST /jobs/check`, `GET /jobs/ID/log`, `/jobs/ID/curve`, `POST /jobs/ID/again`, `DELETE /jobs/ID` | Forms, documentation, the check before a start, start, check only, log, training curve, start again, stop |
 | | `GET POST /experiments/EXP/configs`, `DELETE …/configs/PIPELINE/NAME` | Saved settings |
 | Tests | `GET /tests`, `/tests/ID`, `/tests/compare`, `PUT /tests/ID/grade` | Results, comparison, your marks |
 | Verdicts and judges | `GET, POST /tests/verdict`, `GET /tests/ID/measures`, `/tests/ID/judge/RUBRIC` with `/sheet` and `/marks` | See [SCORING.md](SCORING.md) |

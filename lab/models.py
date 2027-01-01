@@ -259,6 +259,7 @@ def registry():
             guard=originals.state(item["id"]) if item["original"] and item["ready"] else None,
             **notes(item["id"]),
         )
+        item["name"] = item["title"] or item["name"]  # The name its owner gave it. The folder keeps its own.
     return items
 
 
@@ -318,7 +319,7 @@ def notes(model):
     if not path.exists():
         path = locate(model) / "notes.json"  # Where older versions kept the notes of an original.
     saved = json.loads(path.read_bytes()) if path.exists() else {}
-    return dict(tags=saved.get("tags", []), note=saved.get("note", ""))
+    return dict(tags=saved.get("tags", []), note=saved.get("note", ""), title=saved.get("title", ""))
 
 
 def lineage(model):

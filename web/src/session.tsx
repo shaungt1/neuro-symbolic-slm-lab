@@ -9,7 +9,7 @@ export type Event = { type: string; index: number; [key: string]: unknown }
 export type Lab = {
   online: boolean; busy: boolean; models: Model[]; loaded: Target[]; catalog?: Catalog; kinds?: Kinds
   experiments: Summary[]; view?: View; setView: (v: View) => void; load: (key: string | null, target?: Target) => Promise<void>
-  last: string | null; create: () => void; visual?: string; visualize: (model: string) => void
+  last: string | null; create: () => void; visual?: string; visualize: (model: string, changes?: boolean) => void
   refresh: () => void; go: (page: Page, tab?: string) => void; tab?: string; settings: Settings; update: (s: Partial<Settings>) => void
   talk: (req: Payload, on: (e: Event) => void, closed?: (clean: boolean) => void) => void; cancel: () => void
   prefill?: { pipeline: string; values: Record<string, unknown> }

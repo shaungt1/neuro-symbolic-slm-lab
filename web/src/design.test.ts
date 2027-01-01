@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 import { plan, start } from "./Services"
 import type { Model, Scan } from "./types"
-import { BOX, begin, changed, duplicate, insert, inside, kept, move, named, nearest, original, preview, read, redo, remove, restore, spot, step, structural, switches, text, toggle, undo } from "./design"
+import { BOX, begin, changed, duplicate, insert, inside, kept, move, named, nearest, original, preview, read, redo, remove, restore, spot, step, structural, switches, text, toggle, undo, terminal } from "./design"
 
 const ids = (...x: string[]) => new Set(x)
 
@@ -94,4 +94,9 @@ it("turns choices into jobs that each start from the one before", () => {
 it("only switches off when the model cannot be rebuilt", () => {
   const model = { id: "shared", ready: true, adapters: [], can: [] } as unknown as Model
   expect(plan(model, start, "", ["layer:3"], true, [], {}, original(4), [model])).toMatchObject([{ pipeline: "silence", values: { off: "layer:3" } }])
+})
+
+it("writes a command that can be pasted into a terminal", () => {
+  expect(terminal(["-m", "lab.operations", "prune", "--model=e2b", "--reason=it's $mall"])).toBe("./start.sh pipeline prune --model=e2b '--reason=it'\\''s $mall'")
+  expect(terminal(["-m", "lab.benchmark", "--set=a"])).toBe("./start.sh benchmark --set=a")
 })

@@ -28,8 +28,12 @@ export const defaults: Settings = {
   targets: [plain()], parallel: true, system: "", graph: null, org: "", member: "", techniques: [],
   temperature: 0, seed: 42, limit: 512, top_p: null, top_k: null, min_p: null, repetition_penalty: null, stop: [],
 }
-/* In the order you work: what it is about, its models, look inside, change, ask, prove. */
-const pages: [Page, typeof Boxes][] = [["Experiment", FlaskConical], ["Models", Boxes], ["Visualizer", Layers3], ["Knowledge graph", Network], ["Pipelines", Workflow], ["Chat", MessageSquare], ["Benchmarks", ChartNoAxesColumn], ["Library", LibraryBig], ["Methods", Shapes]]
+/* The menu follows the three kinds of work: plan and set up, change a model, then run and test what was made. */
+const sections: { name: string; what: string; pages: [Page, typeof Boxes][] }[] = [
+  { name: "Plan and set up", what: "Decide what you want, and gather the models, knowledge and methods for it.", pages: [["Experiment", FlaskConical], ["Models", Boxes], ["Knowledge graph", Network], ["Library", LibraryBig], ["Methods", Shapes]] },
+  { name: "Change models", what: "Look inside a model, choose what to change, and make a new version.", pages: [["Visualizer", Layers3], ["Pipelines", Workflow]] },
+  { name: "Run and test", what: "Ask the models you made, and measure which one is better.", pages: [["Chat", MessageSquare], ["Benchmarks", ChartNoAxesColumn]] },
+]
 const free: Page[] = ["Chat", "Visualizer", "Models", "Library", "Methods"]  // What works without an experiment.
 const KEEP = "lab.experiment", PLACE = "lab.place"
 /* The last experiment is remembered for the start screen. The place is kept for this tab, so a refresh changes nothing. */
@@ -117,12 +121,12 @@ export default function App() {
 
   const lab = useMemo<Lab>(() => ({
     online, busy, models, loaded, catalog, kinds, experiments, view, setView, load, last, refresh, go, tab, settings,
-    create: () => setCreating(true), visual, visualize: id => { setVisual(id); go("Visualizer") }, update, talk, cancel,
+    create: () => setCreating(true), visual, visualize: (id, changes) => { setVisual(id); go("Visualizer", changes ? "changes" : undefined) }, update, talk, cancel,
     prefill, openPipeline: (pipeline, values = {}) => { setPrefill({ pipeline, values }); go("Pipelines") },
     assistant, setAssistant, openSettings: tab => openSettings(tab ?? "This computer"),
     openHelp: () => openHelp(true),
   }), [online, busy, models, loaded, catalog, kinds, experiments, view, settings, prefill, assistant, last, tab, visual, load, refresh, go, update, talk, cancel])
-  const offered = view ? pages : pages.filter(([name]) => free.includes(name)), start_ = page === "Start"
+  const offered = sections.map(s => ({ ...s, pages: view ? s.pages : s.pages.filter(([name]) => free.includes(name)) })), start_ = page === "Start"
 
   return <Provider value={lab}><MotionConfig reducedMotion="user"><div className="shell">
     <header className={start_ ? "bare" : ""}>
@@ -135,7 +139,7 @@ export default function App() {
           <hr />{view && <button onClick={() => { openSwitcher(false); load(null); if (!free.includes(page)) go("Start") }}><X />Close {key}</button>}
           <button onClick={() => { openSwitcher(false); setCreating(true) }}><Plus />New experiment</button></PopoverContent>
       </Popover>
-      <nav aria-label="Pages">{offered.map(([name, Icon]) => <button key={name} className={page === name ? "selected" : ""} onClick={() => go(name)}><Icon />{name}{page === name && <motion.i layoutId="here" className="here" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}</button>)}</nav></>}
+      <nav aria-label="Pages">{offered.map(s => <div key={s.name} role="group" aria-label={s.name} className={"navPart" + (s.pages.some(([name]) => name === page) ? " on" : "")} title={s.what}><small aria-hidden>{s.name}</small><div>{s.pages.map(([name, Icon]) => <button key={name} className={page === name ? "selected" : ""} aria-current={page === name ? "page" : undefined} onClick={() => go(name)}><Icon />{name}{page === name && <motion.i layoutId="here" className="here" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}</button>)}</div></div>)}</nav></>}
       <div className="tools row"><span className={"connection " + (online ? "online" : "")}><i />{online ? "API connected" : "API offline"}</span>
         <Button variant="ghost" size="icon" onClick={() => openHelp(true)} title="How this lab works" aria-label="How this lab works"><CircleQuestionMark /></Button>
         <Button variant="ghost" size="icon" onClick={() => openSettings("This computer")} title="Lab settings" aria-label="Lab settings"><Settings2 /></Button></div>

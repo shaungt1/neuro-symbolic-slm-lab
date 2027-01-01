@@ -28,7 +28,7 @@ case "$1" in
   search) action=search ;;
   audit) action=audit ;;
   parts) action=parts ;;
-  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|catalogue|verdict|judge|grade|explore|import|originals|passport|compress|cloud) action=$1 ;;
+  data|quality|benchmark|pipeline|download|formats|experiment|folders|library|catalogue|verdict|judge|grade|explore|import|manual|originals|passport|compress|cloud) action=$1 ;;
   0|exit) exit ;;
   *) echo "Usage: ./start.sh [all|api|ui|setup|check|audit|parts|status|download MODEL|search WORDS|experiment ...|quality EXP-001|benchmark ...|pipeline ...|formats ...|folders ...|originals ...|passport card MODEL|compress list|cloud check|library ...|catalogue find WORDS|verdict TEST TEST|judge ...|grade ...|explore EXP-001|import look OWNER/NAME|import add EXP-001 SET|data ...]" >&2; exit 2 ;;
 esac
@@ -62,6 +62,7 @@ case "$action" in
   import) HF_HUB_OFFLINE=0 exec "$python_bin" -m lab.importing "$@" ;;
   grade) exec "$python_bin" -m lab.grading "$@" ;;
   formats) exec "$python_bin" -m lab.resources "$@" ;;
+  manual) exec "$python_bin" -m lab.manual "$@" ;;
   pipeline) exec "$python_bin" -m lab.operations "$@" ;;
   status) exec "$python_bin" -m lab.launch status ;;
   audit)
@@ -85,6 +86,7 @@ case "$action" in
     uv lock --check
     "$python_bin" -m lab.launch status
     "$python_bin" -m lab.data check
+    "$python_bin" -m lab.manual --check
     for folder in experiments/exp-*/; do
       key=$(basename "$folder"); "$python_bin" -m lab.quality "$(echo "${key:0:7}" | tr a-z A-Z)"
     done

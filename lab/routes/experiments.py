@@ -38,6 +38,7 @@ from ..usecases import classes as plugin_names
 from ..usecases import task_for
 
 router = APIRouter(prefix="/api")
+BLOCK = 8 << 20  # How much of an upload is gathered before it is written, so a 4 GB zip is not 65,000 hops.
 
 
 class Body(BaseModel):
@@ -499,11 +500,22 @@ async def restore(request: Request):
     file = paths.STATE / "uploads" / f"{uuid.uuid4().hex}.zip"
     file.parent.mkdir(parents=True, exist_ok=True)
     try:
+        # A zip may be four gigabytes. Writing it from the event loop would stop every other
+        # request for as long as it took, so the writing happens on a thread. The parts are
+        # gathered into blocks first, because one hop per part would be tens of thousands of them.
+        held, waiting, size = [], 0, 0
         with file.open("wb") as out:
             async for part in request.stream():
-                if out.tell() + len(part) > backup.BYTES:
+                size += len(part)
+                if size > backup.BYTES:
                     raise ValueError("The zip is too large for one experiment")
-                out.write(part)
+                held.append(part)
+                waiting += len(part)
+                if waiting >= BLOCK:
+                    await run_in_threadpool(out.write, b"".join(held))
+                    held, waiting = [], 0
+            if held:
+                await run_in_threadpool(out.write, b"".join(held))
         return await run_in_threadpool(backup.restore, file)
     finally:
         file.unlink(missing_ok=True)

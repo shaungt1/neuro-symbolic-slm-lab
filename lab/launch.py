@@ -48,6 +48,20 @@ def commands(mode, open_browser=True):
     return jobs
 
 
+def ready(port, child, seconds=40):
+    """Wait until something answers on a port, or the thing that should be answering has stopped."""
+    until = time.time() + seconds
+    while time.time() < until:
+        if child.poll() is not None:
+            return False
+        with socket.socket() as s:
+            s.settimeout(0.3)
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return True
+        time.sleep(0.15)
+    return False
+
+
 def launch(mode, open_browser):
     jobs = commands(mode, open_browser)
     for port in jobs:
@@ -59,8 +73,14 @@ def launch(mode, open_browser):
                 )
     children = []
     try:
-        for args, cwd in jobs.values():
+        # The API first, and then wait until it actually answers. Started together, the page is
+        # served before the API is listening, the first requests it makes are refused, and the
+        # terminal fills with proxy errors that look like a broken lab and are only a race.
+        for port in sorted(jobs, key=lambda p: p != API):
+            args, cwd = jobs[port]
             children.append(subprocess.Popen(args, cwd=cwd))
+            if port == API and len(jobs) > 1:
+                ready(port, children[-1])
         while all(p.poll() is None for p in children):
             time.sleep(0.35)
         return next(p.returncode for p in children if p.returncode is not None)

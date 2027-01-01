@@ -1,6 +1,7 @@
 """Loopback-only web server: the routes, their safety checks and the live model stream."""
 
 import asyncio
+import logging
 import re
 import threading
 from contextlib import asynccontextmanager
@@ -16,6 +17,25 @@ from .launch import API, UI
 from .routes import ROUTERS
 
 
+class Quieter(logging.Filter):
+    """Drops the line uvicorn writes for every connection, and keeps everything else.
+
+    A page holds one connection and reconnects when it has to, so these say nothing a person
+    needs: "connection open", "connection closed", and the accepted line for each. They are
+    written at INFO on uvicorn's own logger, which is the same logger that carries the startup
+    lines and every warning, so the level cannot simply be raised without losing those too.
+    Anything above INFO passes untouched, so a real problem is never hidden.
+    """
+
+    QUIET = ("connection open", "connection closed", "connection failed", "connection rejected")
+
+    def filter(self, record):
+        if record.levelno > logging.INFO:
+            return True
+        said = record.getMessage()
+        return not (said in self.QUIET or ("WebSocket" in said and "[accepted]" in said))
+
+
 @asynccontextmanager
 async def start(app):
     """Tidy up after a crash and look for model files that were copied in while the lab was closed. The pages do
@@ -28,6 +48,9 @@ async def start(app):
             except Exception as e:  # A slow or missing drive must not keep the lab from starting.
                 print("start:", str(e)[:300], flush=True)
 
+    # Put on here rather than at import, because uvicorn sets its logging up before it loads this.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logging.getLogger(name).addFilter(Quieter())
     threading.Thread(target=tidy, daemon=True).start()
     yield
 

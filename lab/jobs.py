@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 import uuid
-from collections import deque
+from collections import Counter, deque
 from datetime import UTC, datetime
 
 import psutil
@@ -27,6 +27,10 @@ state = threading.Condition()
 # How many jobs of each kind run at once. One needs the graphics card, the others only read and write files, or
 # wait for a rented computer.
 LANES = dict(model=1, download=2, files=2, cloud=4)
+# How many may wait in one lane. A queue with no end is not a queue: a script or an agent that
+# asks for too much would fill the disk with plans nobody reads and push the real work behind
+# them. Refusing the thousandth is honest and recoverable; accepting it quietly is neither.
+WAITING = 500
 queues = {lane: deque() for lane in LANES}
 live = {}  # job ID -> dict(job, process), for jobs a worker has taken
 workers = {}  # lane -> its threads
@@ -123,6 +127,12 @@ def batch(items, experiment=None):
         for job in out:
             if job["lane"] != "model" and any(j["pipeline"] == job["pipeline"] and j["values"] == job["values"] for j in open_):
                 raise ValueError(f"{job['name']} is already waiting or running for this model")
+        # Checked before anything is written, so a plan that is too big leaves nothing behind.
+        for lane, n in Counter(e["job"]["lane"] for e in entries).items():
+            if len(queues[lane]) + n > WAITING:
+                raise ValueError(
+                    f"{len(queues[lane])} jobs are already waiting to use the {lane} lane, and {WAITING} is as many "
+                    "as it holds. Let some finish, or stop the ones you no longer want, and ask again")  # fmt: skip
         for entry in entries:
             save(entry["job"])  # All of them first. A full disk must not leave half a plan in the queue.
         for entry in entries:

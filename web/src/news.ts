@@ -10,7 +10,19 @@ const tell = (n: News) => listeners.forEach(on => on(n))
 const ask = (body: object) => { if (up) socket!.send(JSON.stringify(body)) }
 function line(now: boolean) { if (now !== up) { up = now; tell({ type: "line", key: now ? "up" : "down" }) } }
 
+/* One connection at a time.
+
+   This used to hand `socket` to a new WebSocket without closing the one already there. The old
+   one stayed open at the other end for the life of the page: nothing closed it, and its own
+   handlers bowed out the moment it stopped being the current socket. Every extra call left
+   another behind, so a page that remade its connection a dozen times held a dozen of them open
+   and the lab wrote a line about each.
+
+   Whatever is there is closed first, with its handlers taken off so the one being replaced cannot
+   schedule a reconnection of its own. */
 export function open() {
+  clearTimeout(again)
+  if (socket) { const old = socket; socket = undefined; old.onclose = null; old.onmessage = null; old.close() }
   const ws = socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/events")
   ws.onmessage = ({ data }) => {
     if (ws !== socket) return

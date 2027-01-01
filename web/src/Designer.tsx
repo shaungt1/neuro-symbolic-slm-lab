@@ -44,6 +44,42 @@ function Explains({ design }: { design: Design }) {
   </Tip>
 }
 
+/* What this lab has been handed, by anybody, to give to every experiment.
+
+   Sharing was a one-way door: the button that hands a capability over has been there for a
+   while, and nothing showed what had been handed over or took one back. R7 asks for a switch,
+   and a switch that only goes one way is a button. */
+export function Shared({ reload }: { reload: () => void }) {
+  const [held, setHeld] = useState<{ designs: Design[]; problems: string[] }>()
+  const [error, setError] = useState(""), [asking, ask] = useState<Design | null>(null)
+  const look = () => get<{ designs: Design[]; problems: string[] }>("shared").then(setHeld).catch(e => setError(say(e)))
+  useEffect(() => { look() }, [])
+  async function takeBack(d: Design) {
+    setError("")
+    try {
+      await send("DELETE", `shared/${encodeURIComponent(d.id)}`)
+      await look()
+      reload()   // what the lab offers has changed, so the page's own lists are out of date
+    } catch (e) { setError(say(e)) }
+  }
+  const mine = held?.designs ?? []
+  return <section><h3>Handed to every experiment<Tip title="Handed to every experiment">
+    <p>Capabilities that somebody made in one experiment and then handed to the whole lab. From then on any experiment may be given one, though none is given it until somebody asks.</p>
+    <p>Taking one back removes it from what the lab offers. An experiment already holding it keeps working, because what it holds is its own.</p></Tip></h3>
+    <Problem text={error} />
+    {held && !mine.length && <p className="quiet">Nothing has been handed to the whole lab. A capability made in an experiment stays in that experiment until somebody shares it.</p>}
+    {mine.map(d => <div className="fileRow" key={d.id}>
+      <div><strong>{d.name}<Explains design={d} /></strong><small>{d.simple || d.what || d.shape} · {d.shape}</small></div>
+      <span className="tag">every experiment</span>
+      <Button size="xs" variant="secondary" onClick={() => ask(d)}>Take it back</Button>
+    </div>)}
+    {held?.problems.map(p => <p className="failed" key={p}>A shared capability would not load: {p}</p>)}
+    {asking && <Confirm title={`Take ${asking.name} back?`}
+      text="The lab stops offering it to experiments. Any experiment already holding it keeps working, and nothing it made is touched."
+      action="Take it back" onClose={() => ask(null)} onDone={() => takeBack(asking)} />}
+  </section>
+}
+
 export function Designed({ view, done }: { view: View; done: (v: View) => void }) {
   const [making, make] = useState(false), [editing, edit] = useState<Design | null>(null)
   const [error, setError] = useState(""), [wrote, setWrote] = useState("")

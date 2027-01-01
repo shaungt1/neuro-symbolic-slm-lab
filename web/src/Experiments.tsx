@@ -11,7 +11,7 @@ import { Markdown } from "./Markdown"
 import { Tests } from "./Tests"
 import { looks } from "./Home"
 import { Planned } from "./Wizard"
-import { Designed } from "./Designer"
+import { Designed, Shared } from "./Designer"
 import { StagesTab, StageStrip } from "./Stages"
 import { ScriptsTab } from "./Scripts"
 import { ToolsTab } from "./Tools"
@@ -170,6 +170,7 @@ function Capabilities({ view, done, open }: { view: View; done: (v: View) => voi
       {broken.map(p => <p className="failed" key={p}>This file would not load, so its capability is missing: {p}</p>)}
     </section>
     <Designed view={view} done={done} />
+    <Shared reload={async () => done(await get<View>("experiments/" + key))} />
     <section><details><summary><b>Shared methods this experiment may use</b> ({allowed.length} of {shared.length})</summary><h3>Shared methods handed to this experiment<Tip title="Shared methods handed to this experiment">
       <p>An experiment starts with none of the lab's shared methods, the same way the lab starts with none of the experiment's. Nothing is offered here until you put it here, and what you put here is written into this experiment's own file.</p>
       <p>Adding a capability from the shared set hands its method over at the same time, so the two can never disagree. Taking one away changes the list only: a capability already added keeps working.</p></Tip></h3>

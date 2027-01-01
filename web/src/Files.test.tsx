@@ -34,7 +34,7 @@ it("is every file in one group when none has a collection", () => {
 /* Sharing used to be a one-way door: a capability could be handed to the whole lab and nothing
    on any page showed what had been handed over or took one back. */
 it("shows what was handed to every experiment, and offers to take it back", async () => {
-  const { cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react")
+  const { cleanup, fireEvent, render, screen, waitFor, within } = await import("@testing-library/react")
   const { Shared } = await import("./Designer")
   const design = {
     id: "mentor-rules", name: "Mentor policy rules", shape: "engine", family: "logic", place: "loop",
@@ -50,7 +50,11 @@ it("shows what was handed to every experiment, and offers to take it back", asyn
     render(<Shared reload={() => undefined} />)
     expect(await screen.findByText("Mentor policy rules")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Take it back" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Take it back", selector: "button" }))
+    // A question follows. Its own button is the one that does it, and while it is open the rest
+    // of the page is inert, so the question is where to look.
+    const question = await screen.findByRole("dialog")
+    expect(question.textContent).toContain("keeps working")
+    fireEvent.click(within(question).getByRole("button", { name: "Take it back" }))
     await waitFor(() => expect(asked.some(a => a === "DELETE /api/shared/mentor-rules")).toBe(true))
   } finally { cleanup(); vi.unstubAllGlobals() }
 })

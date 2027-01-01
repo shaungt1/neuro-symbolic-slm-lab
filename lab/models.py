@@ -142,6 +142,12 @@ def names(folder, stamp):
 
 
 def registry():
+    # Not cached. It was, keyed on the time of each model folder, and that was wrong: a model kept
+    # on another drive is not under any folder this could watch, and protecting one changes the
+    # files rather than the folder holding them. Four tests caught it. The honest trade is to read
+    # it each time: a model list that is 120ms old is a nuisance, one that is wrong is a result
+    # nobody can trust. The saving was taken elsewhere instead, where the thing watched is the
+    # single file actually being read.
     from . import originals
 
     items = []

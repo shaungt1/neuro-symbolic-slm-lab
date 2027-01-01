@@ -572,23 +572,44 @@ def folder_name(key):
         return None
 
 
+_MADE = {}  # experiment -> (what the file looked like, its designs, their fingerprint)
+
+
 def made_here(key):
     """The designs this experiment wrote, with a fingerprint of them.
 
-    The fingerprint is of the designs themselves, not of the file's timestamp: an experiment can be
-    saved twice inside one second, and a stale capability is worse than a slow one.
+    The fingerprint is of the designs themselves, not of the file's timestamp: an experiment can
+    be saved twice inside one second, and a stale capability is worse than a slow one.
+
+    Reading and validating the whole experiment to work that out costs about as much as answering
+    a small request, and this is asked once for every capability a page shows: nearly forty times
+    to draw one screen, which was most of the time that screen took. So the file is looked at
+    first, and the reading only happens when it has actually moved. A look is one stat call.
     """
     from . import store
 
     try:
+        path = store.folder(key) / "experiment.yaml"
+        stat = path.stat()
+        seen = (stat.st_mtime_ns, stat.st_size)
+    except (KeyError, OSError):
+        _MADE.pop(key, None)
+        return [], None
+    if (held := _MADE.get(key)) and held[0] == seen:
+        return held[1], held[2]
+    try:
         e = store.load(key)
     except (KeyError, OSError, ValueError):
+        _MADE.pop(key, None)
         return [], None
     mine = list(e.designs)
     if not mine:
+        _MADE[key] = (seen, [], None)
         return [], None
     text = json.dumps([d.model_dump() for d in mine], sort_keys=True, default=str)
-    return mine, hashlib.sha256(text.encode()).hexdigest()
+    found = (mine, hashlib.sha256(text.encode()).hexdigest())
+    _MADE[key] = (seen, *found)
+    return found
 
 
 def owned(key):

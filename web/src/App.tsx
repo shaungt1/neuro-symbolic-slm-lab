@@ -93,8 +93,12 @@ export default function App() {
     if (!online) return
     get<{ build: string }>("build").then(({ build }) => {
       const was = sessionStorage.getItem(BUILD)
-      if (was && was !== build) location.reload()        // the server was restarted: catch up quietly
-      else sessionStorage.setItem(BUILD, build)
+      // Never reload by itself. An earlier version did, and while the lab's own files were being
+      // edited the build changed under it, so the page reloaded, asked again, and reloaded again:
+      // it blinked on and off and nothing could be read. Saying so and leaving the choice to a
+      // person costs one line on the screen and cannot loop.
+      if (was && was !== build) setStale(true)
+      sessionStorage.setItem(BUILD, build)
     }).catch(() => setStale(true))                        // no such answer: the server predates this page
   }, [online])
   useEffect(() => {
@@ -162,9 +166,10 @@ export default function App() {
     </header>
     <div className="sr-only" aria-live="polite">{said}</div>
     {stale && <div className="alert row" role="alert">
-      <span><strong>The lab's server is older than this page.</strong> It is still answering, but with the code it
-        started with, so an experiment can look damaged here when nothing is wrong with it. Stop the lab and start
-        it again, with <code>./start.sh</code>, and this goes away.</span>
+      <span><strong>This page and the lab's server are not the same version.</strong> They still talk to each other,
+        but an experiment can look damaged here when nothing is wrong with it. Reload this page; if it says so again,
+        stop the lab and start it again with <code>./start.sh</code>.</span>
+      <Button size="sm" variant="secondary" onClick={() => location.reload()}>Reload the page</Button>
       <button aria-label="Dismiss" onClick={() => setStale(false)}><X /></button></div>}
     {error && <div className="alert row" role="alert">{error}<button aria-label="Dismiss" onClick={() => warn("")}><X /></button></div>}
     {/* Chat stays alive while you visit other pages, so a running answer is never lost. */}

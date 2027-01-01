@@ -8,6 +8,8 @@ import subprocess
 import sys
 import time
 
+import psutil
+
 from .models import registry
 from .paths import ROOT
 
@@ -62,6 +64,53 @@ def ready(port, child, seconds=40):
     return False
 
 
+def holding(port):
+    """(pid, how it was started) for whatever is listening on a port, or None."""
+    for proc in psutil.process_iter(["pid", "name"]):
+        try:
+            for conn in proc.net_connections(kind="inet"):
+                if conn.status == psutil.CONN_LISTEN and conn.laddr.port == port:
+                    return proc.pid, " ".join(proc.cmdline()[:4])
+        except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess):
+            continue
+    return None
+
+
+def stop(ports=(API, UI)):
+    """Stop the lab. Asks first, waits, and only then insists.
+
+    A lab left listening is the usual reason the next start refuses, and until now the only way
+    out was to find the process yourself. It stops what it started and nothing else: a port is
+    only acted on when something is actually listening on it.
+    """
+    stopped = []
+    for port in ports:
+        found = holding(port)
+        if not found:
+            print(f"Port {port}: nothing is listening")
+            continue
+        pid, how = found
+        try:
+            proc = psutil.Process(pid)
+            proc.terminate()
+            try:
+                proc.wait(timeout=8)
+            except psutil.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+            print(f"Port {port}: stopped {pid} ({how})")
+            stopped.append(port)
+        except psutil.NoSuchProcess:
+            print(f"Port {port}: {pid} had already gone")
+        except psutil.AccessDenied:
+            print(f"Port {port}: {pid} belongs to somebody else and was left alone", file=sys.stderr)
+    for port in ports:
+        if holding(port):
+            print(f"Port {port} is still held. Close whatever owns it and try again.", file=sys.stderr)
+            return 1
+    return 0
+
+
 def launch(mode, open_browser):
     jobs = commands(mode, open_browser)
     for port in jobs:
@@ -69,7 +118,8 @@ def launch(mode, open_browser):
             s.settimeout(0.4)
             if s.connect_ex(("127.0.0.1", port)) == 0:
                 raise SystemExit(
-                    f"Port {port} is in use. Choose only the missing service."
+                    f"Port {port} is already in use. Run ./start.sh stop to stop the lab, "
+                    "or choose only the part that is missing."
                 )
     children = []
     try:
@@ -100,9 +150,11 @@ def launch(mode, open_browser):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["api", "ui", "all", "status"])
+    parser.add_argument("mode", choices=["api", "ui", "all", "status", "stop"])
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
+    if args.mode == "stop":
+        sys.exit(stop())
     if args.mode == "status":
         for item in registry():
             print(

@@ -7,7 +7,7 @@ export HF_HUB_DISABLE_TELEMETRY=1
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0}"
 
 if [[ $# == 0 ]]; then
-  printf '\nNeuroSLM Lab\n  1  Start the lab and open the browser\n  2  Start the API only\n  3  Start the UI only\n  4  Install or update dependencies\n  5  Run every check\n  6  Download a model\n  7  Show models on this computer\n  8  Check the data of an experiment\n  9  Everything else this can do\n  0  Exit\n'
+  printf '\nNeuroSLM Lab\n  1  Start the lab and open the browser\n  2  Start the API only\n  3  Start the UI only\n  4  Install or update dependencies\n  5  Run every check\n  6  Download a model\n  7  Show models on this computer\n  8  Check the data of an experiment\n  9  Everything else this can do\n  s  Stop the lab\n  0  Exit\n'
   read -rp "Choose an option: " choice
   set -- "$choice"
 fi
@@ -23,6 +23,7 @@ Start and stop
   2, api          Start the API only, on port 8000
   3, ui           Start the page only, on port 5173
   7, status       Say what is running and what is loaded
+  s, stop         Stop the lab: the API and the page, whichever are running
   0, exit         Leave this menu
 
 Set up and check
@@ -64,7 +65,9 @@ TEXT
 
 case "$1" in
   9|help|-h|--help) usage; exit ;;
+  s) action=stop ;;
   1|all) action=all ;;
+  stop) action=stop ;;
   2|api) action=api ;;
   3|ui) action=ui ;;
   4|setup)
@@ -89,7 +92,7 @@ python_bin=.venv/Scripts/python.exe
 [[ -f "$python_bin" ]] || python_bin=.venv/bin/python
 if [[ ! -f "$python_bin" && "$action" != audit && "$action" != parts ]]; then echo "Run ./start.sh setup first." >&2; exit 1; fi
 case "$action" in
-  all|ui|api) exec "$python_bin" -m lab.launch "$action" "$@" ;;
+  all|ui|api|stop) exec "$python_bin" -m lab.launch "$action" "$@" ;;
   download)
     # A name with a slash is a Hugging Face repository. The others are the lab's pinned Gemma models.
     if [[ "${1-}" == */* ]]; then

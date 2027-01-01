@@ -7,6 +7,11 @@ from . import capabilities, grading, metrics, resources, rules, store
 from .grading import equal, parse_json
 from .techniques import pick
 
+# Files already read, by what the file looked like when it was read. A file that changes gets a
+# different key, so nothing stale is ever handed back.
+_PARSED: dict = {}
+KEEP = 64
+
 
 class Question:
     """One question of one experiment."""
@@ -106,9 +111,29 @@ class ExperimentTask:
         Rows come back as a list of dictionaries, structured files as the object they hold, and
         anything else as text. A file of a shape the lab does not know ("Other data") is read by
         its extension, because the code that reads it is the experiment's own.
+
+        The result is kept until the file changes. Listing the capabilities of an experiment reads
+        every file they use, which for one real experiment meant parsing most of a megabyte of
+        graph to draw a page; the same page asks several times over. A file that has moved is read
+        again, so editing one outside the lab still shows up at once.
         """
         r = self.experiment.resource(key)
         path = store.locate(self.experiment, r)
+        try:
+            stat = path.stat()
+            token = (str(path), stat.st_mtime_ns, stat.st_size, r.kind)
+        except OSError:
+            token = None
+        if token is not None and token in _PARSED:
+            return _PARSED[token]
+        found = self._parse(r, path)
+        if token is not None:
+            if len(_PARSED) >= KEEP:  # Oldest out first, so one busy experiment cannot fill memory.
+                _PARSED.pop(next(iter(_PARSED)))
+            _PARSED[token] = found
+        return found
+
+    def _parse(self, r, path):
         suffix = path.suffix.lower()
         # A table is rows, like a question set, so it is parsed rather than handed back as text.
         if r.kind in resources.ROWS or r.kind == "table":

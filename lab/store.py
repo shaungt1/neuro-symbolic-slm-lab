@@ -240,16 +240,33 @@ Dumper.add_representer(
 )
 
 
+_FOLDERS = (None, {})  # (what the experiments directory looked like, the folders it held)
+
+
 def folders():
-    """Every experiment folder, by ID."""
+    """Every experiment folder, by ID.
+
+    Asked very often: anything that names an experiment comes through here, which on one page is
+    over a hundred times. Walking the directory each time is most of what that page costs, so the
+    answer is kept until the directory itself changes. Adding, renaming or removing an experiment
+    changes the directory's own timestamp, which is what is compared.
+    """
+    global _FOLDERS
     root = paths.EXPERIMENTS
-    if not root.is_dir():
+    try:
+        stat = root.stat()
+        seen = (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        _FOLDERS = (None, {})
         return {}
+    if _FOLDERS[0] == seen:
+        return _FOLDERS[1]
     found = {}
     for file in sorted(root.glob("exp-*/experiment.yaml")):
         number = re.match(r"exp-(\d{3,})-", file.parent.name + "-")
         if number:
             found[f"EXP-{number[1]}"] = file.parent
+    _FOLDERS = (seen, found)
     return found
 
 

@@ -30,7 +30,7 @@ beforeEach(() => {
     const ident = /chats\/([a-f0-9]{32})/.exec(url)?.[1]
     const ok = !ident || ident in chats
     const answer = !ok ? { detail: "Not found" } : ident ? chats[ident] : url.includes("chats/writing") ? writing : url.includes("/chats") ? [{ id: A, title: "Who leads Atlas?", updated: "2026-12-30T10:00:00Z", created: "2026-12-30T10:00:00Z", models: ["small"], questions: 2 }]
-      : url.includes("/stages") ? { stages: [stage], changes: [], starts: [], scorecard: [] } : url.includes("/files") ? { ...view, experiment: { ...view.experiment, resources: [{ id: "old" }, { id: "from-a-chat" }] } } : /bulk\?name|bulk\/b1/.test(url) ? { id: "b1", name: "From a chat", created: "2026-12-30T10:00:00Z", rows: [], columns: {}, headers: [], method: "contains", methods: {}, labels: [], tolerance: 0, answers: [], runs: [], summary: [], control: null } : []
+      : url.includes("/stages") ? { stages: [stage], changes: [], starts: [], scorecard: [] } : url.includes("/files") ? { ...view, experiment: { ...view.experiment, resources: [{ id: "old" }, { id: "from-a-chat" }] } } : /bulk\?name|bulk\/b1/.test(url) ? { id: "b1", name: "From a chat", created: "2026-12-30T10:00:00Z", rows: [], columns: {}, heads: [], method: "contains", methods: {}, labels: [], tolerance: 0, answers: [], runs: [], summary: [], control: null } : []
     return { ok, status: ok ? 200 : 404, headers: { get: () => "application/json" }, json: async () => answer }
   }))
 })

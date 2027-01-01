@@ -1,15 +1,20 @@
 /* The stages of an experiment: a list, and one page for each stage that leads through it step by step.
    What is missing, what would run and what came of it all comes from the lab. This page only shows it and asks. */
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, Circle, Copy, Database, FlaskConical, ListChecks, LoaderCircle, Lock, Pencil, Play, Plus, Ruler, Trash2, Undo2 } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCircle2, Circle, Copy, Database, FlaskConical, ListChecks, LoaderCircle, Lock, Pencil, Play, Plus, Ruler, Scale, Trash2, Undo2, Wand2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { useKept, useLab, usePoll } from "./session"
 import { Confirm, Label, Problem, Tip, useDraft } from "./parts"
+import { Pick } from "./Pick"
+import { StageCapabilities } from "./StageCapabilities"
 import { Control } from "./Pipelines"
 import { JobRow } from "./Tests"
-import { get, live, modelsOf, plural, reads, say, send, size, when, type Board, type Change, type Line, type Measurable, type Stage, type StagePlan, type View } from "./types"
+import { get, live, modelsOf, plural, reads, say, send, size, when, type Board, type Change, type Item, type Line, type Measurable, type Stage, type StagePlan, type View } from "./types"
 
 const STATES = { planned: "Planned", started: "Started", running: "Running now", tested: "Tested", done: "Finished" }
 const ROLES = { goal: ["Goal", "What you want to reach."], guard: ["Must not get worse", "A limit that has to hold, whatever else improves."], info: ["For information", "Shown, but it decides nothing."] } as const

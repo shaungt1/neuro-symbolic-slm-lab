@@ -188,6 +188,12 @@ header{gap:clamp(14px,2vw,40px)}header nav{gap:clamp(12px,1.55vw,32px)}
 .tabIntro h2{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:0}
 .tabIntro .lede{font-size:12px;font-weight:600;color:var(--mint);letter-spacing:.02em;margin:0}
 .tabIntro p:not(.lede){font-size:13px;color:var(--soft);line-height:1.6;margin:0;max-width:78ch}
+/* Every panel: a title, a lead-in that says what it is for, and an information icon. None of
+   the three is optional, so they are styled once here rather than per panel. */
+.pnHead{align-items:flex-start;gap:14px}.pnTitle{display:grid;gap:5px;min-width:0}
+.pnLead{font-size:12.5px;color:var(--soft);line-height:1.55;margin:0;max-width:86ch}
+/* The counts. Read from the experiment, never typed in. */
+/* How far the work has got. Worked out, never set by hand. */
 .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
 .options button{text-align:left;display:grid;gap:5px;align-content:start;border:1px solid #29313c;background:#141920;border-radius:11px;padding:12px 13px;transition:border-color .15s,background .15s}.options button:hover{border-color:#505c6c}.options button.on{border-color:var(--mint);background:#0f2422}.options strong{font-weight:560;font-size:13px;display:flex;gap:7px;align-items:center;justify-content:space-between}.options span:not(.tag){font-size:12px;color:var(--soft);line-height:1.5}.options .tag{font-size:9px;white-space:nowrap;letter-spacing:.02em}
 .options .own{position:relative;display:grid}.options .own>button:last-child{position:absolute;top:7px;right:7px;padding:0;border:0;background:none;display:grid;place-items:center}
@@ -568,3 +574,131 @@ input[type=search]{width:200px}.page .row>select[aria-label^="Which"],.page .row
 .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;tab-size:4}
 .log{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:340px;overflow:auto;border:1px solid #242b35;background:#0f1319;border-radius:9px;padding:10px 12px;margin:0 0 8px}
 .log.failed{border-color:#5a2f33;background:#190f11}
+
+/* --- Capabilities: cards, the picture of the work, the form, and the drop area of a stage */
+.capGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:12px}
+.capCard{position:relative;display:grid;gap:9px;align-content:start;border:1px solid #29313c;background:#12171e;border-radius:14px;padding:16px;min-width:0;transition:border-color .15s,background .15s}.capCard:hover{border-color:#43887f;background:#151c24}
+.capCard small{font-family:inherit;color:var(--soft);font-size:12px;display:inline-flex;gap:6px;align-items:center}.capCard small svg{width:13px;height:13px}.capCard h4{margin:0}.capCard h4 button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;font-size:16px;font-weight:590;letter-spacing:-.01em}.capCard h4 button svg{width:17px;height:17px;color:#66717f;flex:none}
+.capCard h4 button::after{content:"";position:absolute;inset:0;border-radius:14px}.capCard [data-slot=button]{position:relative;z-index:1}.capCard:focus-within{border-color:var(--mint)}
+.capCard>p{font-size:13px;line-height:1.55;color:#b9c3d0;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.capCard>p.failed{color:#ff998f;-webkit-line-clamp:4}
+.capCard.own,.capTile.own,.capView.own{border-color:#57488c}.capCard.own{background:#16142080}.capCard.own:hover{border-color:#ac96fa}.capCard.own small:first-child{color:#ac96fa}
+.capChips .chip{font-size:11.5px;padding:3px 8px;max-width:100%;overflow-wrap:anywhere}.capChips .chip svg{width:12px;height:12px;color:#7f8b9d;flex:none}.capChips .capIn{border-color:#57488c;color:#c9bbff;background:#1b1830}.capChips .capIn svg{color:#ac96fa}.capChips .warn{border-color:#5b4a2a;background:#1d1912}
+.capWho{position:relative;z-index:1;display:flex;gap:9px;align-items:center;border-top:1px solid var(--line);padding-top:11px;margin-top:3px}
+.capFlow{display:flex;flex-wrap:wrap;gap:10px 0;padding:0;margin:0;list-style:none}.capStep{display:flex;align-items:center;flex:1 1 170px;min-width:0}.capStep>div{flex:1;min-width:0;align-self:stretch;display:grid;gap:5px;align-content:start;border:1px solid color-mix(in srgb,var(--t) 45%,#232b36);border-top:3px solid var(--t);border-radius:11px;background:#10151c;padding:11px 12px}.capStep small{display:flex;gap:6px;align-items:center;font-family:inherit;font-size:11px;font-weight:600;color:var(--t)}.capStep small svg{width:13px;height:13px}.capStep strong{font-size:13.5px;font-weight:570;overflow-wrap:anywhere}.capStep p{font-size:12.5px;line-height:1.5;color:#b9c3d0;margin:0;overflow-wrap:anywhere}.capArrow{width:18px;color:#66717f;flex:none;margin:0 4px}
+.capStep.r-input{--t:#7cc7f2}.capStep.r-code{--t:#60e2c5}.capStep.r-model{--t:#ac96fa}.capStep.r-output{--t:#ebba75}
+.capExplain{display:grid;gap:18px;font-size:13.5px;line-height:1.65;color:#b9c3d0}.capExplain .simple{color:#ecf0f5;font-size:15px;margin:0}.capExplain h4{margin:0 0 9px;color:#ecf0f5}.capExplain dl{display:grid;gap:12px;margin:0}.capExplain dt{font-size:12.5px;font-weight:600;color:#ecf0f5}.capExplain dd{margin:2px 0 0}.capExplain ul{list-style:disc;padding-left:18px}
+.capGood,.capBad{border:1px solid #1d4a44;background:#0f1f1f;border-radius:11px;padding:12px 14px;font-size:13px}.capBad{border-color:#5b4a2a;background:#1d1912}.capGood strong,.capBad strong{display:flex;gap:7px;align-items:center;color:#ecf0f5}.capGood svg{width:15px;color:var(--mint)}.capBad svg{width:15px;color:#ebba75}.capGood p,.capBad p{margin:5px 0 0}
+.capView h4{margin:8px 0 0}.capView .small,.capView .quiet{margin:0}.capShare{align-items:flex-start;gap:12px}.capFactsList{display:grid;margin:0}.capFactsList>div{display:grid;grid-template-columns:minmax(150px,1fr) 2fr;gap:14px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.capFactsList dt{color:var(--soft)}.capFactsList dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.capFactsList dd small{display:block;font-family:inherit;color:var(--soft)}
+.capLimits{display:grid;gap:7px;font-size:13px}.capLimits li,.capLimit{display:flex;gap:9px;align-items:flex-start;font-size:13px}.capLimits svg,.capLimit svg{width:15px;height:15px;color:#ebba75;flex:none;margin-top:2px}.capLimit small{margin-left:auto}
+.capFacts{display:grid;gap:12px;max-height:44vh;overflow:auto}.capFacts fieldset{border:1px solid var(--line);border-radius:11px;padding:4px 14px 13px;min-width:0}.capFacts legend{padding:0 7px;font-size:13px;font-weight:570;color:#dfe5ee}.capFacts input.changed{border-color:#ebba75}
+.capNeed{display:grid;gap:10px;border:1px solid #29313c;background:#12171e;border-radius:12px;padding:13px 14px;font-size:13px}.capNeed p{margin:3px 0 0;color:#b9c3d0}.capNeed strong{display:inline-flex;gap:7px;align-items:center;font-weight:570;margin-right:9px}.capNeed small{font-family:inherit;color:var(--soft)}.capNeed small.mint{color:var(--mint)}.capNeed small.warn{color:#ebba75}.capNeed svg{width:16px;height:16px}.capNeed select{flex:1 1 200px;min-width:0}.capNeed .row>input{flex:1 1 180px;min-width:0}
+.capRuns{border:1px solid #1d4a44;background:#0f1f1f;border-radius:12px;padding:13px 14px;display:grid;gap:10px}.own .capRuns{border-color:#57488c;background:#1b1830}
+/* Your own is meant to stand out: another colour, another shape, and it comes first. */
+.capOwn{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:1.5px dashed #ac96fa;border-radius:18px;padding:16px 20px;background:linear-gradient(100deg,#2a2150,#171329 65%);transition:background .2s,border-color .2s}.capOwn:hover{border-style:solid;background:linear-gradient(100deg,#352a66,#1d1836 65%)}.capOwn>svg.lucide{width:24px;height:24px;color:#c9bbff;flex:none}.capOwn>span{flex:1;display:grid;gap:3px}.capOwn strong{font-size:16px;font-weight:600;color:#f1ecff}.capOwn small{font-family:inherit;font-size:13px;color:#c1b6e6;line-height:1.5}
+.capTabs[data-slot=tabs-list]{flex-wrap:wrap;height:auto;overflow:visible}
+.capMake[data-slot]{border:1px solid #57488c;background:linear-gradient(180deg,#1b1733,#0f121a 220px)}.capMake h2{display:flex;gap:10px;align-items:center}.capMake h2 svg{color:#ac96fa}.capMakeBody{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}.capRunsList{align-content:start}
+.capTemplates{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px}.capTemplates button{text-align:left;display:grid;gap:3px;align-content:start;border:1px solid #352f52;background:#15132266;border-radius:11px;padding:11px 12px}.capTemplates button:hover{border-color:#7d6bc4}.capTemplates button.on{border-color:#ac96fa;background:#2a2150}.capTemplates strong{font-size:13px;font-weight:570}.capTemplates small{font-family:inherit;font-size:12px;color:var(--soft);line-height:1.45}
+.capStage{display:grid;gap:14px}.capStageCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:start}.capStageCols>div{display:grid;gap:9px;align-content:start;min-width:0}.capStageCols h4{margin:0}
+.capTile{display:flex;align-items:center;gap:9px;border:1px solid #29313c;background:#141920;border-radius:11px;padding:10px 11px;min-width:0}.capTile[draggable=true]{cursor:grab}.capTile>svg{width:15px;color:#66717f;flex:none}.capTile:hover{border-color:#505c6c}.capTileName{flex:1;min-width:0;text-align:left;display:grid;gap:2px}.capTileName strong{font-size:13.5px;font-weight:560;overflow-wrap:anywhere}.capTileName small{font-family:inherit;color:var(--soft);font-size:12px;line-height:1.45}.capTileName:hover strong{text-decoration:underline;text-underline-offset:3px}
+.capDrop{border:1.5px dashed #34404d;border-radius:14px;padding:14px;min-height:190px;background:#0f141a;transition:border-color .15s,background .15s}.capDrop.over{border-color:var(--mint);background:#0f2422}.capDropHint{font-size:13px;color:var(--soft);text-align:center;padding:38px 10px}.capLane{display:grid;gap:7px}.capLane>small{font-family:inherit;font-size:12px;font-weight:600;color:var(--soft)}
+.capTrain{display:flex;gap:13px;align-items:flex-start;border:1px solid #57488c;background:#1b1830;border-radius:12px;padding:13px 14px;font-size:13px}.capTrain>svg{color:#ac96fa;flex:none}.capTrain>div{flex:1}.capTrain p{margin:3px 0 0}
+@media(max-width:820px){.capMakeBody,.capStageCols{grid-template-columns:minmax(0,1fr)}.capGrid{grid-template-columns:minmax(0,1fr)}.capArrow{transform:rotate(90deg);margin:0 auto}.capStep{flex:1 1 100%;flex-direction:column}.capStep>div{width:100%}}
+
+/* --- Files opened as a form */
+.deGroup,.deList{display:grid;gap:11px;min-width:0}.deField{display:grid;gap:5px;min-width:0;align-content:start}.deGroup>.deField{border-left:2px solid #29313c;padding-left:13px}.deItem{border:1px solid #29313c;border-radius:10px;background:#12171e}.deItem>summary{display:flex;align-items:center;gap:10px;padding:8px 11px;cursor:pointer;font-size:13px}.deItem>summary strong{flex:1;font-weight:540;min-width:0;overflow-wrap:anywhere}.deItem[open]>summary{border-bottom:1px solid var(--line)}.deItem>.deGroup,.deItem>.deList{padding:12px}.deTools{gap:2px}
+.deList>.row>input,.deList>.row>textarea{flex:1}.deAdd input{width:200px;min-width:0;flex:none;font-size:12.5px;padding:6px 9px}.deAdd .pick{width:auto}.deFlag{min-height:36px;gap:9px}.deBody{max-height:56vh;overflow:auto;padding:12px 4px 4px 2px}.deTable td input{min-width:110px;font-size:12.5px;padding:6px 8px}.deDraft{border:1px solid #352f52;border-radius:11px;padding:10px 13px}.deDraft summary{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}.deDraft summary svg{width:15px;color:#ac96fa}
+
+/* --- Drawing a graph */
+.geBar{gap:10px}.geBar input{width:230px}.geBar label{gap:8px;font-size:12.5px;color:var(--soft)}.geBar .pick{width:auto;max-width:230px}.geSplit{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:18px;align-items:start}.geCanvas{position:relative;border:1px solid var(--line);border-radius:12px;background:#0d1117;overflow:hidden}.geCanvas svg{display:block;width:100%;height:min(54vh,560px);touch-action:none}.geCanvas g[role=button]{cursor:grab}.geCanvas text{fill:#cdd5de;font-size:10.5px;user-select:none}.geCanvas .geRelation{fill:#8fa0b5;font-size:9px}.geLegend{flex-wrap:wrap}.geSide{max-height:60vh;overflow:auto;min-width:0}.geLinks{display:grid;gap:7px;padding:0;margin:0;list-style:none}.geLinks li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) auto;gap:7px;align-items:center;font-size:12.5px}.geLinks li span{overflow-wrap:anywhere}.geLinks input{font-size:12px;padding:6px 8px;min-width:0}.geCopy{margin-left:auto}.geCopy input{width:190px}
+@media(max-width:900px){.geSplit{grid-template-columns:minmax(0,1fr)}.geCopy{margin-left:0}}
+
+/* --- The experiment Overview. Classes start with ov, by agreement with the session that owns
+   the Capabilities tab, so neither of us ever edits a line the other wrote.
+
+   Everything here runs across the page in rows. The owner rejected the earlier version for
+   cutting the objective into four narrow columns: a fragment in a column reads as a label, and
+   a reader who was not here when the experiment was set up needs whole sentences. */
+.ovChips{gap:7px;margin:2px 0 4px}
+.ovFacts{display:grid;gap:15px;margin:0}
+.ovRow{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:6px 26px;align-items:baseline}
+.ovRow dt{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft);padding-top:2px}
+.ovRow dd{margin:0;font-size:14px;line-height:1.7;max-width:92ch}
+@media (max-width:760px){.ovRow{grid-template-columns:1fr;gap:3px}}
+
+/* Success, and where the experiment sits on the disk. Two short things that read better side
+   by side than stacked, and that fall into one column when there is no room. */
+.ovSplit{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:24px 34px}
+.ovSplit>div{display:grid;gap:9px;align-content:start;min-width:0}
+.ovSplit h4{font-size:13.5px;font-weight:570;margin:0}
+.ovSplit p.quiet{margin:0;font-size:12.5px}
+.ovPath{font-size:12px;line-height:1.5;overflow-wrap:anywhere;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:9px 11px;display:block}
+
+/* The score that counts as success, drawn on one scale from nought to a hundred per cent. */
+.ovKpi{display:grid;gap:12px}
+.ovKpiFigure{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ovKpiFigure strong{font-size:34px;font-weight:620;line-height:1;letter-spacing:-.025em;color:var(--mint)}
+.ovKpiFigure small{font-size:12px;color:var(--soft);font-family:inherit}
+.ovKpiScale{display:grid;gap:5px}
+.ovKpiTrack{position:relative;height:9px;border-radius:99px;background:#1b222b;border:1px solid #232b36}
+.ovKpiBand{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--mint);opacity:.45}
+.ovKpiMark{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--mint);transform:translateX(-1.5px)}
+.ovKpiScale small{font-size:10.5px;color:var(--soft)}
+.ovKpi p{font-size:12.5px;margin:0}
+
+/* The objective itself, rendered from Markdown. Wide enough to read, never full bleed. */
+.ovProse{font-size:14px;line-height:1.75;max-width:84ch}
+.ovProse>:first-child{margin-top:0}
+.ovProse h1,.ovProse h2,.ovProse h3{font-size:15px;font-weight:580;margin:22px 0 8px;color:#ecf0f5}
+.ovProse h1{font-size:17px}
+.ovProse table{font-size:13px}
+
+/* Documents that explain the objective. */
+.ovDocs{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.ovDocs h4{font-size:13.5px;font-weight:570;margin:0}
+.ovDocs p.quiet{margin:0;font-size:12.5px}
+.ovDocList,.ovPickList{display:grid;gap:6px}
+.ovDocList li,.ovPickList li{display:flex;align-items:center;gap:8px}
+.ovDocList a{display:flex;gap:10px;align-items:center;flex:1;min-width:0;border:1px solid #29313c;background:#141920;border-radius:10px;padding:10px 12px;transition:border-color .15s}
+.ovDocList a:hover{border-color:var(--mint)}
+.ovDocList svg{width:15px;height:15px;color:var(--mint);flex:none}
+.ovDocList strong,.ovPickList strong{display:block;font-weight:540;font-size:13px;overflow-wrap:anywhere}
+.ovDocList small,.ovPickList small{display:block;font-size:11.5px;color:var(--soft)}
+.ovPickList label{gap:11px;align-items:flex-start;cursor:pointer;width:100%;padding:8px 2px}
+
+/* The stage map: every stage in the order it runs, with an arrow between one and the next. */
+.ovMap{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.ovMap>li{display:grid;justify-items:center;gap:0}
+.ovMap>li>button{display:flex;gap:13px;align-items:flex-start;text-align:left;width:100%;border:1px solid #29313c;background:#141920;border-radius:12px;padding:13px 15px;transition:border-color .15s,background .15s}
+.ovMap>li>button:hover{border-color:var(--mint);background:#0f2422}
+.ovMapNo{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:#0f2422;border:1px solid #1d4a44;color:var(--mint);font-family:var(--mono);font-size:12px;font-weight:600}
+.ovMapBody{display:grid;gap:5px;min-width:0;flex:1}
+.ovMapBody strong{font-weight:560;font-size:13.5px}
+.ovMapBody small{font-size:12px;color:var(--soft);line-height:1.55;font-family:inherit}
+.ovMapTags{gap:5px;margin-top:2px}
+.ovMapArrow{width:15px;height:15px;color:var(--soft);margin:5px 0}
+
+/* Constraints and trade-offs: free text, in the owner's own words, added and deleted here. */
+.ovItems{display:grid;gap:12px}
+.ovItems>li{display:flex;gap:10px;align-items:flex-start;border:1px solid #29313c;background:#141920;border-radius:12px;padding:13px 14px}
+.ovItemFields{display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:12px 18px;flex:1;min-width:0}
+@media (max-width:760px){.ovItemFields{grid-template-columns:1fr}}
+
+/* What the experiment holds, one kind to a row, with the sentence that says what it means. */
+.ovNum{width:96px;text-align:right}
+.ovNum b{font-size:19px;font-weight:620;color:var(--mint);letter-spacing:-.02em}
+.ovClickable{cursor:pointer}
+.ovClickable:hover td{background:#141920}
+.ovClickable button{font-weight:560;font-size:13.5px;text-align:left}
+.ovClickable:hover button{color:var(--mint)}
+.ovClickable small{display:block;font-size:11.5px;color:var(--soft);font-family:inherit;line-height:1.45}
+.ovWhat{font-size:12.5px;color:var(--soft);line-height:1.6;max-width:62ch}
+@media (max-width:820px){.ovWhat{display:none}}
+
+/* How far the work has got. */
+.ovProgress{display:grid;gap:10px}
+.ovProgress p{font-size:13px;margin:0}
+.pick[data-slot]{width:100%;min-width:85px;min-height:38px;height:auto;background:#191f28;border-color:#333b48;color:#ebedf1;font-size:14px;padding:7px 10px;border-radius:7px}.pick[data-slot]>span{overflow:hidden;text-overflow:ellipsis}.pickList[data-slot]{background:#161c25;border-color:#333b48;color:#ebedf1;max-height:min(340px,var(--radix-select-content-available-height));max-width:min(560px,92vw)}
+.row>.pick{width:auto;max-width:100%}.viewer.graphHead{width:min(92%,1240px);margin-bottom:0}.graphHead code{display:inline;margin:0}.graphHead{display:grid;gap:16px}.graphHead h1{margin:0}.graphHead .lead{max-width:74ch;margin:7px 0 0}.graphPick{gap:14px}.graphPick label{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--soft)}.graphPick p{margin:0}.graphPick .pick{min-width:240px}.graphPick label{flex:none}
+.capView>*,.capForm>*,.capAdd>*,.reader>*,.capView [data-slot=tabs],.capView [data-slot=tabs-content],.reader [data-slot=tabs]{min-width:0}.capView [data-slot=tabs-content]>*,.stack>*{min-width:0}.capView [data-slot=tabs-list],.geSide [data-slot=tabs-list]{max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap}.capView [data-slot=tabs-trigger]{flex:none}
+@media(max-width:700px){.capView .fileRow,.capFactsList>div{grid-template-columns:minmax(0,1fr);gap:5px}.capView .fileRow{flex-wrap:wrap}.capForm .wizardBody{grid-template-columns:minmax(0,1fr)}.wizardSteps button>span{font-size:12px}.capForm .row{flex-wrap:wrap}}
+.capForm textarea.tall,.capOwnBody textarea.tall,[data-slot=dialog-content] textarea.tall{height:auto;min-height:112px;max-height:38vh}

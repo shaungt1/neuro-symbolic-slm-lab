@@ -31,6 +31,7 @@ from .. import (
     stages,
     store,
     techniques,
+    trials,
     workspace,
 )
 from ..models import registry
@@ -132,15 +133,8 @@ def view(key: str):
 def change(key: str, body: dict[str, Any]):
     if "capabilities" in body:
         current = store.load(key)
-        held = {r.id: r for r in current.resources}
         for raw in body["capabilities"]:
-            c = store.Capability.model_validate(raw)
-            capabilities.validate(c, current)
-            for role, rid in c.uses.items():
-                spec = capabilities.spec_for(c.kind, current)
-                want = next(n["kind"] for n in spec["needs"] if n["role"] == role)
-                if rid not in held or held[rid].kind != want:
-                    raise ValueError(f"{c.name}: choose a {resources.KINDS[want]['name'].lower()} of this experiment")
+            workspace.checked(current, store.Capability.model_validate(raw))
         if len({c["id"] for c in body["capabilities"]}) < len(body["capabilities"]):
             raise ValueError("Two capabilities have the same id")
     if "models" in body and (gone := set(body["models"]) - {m["id"] for m in registry()} - set(store.load(key).models)):
@@ -490,8 +484,8 @@ def build_graph(key: str, body: Build):
 
 
 @router.get("/experiments/{key}/graphs/{name}")
-def one_graph(key: str, name: str):
-    return graph.query(key, name)
+def one_graph(key: str, name: str, case: str = ""):
+    return graph.query(key, name, case)
 
 
 @router.post("/experiments/restore")
@@ -708,7 +702,7 @@ def scorecard_choices(key: str):
 
 @router.get("/experiments/{key}/trial/{rid}")
 def try_capabilities(key: str, rid: str, number: int = 0):
-    return stages.trial(key, rid, number)
+    return trials.trial(key, rid, number)
 
 
 @router.get("/experiments/{key}/history")

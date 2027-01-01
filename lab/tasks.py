@@ -10,6 +10,7 @@ from .techniques import pick
 # Files already read, by what the file looked like when it was read. A file that changes gets a
 # different key, so nothing stale is ever handed back.
 _PARSED: dict = {}
+ANSWERS = ("answer", "gold", "expected", "accept", "alternatives", "id", "prompt")  # Never handed over as records.
 KEEP = 64
 
 
@@ -24,9 +25,18 @@ class Question:
         self.record, self.task, self.draft = record, task, draft
         self.key = record.get("answer") if record.get("answer") not in (None, "") else None
         self.facts = record.get("facts") or {}
+        # Structured records behind the question. Programs read them. They are never shown to the
+        # model by themselves, and never hold the right answer.
+        self.records = record.get("records") or {}
         self.text = "\n".join(filter(None, [record.get("context"), record.get("prompt") or ""]))
         self.meta = dict(pair_id=record.get("pair"), pair_expects=record.get("pair_expects"),
                          group=record.get("group"))  # fmt: skip
+
+    @property
+    def turns(self):
+        """What the person said, in order, with the question last."""
+        said = [t["content"] for t in self.record.get("history") or [] if t.get("role") == "user"]
+        return [*said, self.record.get("prompt") or ""]
 
     def select(self, ids):
         return pick(self.task.techniques(), ids)
@@ -41,8 +51,7 @@ class Question:
         facts, sections = [], []
         for t in self.select(ids):
             facts += t.facts(self) or []
-            if text := t.prompt(self):
-                sections.append(text)
+            sections += [text for text in (t.prompt(self), t.added()) if text]
         if self.facts:
             facts = [f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in self.facts.items()] + facts
         parts = [
@@ -91,7 +100,9 @@ class Question:
             # A missing one leaves `correct` unset instead of ending the whole answer.
             outcome, decision = found.get("outcome"), found.get("decision")
             if gold is not None and isinstance(outcome, dict):
-                found["correct"] = all(gold.get(k) == v for k, v in outcome.items() if k in gold)
+                # One decision can be proven by more than one set of records, and each of them is right.
+                ways = [outcome, *({**outcome, **other} for other in found.get("others") or [])]
+                found["correct"] = any(all(equal(way[k], gold[k]) for k in way if k in gold) for way in ways)
             elif gold is None and decision is not None:
                 found["correct"] = resources.same(decision) == resources.same(str(self.key))
         return result
@@ -140,7 +151,7 @@ class ExperimentTask:
             return [row for _, row in resources.records(path.name, path.read_bytes())]
         if r.kind == "graph":
             return resources.graph_data(path.name, path.read_bytes())
-        if r.kind in ("rules", "vocabulary", "checks", "schema", "ontology"):
+        if r.kind in resources.STRUCTURED:
             return resources.structured(path.name, path.read_bytes())
         if suffix == ".jsonl":
             return [row for _, row in resources.records(path.name, path.read_bytes())]
@@ -162,6 +173,8 @@ class ExperimentTask:
                 elif c.kind in runnable:
                     try:
                         files = {role: self.read(key) for role, key in c.uses.items()}
+                        files |= {f"added:{x.id}": self.read(x.value) for x in c.extras
+                                  if x.type == "resource" and x.to == "model" and x.value}  # fmt: skip
                     except (ValueError, OSError) as e:
                         self.problems[c.id] = [str(e)]
                         continue
@@ -257,8 +270,24 @@ class ExperimentTask:
         draft = not r.reviewed_by
         if draft and not allow_draft:
             raise ValueError(f"No one has reviewed the answers in {r.name} yet")
-        own = self.for_set(key)
-        return [Question(row, own, draft) for row in self.read(key)]
+        own, behind = self.for_set(key), self.behind(r)
+        return [Question({**row, "records": behind[row["id"]]} if row.get("id") in behind else row, own, draft)
+                for row in self.read(key)]  # fmt: skip
+
+    def behind(self, r):
+        """The records behind each question of a set, by question id. Only the part the owner named."""
+        if not r.records:
+            return {}
+        rows = self.read(r.records.file)
+        if not isinstance(rows, list):
+            raise ValueError(f"{self.experiment.resource(r.records.file).name} has no rows to read records from")
+        part = r.records.field.split(".") if r.records.field else []
+        out = {}
+        for row in rows:
+            found = rules.lookup(row, ".".join(part)) if part else {k: v for k, v in row.items() if k not in ANSWERS}
+            if isinstance(found, dict):
+                out[str(row.get("id"))] = found
+        return out
 
     def by_field(self, rows):
         """Which part of a JSON answer goes wrong. Each field is counted on its own."""

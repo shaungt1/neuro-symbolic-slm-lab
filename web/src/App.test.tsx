@@ -8,7 +8,7 @@ import { combinations } from "./Tests"
 const model = (id: string, name: string, experiment: string | null = null) => ({ id, name, ready: true, adapters: [], can: ["chat", "test", "switch"], experiment, original: !experiment, tags: [], bytes: 1, repo: "x/" + id, layers: 2 })
 const models = [model("e4b", "Gemma 4 E4B"), model("12b", "Gemma 4 12B"), model("made", "Made in one", "EXP-001")]
 const view = (id: string, name: string, own: string[]) => ({
-  experiment: { id, name, goal: "test", status: "active", question: "", expectation: "", created: "2026-01-01", updated: "2026-01-01", models: own, optimizations: [], plugin: null, allowed: [], designs: [], task: { instructions: "", scoring: "contains", labels: [], fields: [], label_field: "", positive: "", tolerance: 0 }, success: {}, capabilities: [], resources: [], notes: "", conclusion: "", local_only: false, plan_lock: null },
+  experiment: { id, name, goal: "test", status: "active", question: "", expectation: "", created: "2026-01-01", updated: "2026-01-01", models: own, optimizations: [], plugin: null, allowed: [], designs: [], task: { instructions: "", scoring: "contains", labels: [], fields: [], label_field: "", positive: "", tolerance: 0 }, success: { metric: "accuracy", floor: 0.89, target: 0.98, max_loss: null }, constraints: [], tradeoffs: [], capabilities: [], resources: [], notes: "", conclusion: "", local_only: false, plan_lock: null },
   folder: "x", steps: [], techniques: [{ id: "terms", name: "Terms of " + id, summary: "" }], problems: {}, scopes: [], sets: [], graphs: [], made: [], adapters: [], controls: [], counts: { chats: 0, tests: 0, studies: 0 }, plan_changed: false,
   offers: [], own: [], own_problems: [], lab_problems: [], plugins: { own: ["my_task"], shared: [] },
   shared: [{ id: "rules", name: "Your own rules", place: "Around the model" }, { id: "examples", name: "Worked examples", place: "Around the model" }],
@@ -142,55 +142,33 @@ it("reads quoted tables", () => {
   expect(csv('id,text\n1,"a, ""b""\nc"\n')).toEqual([["id", "text"], ["1", 'a, "b"\nc']])
 })
 
-it("lets an experiment choose its own code and which shared methods it offers", async () => {
+it("lets an experiment choose its own code for asking and grading", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
   render(<App />)
   fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /Programs of this experiment/ }), { button: 0 })
   // The folder the experiment's own Python goes in, and the plug-in it may choose.
   expect(await screen.findByText("x")).toBeTruthy()
-  const chooser = await screen.findByLabelText("How it asks and grades") as HTMLSelectElement
-  expect([...chooser.options].map(o => o.value)).toEqual(["", "my_task"])
-  expect(chooser.value).toBe("")
-  // An experiment starts with none of the lab's shared methods. Nothing is offered in silence.
-  expect(screen.getByText(/None of the lab's 2 shared methods yet/)).toBeTruthy()
-  expect(screen.getByRole("button", { name: /Your own rules/ }).getAttribute("aria-pressed")).toBe("false")
-  // And it can define a capability of its own, from a described method or from nothing.
-  expect(screen.getByRole("button", { name: /Define a capability/ })).toBeTruthy()
-})
-
-it("walks through defining a capability of an experiment's own", async () => {
-  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
-  render(<App />)
-  fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
-  fireEvent.click(await screen.findByRole("button", { name: /Define a capability/ }))
-  // Both ways in: one of the described methods, or a bare shape when none of them fits.
-  expect(await screen.findByRole("button", { name: /Browse every described method/ })).toBeTruthy()
-  expect(await screen.findByRole("button", { name: /context-provider/ })).toBeTruthy()
-  // The shape says whether the lab can run it without any code being written.
-  expect(screen.getByText(/no code needed/)).toBeTruthy()
+  const chooser = await screen.findByLabelText("What asks the questions and marks the answers")
+  expect(chooser.textContent).toBe("The lab's own task, from this experiment's files")
+  fireEvent.keyDown(chooser, { key: "Enter" })
+  expect((await screen.findAllByRole("option")).map(o => o.textContent)).toEqual(["The lab's own task, from this experiment's files", "plugins/my_task.py, of this experiment only"])
 })
 
 it("keeps the lab usable when one page has a fault", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined)
-  const odd = views["EXP-001"] as { experiment: { capabilities: unknown[] }; offers: unknown[] }, before = { caps: odd.experiment.capabilities, offers: odd.offers }
-  const kind = { id: "odd", name: "Odd", where: "around", place: "", how: "", summary: "", proof: "", needs: [], pipelines: [], status: "ready" }
+  const odd = views["EXP-001"] as { experiment: { capabilities: unknown[] } }, before = odd.experiment.capabilities
   odd.experiment.capabilities = [{ id: "odd", kind: "odd", name: "My odd one", description: "", expected: "", settings: {}, uses: {} }]
+  // A card that says it runs on something, and leaves out what.
+  views["EXP-001/cards"] = { cards: { odd: { id: "odd", why: [], files: [], models: [], stages: [], about: { families: [] } } }, pool: [] }
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
   try {
-    // A choice without options is a field to type in.
-    odd.offers = [{ ...kind, settings: [{ name: "order", label: "Order", kind: "choice" }] }]
-    render(<App />)
-    fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
-    expect((await screen.findByLabelText("Order")).tagName).toBe("INPUT")
-    cleanup()
-    // Anything worse says so, and the other tabs still open.
-    odd.offers = [{ ...kind, settings: undefined }]
     render(<App />)
     fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
     expect(await screen.findByText("This page could not be shown")).toBeTruthy()
     fireEvent.click(screen.getByRole("tab", { name: /Notes/ }))
     expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy()
-  } finally { odd.experiment.capabilities = before.caps; odd.offers = before.offers }
+  } finally { odd.experiment.capabilities = before; delete views["EXP-001/cards"] }
 })
 
 it("offers only the models of the open experiment, and says whose they are", async () => {
@@ -267,4 +245,71 @@ it("says on the page what every tab is for, instead of hiding it from sighted re
   const next = await screen.findByRole("heading", { level: 2, name: "Measurements" })
   expect(next.className).not.toContain("sr-only")
   expect(screen.getByText(/with the margin of error on each/)).toBeTruthy()
+})
+
+it("gives the overview the experiment's objective, not a checklist to tick", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  // The objective is named for what it is. "The plan" was a second noun for the same thing.
+  expect(await screen.findByRole("heading", { name: /Experiment objective/ })).toBeTruthy()
+  expect(screen.queryByRole("heading", { name: /^The plan$/ })).toBeNull()
+  expect(screen.queryByRole("heading", { name: /Still to find or make/ })).toBeNull()
+  // Nothing on the overview is marked done by hand, so no readiness checklist sits in front
+  // of the tab that actually owns the work.
+  expect(screen.queryByText(/still missing/)).toBeNull()
+  // The owner removed the list of things that would stop the next run: it was a to-do list on
+  // a page that is meant to be read, and the tab that owns each thing already says it.
+  expect(screen.queryByText(/would stop the next run/)).toBeNull()
+  // Every panel carries a lead-in, not just a heading and an icon.
+  expect(screen.getByText(/what it does to the model, why it is worth doing/)).toBeTruthy()
+  // And it counts what the experiment holds, each count opening the tab that owns it.
+  expect(await screen.findByRole("heading", { name: /What is in this experiment/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Open the Models tab of this experiment" }))
+  expect(await screen.findByRole("heading", { name: /Models it starts from/ })).toBeTruthy()
+})
+
+it("writes the objective out in rows, with the state of the experiment as chips above them", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await screen.findByRole("heading", { name: /Experiment objective/ })
+  // Full statements down the page, each with a name beside it. The owner rejected the earlier
+  // version for cutting these into four narrow columns of fragments.
+  const rows = document.querySelectorAll(".ovFacts .ovRow")
+  expect(rows.length).toBe(3)
+  expect(screen.getByText("What this experiment is")).toBeTruthy()
+  expect(screen.getByText("What it wants to find out")).toBeTruthy()
+  expect(screen.getByText("What is expected to happen")).toBeTruthy()
+  // The short facts that used to take a column each are chips above the statements instead.
+  expect(document.querySelectorAll(".ovChips [data-slot=badge]").length).toBeGreaterThanOrEqual(5)
+  // Where the experiment is, is a path on this computer, not a sentence about one.
+  expect(document.querySelector(".ovPath")?.textContent).toBe("x")
+})
+
+it("draws the score that counts as success, and says what falling short of it means", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await screen.findByRole("heading", { name: /Experiment objective/ })
+  expect(screen.getByRole("heading", { name: /What would count as success/ })).toBeTruthy()
+  // Success is a band drawn on a scale, not a bare number in a column.
+  expect(document.querySelector(".ovKpiTrack")).toBeTruthy()
+})
+
+it("shows the stages as a map in order, and constraints and trade-offs of their own", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  expect(await screen.findByRole("heading", { name: /The stages of this experiment, in order/ })).toBeTruthy()
+  // The two things an experiment has to state about itself before its results can be judged.
+  expect(screen.getByRole("heading", { name: /Constraints this experiment works under/ })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: /Trade-offs this experiment accepts/ })).toBeTruthy()
+})
+
+it("keeps the instruction sent with every question beside the data, never on the overview", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await screen.findByRole("heading", { name: /Experiment objective/ })
+  expect(screen.queryByLabelText("Instructions given with every question")).toBeNull()
+  expect(screen.queryByRole("heading", { name: /Asking and marking/ })).toBeNull()
+  fireEvent.click(screen.getByRole("tab", { name: /^Data/ }))
+  expect(await screen.findByLabelText("Instructions given with every question")).toBeTruthy()
+  expect(screen.getByRole("heading", { name: /How an answer is marked right or wrong/ })).toBeTruthy()
 })

@@ -214,14 +214,8 @@ def documents(experiment, ids):
 
 def ask(key, turns, attached=()):
     """Answer the last turn, and hold any drafted files for review like an upload."""
-    with guard:
-        found = dict(session)
-    if not found:
-        raise ValueError("Connect an assistant in Settings first")
     experiment = store.load(key)
-    if experiment.local_only and found["leaves"]:
-        raise ValueError(f"{experiment.name} is set to stay on this computer. Use a local model, or change that "
-                         "setting on its Overview page")  # fmt: skip
+    found = ready(experiment)
     system = f"{RULES}\n\n<brief>\n{workspace.brief(key)}\n</brief>"
     if attached:
         system += "\n\n" + documents(experiment, attached)
@@ -232,6 +226,18 @@ def ask(key, turns, attached=()):
         held = workspace.receive(key, token, name, body.encode())
         token, result["upload"] = held["token"], held
     return result
+
+
+def ready(experiment):
+    """The connected assistant, or the reason why it may not be used for this experiment."""
+    with guard:
+        found = dict(session)
+    if not found:
+        raise ValueError("Connect an assistant in Settings first")
+    if experiment.local_only and found["leaves"]:
+        raise ValueError(f"{experiment.name} is set to stay on this computer. Use a local model, or change that "
+                         "setting on its Overview page")  # fmt: skip
+    return found
 
 
 def reply(found, system, turns):

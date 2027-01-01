@@ -1,7 +1,7 @@
 import { Component, cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react"
 import { Check, CircleQuestionMark, Copy, FlaskConical, Info } from "lucide-react"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Lookup } from "./Explain"
 import { useLab } from "./session"
@@ -74,8 +74,8 @@ export function Gate({ what }: { what: string }) {
 
 /* A question before something is removed or cannot be taken back. */
 export function Confirm({ title, text, action, onDone, onClose }: { title: string; text: string; action: string; onDone: () => void; onClose: () => void }) {
-  return <Dialog open onOpenChange={v => !v && onClose()}><DialogContent><DialogTitle>{title}</DialogTitle><DialogDescription>{text}</DialogDescription>
-    <div className="row spread"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => { onClose(); onDone() }}>{action}</Button></div></DialogContent></Dialog>
+  return <AlertDialog open onOpenChange={v => !v && onClose()}><AlertDialogContent><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>{text}</AlertDialogDescription>
+    <div className="row spread"><AlertDialogCancel variant="secondary">Cancel</AlertDialogCancel><AlertDialogAction onClick={onDone}>{action}</AlertDialogAction></div></AlertDialogContent></AlertDialog>
 }
 
 /* Edits a copy. The page saves it when you say so. */

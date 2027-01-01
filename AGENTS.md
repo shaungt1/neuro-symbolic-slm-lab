@@ -30,11 +30,11 @@ The owner approved the separation step on 30 December 2026 and it is built. **R6
 
 | What you are adding | Where it goes |
 |---|---|
-| **Any neuro-symbolic method** | **Define it in the experiment.** Capabilities tab, *Define a capability*. From one of the 555 described methods, or from a shape, with your own properties and your own files. Two shapes run with no code; the rest get a starter in that experiment's `extensions/` |
+| **Any neuro-symbolic method** | **Define it in the experiment.** Capabilities tab, *Add a capability*, *Create your own*. From one of the 555 described methods, or from a kind of work, with your own properties and your own files. Two shapes run with no code; the rest get a starter in that experiment's `extensions/` |
 | A capability for one use case | `experiments/<id>/extensions/*.py`. Only that experiment sees it |
 | How one experiment asks and grades | `experiments/<id>/plugins/<name>.py`, named in its `experiment.yaml` |
 | A test for either | `experiments/<id>/tests/`. `./start.sh check` runs it |
-| Something two or more experiments already need | Hand the design over: *Share with every experiment*, which writes `templates/<id>.yaml`. Code goes in `lab/extensions/` or `lab/`, and only then |
+| Something two or more experiments already need | Offer it with the switch on its card, which writes `templates/capabilities/<id>.yaml`. Code goes in `lab/extensions/` or `lab/`, and only then |
 
 **Still not approved, and still not built:** removing the shared capability kinds, the plug-in SDK and versioned packages of R9, and the generic data pipeline. Those plans are in [docs/plans/modular](docs/plans/modular/README.md).
 

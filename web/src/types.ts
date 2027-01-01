@@ -12,6 +12,7 @@ export type Node = { id: string; label: string; kind: string; description: strin
 export type Graph = {
   id: string; name: string; nodes: Node[]
   edges: { source: string; target: string; relation: string }[]; digest: string
+  case?: string; cases?: string[]
 }
 export type Sampling = {
   limit: number; seed: number; temperature: number; top_p: number | null; top_k: number | null
@@ -55,10 +56,10 @@ export type ResourceKind = {
   id: string; name: string; what: string; shape: string; extensions: string[]; fields: Column[]
   rules: string[]; split: boolean; example: string
 }
-export type Need = { role: string; kind: string; why: string; required: boolean }
+export type Need = { role: string; kind: string; why: string; required: boolean; either?: string; name?: string }
 export type CapabilitySetting = {
   name: string; label: string; kind: string; options?: string[]; default?: unknown
-  min?: number; max?: number; required?: boolean
+  min?: number; max?: number; required?: boolean; help?: string
 }
 export type CapabilityKind = {
   id: string; name: string; where: string; place: string; summary: string; how: string; needs: Need[]
@@ -73,13 +74,43 @@ export type Resource = {
   id: string; kind: string; name: string; path: string; bytes: number; added: string; split: string | null
   count: number | null; source: string; made_by: string; reviewed_by: string; reviewed_at: string; note: string
   about: string[]; experiment?: string; marking?: Task | null
+  /* The structured records behind a question set, which programs read. They never hold the answers. */
+  records?: { file: string; field: string } | null
   /* The owner's own name for a group of files. Empty means it belongs to none. */
   collection?: string
 }
 export type Capability = {
   id: string; kind: string; name: string; description: string; expected: string
   settings: Record<string, unknown>; uses: Record<string, string>
+  families?: string[]; extras?: Extra[]; limits?: Limit[]; training?: Change | null
 }
+/* Something the owner added to a capability that its method does not ask for. Only `to: "model"` reaches the model. */
+export type Extra = { id: string; type: "field" | "resource" | "rule" | "step" | "metric"; name: string; value: string; to: "model" | "note" }
+/* What must not, or must, be combined with a capability. The lab checks it before a stage starts. */
+export type Limit = { about: "training" | "model" | "capability" | "written"; says: "only" | "never" | "needs"; values: string[]; why: string }
+export type Described = { id: string; name: string; text: string }
+export type Block = { role: "input" | "code" | "model" | "output"; title: string; text: string }
+export type Provider = { type: "class" | "pipeline" | "form" | "none"; name: string; file: string; scope: "own" | "shared"; runs: boolean; text: string }
+/* Everything the lab can say about one method before it is added: what it is, what runs it and where it acts. */
+export type KindCard = {
+  kind: string; name: string; summary: string; how: string; proof: string; status: string; runtime: string | null; pipelines: string[]; owner: string | null
+  families: string[]; approach: string; template: string; method: string; place: string; effect: string; trainable: boolean; metrics: string[]; known: boolean
+  limits: Limit[]; needs: Need[]; settings: CapabilitySetting[]; provider: Provider
+  explain: { idea: string; picture: Block[]; good: string; bad: string; fails: string; cost: string }
+}
+export type Framework = {
+  families: (Described & { described: Record<string, unknown> })[]; approaches: Described[]; places: Described[]
+  templates: (Described & { asks: string[] })[]; methods: { id: string; name: string; where: string; template: string; effect: string }[]
+  kinds: KindCard[]; trains: { id: string; name: string; summary: string; fields: Field[] }[]
+}
+export type Suggestion = { kind: string; name: string; why: string; summary: string; provider: Provider; families: string[]; method: string; template: string }
+export type CapCard = {
+  id: string; state: "blocked" | "code" | "training" | "ready" | "tested"; state_name: string; state_text: string; why: string[]
+  stages: { id: string; name: string }[]; models: string[]; shared: boolean; about?: KindCard
+  files: { role: string; id: string; name: string; kind: string; count: number | null }[]
+}
+export type PoolEntry = { id: string; name: string; kind: string; description: string; experiment: string; capability: string; at: string; local: boolean; families: string[]; training: Change | null }
+export type CapCards = { cards: Record<string, CapCard>; pool: PoolEntry[] }
 export type Task = {
   instructions: string; scoring: string; labels: string[]; fields: string[]; label_field: string
   positive: string; tolerance: number
@@ -105,16 +136,24 @@ export type Shapes = {
   properties: string[]; stages: string[]; files: { id: string; name: string }[]
 }
 export type Experiment = {
-  id: string; name: string; goal: string; status: string; description: string; wanted: Wanted[]; question: string; expectation: string; created: string
+  id: string; name: string; goal: string; status: string; description: string; wanted: Wanted[]; question: string; expectation: string; objective: string; created: string
   updated: string; models: string[]; optimizations: string[]; plugin: string | null; task: Task
   /* The shared capability kinds handed to this experiment. It starts with none of them: nothing from
      the lab reaches an experiment until its owner puts it there. Its own are always offered. */
   allowed: string[]
   /* Capability kinds this experiment defined for itself. No other experiment sees one. */
   designs: Design[]
-  success: { metric: string; target: number | null; max_loss: number | null }; capabilities: Capability[]
+  /* Success is a band, not a number: `floor` is the lowest result that still counts as having
+     worked, `target` the one being aimed at. Both are decided before anything is measured. */
+  success: { metric: string; floor: number | null; target: number | null; max_loss: number | null }; capabilities: Capability[]
+  /* What the experiment cannot change, and what it has decided to give up to get something
+     else. Both are the owner's own words; the lab keeps no list of either. */
+  constraints: Item[]; tradeoffs: Item[]
   resources: Resource[]; notes: string; conclusion: string; local_only: boolean
-  stages?: { id: string; name: string; models: string[]; makes?: { source: string; model: string; adapter: string | null }[] }[]; scorecard?: Line[]
+  /* What the server sends for each stage of the stored experiment. The Stages tab asks a
+     separate endpoint for the worked-out state; this is the stored part, and `done` being set
+     is what "finished" means here. */
+  stages?: { id: string; name: string; goal: string; models: string[]; done: { at: string } | null; makes?: { source: string; model: string; adapter: string | null }[] }[]; scorecard?: Line[]
   plan_lock: { at: string; run: string } | null
 }
 export type Step = { label: string; done: boolean; why: string; tab: string; optional: boolean }
@@ -122,7 +161,7 @@ export type QuestionSet = { id: string; name: string; split: string; count: numb
 export type View = {
   experiment: Experiment; folder: string; steps: Step[]; techniques: Option[]; problems: Record<string, string[]>
   scopes: { id: string; name: string; members: { id: string; name: string }[] }[]; sets: QuestionSet[]
-  graphs: { id: string; name: string; source: string }[]; made: string[]; adapters: string[]
+  graphs: { id: string; name: string; source: string; each?: boolean }[]; made: string[]; adapters: string[]
   controls: { id: string; name: string }[]; counts: { chats: number; tests: number; studies: number }
   /* The names this experiment groups its files under, with how many each holds. */
   collections?: { name: string; files: number }[]
@@ -335,6 +374,7 @@ export type Stage = {
   makes: { source: string; model: string; adapter: string | null }[]; done: { at: string; models: Record<string, { name: string }> } | null
   state: "planned" | "started" | "running" | "tested" | "done"; steps: { id: string; name: string; done: boolean; why: string }[]
   runs: Job[]; ready: { source: string; model: string; adapter: string | null }[]; waiting: string[]; moved: string[]
+  conflicts?: string[]; training?: { names: string[]; ids: string[]; change: Change | null; pipeline: string; disagree: string[] } | null
   results: {
     columns: { id: string; name: string; model: string; split: string | null; set: string; help: string[]; created: string; draft: boolean; before: boolean }[]
     rows: (Line & { unit: string; cells: Cell[] })[]
@@ -354,8 +394,11 @@ export type About = {
 export type Trial = {
   number: number; questions: number; id: string; answer: string | null; instructions: boolean
   alone: { role: string; content: string }[]; sent: { role: string; content: string }[]
-  capabilities: { id: string; name: string; adds: string; fault: string | null; verdict: ["ok" | "note" | "problem", string] }[]
-  idle: { id: string; why: string[] }[]
+  capabilities: {
+    id: string; name: string; adds: string; fault: string | null; verdict: ["ok" | "note" | "problem", string]
+    alone?: { hits: number; of: number; text: string } | null; card?: CapCard
+  }[]
+  idle: { id: string; why: string[] }[]; models?: string[]; data?: string
 }
 export type Past = { at: string; kind: string; title: string; detail: string; state: string; link: string | null }
 /* What each kind of question set is for, in the words the whole lab uses for it. Every page that
@@ -366,3 +409,25 @@ export const purposeOf = (split: string | null | undefined) => (split && PURPOSE
 /* A number of a scorecard the way a person reads it. */
 export const reads = (n: number | null | undefined, unit = "percent") =>
   n == null ? "—" : unit === "percent" ? +(n * 100).toFixed(1) + "%" : unit === "GB" ? n.toFixed(2) + " GB" : `${n >= 100 ? Math.round(n) : +n.toFixed(1)} ${unit}`
+
+/* --- Added for the Overview and the Stages. Append-only, by agreement with the session that
+   owns the Capabilities tab: neither of us edits the other's types in place. */
+
+/* One line of the design of an experiment or a stage, in the owner's own words: a constraint it
+   works under, or a trade-off it has decided to accept. */
+export type Item = { name: string; note: string }
+
+/* What a file is about, as a part of this same experiment. "objective", "measures" and "notes"
+   are parts there is one of and carry no id; the rest name one by id. */
+export type Attachment = { kind: string; id: string }
+
+/* Reads Resource.about. A value with no colon that is not one of the single parts is a model
+   name, which is all this field used to hold. */
+export const attached = (about: string[]): Attachment[] => about.map(raw => {
+  const at = raw.indexOf(":")
+  if (at > 0) return { kind: raw.slice(0, at), id: raw.slice(at + 1) }
+  return ["objective", "measures", "notes"].includes(raw) ? { kind: raw, id: "" } : { kind: "model", id: raw }
+})
+
+/* The other direction, so a page never builds one of these strings by hand. */
+export const attachment = (kind: string, id = "") => (id ? `${kind}:${id}` : kind)

@@ -514,6 +514,12 @@ def command(name, values, experiment=None, promised=None):
                 allowed = {x["id"] for x in techniques.listing(task_for(experiment).techniques())}
             if not isinstance(value, list) or set(value) - allowed:
                 raise ValueError(f"Unknown entry in {label}")
+            if kind == "techniques":
+                from . import framework
+
+                tested = models.get(values.get("model"))
+                if stops := framework.conflicts(about, value, [tested] if tested else []):
+                    raise ValueError(stops[0])
             args.append(f"--{key}={','.join(value)}")
             continue
         elif key in ("out", "name") and not re.fullmatch(NAME, str(value)):

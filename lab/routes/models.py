@@ -173,7 +173,7 @@ def model_documents(model: str):
     """Documents that any experiment says are about this model."""
     known(model)
     return [dict(r.model_dump(), experiment=e.id) for e in store.listing() for r in e.resources
-            if model in r.about]  # fmt: skip
+            if r.about_model(model)]  # fmt: skip
 
 
 class Notes(BaseModel):

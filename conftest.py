@@ -10,10 +10,12 @@ import shutil
 import tempfile
 from pathlib import Path
 
+# Programs and old versions inside an experiment are its data. One may be called test_something and is still no test.
+collect_ignore_glob = ["experiments/*/scripts/*", "experiments/*/trash/*"]
 ROOT = Path(__file__).parent
 HOME = Path(tempfile.mkdtemp(prefix="lab-tests-"))
 os.environ.update(LAB_MODELS=str(HOME / "models"), LAB_EXPERIMENTS=str(HOME / "experiments"),
-                  LAB_STATE=str(HOME / "state"), LAB_ENV_FILE=str(HOME / "none.env"))  # fmt: skip
+                  LAB_STATE=str(HOME / "state"), LAB_TEMPLATES=str(HOME / "templates"), LAB_ENV_FILE=str(HOME / "none.env"))  # fmt: skip
 SKIP = shutil.ignore_patterns("models", "adapters", "runs", "tests", "trash")
 shutil.copytree(ROOT / "experiments", HOME / "experiments", ignore=SKIP)
 (HOME / "models").mkdir()

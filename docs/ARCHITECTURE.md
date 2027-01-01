@@ -341,6 +341,30 @@ flowchart LR
 
 Matched pairs is one more kind. It changes only the test.
 
+**How a kind is described.** [framework.json](../lab/framework.json) holds the words: 12 families, 8 templates, 13 ways of applying a method, and an explanation of every shared kind. [framework.py](../lab/framework.py) joins them with what is really there. The class or pipeline that runs a kind, its file, and whether it belongs to the lab or to one experiment are read from the code. A name in the JSON file never makes something run.
+
+```mermaid
+flowchart LR
+  Words["framework.json<br/>families, templates, methods"] --> Card
+  Code["The class or pipeline<br/>that runs the kind"] --> Card
+  Files["Files of this experiment"] --> Card
+  Card["<b>One card</b><br/>what runs it, what it reads,<br/>how far it is"] --> Stage["A stage"]
+  Card -- "its own switch" --> Pool["The pool<br/>settings, never files"]
+  Limits["What must be kept apart"] -- "checked before a start" --> Stage
+```
+
+**Its own switch.** A capability belongs to its experiment. The switch on its card puts its method, settings, added parts and limits into the pool ([pool.py](../lab/pool.py)), where every experiment can take a copy. Files never go along. An entry of an experiment that stays on this computer is written to `templates/local/`, which Git leaves out.
+
+**What must be kept apart.** Some limits come with a method, and the owner can add more. They are checked at three moments:
+
+| When | What is refused |
+|---|---|
+| Saving a capability | A limit that names something that is not there, training that its own limits rule out, and training for what only code can do, such as a majority vote |
+| Removing one | One that another capability can only work with |
+| Starting a stage or a test | Capabilities, models and ways of training that do not go together |
+
+**Trying one without a model** ([trials.py](../lab/trials.py)). The part that code does is measured on practice questions: whether the right records were found, whether the rules reach the right answer, and whether the checker stops answers with known faults. The final test is never used. How much it helps a model is measured by a stage.
+
 Three kinds are listed but need code first: tool use, routing and activation steering. The page marks them that way. [EXTENDING.md](EXTENDING.md) shows how to add one.
 
 **Two ways an experiment can ask and mark:**
@@ -454,7 +478,7 @@ flowchart LR
 | Catalogue | [catalogue.py](../lab/catalogue.py) reads `docs/reference/capabilities.yaml`: 555 described methods, searchable, the source of every information dialog and of the shelf **Look it up** of the Library. It also knows which entries this lab can run, from `described_by` on the cards. Reference only, nothing runs. Guide: [reference/README.md](reference/README.md) |
 | Library | [library.py](../lab/library.py) cards, checks, what fits a model, upkeep list · [intake.py](../lab/intake.py) inbox, AI drafts, table import. Guide: [LIBRARY.md](LIBRARY.md) |
 | Data | [resources.py](../lab/resources.py) file types and checks · [quality.py](../lab/quality.py) deeper checks, graph from tables, review sheets · [importing.py](../lab/importing.py) tables with any columns, public question sets · [explore.py](../lab/explore.py) what is in the data, leaks, near copies · [graph.py](../lab/graph.py) graphs for the viewer and prompt · [rules.py](../lab/rules.py) decision rules |
-| Capabilities | [capabilities.py](../lab/capabilities.py) the shared kinds, and the loader for an experiment's own · [tasks.py](../lab/tasks.py) asking and grading from files, and the hooks a plug-in overrides · [extensions/](../lab/extensions/) kinds every experiment may use · [usecases/](../lab/usecases/) finds the plug-in an experiment names, in its own folder first · [techniques/](../lab/techniques/) how a capability joins a prompt. An experiment's own code is in `experiments/<id>/extensions/` and `experiments/<id>/plugins/`, never here |
+| Capabilities | [capabilities.py](../lab/capabilities.py) the shared kinds, and the loader for an experiment's own · [framework.py](../lab/framework.py) what runs each one, recommendations, and what must be kept apart · [pool.py](../lab/pool.py) the ones every experiment may use · [trials.py](../lab/trials.py) trying them without a model · [reading.py](../lab/reading.py) reading a request with a vocabulary · [designs.py](../lab/designs.py) methods defined in an experiment · [drafts.py](../lab/drafts.py) drafts by the assistant, checked and never saved · [tasks.py](../lab/tasks.py) asking and grading from files, and the hooks a plug-in overrides · [extensions/](../lab/extensions/) kinds every experiment may use · [usecases/](../lab/usecases/) finds the plug-in an experiment names, in its own folder first · [techniques/](../lab/techniques/) how a capability joins a prompt. An experiment's own code is in `experiments/<id>/extensions/` and `experiments/<id>/plugins/`, never here |
 | Running models | [runs.py](../lab/runs.py) one chat request · [live.py](../lab/live.py) work that goes on when its page is closed, and following it from another page · [chats.py](../lab/chats.py) saved answers put together as whole chats · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
@@ -502,6 +526,10 @@ flowchart TB
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
 | [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
 | [Import.tsx](../web/src/Import.tsx) | Matching columns, public question sets, marking of a set, what is in the data |
+| [Capabilities.tsx](../web/src/Capabilities.tsx), [CapabilityForm.tsx](../web/src/CapabilityForm.tsx) | Capabilities tab: the cards, one card in full, adding one, and the one form that every capability uses |
+| [StageCapabilities.tsx](../web/src/StageCapabilities.tsx) | The cards that one stage uses, to drop in or press |
+| [DataEdit.tsx](../web/src/DataEdit.tsx), [GraphEdit.tsx](../web/src/GraphEdit.tsx) | Changing rules, vocabularies, checks and tables as a form. Drawing a graph, or making one for every question from its records |
+| [Designer.tsx](../web/src/Designer.tsx) | The form of a method that an experiment made itself |
 | [Stages.tsx](../web/src/Stages.tsx) | Stages tab: the list, one guided page for each stage, and the scorecard |
 | [Tools.tsx](../web/src/Tools.tsx), [Preview.tsx](../web/src/Preview.tsx) | Tools tab, with this experiment's own programs apart from the shared tools, and the preview of capabilities |
 | [History.tsx](../web/src/History.tsx) | History tab: the timeline and the chats |
@@ -513,7 +541,7 @@ flowchart TB
 | [Tree.tsx](../web/src/Tree.tsx), [Units.tsx](../web/src/Units.tsx), [Changes.tsx](../web/src/Changes.tsx) | The model as a tree, the channels and heads of a layer, and what changed against the parent. Read by [insides.py](../lab/insides.py) |
 | [design.ts](../web/src/design.ts), [Services.tsx](../web/src/Services.tsx) | The layer design as data with undo, and turning it into a list of jobs |
 | [Details.tsx](../web/src/Details.tsx) | Everything about one model, and its optimization panel |
-| [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph viewer |
+| [Graph.tsx](../web/src/Graph.tsx) | Knowledge graph page: look at a graph, change it, or make one |
 | [Pipelines.tsx](../web/src/Pipelines.tsx) | The one model you work on, and the four parts of the page |
 | [PipelineSetup.tsx](../web/src/PipelineSetup.tsx), [Control.tsx](../web/src/Control.tsx), [Formats.tsx](../web/src/Formats.tsx) | Set up: choose the work, settings, name, check and start. One setting as a field. Choosing a format, and the checks of a copy |
 | [PipelineWork.tsx](../web/src/PipelineWork.tsx), [Versions.tsx](../web/src/Versions.tsx) | Running work with its log and settings, and the family tree of the versions |
@@ -533,7 +561,7 @@ flowchart TB
 | [Cloud.tsx](../web/src/Cloud.tsx) | Settings for rented computers, and the question before money is spent |
 | [Guide.tsx](../web/src/Guide.tsx), [Tour.tsx](../web/src/Tour.tsx), [guides.ts](../web/src/guides.ts) | The guide of the open page, the walkthrough that points at its parts, and reading the guides |
 | [access.ts](../web/src/access.ts) | Used by the page tests only: finds controls without a name, skipped headings and similar faults |
-| [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
+| [parts.tsx](../web/src/parts.tsx), [Pick.tsx](../web/src/Pick.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
 
 ## 13. Web addresses the pages call
 
@@ -546,6 +574,13 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET /experiments/EXP/brief`, `/export` | Data brief, zip of the experiment |
 | | `POST /experiments/restore` | Bring an experiment back from its zip |
 | | `GET /kinds` | Goals, file types and capability kinds that forms are built from |
+| Capabilities | `GET /framework`, `/framework/recommend` | Everything that can be added, and what could run something new |
+| | `GET /experiments/EXP/cards` | Each capability with what runs it, its files, its stages and how far it is |
+| | `POST /experiments/EXP/capabilities/new`, `PATCH DELETE /experiments/EXP/capabilities/CAP` | Add a whole one, change it, remove it |
+| | `PUT /experiments/EXP/capabilities/CAP/shared` | Its own switch: `{"on": true}` offers it to every experiment |
+| | `GET /pool`, `DELETE /pool/ID`, `POST /experiments/EXP/pool/ID` | The offered ones: list, take back, use in an experiment |
+| | `GET /experiments/EXP/capabilities/CAP/exam`, `POST .../what-if` | The exam of a checker, and the rules with one fact changed. No model |
+| | `POST /experiments/EXP/draft` | A draft of a graph, file or capability by the assistant. Checked, never saved |
 | Files | `POST /experiments/EXP/uploads`, `/uploads/TOKEN` | Upload to the waiting area, then accept |
 | | `GET /uploads/TOKEN/FILE` | Look at a waiting file |
 | | `POST /experiments/EXP/files` | Add a file written in the page |
@@ -554,6 +589,8 @@ All start with `/api`. `EXP` is an experiment ID. A full interactive list is at 
 | | `GET /experiments/EXP/quality`, `/lengths`, `/explore` | Quality checks, and what is in the data |
 | | `POST /imports/look`, `/imports/try`, `/experiments/EXP/imports` | Columns of a table or public set, a trial of a recipe, then the result into the waiting area |
 | | `POST /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/NAME` | Build a graph from tables, open one |
+| | `PUT /experiments/EXP/graphs`, `GET /experiments/EXP/graphs/FILE/edit` | Save a drawn graph, open one to change it |
+| | `GET /experiments/EXP/files/FILE/graph-map`, `POST /experiments/EXP/graphs/generate` | How records become graphs, then one for every question |
 | Chats | `WebSocket /ws` | Chat, load, unload, measure, scan and trace layers. `{"op": "follow", "id": ID}` joins an answer that is still being written. A chat answer goes on when its page is closed; other work stops |
 | | `GET /chats`, `/chats/writing`, `GET DELETE /chats/ID` | Whole chats of an experiment: list, the one being answered now, open, move to the trash |
 | News | `WebSocket /events` | Everything that changes. The page can ask for the log of a job |

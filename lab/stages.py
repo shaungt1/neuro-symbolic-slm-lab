@@ -12,12 +12,12 @@ from functools import lru_cache
 
 from . import (
     benchmark,
+    framework,
     jobs,
     library,
     measures,
     metrics,
     pipelines,
-    resources,
     scope,
     store,
 )
@@ -131,7 +131,9 @@ def add(key, start="empty", name="", copy=None):
     kind = next((s for s in STARTS if s["id"] == start), None)
     if not kind:
         raise ValueError(f"Unknown starting point: {start}")
-    title = name or kind["name"]
+    # Numbered from one, and never from nought: the owner counts the first step of the work as
+    # stage one, and a stage zero reads as something that happened before the experiment began.
+    title = name or f"Stage {len(e.stages) + 1}"
     sets = e.of("questions")
     first = lambda *splits: next((r.id for s in splits for r in sets if r.split == s), None)  # noqa: E731
     return save(key, store.Stage(
@@ -280,6 +282,7 @@ def plan(key, ident, action):
         elif not stage.changes:
             stops.append("Choose what is done to the model.")
         stops += [f"{x} on step 3." for c in stage.changes for x in lacking(c)]
+        stops += framework.conflicts(e, stage.capabilities, [known[m] for m in stage.models if m in known], [c.pipeline for c in stage.changes])
         if not stops:
             items, makes = making(e, stage, models)
         notes.append("The models you start from are only read. Every result is a new copy inside this experiment.")
@@ -309,6 +312,7 @@ def plan(key, ident, action):
         for c in stage.capabilities:
             if c not in usable:
                 stops.append(f"{names.get(c, c)} is not ready: {'; '.join(task.problems.get(c, ['it needs code or training first']))}.")
+        stops += framework.conflicts(e, stage.capabilities, [known[m.model] for m in ready if m.model in known])
         if action == "final" and not e.plan_lock:
             notes.append("This opens the final test for the first time. The plan is locked from then on, and the report shows later changes.")
         if not stops:
@@ -588,7 +592,7 @@ def tracked(key):
 def board(key):
     """Every stage with what is set, what is missing, what runs and what came of it."""
     e, models = store.load(key), registry()
-    ready = {m["id"] for m in models if m["ready"]}
+    ready, by_model = {m["id"] for m in models if m["ready"]}, {m["id"]: m for m in models}
     listed = {j["id"]: j for j in jobs.listing(key, everywhere=False, limit=200)}
     by_id, out = {s.id: s for s in e.stages}, []
     for s in e.stages:
@@ -597,18 +601,29 @@ def board(key):
         finals = [t for t in tests if t["status"] == "complete" and t.get("split") == "test"]
         mine = [listed[j] for j in reversed(s.jobs) if j in listed]
         steps = [
-            dict(id="goal", name="Goal", done=bool(s.goal.strip()), why="What you want to know after this stage."),
-            dict(id="model", name="Start from", done=bool(s.models) and set(s.models) <= ready, why="The model this stage begins with."),
-            dict(id="change", name="What changes", done=s.unchanged or bool(s.changes) and not any(lacking(c) for c in s.changes), why="What is done to the model, or that nothing is."),
-            dict(id="data", name="Questions", done=bool(s.final or s.practice), why="What the result is tested with."),
-            dict(id="run", name="Run", done=bool(finals), why="Make the model, practise, then open the final test."),
-            dict(id="result", name="Result", done=bool(s.done), why="What you learned, and what did not work."),
+            # Each name says what you do on the step, in the words somebody would use out loud.
+            # "Start from", "What changes" and "Questions" said nothing to the owner, who had to
+            # open each one to find out what it wanted.
+            dict(id="goal", name="What this stage is for", done=bool(s.goal.strip()),
+                 why="Write what you want to know by the end of it, what it has to work inside, and the rules it holds itself to."),
+            dict(id="model", name="Which model it works on", done=bool(s.models) and set(s.models) <= ready,
+                 why="The model this stage starts from: one the experiment began with, or one an earlier stage made."),
+            dict(id="change", name="What is applied to it", done=s.unchanged or bool(s.changes) and not any(lacking(c) for c in s.changes),
+                 why="What is done to the model itself, what is put around it, or that nothing is done at all."),
+            dict(id="data", name="What it is asked and what is measured", done=bool(s.final or s.practice),
+                 why="The questions it has to answer, anything extra said to it here, and the measurements its result is judged by."),
+            dict(id="run", name="Run it", done=bool(finals),
+                 why="Make the model if this stage makes one, practise on questions you may read, then open the final test once."),
+            dict(id="result", name="What came of it", done=bool(s.done),
+                 why="What the result was, what you learned from it, and what was tried that did not work."),
         ]
         state = "done" if s.done else "running" if any(j["status"] in jobs.LIVE for j in mine) else "tested" if finals else "started" if s.jobs else "planned"
         old = (s.done or {}).get("files") or {}
         out.append(dict(
             s.model_dump(), state=state, steps=steps, runs=mine[:12], ready=[m.model_dump() for m in there], waiting=open_,
             results=results(key, e, s, by_id.get(s.compare)),
+            conflicts=framework.conflicts(e, s.capabilities, [by_model[m] for m in s.models if m in by_model], [c.pipeline for c in s.changes]),
+            training=framework.shared_training(e, s.capabilities),
             moved=[k for k, v in old.items() if marks(e, s).get(k) != v],
         ))  # fmt: skip
     return dict(stages=out, changes=CHANGES, starts=[dict(id=x["id"], name=x["name"], text=x["text"]) for x in STARTS],
@@ -660,63 +675,3 @@ def choices(key):
     if len(found) <= 40:
         out += [dict(metric=f"group:{g}"[:86], name=g, what="Only the questions of this topic", group="Topics", lower=False) for g in sorted(found)]
     return [dict(c, unit=UNITS.get(c["metric"], "percent")) for c in out]
-
-
-# --- Trying a capability without a model
-
-
-def trial(key, rid, number=0):
-    """What each capability really adds, over a whole question set, and what one question looks like with it.
-
-    No model is used. The final test is never shown here, because looking at it would spoil it.
-    """
-    e = store.load(key)
-    if e.resource(rid).split == "test":
-        raise ValueError("The final test stays closed. Try this with your practice questions")
-    task = task_for(key).for_set(rid)
-    cases = task.cases(rid, allow_draft=True)
-    if not cases:
-        raise ValueError("This question set is empty")
-    number = max(0, min(number, len(cases) - 1))
-    out, bound = [], task.techniques()
-    for t in bound:
-        added, faults, refused = [], [], 0
-        for c in cases:
-            try:
-                parts = [*(t.facts(c) or []), t.prompt(c) or ""]
-                added.append("\n".join(p for p in parts if p))
-                if c.key is not None:  # A checker must accept the right answer, and must not break on it.
-                    checks = c.judge(resources.as_text(c.key), [t.id])["checks"]
-                    refused += any(not x["ok"] for x in checks)
-            except Exception as error:  # The code of an experiment can fail in any way. That is what this finds.
-                added.append("")
-                faults.append(f"{type(error).__name__}: {error}")
-        filled = [a for a in added if a]
-        out.append(dict(
-            id=t.id, name=t.name, stage=t.stage, questions=len(cases), changed=len(filled), different=len(set(filled)),
-            adds=added[number], faults=len(faults), fault=faults[0] if faults else None, refused=refused,
-            verdict=verdict(t.stage, len(cases), filled, faults, refused),
-        ))  # fmt: skip
-    case = cases[number]
-    try:
-        sent, _ = case.messages([t.id for t in bound])
-    except Exception as error:
-        sent = [dict(role="user", content=f"This question could not be put together: {type(error).__name__}: {error}")]
-    alone, _ = case.messages([])
-    return dict(number=number, questions=len(cases), id=case.id, alone=alone, sent=sent, answer=resources.as_text(case.key) if case.key is not None else None,
-                capabilities=out, idle=[dict(id=k, why=v) for k, v in task.problems.items()], instructions=bool(task.spec.instructions))  # fmt: skip
-
-
-def verdict(stage, questions, filled, faults, refused):
-    """(how serious, in words). It names the pattern. Whether that pattern is a mistake stays with the owner."""
-    if faults:
-        return ["problem", f"It stops with an error on {len(faults)} of {questions} questions."]
-    if refused:
-        return ["problem", f"It rejects the right answer on {refused} of {questions} questions."]
-    if filled and questions > 1 and len(set(filled)) == 1:
-        return ["note", "It adds exactly the same text to every question. That is right for general rules, and wrong for facts about one case."]
-    if filled:
-        return ["ok", f"It adds text to {len(filled)} of {questions} questions, in {len(set(filled))} versions."]
-    if stage in ("generation", "verification", "repeat", "loop"):
-        return ["ok", "It adds nothing to the question. It works while the model answers, or checks the answer afterwards."]
-    return ["note", "It adds nothing to any question."]

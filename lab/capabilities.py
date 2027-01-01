@@ -25,7 +25,7 @@ from collections import Counter
 
 import networkx as nx
 
-from . import designs, extensions, grading, paths, resources, rules
+from . import designs, extensions, grading, paths, reading, resources, rules
 from .techniques import Technique
 
 PLACES = {
@@ -37,8 +37,9 @@ PLACES = {
 }  # fmt: skip
 
 
-def need(role, kind, why, required=True):
-    return dict(role=role, kind=kind, why=why, required=required)
+def need(role, kind, why, required=True, either=""):
+    """One file a kind reads. Needs with the same `either` stand for each other: one of them is enough."""
+    return dict(role=role, kind=kind, why=why, required=required) | (dict(either=either) if either else {})
 
 
 def setting(name, label, kind="text", **extra):
@@ -97,6 +98,20 @@ class Bound(Technique):
         self.stage, self.order, self.runtime = spec["stage"], spec["order"], spec["runtime"]
         self.settings = {s["name"]: s.get("default") for s in spec["settings"]} | capability.settings
         self.files = files  # role -> parsed contents
+        self.extras = [x for x in getattr(capability, "extras", ()) if x.to == "model"]
+
+    def added(self):
+        """The fields, rules, steps and files the owner added to this capability for the model to read."""
+        pick = lambda kind: [x for x in self.extras if x.type == kind]  # noqa: E731
+        out = [f"{x.name}: {x.value}" for x in pick("field") if x.value]
+        if found := pick("rule"):
+            out += [f"{self.name}, rules to follow:", *(f"- {x.value or x.name}" for x in found)]
+        if found := pick("step"):
+            out += [f"{self.name}, steps to take:", *(f"{i}. {x.value or x.name}" for i, x in enumerate(found, 1))]
+        for x in pick("resource"):
+            if got := designs.lines(self.files.get(f"added:{x.id}"), 60):
+                out += [f"{x.name}:", *got]
+        return "\n".join(out) or None
 
 
 # --- Understanding the request
@@ -105,9 +120,12 @@ class Bound(Technique):
 @add(
     "semantic_parsing", "Semantic parsing", "around",
     "Turns free wording into precise fields.",
-    "Adds the meaning of each field and its allowed values to the prompt.",
+    "Adds the meaning of each field and its allowed values to the prompt. It can also read the fields from the words of "
+    "the conversation by itself. A later message then replaces only the fields it names.",
     [need("vocabulary", "vocabulary", "The fields, their allowed values and what each value means"),
      need("examples", "examples", "Requests with their correct fields, shown to the model", False)],
+    [setting("reading", "Who reads the request", "choice", options=["the model", "code first, then the model"], default="the model",
+             help="Code knows only the words in your vocabulary. Leave this on the model when you want to measure how well the model reads.")],
     order=10,
     proof="Questions that ask for the same thing in different words, and some that leave a field unclear.",
 )  # fmt: skip
@@ -117,6 +135,13 @@ class SemanticParsing(Bound):
         for name, f in self.files["vocabulary"]["fields"].items():
             values = "; ".join(f"{k} = {v}" for k, v in (f.get("values") or {}).items())
             lines.append(f"- {name}: {f['description']}" + (f" Values: {values}." if values else ""))
+        if note := self.files["vocabulary"].get("note"):
+            lines.append(str(note))
+        if self.settings.get("reading") == "code first, then the model":
+            found = reading.read(self.files["vocabulary"], case.turns)
+            lines += ["Read from the words of this request:", *(f"- {k} = {json.dumps(v)}" for k, v in found["fields"].items())]
+            if found["open"]:
+                lines.append(f"Still open: {', '.join(found['open'])}.")
         if rows := self.files.get("examples"):
             lines.append(shots(rows, 4))
         return "\n".join(lines)
@@ -164,32 +189,117 @@ def links(graph, only=None):
             for e in graph["edges"] if only is None or (e["source"] in only and e["target"] in only)]  # fmt: skip
 
 
-def nearby(graph, start, hops):
+def nearby(graph, start, hops, forward=False):
     near, edge = set(start), set(start)
     for _ in range(hops):
-        edge = {b for e in graph["edges"] for a, b in ((e["source"], e["target"]), (e["target"], e["source"]))
+        edge = {b for e in graph["edges"]
+                for a, b in ((e["source"], e["target"]), *(() if forward else ((e["target"], e["source"]),)))
                 if a in edge} - near  # fmt: skip
         near |= edge
     return near
 
 
+SCALARS = (str, int, float, bool)
+DRAWN = ("id", "label", "kind", "description", "x", "y", "name")  # Shown already, or only there to draw with.
+
+
+class GraphReader(Bound):
+    """What every capability that walks a graph has in common: which graph, where to begin, how far."""
+
+    def graph(self, case):
+        """The graph of this question, or the one graph that every question shares."""
+        own = (self.files.get("graphs") or {}).get(case.id)
+        return dict(nodes=own["nodes"], edges=own.get("edges") or []) if own else self.files.get("graph")
+
+    def start(self, case, graph):
+        """Where to begin: the thing the records name, or else the things the question names."""
+        path, held = str(self.settings.get("start") or "").strip(), {n["id"] for n in graph["nodes"]}
+        if path:
+            found = [str(x) for x in rules.collect(case.records, path.split(".")) if str(x) in held]
+            if found:
+                return found
+        return mentioned(graph, case.text)
+
+
+def shown(node):
+    """One thing of a graph on one line, with its id, so that an answer can name it."""
+    more = ", ".join(f"{k} {json.dumps(v) if isinstance(v, bool) else v}" for k, v in node.items()
+                     if k not in DRAWN and isinstance(v, SCALARS) and str(v) != "" and str(v) != str(node["label"]))  # fmt: skip
+    return f"{node['id']}: {node['label']}" + (f" ({more})" if more else "")
+
+
+START = setting("start", "Where to begin", default="",
+                help="The place in the records that names the thing to begin with, such as member.ref. Leave it empty to begin with the things named in the question.")  # fmt: skip
+
+
 @add(
     "knowledge_graph", "Knowledge graph", "around",
     "Gives the model facts from a graph.",
-    "Finds the things named in the question, follows their links, and adds those facts to the prompt.",
-    [need("graph", "graph", "The things and links the answers depend on")],
+    "Finds the thing the question is about, follows its links, and adds those facts to the prompt. With an ontology it "
+    "also says what each kind of thing and each link means. It uses the graph of the question itself when there is one.",
+    [need("graph", "graph", "One graph that every question shares", either="graph"),
+     need("graphs", "graphs", "A graph for each question, when questions have records of their own", either="graph"),
+     need("ontology", "ontology", "What each kind of thing and each link means", False)],
     [setting("scope", "Which facts", "choice", options=["mentioned", "all"], default="mentioned"),
+     START,
+     setting("direction", "Which links to follow", "choice", options=["both ways", "only forward"], default="both ways",
+             help="Only forward keeps out what merely points at the same thing, such as the work of somebody else."),
      setting("hops", "Steps to follow", "number", default=2, min=1, max=6),
+     setting("always", "Kinds that always belong", default="", help="Kinds to add even when no step reaches them, such as Policy. Separate them with commas."),
+     setting("form", "How facts are written", "choice", options=["links", "records"], default="links",
+             help="Links writes one line per link. Records also gives every thing its id and its values, so that an answer can name its evidence."),
      setting("limit", "Most facts to add", "number", default=60, min=1, max=500)],
     order=20, proof="Questions whose answers are only in the graph, plus some the graph cannot answer.",
 )  # fmt: skip
-class KnowledgeGraph(Bound):
+class KnowledgeGraph(GraphReader):
+    def reached(self, case):
+        """(the graph, the ids it found for this question, or None for everything)."""
+        graph = self.graph(case)
+        if not graph:
+            return dict(nodes=[], edges=[]), set()
+        if self.settings["scope"] != "mentioned":
+            return graph, None
+        start = self.start(case, graph)
+        if not start:
+            return graph, None
+        near = nearby(graph, start, int(self.settings["hops"]), self.settings.get("direction") == "only forward")
+        kinds = {k.strip() for k in str(self.settings.get("always") or "").split(",") if k.strip()}
+        return graph, near | {n["id"] for n in graph["nodes"] if n.get("kind") in kinds}
+
+    def supplied(self, case):
+        graph, only = self.reached(case)
+        return {n["id"] for n in graph["nodes"]} if only is None else only
+
     def facts(self, case):
-        graph, only = self.files["graph"], None
-        if self.settings["scope"] == "mentioned":
-            start = mentioned(graph, case.text)
-            only = nearby(graph, start, int(self.settings["hops"])) if start else None
+        if self.settings.get("form") == "records":
+            return None
+        graph, only = self.reached(case)
         return links(graph, only)[: int(self.settings["limit"])]
+
+    def prompt(self, case):
+        out = []
+        if self.settings.get("form") == "records":
+            graph, only = self.reached(case)
+            kinds = {}
+            for n in graph["nodes"]:
+                if only is None or n["id"] in only:
+                    kinds.setdefault(n["kind"], []).append("- " + shown(n))
+            lines = [x for kind, rows in kinds.items() for x in (f"{kind}:", *rows)]
+            edges = [f"- {e['source']} -> {e['relation']} -> {e['target']}" for e in graph["edges"]
+                     if only is None or (e["source"] in only and e["target"] in only)]  # fmt: skip
+            if lines:
+                out += ["Records from the knowledge graph:", *lines, "Links between them:", *edges[: int(self.settings["limit"])]]
+        if self.files.get("ontology"):
+            out.append(meanings(self.files["ontology"]))
+        return "\n".join(out) or None
+
+
+def meanings(ontology):
+    """An ontology in words."""
+    kinds, relations = resources.ontology_parts(ontology)
+    lines = ["What the facts mean:"]
+    lines += [f"- {k}: {v['meaning']}" for k, v in kinds.items() if v.get("meaning")]
+    return "\n".join(lines + [f"- \"{k}\" goes from a {a} to a {b}." for k, (a, b) in relations.items()])
 
 
 @add(
@@ -201,24 +311,64 @@ class KnowledgeGraph(Bound):
 )  # fmt: skip
 class Ontology(Bound):
     def prompt(self, case):
-        kinds, relations = resources.ontology_parts(self.files["ontology"])
-        lines = ["What the facts mean:"]
-        lines += [f"- {k}: {v['meaning']}" for k, v in kinds.items() if v.get("meaning")]
-        return "\n".join(lines + [f"- \"{k}\" goes from a {a} to a {b}." for k, (a, b) in relations.items()])
+        return meanings(self.files["ontology"])
 
 
 @add(
     "multi_hop", "Multi-step reasoning", "around",
     "Shows the chains of facts that connect the things in a question.",
-    "Finds every path between the named things in the graph and adds the chains to the prompt.",
-    [need("graph", "graph", "The links that form each chain")],
-    [setting("hops", "Longest chain", "number", default=4, min=2, max=8),
+    "Follows the links of a graph from the thing the question is about, and adds every chain to the prompt. It keeps the "
+    "facts of one chain together, so that the model cannot join the industry of one project with the country of another.",
+    [need("graph", "graph", "One graph that every question shares", either="graph"),
+     need("graphs", "graphs", "A graph for each question, when questions have records of their own", either="graph")],
+    [setting("chains", "Which chains", "choice", options=["between the named things", "every branch from the start"], default="between the named things",
+             help="Between the named things looks for paths that join two things in the question. Every branch follows each link away from the start and groups what belongs together."),
+     START,
+     setting("branch", "Link that starts a branch", default="", help="For example LED, so that each project someone led becomes a branch of its own. Leave it empty for every link."),
+     setting("hops", "Longest chain", "number", default=4, min=2, max=8),
      setting("limit", "Most chains to add", "number", default=12, min=1, max=100)],
     order=30, proof="Questions that need two or more links, and near misses where one link is wrong.",
 )  # fmt: skip
-class MultiHop(Bound):
+class MultiHop(GraphReader):
+    RULE = "Use one continuous chain of facts. Never join parts of different chains."
+
+    def branches(self, case):
+        """Every branch from the start: [(what it begins with, [paths through it])]. Each path is a list of (link, id)."""
+        graph, limit = self.graph(case), int(self.settings["limit"])
+        if not graph:
+            return []
+        after, want, out = {}, str(self.settings.get("branch") or "").strip(), []
+        for e in graph["edges"]:
+            after.setdefault(e["source"], []).append((e["relation"], e["target"]))
+
+        def walk(path, seen, left):
+            steps = [(r, t) for r, t in after.get(path[-1][1], []) if t not in seen] if left else []
+            return [p for r, t in steps for p in walk([*path, (r, t)], {*seen, t}, left - 1)] if steps else [path]
+
+        for a in self.start(case, graph):
+            for relation, b in after.get(a, []):
+                if not want or relation == want:
+                    out.append((a, walk([(relation, b)], {a, b}, int(self.settings["hops"]) - 1)))
+        return out[:limit]
+
+    def supplied(self, case):
+        if self.settings.get("chains") != "every branch from the start":
+            return set()
+        return {x for a, paths in self.branches(case) for p in paths for x in (a, *(t for _, t in p))}
+
     def prompt(self, case):
-        graph = self.files["graph"]
+        if self.settings.get("chains") == "every branch from the start":
+            graph = self.graph(case)
+            names = {n["id"]: f"{n['label']} ({n['id']})" for n in graph["nodes"]} if graph else {}
+            out = []
+            for i, (a, found) in enumerate(self.branches(case), 1):
+                out.append(f"Chain {i}, everything here belongs to {names[found[0][0][1]]}:")
+                out += ["- " + names[a] + "".join(f" -> {r} -> {names[t]}" for r, t in p) for p in found]
+            return self.RULE + "\n" + ("\n".join(out) if out else "No chain starts here.")
+        return self.between(case)
+
+    def between(self, case):
+        graph = self.graph(case) or dict(nodes=[], edges=[])
         g = nx.DiGraph()
         for e in graph["edges"]:
             g.add_edge(e["source"], e["target"], relation=e["relation"])
@@ -235,8 +385,7 @@ class MultiHop(Bound):
                         out.append("- " + chain)
                         if len(out) >= limit:
                             break
-        rule = "Use one continuous chain of facts. Never join parts of different chains."
-        return rule + ("\nChains that connect the things in this question:\n" + "\n".join(out) if out else "")
+        return self.RULE + ("\nChains that connect the things in this question:\n" + "\n".join(out) if out else "")
 
 
 def pieces(text, size=900):
@@ -301,17 +450,37 @@ class Rules(Bound):
 @add(
     "symbolic_executor", "Rule engine decides", "both",
     "The model reads the request. Code makes the decision.",
-    "Takes the fields from the model's JSON answer, runs your rules on them, and scores that result "
-    "separately. The model's own answer is never changed.",
-    [need("rules", "rules", "The policy to run")],
+    "Takes the fields that the model read, and the records behind the question, and runs your rules on them. The result "
+    "is scored separately. The model's own answer is never changed.",
+    [need("rules", "rules", "The policy to run"),
+     need("vocabulary", "vocabulary", "Needed only when code reads the request", False)],
+    [setting("reading", "Who reads the request", "choice", options=["the model", "code"], default="the model",
+             help="The rules need to know what was asked. With code, the vocabulary supplies it and the model is not involved."),
+     setting("under", "Field that holds what was asked", default="", help="For example criteria, when the answer keeps those values together. Leave it empty when they are at the top."),
+     setting("tell", "Also show the rules to the model", "flag", default=False, help="Writes the same rules into the question, so that the model can follow them.")],
     stage="verification", order=70, proof="The same questions, compared with the model deciding alone.",
 )  # fmt: skip
 class SymbolicExecutor(Bound):
+    def prompt(self, case):
+        return rules.describe(self.files["rules"]) if self.settings.get("tell") else None
+
+    def decide(self, case, prediction):
+        """The decision of the rules for one question, or nothing when there is no request to work with."""
+        facts = {**(prediction if isinstance(prediction, dict) else {}), **case.facts, **case.records}
+        if self.settings.get("reading") == "code" and self.files.get("vocabulary"):
+            asked, under = reading.read(self.files["vocabulary"], case.turns)["fields"], self.settings.get("under")
+            facts |= {under: asked} if under else asked
+        elif not isinstance(prediction, dict):
+            return None
+        return rules.work_out(self.files["rules"], facts)
+
     def after(self, case, prediction):
-        if not isinstance(prediction, dict):
+        found = self.decide(case, prediction)
+        if not found:
             return dict(assisted=None)
-        outcome, rule = rules.decide(self.files["rules"], {**prediction, **case.facts})
-        return dict(assisted=dict(outcome=outcome, reason=rule, decision=case.headline(outcome)))
+        field = self.files["rules"].get("cite_as") or "evidence"
+        return dict(assisted=dict(outcome=found["outcome"], reason=found["rule"], decision=case.headline(found["outcome"]),
+                                  others=[{field: refs} for refs in found["accepted"][1:]]))  # fmt: skip
 
 
 # --- Controlling and checking answers
@@ -363,9 +532,59 @@ class MajorityVote(Bound):
         return said[pick], info, dict(votes=dict(found, answers=[a[:2000] for a in said]))
 
 
+def authority(prediction, case, files, under):
+    """What the rules decide for this question, from the records and the words of the request. Never from the answer key."""
+    facts = {**(prediction if isinstance(prediction, dict) else {}), **case.facts, **case.records}
+    if files.get("vocabulary"):
+        asked = reading.read(files["vocabulary"], case.turns)["fields"]
+        facts |= {under: asked} if under else asked
+    return rules.work_out(files["rules"], facts)
+
+
+def once_only(answer):
+    """A key that stands twice in one object. A JSON reader keeps the last one and says nothing."""
+    twice = []
+
+    def pairs(found):
+        names = [k for k, _ in found]
+        twice.extend(k for k in set(names) if names.count(k) > 1)
+        return dict(found)
+
+    try:
+        json.loads(answer, object_pairs_hook=pairs)
+    except (ValueError, RecursionError):
+        return None
+    return twice[0] if twice else None
+
+
+def named_in(records):
+    """Every text value in the records, so that something an answer names can be looked up."""
+    if isinstance(records, dict):
+        return [x for v in records.values() for x in named_in(v)]
+    if isinstance(records, list):
+        return [x for v in records for x in named_in(v)]
+    return [records] if isinstance(records, str) else []
+
+
 def run_check(check, answer, prediction, case, files):
     """One declared check. Returns (passed, detail)."""
     kind, want = check["type"], check.get("value")
+    if kind == "schema":
+        if not files.get("schema"):
+            return False, "No answer format is attached to this capability"
+        if not isinstance(prediction, dict):
+            return False, "The answer is not a complete JSON object"
+        if twice := once_only(answer):
+            return False, f"{twice} stands there twice"
+        fault = resources.misfit(files["schema"], prediction)
+        return not fault, fault or ""
+    if kind == "request":
+        if not files.get("vocabulary"):
+            return False, "No vocabulary is attached to this capability"
+        said = prediction.get(check["field"]) if check.get("field") and isinstance(prediction, dict) else prediction
+        found = reading.read(files["vocabulary"], case.turns)["fields"]
+        wrong = [k for k, v in found.items() if not isinstance(said, dict) or said.get(k) != v]
+        return not wrong, "The request says " + ", ".join(f"{k} = {json.dumps(found[k])}" for k in wrong) if wrong else ""
     is_json = isinstance(prediction, dict)
     if kind == "json":
         return is_json, "" if is_json else "The answer is not a JSON object"
@@ -382,14 +601,29 @@ def run_check(check, answer, prediction, case, files):
         cited = value if isinstance(value, list) else [value]
         unknown = [str(c) for c in cited if str(c) not in known]
         return not unknown, "Not in the graph: " + ", ".join(unknown) if unknown else ""
-    if kind == "follows_rules":
+    if kind == "no_repeats":
+        rows = value if isinstance(value, list) else [value]
+        again = [str(x) for i, x in enumerate(rows) if x in rows[:i]]
+        return not again, "More than once: " + ", ".join(again) if again else ""
+    if kind == "in_records":
+        known = set(named_in(case.records))
+        unknown = [str(x) for x in (value if isinstance(value, list) else [value]) if str(x) not in known]
+        return not unknown, "Not in the records: " + ", ".join(unknown) if unknown else ""
+    if kind in ("follows_rules", "evidence"):
         if not files.get("rules"):
             return False, "No rules file is attached to this capability"
         if not is_json:
             return False, "The answer is not a JSON object"
-        outcome, rule = rules.decide(files["rules"], {**prediction, **case.facts})
-        wrong = {k: v for k, v in outcome.items() if prediction.get(k) != v}
-        return not wrong, f"Rule {rule} gives {json.dumps(outcome)}" if wrong else ""
+        found = authority(prediction, case, files, check.get("under"))
+        if kind == "evidence":
+            ways = found["accepted"] or [[]]
+            best = min(ways, key=lambda way: len(set(way) ^ set(map(str, value or []))))
+            gone, extra = [x for x in best if x not in (value or [])], [str(x) for x in value or [] if str(x) not in best]
+            detail = "; ".join(filter(None, [gone and "Missing: " + ", ".join(gone), extra and "Does not prove it: " + ", ".join(extra)]))
+            return not detail, detail
+        outcome = {k: v for k, v in found["outcome"].items() if not want or k in want}
+        wrong = {k: v for k, v in outcome.items() if not grading.equal(prediction.get(k), v)}
+        return not wrong, f"Rule {found['rule']} gives {json.dumps(outcome)}" if wrong else ""
     text = resources.as_text(value) if value is not None else ""
     if kind == "matches":
         return bool(re.search(want, text[:20000])), f"Does not match {want}"
@@ -408,7 +642,12 @@ def run_check(check, answer, prediction, case, files):
     "were caught and how many right ones were blocked.",
     [need("checks", "checks", "What must be true of a good answer"),
      need("graph", "graph", "Needed for checks that look things up", False),
-     need("rules", "rules", "Needed for checks that apply the policy", False)],
+     need("rules", "rules", "Needed for checks that apply the policy", False),
+     need("schema", "schema", "Needed to check the form of the answer", False),
+     need("vocabulary", "vocabulary", "Needed to check what was read from the request", False),
+     need("exam", "other", "Answers with known faults, to test the checker itself", False)],
+    [setting("after", "When a check has failed", "choice", options=["run the other checks too", "stop there"], default="run the other checks too",
+             help="Stop there names the first fault only. That is clearer when a later check means nothing after an earlier one failed.")],
     stage="verification", order=60, proof="Good answers and deliberately broken ones.",
 )  # fmt: skip
 class Verification(Bound):
@@ -417,6 +656,8 @@ class Verification(Bound):
         for c in self.files["checks"]["checks"]:
             ok, detail = run_check(c, answer, prediction, case, self.files)
             out.append(dict(name=c["name"], ok=ok, detail="" if ok else detail))
+            if not ok and self.settings.get("after") == "stop there":
+                break
         return dict(checks=out)
 
 
@@ -463,7 +704,8 @@ class AnswerRepair(Bound):
     "counterfactual", "Matched pairs", "measure",
     "Two questions that differ by one fact must both be right.",
     "Scores each pair together, so one lucky answer earns nothing.",
-    [need("questions", "questions", "Questions with pair and pair_expects filled in")],
+    [need("questions", "questions", "Questions with pair and pair_expects filled in"),
+     need("changes", "table", "What was changed in each pair, so that a result can be read by kind of change", False)],
     stage="evaluation", order=80, proof="The pairs are the proof.",
 )  # fmt: skip
 class Counterfactual(Bound):
@@ -710,6 +952,10 @@ def missing(experiment, capability):
         key = capability.uses.get(n["role"])
         if key and (key not in held or held[key].kind != n["kind"]):
             out.append(f"{resources.KINDS[n['kind']]['name']}: the chosen file is gone")
+        elif n.get("either"):
+            group = [x for x in spec["needs"] if x.get("either") == n["either"]]
+            if n is group[0] and not any(capability.uses.get(x["role"]) for x in group):
+                out.append(" or ".join(resources.KINDS[x["kind"]]["name"] for x in group) + f": {n['why']}")
         elif n["required"] and not key and n["kind"] != "questions":
             out.append(f"{resources.KINDS[n['kind']]['name']}: {n['why']}")
         elif n["required"] and n["kind"] == "questions" and not experiment.of("questions"):
@@ -717,6 +963,7 @@ def missing(experiment, capability):
     for s in spec["settings"]:
         if s.get("required") and not capability.settings.get(s["name"]):
             out.append(s["label"])
+    out += [f"{x.name}: the chosen file is gone" for x in capability.extras if x.type == "resource" and x.value and x.value not in held]
     return out
 
 
@@ -740,5 +987,7 @@ def validate(capability, experiment=None):
             raise ValueError(f"{s['label']} must be from {s.get('min', 'any')} to {s.get('max', 'any')}")
         if s["kind"] == "choice" and value not in s["options"]:
             raise ValueError(f"{s['label']} must be one of {', '.join(s['options'])}")
+        if s["kind"] == "flag" and not isinstance(value, bool):
+            raise ValueError(f"{s['label']} must be on or off")
         if s["kind"] in ("text", "longtext") and not isinstance(value, str):
             raise ValueError(f"{s['label']} must be text")

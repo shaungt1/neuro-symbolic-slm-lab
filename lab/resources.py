@@ -149,6 +149,20 @@ KINDS = {
         rules=["Every link joins two nodes that exist.", "Use one spelling for each relation.",
                "Links have a direction. Write them the way the sentence reads."],
     ),
+    "graphs": dict(
+        name="Graph for each question", folder="knowledge", extensions=[".json"], split=False,
+        what="One small graph for every question, when each question has records of its own.",
+        shape="One JSON object. Each name is the id of a question, and its value is a graph with nodes and edges.",
+        fields=[
+            column("<question id>.nodes", "list of things", "As in a knowledge graph.", True),
+            column("<question id>.edges", "list of links", "As in a knowledge graph.", True),
+        ],
+        example={"case-1": dict(
+            nodes=[dict(id="sarah", label="Sarah", kind="Member"), dict(id="growth", label="Growth group", kind="Group")],
+            edges=[dict(source="sarah", relation="participates in", target="growth")])},
+        rules=["Use the ids of your question set, letter for letter.",
+               "Use this only when questions have records of their own. One shared graph is simpler."],
+    ),
     "ontology": dict(
         name="Ontology", folder="knowledge", extensions=[".json", ".yaml", ".yml"], split=False,
         what="The kinds of things in a graph and which links may join them. Graphs are checked against it.",
@@ -175,6 +189,12 @@ KINDS = {
             column("rules[].when[].field", "text", "A value from the question's facts or the model's answer.", True),
             column("rules[].when[].is", "test", "One of: " + ", ".join(rules.WORDS) + ".", True),
             column("rules[].when[].value", "any", "What to compare with. Not needed for missing or present."),
+            column("rules[].when[].value_from", "text", "Compare with another value instead, such as policy.{mode}.min_years."),
+            column("rules[].when[].where", "list of conditions", "For has and has none: what must hold for one and the same item of a list."),
+            column("rules[].when[].as", "text", "A name for the item that was found, so that cite can use it."),
+            column("rules[].cite", "list of text", "The records this rule relied on, such as member.ref."),
+            column("cite_as", "text", "The field of the answer that lists those records. Normally evidence."),
+            column("joins", "list", "Puts a record of one list inside an item of another: list, field, to, on, as."),
             column("rules[].then", "JSON object", "The outcome, using the same field names as the answer.", True),
             column("rules[].text", "text", "The rule in plain words."),
             column("otherwise", "JSON object", "The outcome when no rule applies.", True),
@@ -196,6 +216,8 @@ KINDS = {
         fields=[
             column("fields.<name>.description", "text", "What the field means and how to fill it.", True),
             column("fields.<name>.values", "JSON object", "Each allowed value and its meaning."),
+            column("fields.<name>.words", "JSON object", "For each value, the words people use for it. Code reads a request with them."),
+            column("order", "list of text", "Which open field to ask about first."),
         ],
         example=dict(fields=dict(mode=dict(
             description="The kind of help requested. Use null when it is unclear.",
@@ -221,10 +243,12 @@ KINDS = {
         fields=[
             column("checks[].name", "text", "What is checked, in words.", True),
             column("checks[].type", "check type",
-                   "json, required, allowed, matches, contains, not_contains, max_words, in_graph or "
-                   "follows_rules.", True),
+                   "json, required, allowed, matches, contains, not_contains, max_words, in_graph, follows_rules, "
+                   "schema, request, in_records, no_repeats or evidence.", True),
             column("checks[].field", "text", "The answer field to look at. The whole answer if missing."),
             column("checks[].value", "any", "Allowed values, the pattern, the text or the number."),
+            column("checks[].fault", "text", "A short name for what is wrong when this check fails, such as evidence. The exam compares it."),
+            column("checks[].under", "text", "Where the answer holds what the request asked for, when it is a group of fields."),
         ],
         example=dict(checks=[
             dict(name="Answer is JSON", type="json"),
@@ -258,8 +282,9 @@ KINDS = {
         shape="Any text data.", fields=[], example="", rules=[],
     ),
 }  # fmt: skip
+STRUCTURED = ("rules", "vocabulary", "checks", "schema", "ontology", "graphs")  # Files that hold one object.
 CHECKS = {"json", "required", "allowed", "matches", "contains", "not_contains", "max_words",
-          "in_graph", "follows_rules"}  # fmt: skip
+          "in_graph", "follows_rules", "schema", "request", "in_records", "no_repeats", "evidence"}  # fmt: skip
 
 
 def text_of(data):
@@ -476,7 +501,7 @@ def check_checks(data):
             out.append(f"Check {i}: value must be text")
         elif c["type"] == "max_words" and not isinstance(c.get("value"), int):
             out.append(f"Check {i}: value must be a number")
-        elif c["type"] in ("in_graph", "allowed") and not c.get("field"):
+        elif c["type"] in ("in_graph", "allowed", "in_records", "no_repeats", "evidence") and not c.get("field"):
             out.append(f"Check {i}: needs a field")
         elif c["type"] == "matches":
             try:
@@ -484,6 +509,67 @@ def check_checks(data):
             except (re.error, TypeError):
                 out.append(f"Check {i}: value is not a valid pattern")
     return out
+
+
+def misfit(schema, value, root=None, at="the answer"):
+    """The first place where a value does not fit a JSON Schema, in words, or nothing.
+
+    It knows the parts of JSON Schema that an answer format uses: types, allowed values, fields,
+    lists, alternatives and references inside the file.
+    """
+    root = schema if root is None else root
+    if ref := schema.get("$ref"):
+        found = root
+        for part in ref.removeprefix("#/").split("/"):
+            found = found.get(part, {}) if isinstance(found, dict) else {}
+        return misfit(found, value, root, at)
+    if options := schema.get("anyOf") or schema.get("oneOf"):
+        faults = [misfit(o, value, root, at) for o in options]
+        return None if None in faults else faults[0]
+    types = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+    want = schema.get("type")
+    want = [want] if isinstance(want, str) else want or []
+    number = isinstance(value, int | float) and not isinstance(value, bool)
+    fits = {t: number and (t == "number" or float(value).is_integer()) if t in ("number", "integer")
+            else isinstance(value, types.get(t, object)) for t in want}  # fmt: skip
+    if want and not any(fits.values()):
+        return f"{at} must be {' or '.join(want)}"
+    if "enum" in schema and value not in schema["enum"]:
+        return f"{at} is {value!r}, which is not one of the allowed values"
+    if "const" in schema and value != schema["const"]:
+        return f"{at} must be {schema['const']!r}"
+    if isinstance(value, dict):
+        known = schema.get("properties") or {}
+        if gone := [k for k in schema.get("required") or [] if k not in value]:
+            return f"{at} has no {', '.join(gone)}"
+        if schema.get("additionalProperties") is False and (extra := sorted(set(value) - set(known))):
+            return f"{at} has a field that does not belong there: {', '.join(extra)}"
+        return next((f for k, v in value.items() if k in known and (f := misfit(known[k], v, root, k))), None)
+    if isinstance(value, list):
+        if len(value) > schema.get("maxItems", len(value)) or len(value) < schema.get("minItems", 0):
+            return f"{at} has {len(value)} entries, which is not an allowed number"
+        return next((f for v in value if (f := misfit(schema.get("items") or {}, v, root, f"an entry of {at}"))), None)
+    if isinstance(value, str):
+        if len(value) > schema.get("maxLength", len(value)) or len(value) < schema.get("minLength", 0):
+            return f"{at} does not have an allowed length"
+        if schema.get("pattern") and not re.search(schema["pattern"], value):
+            return f"{at} does not have the right form"
+    return None
+
+
+def check_graphs(data):
+    """A file with one graph per question: the faults of every graph, each with the question it is in."""
+    if not isinstance(data, dict) or not data:
+        return ["Needs an object with a graph for each question id"], []
+    errors, loose = [], 0
+    for name, g in data.items():
+        if not isinstance(g, dict) or not isinstance(g.get("nodes"), list) or not isinstance(g.get("edges", []), list):
+            errors.append(f'{name}: needs "nodes" and "edges" lists')
+            continue
+        wrong, notes = check_graph(dict(nodes=g["nodes"], edges=g.get("edges") or []))
+        errors += [f"{name}: {w}" for w in wrong]
+        loose += bool(notes)
+    return errors, [f"{loose} graphs have things without a link"] if loose else []
 
 
 def check_schema(data):
@@ -499,8 +585,17 @@ def check_vocabulary(data):
     fields = data.get("fields") if isinstance(data, dict) else None
     if not isinstance(fields, dict) or not fields:
         return ['Needs an object with "fields"']
-    return [f"{k}: needs a description" for k, v in fields.items()
-            if not isinstance(v, dict) or not v.get("description")]  # fmt: skip
+    out = [f"{k}: needs a description" for k, v in fields.items()
+           if not isinstance(v, dict) or not v.get("description")]  # fmt: skip
+    for k, v in fields.items():
+        words = (v.get("words") or {}) if isinstance(v, dict) else {}
+        if not isinstance(words, dict) or not all(isinstance(w, list) and all(isinstance(x, str) and x for x in w) for w in words.values()):
+            out.append(f"{k}: words must name a list of words for each value")
+        elif unknown := set(words) - set(v.get("values") or {}):
+            out.append(f"{k}: words for a value that does not exist: {', '.join(sorted(unknown))}")
+    if unknown := set(data.get("order") or []) - set(fields):
+        out.append(f"order names a field that does not exist: {', '.join(sorted(unknown))}")
+    return out
 
 
 def ontology_parts(data):
@@ -553,6 +648,11 @@ def inspect(kind, name, data):
                 f"{e.get('source')} → {e.get('relation')} → {e.get('target')}"
                 for e in graph["edges"][:5] if isinstance(e, dict)
             )  # fmt: skip
+        elif kind == "graphs":
+            found = structured(name, data)
+            report["errors"], report["notes"] = check_graphs(found)
+            report["count"] = len(found) if isinstance(found, dict) else None
+            report["preview"] = json.dumps(found, ensure_ascii=False)[:900]
         elif kind == "rules":
             found = structured(name, data)
             report["errors"] = rules.problems(found)
@@ -592,7 +692,7 @@ def clean(kind, name, data):
         return stem + ".jsonl", ("\n".join(rows) + "\n").encode()
     if kind == "graph":
         return stem + ".json", (json.dumps(graph_data(name, data), ensure_ascii=False, indent=1) + "\n").encode()
-    if kind in ("rules", "vocabulary", "checks", "schema", "ontology"):
+    if kind in STRUCTURED:
         return stem + ".json", (json.dumps(structured(name, data), ensure_ascii=False, indent=1) + "\n").encode()
     return PurePosixPath(name).name, data
 

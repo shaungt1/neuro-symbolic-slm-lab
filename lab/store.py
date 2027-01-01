@@ -21,7 +21,7 @@ from functools import lru_cache
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import paths
 from .designs import Design
@@ -60,9 +60,43 @@ class Task(Part):
 
 
 class Success(Part):
+    """What counts as having succeeded, decided before anything is measured.
+
+    Success is a band, not a single number. `floor` is the lowest result that still counts as
+    having worked and `target` is the result being aimed at; a run that lands between them has
+    succeeded and is worth reporting, and one below the floor has not. A single number invites
+    the result to be explained away afterwards, which is the thing this field exists to stop.
+    """
+
     metric: Literal["accuracy", "precision", "recall", "f1", "macro_f1"] = "accuracy"
+    floor: float | None = Field(default=None, ge=0, le=1)
     target: float | None = Field(default=None, ge=0, le=1)
     max_loss: float | None = Field(default=None, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _band_reads_upwards(self):
+        if self.floor is not None and self.target is not None and self.floor > self.target:
+            raise ValueError("The lowest result that still counts cannot be above the result you are aiming at")
+        return self
+
+
+class Item(Part):
+    """One line of the design of an experiment or of one of its stages.
+
+    Used for the two things an experiment has to state about itself before it is believable: the
+    constraints it works under, and the trade-offs it has decided to accept. Both are written in
+    the owner's own words, because no fixed list of them would survive the next use case.
+    """
+
+    name: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=2000)
+
+
+class Records(Part):
+    """The structured records behind a question set, so a program never has to read them out of text."""
+
+    file: str = Field(pattern=NAME)  # Rows with the same ids as the questions.
+    field: str = Field(default="", max_length=120)  # The part of a row that may be used.
 
 
 class Resource(Part):
@@ -80,12 +114,71 @@ class Resource(Part):
     reviewed_by: str = Field(default="", max_length=120)
     reviewed_at: str = ""
     note: str = Field(default="", max_length=2000)
-    about: list[str] = Field(default_factory=list, max_length=40)  # Models a document describes.
+    # What this file is about, as parts of this same experiment. Each entry is either a bare
+    # word for a part there is only one of — "objective", "measures", "notes" — or a kind and
+    # an id joined by a colon: "stage:s1", "capability:case_graph", "model:gemma-3-12b-it",
+    # "data:members", "tool:export". A value with no colon that is not one of the bare words is
+    # read as a model, which is what this field used to hold and nothing else.
+    about: list[str] = Field(default_factory=list, max_length=40)
     marking: Task | None = None  # How the answers of this question set are marked, if not like the rest.
     # A name the owner of the experiment gives a group of files, so that a set of twenty can be
     # read as one thing. A file belongs to at most one. The lab never invents or requires one: an
     # experiment with no collections reads exactly as it did before.
     collection: str = Field(default="", max_length=80)
+    records: Records | None = None  # Only for a question set.
+
+    def attached(self):
+        """What this file is about, as (kind, id) pairs, with the older bare model names read too."""
+        out = []
+        for raw in self.about:
+            kind, _, ident = raw.partition(":")
+            if ident:
+                out.append((kind, ident))
+            elif kind in ALONE:
+                out.append((kind, ""))
+            else:  # The field held nothing but model names before it could hold anything else.
+                out.append(("model", kind))
+        return out
+
+    def about_model(self, ident):
+        return ("model", ident) in self.attached()
+
+
+# Parts of an experiment there is exactly one of, so a file that is about one names no id.
+ALONE = ("objective", "measures", "notes")
+# Parts there are many of. A file names which one by its id.
+MANY = ("stage", "capability", "model", "data", "document", "tool")
+
+
+class Extra(Part):
+    """Something the owner added to a capability that its method does not ask for.
+
+    `to` says what it does. "model" writes it into the question, so the model really reads it.
+    "note" only records it, and the page says so. An added part never pretends to do more.
+    """
+
+    id: str = Field(pattern=NAME)
+    type: Literal["field", "resource", "rule", "step", "metric"]
+    name: str = Field(min_length=1, max_length=120)
+    value: str = Field(default="", max_length=8000)  # The text, the file of a resource, or the measurement of a metric.
+    to: Literal["model", "note"] = "note"
+
+
+class Limit(Part):
+    """What must not, or must, be combined with a capability. Checked before a stage starts."""
+
+    about: Literal["training", "model", "capability", "written"]
+    says: Literal["only", "never", "needs"] = "never"
+    values: list[str] = Field(default_factory=list, max_length=40)
+    why: str = Field(default="", max_length=600)
+
+
+class Change(Part):
+    """One thing done to the model: a pipeline of the lab and its settings."""
+
+    pipeline: str = Field(max_length=40)
+    values: dict[str, Any] = Field(default_factory=dict)
+    why: str = Field(default="", max_length=600)
 
 
 class Capability(Part):
@@ -96,6 +189,11 @@ class Capability(Part):
     expected: str = Field(default="", max_length=4000)
     settings: dict[str, Any] = Field(default_factory=dict)
     uses: dict[str, str] = Field(default_factory=dict)
+    families: list[str] = Field(default_factory=list, max_length=12)  # Empty means those of its method.
+    extras: list[Extra] = Field(default_factory=list, max_length=60)
+    limits: list[Limit] = Field(default_factory=list, max_length=20)
+    # How it is also taught to the model. Capabilities of one stage share one training run.
+    training: Change | None = None
 
 
 class Wanted(Part):
@@ -118,14 +216,6 @@ class Line(Part):
     role: Literal["goal", "guard", "info"] = "goal"
     target: float | None = None
     lower: bool = False  # Less is better, as with time and memory.
-
-
-class Change(Part):
-    """One thing done to the model in a stage: a pipeline of the lab and its settings."""
-
-    pipeline: str = Field(max_length=40)
-    values: dict[str, Any] = Field(default_factory=dict)
-    why: str = Field(default="", max_length=600)
 
 
 class Made(Part):
@@ -161,7 +251,20 @@ class Stage(Part):
 
     id: str = Field(pattern=NAME)
     name: str = Field(min_length=1, max_length=120)
+    # What this stage is for. The field is called goal because that is what it was called when
+    # the first experiments were written and renaming it would break them; everywhere a person
+    # can read it, it is the stage's objective.
     goal: str = Field(default="", max_length=2000)
+    # What this stage has to work inside, and the rules it holds itself to while it runs. The
+    # experiment has the same two for itself; these are the ones that apply to this step only,
+    # such as a card that cannot hold the unquantized model, or a rule that the final test is
+    # not opened twice. Both are written in the owner's own words.
+    constraints: list[Item] = Field(default_factory=list, max_length=20)
+    rules: list[Item] = Field(default_factory=list, max_length=20)
+    # An instruction sent with every question of this stage only, added after the experiment's
+    # own. Empty means the stage asks exactly what the rest of the experiment asks, which is
+    # what makes two stages comparable, so anything written here is shown as a difference.
+    instructions: str = Field(default="", max_length=8000)
     models: list[str] = Field(default_factory=list, max_length=8)
     compare: str | None = Field(default=None, max_length=64)  # The stage its result is held against.
     unchanged: bool = False  # Said on purpose, so that "nothing yet" and "nothing at all" stay apart.
@@ -187,6 +290,10 @@ class Experiment(Part):
     description: str = Field(default="", max_length=8000)
     question: str = Field(default="", max_length=4000)
     expectation: str = Field(default="", max_length=4000)
+    # The objective in full, in Markdown: what is being done to the model, why, by which
+    # methods, and what would count as having answered the question. The three fields above
+    # are the short form that fits on a card; this is the part somebody actually reads.
+    objective: str = Field(default="", max_length=20000)
     created: str = ""
     updated: str = ""
     models: list[str] = Field(default_factory=list, max_length=40)
@@ -199,6 +306,13 @@ class Experiment(Part):
     allowed: list[str] = Field(default_factory=list, max_length=200)
     task: Task = Field(default_factory=Task)
     success: Success = Field(default_factory=Success)
+    # What this experiment cannot do anything about, such as the hardware it has to run on, the
+    # data it is allowed to use, or the time it has. A reader who does not know these reads every
+    # result as though it could have been done any other way.
+    constraints: list[Item] = Field(default_factory=list, max_length=40)
+    # What is being given up to get something else, decided in advance and in the open: accuracy
+    # for size, recall for precision, a slower answer for a checkable one.
+    tradeoffs: list[Item] = Field(default_factory=list, max_length=40)
     # Capability kinds this experiment defined for itself, from a described method or from nothing.
     # They are its own, exactly like the Python in its extensions folder, and no other experiment
     # sees one until its owner shares it.

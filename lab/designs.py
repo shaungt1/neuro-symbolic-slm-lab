@@ -268,7 +268,8 @@ def kind_of(design, owner):
         needs=[dict(role=s.role, kind=s.kind, why=s.why, required=s.required) for s in design.slots],
         settings=[
             dict(name=p.name, label=p.label, kind=p.kind, default=p.value, options=p.options,
-                 low=p.low, high=p.high, help=p.help)
+                 low=p.low, high=p.high, help=p.help,
+                 **{k: v for k, v in (("min", p.low), ("max", p.high)) if v is not None})
             for p in design.properties
         ],
         status="ready" if design.runs_itself() else "code", stage=design.stage, order=50,

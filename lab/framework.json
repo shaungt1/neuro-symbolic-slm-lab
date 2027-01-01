@@ -1,0 +1,1254 @@
+{
+ "version": 1,
+ "about": "How capabilities are classified. The pages and the programming interface read this file, so a family, a template or a method is added here and nowhere else. It describes. What can really run is decided by the code a capability is connected to.",
+ "families": [
+  {
+   "id": "neuro-symbolic",
+   "name": "Neuro-symbolic AI",
+   "text": "The model works together with something exact: a graph, rules, a vocabulary or a checker.",
+   "described": {
+    "family": [
+     "translate",
+     "logic",
+     "verify",
+     "induce"
+    ]
+   }
+  },
+  {
+   "id": "knowledge",
+   "name": "Knowledge",
+   "text": "Facts from outside the model, looked up when a question needs them. You can change the facts without training again.",
+   "described": {
+    "family": [
+     "knowledge"
+    ]
+   }
+  },
+  {
+   "id": "memory",
+   "name": "Memory",
+   "text": "Keeps what was said or done earlier and brings it back when it matters.",
+   "described": {
+    "find": "memory"
+   }
+  },
+  {
+   "id": "computational",
+   "name": "Calculation and tools",
+   "text": "Exact programs do the counting, the rules and the searching, because a model only guesses at them.",
+   "described": {
+    "template": "engine"
+   }
+  },
+  {
+   "id": "agentic",
+   "name": "Planning and tool choice",
+   "text": "The model decides what to do next, which tool to use and in which order.",
+   "described": {
+    "template": "controller"
+   }
+  },
+  {
+   "id": "inference",
+   "name": "While it answers",
+   "text": "Improves one answer as it is made: ask several times, hold a format, try again. The stored model stays the same.",
+   "described": {
+    "family": [
+     "decoding",
+     "loops"
+    ]
+   }
+  },
+  {
+   "id": "adaptation",
+   "name": "Training the model",
+   "text": "Changes the model itself with your examples, by LoRA, QLoRA, DoRA, full training or a larger teacher model.",
+   "described": {
+    "family": [
+     "training"
+    ]
+   }
+  },
+  {
+   "id": "steering",
+   "name": "Steering inside the model",
+   "text": "Pushes the model's inner signals in one direction while it runs. The stored weights stay the same.",
+   "described": {
+    "place": "activations"
+   }
+  },
+  {
+   "id": "metacognitive",
+   "name": "Knowing what it does not know",
+   "text": "Notices doubt, mistakes and missing evidence, and asks or declines instead of guessing.",
+   "described": {
+    "family": [
+     "uncertainty"
+    ]
+   }
+  },
+  {
+   "id": "multimodal",
+   "name": "Pictures, sound and documents",
+   "text": "Adds something other than text, when the model can take it in.",
+   "described": {
+    "find": "image"
+   }
+  },
+  {
+   "id": "architectural",
+   "name": "New parts of the network",
+   "text": "Adds or replaces layers, heads or other parts of the model itself.",
+   "described": {
+    "place": "architecture"
+   }
+  },
+  {
+   "id": "optimization",
+   "name": "Smaller and faster models",
+   "text": "Pruning, quantization and merging. They change the size and speed of a model. They add no skill, so they run under Pipelines.",
+   "described": {
+    "family": [
+     "optimize"
+    ]
+   }
+  }
+ ],
+ "approaches": [
+  {
+   "id": "neural",
+   "name": "Learned",
+   "text": "The model learns it from examples."
+  },
+  {
+   "id": "symbolic",
+   "name": "Exact",
+   "text": "Code works it out from facts and rules, the same way every time."
+  },
+  {
+   "id": "neuro-symbolic",
+   "name": "Model and exact code together",
+   "text": "The model reads or writes, and exact facts, rules or checks do the rest."
+  },
+  {
+   "id": "procedural",
+   "name": "A fixed procedure",
+   "text": "Ordinary software steps, such as counting votes or ranking passages."
+  },
+  {
+   "id": "probabilistic",
+   "name": "Chance and uncertainty",
+   "text": "Works with probabilities instead of yes and no."
+  },
+  {
+   "id": "hybrid",
+   "name": "A mix",
+   "text": "Several of these, one after another."
+  }
+ ],
+ "places": [
+  {
+   "id": "before",
+   "name": "Before the model answers",
+   "text": "Adds facts, rules or instructions to the question."
+  },
+  {
+   "id": "inside",
+   "name": "Into the model itself",
+   "text": "Changes the weights by training, or the signals inside the model."
+  },
+  {
+   "id": "during",
+   "name": "While the model answers",
+   "text": "Controls how the answer is made."
+  },
+  {
+   "id": "after",
+   "name": "After the answer",
+   "text": "Code checks the finished answer or decides beside it."
+  },
+  {
+   "id": "test",
+   "name": "Only in the test",
+   "text": "Changes how results are counted. The model notices nothing."
+  }
+ ],
+ "templates": [
+  {
+   "id": "context",
+   "name": "Supply facts and context",
+   "text": "Looks something up and puts it in front of the question.",
+   "shapes": [
+    "context-provider"
+   ],
+   "shape": "context-provider",
+   "asks": [
+    "sources",
+    "limits"
+   ]
+  },
+  {
+   "id": "interpretation",
+   "name": "Turn words into exact fields",
+   "text": "Maps free wording to fields and allowed values.",
+   "shapes": [
+    "translator"
+   ],
+   "shape": "translator",
+   "asks": [
+    "vocabulary",
+    "format",
+    "examples"
+   ]
+  },
+  {
+   "id": "reasoning",
+   "name": "Work something out exactly",
+   "text": "Follows a graph, applies rules or calculates.",
+   "shapes": [
+    "engine"
+   ],
+   "shape": "engine",
+   "asks": [
+    "facts",
+    "rules"
+   ]
+  },
+  {
+   "id": "training",
+   "name": "Teach the model by training",
+   "text": "Changes the model with examples, a teacher or rewards.",
+   "shapes": [
+    "trainer",
+    "learner"
+   ],
+   "shape": "trainer",
+   "asks": [
+    "examples",
+    "pipeline"
+   ]
+  },
+  {
+   "id": "intervention",
+   "name": "Change something inside the model",
+   "text": "Adds a part, or steers the signals inside.",
+   "shapes": [
+    "module",
+    "activation-hook"
+   ],
+   "shape": "activation-hook",
+   "asks": [
+    "layers",
+    "examples"
+   ]
+  },
+  {
+   "id": "orchestration",
+   "name": "Control how the answer is made",
+   "text": "Votes, retries, fixed formats and choice of tools.",
+   "shapes": [
+    "controller",
+    "decoder"
+   ],
+   "shape": "controller",
+   "asks": [
+    "limits",
+    "stop"
+   ]
+  },
+  {
+   "id": "verification",
+   "name": "Check or measure the answer",
+   "text": "Compares the finished answer with facts, rules and formats.",
+   "shapes": [
+    "verifier",
+    "measure"
+   ],
+   "shape": "verifier",
+   "asks": [
+    "checks",
+    "authority"
+   ]
+  },
+  {
+   "id": "transformation",
+   "name": "Make the model smaller or package it",
+   "text": "Pruning, quantization, merging and export. Runs under Pipelines.",
+   "shapes": [
+    "model-operation",
+    "runtime",
+    "packager",
+    "data-maker"
+   ],
+   "shape": "model-operation",
+   "asks": [
+    "pipeline"
+   ]
+  }
+ ],
+ "methods": [
+  {
+   "id": "prompt",
+   "name": "Written into the question",
+   "where": "before",
+   "template": "context",
+   "effect": "The model stays the same."
+  },
+  {
+   "id": "retrieval",
+   "name": "Looked up for each question",
+   "where": "before",
+   "template": "context",
+   "effect": "The model stays the same."
+  },
+  {
+   "id": "parsing",
+   "name": "Words mapped to fields",
+   "where": "before",
+   "template": "interpretation",
+   "effect": "The model stays the same."
+  },
+  {
+   "id": "traversal",
+   "name": "Links of a graph followed",
+   "where": "before",
+   "template": "reasoning",
+   "effect": "The model stays the same."
+  },
+  {
+   "id": "rule-engine",
+   "name": "Rules run by code",
+   "where": "after",
+   "template": "reasoning",
+   "effect": "The model stays the same. The decision of the code is scored apart."
+  },
+  {
+   "id": "decoding",
+   "name": "Only allowed words",
+   "where": "during",
+   "template": "orchestration",
+   "effect": "The model stays the same."
+  },
+  {
+   "id": "voting",
+   "name": "Asked several times",
+   "where": "during",
+   "template": "orchestration",
+   "effect": "The model stays the same. Every answer costs extra time."
+  },
+  {
+   "id": "tools",
+   "name": "A tool is called",
+   "where": "during",
+   "template": "orchestration",
+   "effect": "The model stays the same."
+  },
+  {
+   "id": "checking",
+   "name": "Checked by code",
+   "where": "after",
+   "template": "verification",
+   "effect": "The model stays the same. Its answer is never edited."
+  },
+  {
+   "id": "pairs",
+   "name": "Scored in pairs",
+   "where": "test",
+   "template": "verification",
+   "effect": "Only the counting changes."
+  },
+  {
+   "id": "training",
+   "name": "Trained into the model",
+   "where": "inside",
+   "template": "training",
+   "effect": "Makes a new add-on or model. The original is never changed."
+  },
+  {
+   "id": "steering",
+   "name": "Signals steered inside",
+   "where": "inside",
+   "template": "intervention",
+   "effect": "The stored model stays the same."
+  },
+  {
+   "id": "pipeline",
+   "name": "Done by a pipeline",
+   "where": "inside",
+   "template": "transformation",
+   "effect": "Makes a new model. The original is never changed."
+  }
+ ],
+ "kinds": {
+  "semantic_parsing": {
+   "families": [
+    "neuro-symbolic",
+    "metacognitive"
+   ],
+   "approach": "neuro-symbolic",
+   "template": "interpretation",
+   "method": "parsing",
+   "trainable": true,
+   "metrics": [
+    "request_understood"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "People say the same thing in many ways. A program needs one exact value. Semantic parsing turns a sentence, or a whole conversation, into a few named fields with allowed values. When somebody corrects one detail later, only that field changes.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "What the person says",
+      "text": "\"I need a cooled truck to Lyon.\" Later: \"Actually, make that Paris.\""
+     },
+     {
+      "role": "code",
+      "title": "Your vocabulary",
+      "text": "Cargo is cooled or dry. The city is one of your cities."
+     },
+     {
+      "role": "model",
+      "title": "The model reads it",
+      "text": "It fills in each field and keeps what was not corrected."
+     },
+     {
+      "role": "output",
+      "title": "Exact fields",
+      "text": "cargo = cooled, city = Paris"
+     }
+    ],
+    "good": "The correction changes the city and nothing else.",
+    "bad": "The model forgets that the truck must be cooled, because the last message did not repeat it.",
+    "fails": "Words that nobody put in the vocabulary, sarcasm, and requests that name a field you did not define.",
+    "cost": "A few extra lines in each question. No extra time worth measuring."
+   }
+  },
+  "knowledge_graph": {
+   "families": [
+    "neuro-symbolic",
+    "knowledge"
+   ],
+   "approach": "neuro-symbolic",
+   "template": "context",
+   "method": "retrieval",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "A knowledge graph stores facts as things and links: Anna, drove, trip 1. An ontology says which kinds of things and links exist. For each question the lab finds the thing it is about, follows the links and gives the model only the records that belong to it.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "The question",
+      "text": "\"Can Anna take a cooled load to Lyon?\""
+     },
+     {
+      "role": "code",
+      "title": "Find Anna in the graph",
+      "text": "Start at Anna and follow her links. The trips of other drivers stay out."
+     },
+     {
+      "role": "model",
+      "title": "The model reads the records",
+      "text": "Each record carries its id, so the answer can name its evidence."
+     },
+     {
+      "role": "output",
+      "title": "An answer with evidence",
+      "text": "\"No.\" It cites trip 1 and trip 2."
+     }
+    ],
+    "good": "Every record the answer needs is there, and nobody else's.",
+    "bad": "A missing record is a fault of the lookup. A wrong conclusion from the right records is a fault of the model. Keep the two apart.",
+    "fails": "Names that stand for two people, facts that changed since the graph was made, and questions about things the graph does not hold.",
+    "cost": "Each fact adds words to the question. Limit the steps and the number of facts."
+   }
+  },
+  "ontology": {
+   "families": [
+    "neuro-symbolic",
+    "knowledge"
+   ],
+   "approach": "symbolic",
+   "template": "context",
+   "method": "prompt",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [
+    {
+     "about": "capability",
+     "says": "needs",
+     "values": [
+      "knowledge_graph"
+     ],
+     "why": "Meanings without facts tell the model nothing about a case. The knowledge graph capability can add them by itself."
+    }
+   ],
+   "explain": {
+    "idea": "An ontology is the dictionary of a graph. It says what a Trip is, and that \"drove\" goes from a driver to a trip and never the other way.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "A fact",
+      "text": "Anna -> drove -> trip 1"
+     },
+     {
+      "role": "code",
+      "title": "Your ontology",
+      "text": "\"drove\" goes from a Driver to a Trip."
+     },
+     {
+      "role": "model",
+      "title": "The model knows the meaning",
+      "text": "It does not read the link backwards."
+     },
+     {
+      "role": "output",
+      "title": "The right reading",
+      "text": "Anna was the driver, not the cargo."
+     }
+    ],
+    "good": "Two links that look alike are kept apart.",
+    "bad": "Without it the model guesses what a link name means.",
+    "fails": "Meanings that are vague or the same for two links.",
+    "cost": "The same lines in every question."
+   }
+  },
+  "multi_hop": {
+   "families": [
+    "neuro-symbolic"
+   ],
+   "approach": "neuro-symbolic",
+   "template": "reasoning",
+   "method": "traversal",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "Some answers need several facts that hang together. Each step from one fact to the next is called a hop. The danger is to take half of the answer from one place and the other half from another. This capability lays out every chain on its own, so that facts stay with the thing they belong to.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "The question",
+      "text": "\"Has Anna taken cooled goods to Lyon?\""
+     },
+     {
+      "role": "code",
+      "title": "Chain 1",
+      "text": "Anna -> drove -> trip 1 -> carried -> cooled goods, and trip 1 -> went to -> Paris"
+     },
+     {
+      "role": "code",
+      "title": "Chain 2",
+      "text": "Anna -> drove -> trip 2 -> carried -> furniture, and trip 2 -> went to -> Lyon"
+     },
+     {
+      "role": "model",
+      "title": "The model compares chain by chain",
+      "text": "No single trip has both."
+     },
+     {
+      "role": "output",
+      "title": "The answer",
+      "text": "\"No. Her cooled trip went to Paris, and her trip to Lyon carried furniture.\""
+     }
+    ],
+    "good": "One chain holds everything that was asked for.",
+    "bad": "\"Yes, she has cooled goods and she has Lyon.\" Both are true, but of two different trips.",
+    "fails": "Missing links in the graph. When the history is not complete, no chain means \"not known\", not \"no\".",
+    "cost": "Long chains and many branches fill the question quickly."
+   }
+  },
+  "rules": {
+   "families": [
+    "neuro-symbolic"
+   ],
+   "approach": "neuro-symbolic",
+   "template": "context",
+   "method": "prompt",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "Your policy, written as steps in a fixed order, is put in front of every question. The model has to apply it.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "The question",
+      "text": "\"May Ben drive this truck?\""
+     },
+     {
+      "role": "code",
+      "title": "Your rules in words",
+      "text": "1. No licence: no. 2. Less than two years: no. 3. Otherwise yes."
+     },
+     {
+      "role": "model",
+      "title": "The model applies them",
+      "text": "It goes through the steps in order."
+     },
+     {
+      "role": "output",
+      "title": "The answer",
+      "text": "\"No, he has one year.\""
+     }
+    ],
+    "good": "A changed policy works at once, without training.",
+    "bad": "The model skips a step or stops at the wrong one.",
+    "fails": "Long policies, exceptions to exceptions, and numbers exactly on a limit.",
+    "cost": "The whole policy in every question."
+   }
+  },
+  "symbolic_executor": {
+   "families": [
+    "neuro-symbolic",
+    "computational"
+   ],
+   "approach": "neuro-symbolic",
+   "template": "reasoning",
+   "method": "rule-engine",
+   "trainable": true,
+   "metrics": [
+    "assisted_decision"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "A rule is a condition that is either met or not, so code can apply it without ever making a slip. The model reads the request. The code takes the records and the rules and decides. Both decisions are kept, so you can see how often the model alone would have been right.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "The request and the records",
+      "text": "Ben, one year, licence yes"
+     },
+     {
+      "role": "model",
+      "title": "The model answers",
+      "text": "\"Yes.\""
+     },
+     {
+      "role": "code",
+      "title": "The rules run beside it",
+      "text": "Licence: yes. Two years or more: no. Stop here."
+     },
+     {
+      "role": "output",
+      "title": "Two results, never mixed",
+      "text": "Model: yes. Rules: no, because of the years."
+     }
+    ],
+    "good": "The same facts always give the same decision, with the rule that decided.",
+    "bad": "When the model reads the request wrongly, the rules decide the wrong question correctly.",
+    "fails": "Rules that leave a case open, and facts that are not in the records.",
+    "cost": "Less than a millisecond for each question."
+   }
+  },
+  "verification": {
+   "families": [
+    "neuro-symbolic",
+    "metacognitive"
+   ],
+   "approach": "symbolic",
+   "template": "verification",
+   "method": "checking",
+   "trainable": true,
+   "metrics": [
+    "wrong_blocked",
+    "correct_blocked"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "An answer can sound right and still rest on a record that does not exist. After the model has answered, independent code looks at the form, the decision and every record it names. It compares them with the facts and the rules, never with the answer key, so it also works on a question nobody has answered yet.",
+    "picture": [
+     {
+      "role": "model",
+      "title": "The model answers",
+      "text": "\"Yes, because of trip 9.\""
+     },
+     {
+      "role": "code",
+      "title": "Check 1: the form",
+      "text": "Every field is there."
+     },
+     {
+      "role": "code",
+      "title": "Check 2: the rules",
+      "text": "The records do allow it."
+     },
+     {
+      "role": "code",
+      "title": "Check 3: the evidence",
+      "text": "There is no trip 9 in the records."
+     },
+     {
+      "role": "output",
+      "title": "Held back",
+      "text": "The answer is kept as it is, and marked as not supported."
+     }
+    ],
+    "good": "It stops wrong answers and lets right ones through. Measure both.",
+    "bad": "A checker that nobody tested. Give it answers with known faults first.",
+    "fails": "Free text, and claims the records cannot settle.",
+    "cost": "A few milliseconds for each answer."
+   }
+  },
+  "counterfactual": {
+   "families": [
+    "neuro-symbolic"
+   ],
+   "approach": "hybrid",
+   "template": "verification",
+   "method": "pairs",
+   "trainable": true,
+   "metrics": [
+    "pairs_change",
+    "pairs_stable"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "Ask the same question twice and change one fact in between. If the fact matters, the answer must change. If it does not, the answer must stay the same. A model that guesses from familiar names fails here, also when its average score is high.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "Question A",
+      "text": "Anna's cooled trip went to Paris. Can she take a cooled load to Lyon?"
+     },
+     {
+      "role": "input",
+      "title": "Question B, one fact changed",
+      "text": "The same, but her cooled trip went to Lyon."
+     },
+     {
+      "role": "model",
+      "title": "The model answers both",
+      "text": "Each question is asked on its own."
+     },
+     {
+      "role": "code",
+      "title": "Scored as one",
+      "text": "A must be no and B must be yes. One of the two is not enough."
+     },
+     {
+      "role": "output",
+      "title": "One point, or none",
+      "text": "It shows that the model follows the facts."
+     }
+    ],
+    "good": "It reacts to the change that matters and ignores the one that does not.",
+    "bad": "Turning the order of the records around changes the answer.",
+    "fails": "Pairs in which more than one thing was changed by accident.",
+    "cost": "Nothing extra. Both questions are in the set anyway."
+   }
+  },
+  "examples": {
+   "families": [
+    "adaptation"
+   ],
+   "approach": "neural",
+   "template": "context",
+   "method": "prompt",
+   "trainable": false,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "Showing a few solved questions often works better than explaining the task. The model copies the form and the way of deciding.",
+    "picture": [
+     {
+      "role": "code",
+      "title": "Solved examples",
+      "text": "Question, answer. Question, answer."
+     },
+     {
+      "role": "input",
+      "title": "The new question",
+      "text": "In the same form"
+     },
+     {
+      "role": "model",
+      "title": "The model follows the pattern",
+      "text": "It answers like the examples."
+     },
+     {
+      "role": "output",
+      "title": "An answer in your form",
+      "text": ""
+     }
+    ],
+    "good": "The form of the answer is right at once.",
+    "bad": "The model copies a fact from an example into its answer.",
+    "fails": "Examples that are all alike, or that are also in the test.",
+    "cost": "Every example is read again with every question."
+   }
+  },
+  "document_lookup": {
+   "families": [
+    "knowledge"
+   ],
+   "approach": "procedural",
+   "template": "context",
+   "method": "retrieval",
+   "trainable": false,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "The lab cuts a document into passages, finds the ones that share rare words with the question and puts them in front of it. This is often called RAG.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "The question",
+      "text": "\"How long may a driver work?\""
+     },
+     {
+      "role": "code",
+      "title": "Search the document",
+      "text": "The three best passages"
+     },
+     {
+      "role": "model",
+      "title": "The model reads only those",
+      "text": "It answers from the text."
+     },
+     {
+      "role": "output",
+      "title": "An answer from your document",
+      "text": ""
+     }
+    ],
+    "good": "You can replace the document at any time.",
+    "bad": "The right passage uses other words than the question and is not found.",
+    "fails": "Tables, scanned pages and questions that need the whole document.",
+    "cost": "The passages are read with every question."
+   }
+  },
+  "constrained_output": {
+   "families": [
+    "inference",
+    "neuro-symbolic"
+   ],
+   "approach": "neuro-symbolic",
+   "template": "orchestration",
+   "method": "decoding",
+   "trainable": true,
+   "metrics": [
+    "valid_format"
+   ],
+   "limits": [
+    {
+     "about": "model",
+     "says": "only",
+     "values": [
+      "gguf"
+     ],
+     "why": "Only GGUF models can be held to a format while they write."
+    }
+   ],
+   "explain": {
+    "idea": "While the model writes, every word that would break your format is blocked. The answer always has the right form. Whether it is true is a different question.",
+    "picture": [
+     {
+      "role": "model",
+      "title": "The model wants to write",
+      "text": "\"Well, I think\""
+     },
+     {
+      "role": "code",
+      "title": "Your format",
+      "text": "Only { may come first."
+     },
+     {
+      "role": "model",
+      "title": "It picks the next allowed word",
+      "text": "{ \"decision\": "
+     },
+     {
+      "role": "output",
+      "title": "Always valid",
+      "text": "{ \"decision\": \"no\" }"
+     }
+    ],
+    "good": "No answer is lost because of its form.",
+    "bad": "A wrong answer in perfect form.",
+    "fails": "Formats without room to say that something is not known.",
+    "cost": "Slightly slower writing."
+   }
+  },
+  "self_consistency": {
+   "families": [
+    "inference",
+    "metacognitive"
+   ],
+   "approach": "procedural",
+   "template": "orchestration",
+   "method": "voting",
+   "trainable": false,
+   "metrics": [
+    "repeat_agreement"
+   ],
+   "limits": [
+    {
+     "about": "capability",
+     "says": "never",
+     "values": [
+      "answer_repair"
+     ],
+     "why": "Both ask the model again. Choose one of them."
+    }
+   ],
+   "explain": {
+    "idea": "Ask the same question several times with a little chance in it and keep the answer that comes back most often. How many agree also says how sure you can be.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "One question",
+      "text": ""
+     },
+     {
+      "role": "model",
+      "title": "Asked five times",
+      "text": "yes, no, yes, yes, no"
+     },
+     {
+      "role": "code",
+      "title": "Count",
+      "text": "3 times yes, 2 times no"
+     },
+     {
+      "role": "output",
+      "title": "Yes, with 3 of 5",
+      "text": ""
+     }
+    ],
+    "good": "It evens out lucky and unlucky answers.",
+    "bad": "A model that is always wrong in the same way wins every vote.",
+    "fails": "Free text, where no two answers are the same.",
+    "cost": "Five answers take five times as long."
+   }
+  },
+  "answer_repair": {
+   "families": [
+    "inference",
+    "metacognitive"
+   ],
+   "approach": "hybrid",
+   "template": "orchestration",
+   "method": "voting",
+   "trainable": false,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [
+    {
+     "about": "capability",
+     "says": "needs",
+     "values": [
+      "verification"
+     ],
+     "why": "It tries again when a check fails, so there has to be a check."
+    },
+    {
+     "about": "capability",
+     "says": "never",
+     "values": [
+      "self_consistency"
+     ],
+     "why": "Both ask the model again. Choose one of them."
+    }
+   ],
+   "explain": {
+    "idea": "When a check finds a fault, the model sees its own answer and the reason, and gets another try.",
+    "picture": [
+     {
+      "role": "model",
+      "title": "First answer",
+      "text": "\"Yes, because of trip 9.\""
+     },
+     {
+      "role": "code",
+      "title": "A check fails",
+      "text": "Trip 9 does not exist."
+     },
+     {
+      "role": "model",
+      "title": "Second try",
+      "text": "\"No, trip 1 went to Paris.\""
+     },
+     {
+      "role": "output",
+      "title": "The better one counts",
+      "text": ""
+     }
+    ],
+    "good": "Small slips are repaired.",
+    "bad": "A right answer is talked into a wrong one.",
+    "fails": "Checks that are wrong themselves.",
+    "cost": "One more answer for each try."
+   }
+  },
+  "instructions": {
+   "families": [
+    "inference"
+   ],
+   "approach": "neural",
+   "template": "context",
+   "method": "prompt",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "Any behaviour you can describe in words, added to every question. It is the quickest way to try an idea before you build anything.",
+    "picture": [
+     {
+      "role": "code",
+      "title": "Your text",
+      "text": "\"Answer in two sentences.\""
+     },
+     {
+      "role": "input",
+      "title": "The question",
+      "text": ""
+     },
+     {
+      "role": "model",
+      "title": "The model reads both",
+      "text": ""
+     },
+     {
+      "role": "output",
+      "title": "An answer that follows it",
+      "text": ""
+     }
+    ],
+    "good": "You see within a minute whether an idea is worth more work.",
+    "bad": "Long instructions that contradict each other.",
+    "fails": "Exact rules and facts. Use rules or a graph for those.",
+    "cost": "A few words in each question."
+   }
+  },
+  "trained_skill": {
+   "families": [
+    "adaptation"
+   ],
+   "approach": "neural",
+   "template": "training",
+   "method": "training",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "The model practises on your examples until the behaviour is part of it. LoRA, QLoRA and DoRA train a small add-on and leave the model as it is.",
+    "picture": [
+     {
+      "role": "code",
+      "title": "Your examples",
+      "text": "Questions with the answers you want"
+     },
+     {
+      "role": "model",
+      "title": "The model practises",
+      "text": "Its guesses are compared with your answers."
+     },
+     {
+      "role": "code",
+      "title": "Only the add-on changes",
+      "text": "The original stays untouched."
+     },
+     {
+      "role": "output",
+      "title": "The model with a new skill",
+      "text": "It needs fewer instructions."
+     }
+    ],
+    "good": "It works on names and facts it never saw.",
+    "bad": "It learned your examples by heart.",
+    "fails": "Too few examples, or examples that are also in the test.",
+    "cost": "Minutes to hours on the graphics card, once."
+   }
+  },
+  "distilled_skill": {
+   "families": [
+    "adaptation",
+    "optimization"
+   ],
+   "approach": "neural",
+   "template": "training",
+   "method": "training",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "A large model answers, its right answers are kept, and a small model practises on them.",
+    "picture": [
+     {
+      "role": "model",
+      "title": "The large model answers",
+      "text": "Your questions"
+     },
+     {
+      "role": "code",
+      "title": "Wrong answers are thrown out",
+      "text": ""
+     },
+     {
+      "role": "model",
+      "title": "The small model practises",
+      "text": "On what is left"
+     },
+     {
+      "role": "output",
+      "title": "A small model that does the same job",
+      "text": ""
+     }
+    ],
+    "good": "Most of the quality at a fraction of the size.",
+    "bad": "The mistakes of the large model are learned too.",
+    "fails": "Tasks the large model cannot do either.",
+    "cost": "Needs both models, one after the other."
+   }
+  },
+  "tool_use": {
+   "families": [
+    "agentic",
+    "computational"
+   ],
+   "approach": "hybrid",
+   "template": "orchestration",
+   "method": "tools",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "The model asks a program, such as a calculator or a search, and works on with the result.",
+    "picture": [
+     {
+      "role": "model",
+      "title": "The model needs a number",
+      "text": ""
+     },
+     {
+      "role": "code",
+      "title": "The tool works it out",
+      "text": ""
+     },
+     {
+      "role": "model",
+      "title": "The model goes on with it",
+      "text": ""
+     },
+     {
+      "role": "output",
+      "title": "An answer with an exact number",
+      "text": ""
+     }
+    ],
+    "good": "Exact results.",
+    "bad": "The wrong tool, or the right tool with wrong input.",
+    "fails": "Tools without limits.",
+    "cost": "Depends on the tool."
+   }
+  },
+  "routing": {
+   "families": [
+    "agentic"
+   ],
+   "approach": "hybrid",
+   "template": "orchestration",
+   "method": "tools",
+   "trainable": true,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "Each question goes to the model or the add-on that is best at it.",
+    "picture": [
+     {
+      "role": "input",
+      "title": "A question",
+      "text": ""
+     },
+     {
+      "role": "code",
+      "title": "Which kind is it?",
+      "text": "Easy or hard"
+     },
+     {
+      "role": "model",
+      "title": "The model that fits",
+      "text": ""
+     },
+     {
+      "role": "output",
+      "title": "Good answers for less time",
+      "text": ""
+     }
+    ],
+    "good": "Small models do the easy work.",
+    "bad": "Hard questions land on the small model.",
+    "fails": "When no rule can tell the questions apart.",
+    "cost": "Several models must be ready."
+   }
+  },
+  "steering": {
+   "families": [
+    "steering"
+   ],
+   "approach": "neural",
+   "template": "intervention",
+   "method": "steering",
+   "trainable": false,
+   "metrics": [
+    "accuracy"
+   ],
+   "limits": [],
+   "explain": {
+    "idea": "From contrasting examples you find a direction in the model's inner signals, and push along it while the model answers.",
+    "picture": [
+     {
+      "role": "code",
+      "title": "Examples and their opposites",
+      "text": ""
+     },
+     {
+      "role": "code",
+      "title": "The direction between them",
+      "text": ""
+     },
+     {
+      "role": "model",
+      "title": "Pushed while it answers",
+      "text": ""
+     },
+     {
+      "role": "output",
+      "title": "The behaviour changes",
+      "text": "The stored model does not."
+     }
+    ],
+    "good": "No training, and it can be switched off.",
+    "bad": "Pushed too hard, the model writes nonsense.",
+    "fails": "Behaviour that is not one clear direction.",
+    "cost": "Almost none while running. Finding the direction takes time."
+   }
+  }
+ }
+}

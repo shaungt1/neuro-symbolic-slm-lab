@@ -249,3 +249,6 @@ node_modules/
 
 # Raw notes that wait to become library cards can be private. The cards themselves are in Git.
 /library/inbox/
+
+# Capabilities shared from an experiment that must stay on this computer.
+/templates/local/

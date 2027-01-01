@@ -8,20 +8,27 @@ Most new work needs no code. Try these first:
 | To remember a method, tool or benchmark | Add a card to the [library](LIBRARY.md). By hand, with an AI, or from a table |
 | A behavior you can describe in words | Add the capability **Your own instructions**. To reuse it, make a library card with that text as its `preset` |
 | A behavior learned from examples | Add training examples and run QLoRA |
-| **Any other method, including one nobody has written up** | **Define it.** Capabilities tab → *Define a capability* |
+| **Any other method, including one nobody has written up** | **Create it.** Capabilities tab → *Add a capability* → *Create your own* |
 
 Write code only for something the lab cannot do yet.
 
 ## Defining a capability, without writing Python first
 
-This is the usual way to add a neuro-symbolic method. Capabilities tab → **Define a capability**.
+This is the usual way to add a neuro-symbolic method. Capabilities tab → **Add a capability**.
 
-Start from one of the 555 described methods, and its properties, the files it needs and all of its
-documentation arrive filled in from the catalogue's own words. Or choose a **shape** and define your
-own: name it, give it as many properties as it needs, and give it as many files to read as it needs,
-in any shape, including a shape of your own that only your code understands.
+1. **Choose the kind of help.** The tabs are families, such as neuro-symbolic AI, knowledge or
+   training. Each one shows first what works around the model, then what works inside it.
+2. **Choose a method, or Create your own.** Describe what the model should be able to do and choose
+   one of the eight kinds of work. The lab names the methods that could run it, each with the reason.
+   When none fits, it makes a new method for this experiment. The 555 described methods are there too.
+3. **Fill in the form.** It is the same form for everything: what it is, the files it reads, its
+   properties, your own additions, training, and what to keep apart. Parts that do not apply are left
+   out. Files can be made, drawn, drafted or brought in without leaving it.
 
-What the lab does next depends on the shape:
+Your own additions are fields, files, rules, steps and measurements. Each one has a switch. Switched
+on, it is written into the question and the model reads it. Switched off, it is a note for people.
+
+What the lab does with a new method depends on its shape:
 
 | Shape | What happens |
 |---|---|
@@ -29,8 +36,9 @@ What the lab does next depends on the shape:
 | Any of the other thirteen | The lab writes `extensions/<name>.py` into your experiment, with your properties and files already wired, and the logic left for you |
 
 A defined capability belongs to the experiment that defined it. No other experiment is offered it,
-can name it, or can borrow it. Its owner can hand it to every experiment with **Share with every
-experiment**, which writes `templates/<id>.yaml`; deleting that file takes it back.
+can name it, or can borrow it. Its owner can offer it to every experiment with the **switch on its
+card**, which writes `templates/capabilities/<id>.yaml`. Switching it off takes it back. Files never
+go along, and a program in `extensions/` has to be moved to `lab/extensions/` first.
 
 An experiment also starts with **none** of the lab's shared methods. Choosing one for an experiment
 is itself the act of handing it over, and it is written into that experiment's own `allowed` list, so
@@ -51,7 +59,7 @@ Decide first **who owns it**. This is the most important choice in the lab, and 
 
 The file is the same either way. Put it in the experiment's folder, prove it there, and move it to `lab/extensions/` later if a second experiment needs it. Every new experiment is made with an `extensions/`, `plugins/` and `tests/` folder already in it, and a README that repeats this table. The experiment's own files are read again whenever they change, so you can edit one and see it in the app without restarting the lab. A file that will not load is reported on the experiment's page by name, never silently dropped.
 
-An experiment may also narrow the shared set, so a new engineer sees five relevant methods instead of nineteen. Do it on the **Capabilities** tab under *Methods this experiment offers*, or with `./start.sh experiment offers EXP-00X --only rules examples`; `--only` with nothing after it offers them all again. A kind the experiment already holds keeps working even after the list narrows; it just cannot be added again. The experiment's own kinds are always offered and are never on that list.
+An experiment may also narrow the shared set, so a new engineer sees five relevant methods instead of nineteen. Do it with `./start.sh experiment offers EXP-00X --only rules examples`; `--only` with nothing after it offers them all again. A kind the experiment already holds keeps working even after the list narrows; it just cannot be added again. The experiment's own kinds are always offered and are never on that list.
 
 ```python
 """Restates key terms before the question."""

@@ -27,6 +27,9 @@ class Technique:
     def schema(self, case):
         """Return a JSON Schema the answer must fit. Only for the generation stage."""
 
+    def added(self):
+        """Return what the owner added to this technique for the model to read, or None."""
+
     def after(self, case, prediction):
         """Return a dict of extra findings. Never modify the prediction."""
 

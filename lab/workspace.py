@@ -33,7 +33,7 @@ def adopt(kind, taken, name="", experiment=None):
     if not spec:
         raise ValueError(f"Unknown kind of capability: {kind}")
     settings = {s["name"]: s["default"] for s in spec["settings"] if "default" in s}
-    return store.Capability(id=store.unique((name or kind).lower().replace(" ", "-"), taken), kind=kind,
+    return store.Capability(id=store.unique((name or kind).lower(), taken), kind=kind,
                             name=name or spec["name"], settings=settings)  # fmt: skip
 
 
@@ -54,6 +54,108 @@ def extend(key, kind, name=""):
         if kind in capabilities.KINDS and kind not in e.allowed:
             e.allowed = sorted(e.allowed + [kind])  # Written down, so nothing is offered in silence.
         return store.save(e).capabilities[-1]
+
+
+def checked(experiment, c):
+    """Refuse a capability that points at something that is not there, or not of the right kind."""
+    from . import framework, pipelines, stages
+
+    capabilities.validate(c, experiment)
+    held = {r.id: r for r in experiment.resources}
+    spec = capabilities.spec_for(c.kind, experiment)
+    for role, rid in c.uses.items():
+        want = next(n["kind"] for n in spec["needs"] if n["role"] == role)
+        if rid not in held or held[rid].kind != want:
+            raise ValueError(f"{c.name}: choose a {resources.KINDS[want]['name'].lower()} of this experiment")
+    if len({x.id for x in c.extras}) < len(c.extras):
+        raise ValueError(f"{c.name}: two added parts have the same id")
+    for x in c.extras:
+        if x.type == "resource" and x.value and x.value not in held:
+            raise ValueError(f"{c.name}: {x.name} points at a file that is not in this experiment")
+    if gone := set(c.families) - set(framework.by_id("families")):
+        raise ValueError(f"{c.name}: no such family: {', '.join(sorted(gone))}")
+    for limit in c.limits:
+        if limit.about == "training" and (gone := set(limit.values) - set(pipelines.BY_ID)):
+            raise ValueError(f"{c.name}: no such way of training: {', '.join(sorted(gone))}")
+    if c.training:
+        way = pipelines.BY_ID.get(c.training.pipeline)
+        if not way or way["group"] != "Train" or way["id"] not in stages.CHANGES:
+            raise ValueError(f"{c.name}: {c.training.pipeline} is not a way of training")
+        fields = {f["name"]: f for f in way["fields"] if f["name"] not in stages.OWN}
+        if extra := set(c.training.values) - set(fields):
+            raise ValueError(f"{way['name']}: unknown setting {', '.join(sorted(extra))}")
+        for name, value in c.training.values.items():
+            if fields[name]["kind"] == "data" and value and (value not in held or held[value].kind not in fields[name]["accepts"]):
+                raise ValueError(f"{c.name}: {value} cannot be used for {fields[name]['label'].lower()}")
+    if wrong := framework.contradictions(experiment, c):
+        raise ValueError(f"{c.name}: {'. '.join(wrong)}")
+
+
+def introduce(key, kind="", template="", **given):
+    """Add a whole capability at once. Without a method to run it, the experiment gets one of its own to fill in."""
+    from . import framework
+
+    with store.guard:
+        e = store.load(key)
+        if kind:
+            fresh = adopt(kind, {c.id for c in e.capabilities}, given["name"], e)
+            if kind in capabilities.KINDS and kind not in e.allowed:
+                e.allowed = sorted([*e.allowed, kind])
+        else:
+            taken = {d.id for d in e.designs} | set(capabilities.KINDS) | set(capabilities.owned(key)[0])
+            design = designs.blank(framework.shapes_of(template), given["name"])
+            base = designs.slug(given["name"], design.id)[:36]
+            design.id = next(x for x in (base, *(f"{base}_{n}" for n in range(2, 999))) if x not in taken)
+            design.simple = given.get("description", "")[:600]
+            e.designs.append(design)
+            store.save(e)  # The kind has to be there before a capability of it can be checked.
+            e = store.load(key)
+            fresh = adopt(design.id, {c.id for c in e.capabilities}, given["name"], e)
+        try:
+            c = store.Capability.model_validate(fresh.model_dump() | given | dict(settings=fresh.settings | given.get("settings", {})))
+            checked(e, c)
+        except ValueError:
+            if not kind:  # Nothing half-made stays behind.
+                e.designs = [d for d in e.designs if d.id != fresh.kind]
+                store.save(e)
+            raise
+        e.capabilities.append(c)
+        store.save(e)
+        return c.id
+
+
+def adjust(key, ident, changes):
+    """Change one capability and leave the others as they are, whatever another window did meanwhile."""
+    if {"id", "kind"} & set(changes):
+        raise ValueError("What a capability runs on cannot be swapped. Add a new one and remove this one")
+    with store.guard:
+        e = store.load(key)
+        found = next((c for c in e.capabilities if c.id == ident), None)
+        if not found:
+            raise ValueError(f"{key} has no capability called {ident}")
+        new = store.Capability.model_validate(found.model_dump() | changes)
+        checked(e, new)
+        e.capabilities = [new if c.id == ident else c for c in e.capabilities]
+        store.save(e)
+
+
+def discard(key, ident):
+    """Take a capability out of an experiment and out of the stages that are still open."""
+    with store.guard:
+        e = store.load(key)
+        if not any(c.id == ident for c in e.capabilities):
+            raise ValueError(f"{key} has no capability called {ident}")
+        if closed := [s.name for s in e.stages if s.done and ident in s.capabilities]:
+            raise ValueError(f"Used by a finished stage: {', '.join(closed)}. Reopen that stage first")
+        others = [c for c in e.capabilities if c.id != ident]
+        if needed := [c.name for c in others if any(x.about == "capability" and x.says != "never" and ident in x.values for x in c.limits)]:
+            raise ValueError(f"{', '.join(needed)} can only work with it. Change what it needs there first")
+        for c in others:  # Keeping two things apart is settled when one of them is gone.
+            c.limits = [x for x in (x.model_copy(update=dict(values=[v for v in x.values if v != ident])) for x in c.limits) if x.values or x.about == "written"]
+        for s in e.stages:
+            s.capabilities = [x for x in s.capabilities if x != ident]
+        e.capabilities = [c for c in e.capabilities if c.id != ident]
+        store.save(e)
 
 
 # --- Files
@@ -238,7 +340,7 @@ def write_text(key, name, text, kind, split=None, about=()):
 
 def change(key, rid, changes):
     """Edit what is known about a file. Changing its text makes it unreviewed again."""
-    allowed = {"name", "note", "about", "split", "reviewed_by", "source", "text", "marking", "collection"}
+    allowed = {"name", "note", "about", "split", "reviewed_by", "source", "text", "marking", "collection", "records"}
     if extra := set(changes) - allowed:
         raise ValueError("Cannot be edited: " + ", ".join(sorted(extra)))
     with store.guard:
@@ -264,6 +366,8 @@ def change(key, rid, changes):
             if r.kind != "questions":
                 raise ValueError("Only a question set has a way of marking")
             changes["marking"] = store.Task(**changes["marking"]) if changes["marking"] else None
+        if "records" in changes:
+            changes["records"] = behind(experiment, r, changes["records"])
         for name, value in changes.items():
             setattr(r, name, value)
         if "reviewed_by" in changes:
@@ -271,16 +375,47 @@ def change(key, rid, changes):
         return store.save(experiment).resource(rid)
 
 
+def behind(experiment, questions, link):
+    """Check the records somebody wants to put behind a question set. They may never hold the answers."""
+    if not link or not link.get("file"):
+        return None
+    from .tasks import ANSWERS, ExperimentTask
+
+    if questions.kind != "questions":
+        raise ValueError("Only a question set can have records behind it")
+    link = store.Records.model_validate(link)
+    held = experiment.resource(link.file)
+    if link.field.split(".")[0] in ANSWERS:
+        raise ValueError(f"{link.field} holds the answer. Choose the part of each row that holds the facts")
+    probe, task = questions.model_copy(update=dict(records=link)), ExperimentTask(experiment)
+    found = task.behind(probe)
+    asked = [str(row["id"]) for row in task.read(questions.id)]
+    if not (both := [x for x in asked if x in found]):
+        raise ValueError(f"No row of {held.name} has the id of a question in {questions.name}"
+                         + (f", or none has a part called {link.field}" if link.field else ""))  # fmt: skip
+    if len(both) < len(asked):
+        raise ValueError(f"{held.name} has records for {len(both)} of {len(asked)} questions. "
+                         f"Missing: {', '.join(x for x in asked if x not in found)[:200]}")  # fmt: skip
+    return link
+
+
+def users_of(experiment, rid):
+    """Everything in an experiment that would break if this file went away, by name."""
+    from . import stages  # It builds on the jobs, which build on this file.
+
+    data = lambda c: [v for v in c.training.values.values() if isinstance(v, str)] if c.training else []  # noqa: E731
+    out = [c.name for c in experiment.capabilities if rid in [*c.uses.values(), *data(c),
+           *(x.value for x in c.extras if x.type == "resource")]]  # fmt: skip
+    out += [s.name for s in experiment.stages if rid in stages.files_of(s)]
+    return out + [r.name for r in experiment.resources if r.records and r.records.file == rid]
+
+
 def remove(key, rid):
     """Take a file out of an experiment. It moves to the experiment's trash folder."""
     with store.guard:
         experiment = store.load(key)
         r = experiment.resource(rid)
-        users = [c.name for c in experiment.capabilities if rid in c.uses.values()]
-        from . import stages  # It builds on the jobs, which build on this file.
-
-        users += [s.name for s in experiment.stages if rid in stages.files_of(s)]
-        if users:
+        if users := users_of(experiment, rid):
             raise ValueError(f"Used by {', '.join(users)}. Choose another file there first")
         home = store.folder(key)
         path = home / r.path
@@ -376,17 +511,21 @@ def borrow(key, source, capability):
             )
         if not capabilities.spec_for(c.kind, mine):
             raise ValueError(f"{c.name} is a kind this experiment does not allow. Add it to the allowed list first")
-        uses = {}
-        for role, rid in c.uses.items():
+
+        def bring(rid):
             r = origin.resource(rid)
             path = store.locate(origin, r)
             same = next((x for x in store.load(key).resources if x.sha256 == r.sha256 and x.kind == r.kind), None)
-            uses[role] = same.id if same else attach(
+            return same.id if same else attach(
                 key, path.name, path.read_bytes(), r.kind, split=r.split, title=r.name,
                 source=f"{source}: {r.name}", made_by=r.made_by,
             ).id  # fmt: skip
+
+        uses = {role: bring(rid) for role, rid in c.uses.items()}
+        extras = [x.model_copy(update=dict(value=bring(x.value))) if x.type == "resource" and x.value else x for x in c.extras]
         mine = store.load(key)
-        copy = c.model_copy(update=dict(id=store.unique(c.id, {x.id for x in mine.capabilities}), uses=uses))
+        # The training points at files of the other experiment, and examples are chosen on purpose, so it starts open.
+        copy = c.model_copy(update=dict(id=store.unique(c.id, {x.id for x in mine.capabilities}), uses=uses, extras=extras, training=None))
         mine.capabilities.append(copy)
         store.save(mine)
         return copy

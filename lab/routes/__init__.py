@@ -2,6 +2,7 @@
 
 from . import (
            bulk,
+           capabilities,
            catalogue,
            chats,
            experiments,
@@ -12,5 +13,5 @@ from . import (
            work,
 )
 
-ROUTERS = (experiments.router, models.router, work.router, bulk.router, library.router, catalogue.router,
+ROUTERS = (experiments.router, capabilities.router, models.router, work.router, bulk.router, library.router, catalogue.router,
            settings.router, guides.router, chats.router)

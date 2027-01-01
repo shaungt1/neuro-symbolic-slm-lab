@@ -12,14 +12,17 @@ import { get, type Methods as Catalogue } from "./types"
 /* The two axes, in the words an engineer uses. Both come from the catalogue itself, never from a list here. */
 const AXES = {
   family: {
+    at: "methods.family",
     title: "What kind of method it is",
     help: "The idea behind it. Start here when you know the sort of thing you want: logic, knowledge, training, decoding.",
   },
   place: {
+    at: "methods.place",
     title: "Where it acts on the model",
     help: "What it actually touches. Weights, Layers and Hidden states change the model itself. Context, Loop and Output work around it.",
   },
   template: {
+    at: "methods.template",
     title: "What shape the part has",
     help: "How it is built, and so how much work it takes. A context-provider is a prompt change. A model-operation rewrites weights.",
   },
@@ -63,9 +66,9 @@ export function MethodsPage() {
   return <div className="page methods">
     <header className="row spread wrap">
       <div>
-        <h2>Methods that can be added to a model</h2>
+        <h1>Methods</h1>
         <p className="quiet">{counts
-          ? `${counts.total} described: ${counts.neuro_symbolic} neuro-symbolic, ${counts.universal} universal and ${counts.optimizations} optimizations. ${counts.on_the_model} of the neuro-symbolic ones change the model itself.`
+          ? `A reference book of methods that can be added to a model, with ${counts.total} described: ${counts.neuro_symbolic} neuro-symbolic, ${counts.universal} universal and ${counts.optimizations} optimizations. ${counts.on_the_model} of the neuro-symbolic ones change the model itself.`
           : reading ? "Reading the catalogue\u2026" : ""}</p>
       </div>
       {chosen.length + (filters.find ? 1 : 0) > 0 &&
@@ -76,7 +79,7 @@ export function MethodsPage() {
       been reviewed by a person in this field. Its example and its numbers are invented. Nothing here is built or
       proven in this lab &mdash; what the lab can run is on the Library page.</p>
 
-    <label className="row find wide"><Search aria-hidden="true" />
+    <label className="row find wide" data-guide="methods.find"><Search aria-hidden="true" />
       <input value={filters.find} onChange={e => change({ find: e.target.value })} aria-label="Search every method"
         placeholder="Search, for example: abductive, knowledge graph, prune, verify, quantize" />
       {filters.find && <button type="button" className="tip" aria-label="Clear the search"
@@ -112,7 +115,8 @@ export function MethodsPage() {
         : data.found > data.methods.length ? `${data.found} match. The first ${data.methods.length} are shown.`
           : `${data.found} ${data.found === 1 ? "method matches" : "methods match"}.`}</p>}
 
-    <ul className="methodList">{data?.methods.map(m => <li key={m.id}>
+    <h2 className="sr-only">The methods that match</h2>
+    <ul className="methodList" data-guide="methods.list">{data?.methods.map(m => <li key={m.id}>
       <button type="button" className="methodRow" aria-expanded={open === m.id}
         onClick={() => choose(open === m.id ? "" : m.id)}>
         <strong>{m.name}</strong><small>{m.simple}</small>
@@ -139,8 +143,8 @@ function Axis({ name, labels, count, value, pick, mark }: {
   pick: (v: string) => void
   mark?: (id: string) => boolean
 }) {
-  const { title, help } = AXES[name]
-  return <fieldset className="axis">
+  const { at, title, help } = AXES[name]
+  return <fieldset className="axis" data-guide={at}>
     <legend>{title}<Tip title={title}>{help}</Tip></legend>
     <p className="quiet">{help}</p>
     <div className="row wrap">

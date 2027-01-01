@@ -33,7 +33,7 @@ const kinds=[...new Set(nodes.map(n=>n.kind))]
  const lines=edges.filter(e=>!compact||(local.has(e.source)&&local.has(e.target)))
  return <section className={compact?"preview":"viewer"}>
  <div className="row spread"><h3><Network/>{compact?"Knowledge graph":graph?.name??"Knowledge graph"}<Tip title="Where this comes from">{graph?`Drawn from ${graph.name}, a file of the loaded experiment. `:""}Dots are things and lines are links. Click a dot to see what surrounds it. {compact?"This preview shows the part around the best connected thing.":""}</Tip></h3>{compact?<Button variant="ghost" size="icon-sm" title="Explore graph" onClick={expand} aria-label="Explore graph"><Maximize2/></Button>:<span className="muted">{nodes.length} things · {edges.length} links</span>}</div>
- <div className={"plot"+(!compact&&height>400?" tall":"")}>
+ <div data-guide={compact?undefined:"graph.plot"} className={"plot"+(!compact&&height>400?" tall":"")}>
  <svg viewBox={frame} aria-label="Knowledge graph drawing">
  {lines.map(e=><line key={e.source+e.relation+e.target} x1={node(e.source)?.x} y1={node(e.source)?.y} x2={node(e.target)?.x} y2={node(e.target)?.y} stroke={selected&&(selected===e.source||selected===e.target)?"#66dccc":"#445062"} strokeWidth="1.1" opacity={visible.has(e.source)&&visible.has(e.target)?1:.22}><title>{e.relation}</title></line>)}
  {shown.map(n=><g role="button" aria-label={n.label} key={n.id} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")select(n.id)}} transform={"translate("+n.x+","+n.y+")"} onClick={()=>select(n.id===selected?"":n.id)} style={{color:color(n.kind),opacity:visible.has(n.id)?1:.3}}>
@@ -46,11 +46,11 @@ const kinds=[...new Set(nodes.map(n=>n.kind))]
  </div>
  <div className="legend">{[...new Set(shown.map(n=>n.kind))].slice(0,compact?4:20).map(k=><span key={k}><i style={{background:color(k)}}/>{k}</span>)}</div>
  {compact&&entity&&<button className="hint row" onClick={expand}>{entity.description}<ChevronRight/></button>}
- {!compact&&<><div className="row wrap">
+ {!compact&&<><div className="row wrap" data-guide="graph.explore">
  <label>Explore<select value={selected} onChange={e=>select(e.target.value)}><option value="">Everything</option>{nodes.map(n=><option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
  <label>Depth<select value={depth} onChange={e=>setDepth(+e.target.value)}>{[1,2,3].map(d=><option key={d} value={d}>{d} step{d>1?"s":""}</option>)}</select></label>
  {entity?.description}</div>
- {edges.filter(e=>visible.has(e.source)&&visible.has(e.target)).map(e=><button className="relation row" key={e.source+e.relation+e.target} onClick={()=>select(e.target)}>{node(e.source)?.label}<span>{e.relation}</span><ArrowRight/>{node(e.target)?.description}</button>)}
+ {edges.filter(e=>visible.has(e.source)&&visible.has(e.target)).map(e=><button className="relation row" data-guide="graph.links" key={e.source+e.relation+e.target} onClick={()=>select(e.target)}>{node(e.source)?.label}<span>{e.relation}</span><ArrowRight/>{node(e.target)?.description}</button>)}
  <code>File fingerprint (SHA-256) · {graph?.digest}</code></>}
  </section>
 }
@@ -62,6 +62,6 @@ export function GraphPage(){
  useEffect(()=>{setGraph(undefined);setError("");if(chosen)get<Graph>(`experiments/${key}/graphs/${chosen}`).then(setGraph).catch(e=>setError(say(e)))},[chosen,key])
  const set=sets.find(s=>s.id===chosen)
  if(!sets.length)return <div className="page gate"><Network/><h1>No graph in {view!.experiment.name}</h1><p>Add a graph file, or build one from a table of things and a table of links, on the experiment's Data tab.</p><Button onClick={()=>go("Experiment","data")}>Open the experiment</Button></div>
- return <><div className="viewer picker-bar"><label>Graph of {key}<select value={chosen} onChange={e=>choose(e.target.value)}>{sets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{set&&<p>Source · <code>{set.source}</code></p>}<Problem text={error}/></div>
+ return <><h1 className="sr-only">Knowledge graph</h1><h2 className="sr-only">The graph and its links</h2><div className="viewer picker-bar" data-guide="graph.choose"><label>Graph of {key}<select value={chosen} onChange={e=>choose(e.target.value)}>{sets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>{set&&<p>Source · <code>{set.source}</code></p>}<Problem text={error}/></div>
  <GraphView key={chosen} graph={graph}/></>
 }

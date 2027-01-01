@@ -1,0 +1,28 @@
+page: Knowledge graph
+name: Knowledge graph
+section: Plan and set up
+purpose: This page draws the things your experiment knows about, and how they belong together.
+when: Use it to check whether your knowledge is complete and correct before a model gets to use it.
+flow:
+- {name: Your tables or files, icon: collect, what: "One table holds the things, and one holds the links between them. You can also add a ready graph file."}
+- {name: Graph, icon: graph, what: "Every thing becomes a dot, and every link becomes a line with a name."}
+- {name: Capability, icon: change, what: "A capability picks the facts that belong to a question."}
+- {name: Answer, icon: test, what: "The model answers with those facts in front of it, and a check can compare the answer with the graph."}
+parts:
+- {name: Graph of this experiment, at: graph.choose, what: "An experiment can have several graphs. This list chooses which one is drawn.", how: "Beside it you see where the graph came from."}
+- {name: The drawing, at: graph.plot, what: "Dots are things, and lines are links. The colour says what kind of thing it is.", how: "Click a dot to see what surrounds it. Everything else becomes pale."}
+- {name: Explore and depth, at: graph.explore, what: "Finds one thing by its name, and chooses how far to look from there.", how: "One step shows its direct neighbours. Two steps also show the neighbours of those."}
+- {name: The links in words, at: graph.links, what: "Every visible link as a sentence.", how: "Read it to check the facts. Click one to move on to the thing it points to."}
+tasks:
+- {name: Check your knowledge, steps: ["Choose one thing that you know well in the list Explore.", "Read its links below the drawing.", "Ask yourself whether a link is missing or wrong.", "Correct the table on the tab Data of the experiment. This page only shows the graph."]}
+rules:
+- A graph is data. It changes no answer until a capability uses it, or until you switch on Graph context in Chat.
+- This page never changes the graph.
+words:
+- {word: Knowledge graph, means: "Facts written as things and named links, for example Order 17, belongs to, Customer 4."}
+- {word: Node, means: "One thing in the graph. It is drawn as a dot."}
+- {word: Edge, means: "One link between two things. It is drawn as a line."}
+- {word: Fingerprint, means: "A short code worked out from the whole file. If one letter in the file changes, the code changes. That is how a test can prove which version it used."}
+files:
+- {what: Graphs, where: "in the data of the experiment, as a JSON file"}
+more: [docs/DATA.md, docs/DATA-FORMATS.md]

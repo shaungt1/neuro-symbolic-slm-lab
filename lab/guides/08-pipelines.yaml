@@ -1,0 +1,30 @@
+page: Pipelines
+name: Pipelines
+section: Change models
+purpose: This page makes a new version of a model. You choose the work, and the lab does it in the background.
+when: Use it to train, shrink, compress, combine or check a model.
+flow:
+- {name: Choose a model, icon: model, what: "Everything on this page works on the one model you choose at the top."}
+- {name: Choose the work, icon: question, what: "You say what you want to reach, such as smaller, or better at my task."}
+- {name: Set it up, icon: change, what: "Every setting is explained and has a normal value."}
+- {name: Check and start, icon: test, what: "The lab says whether it fits on the drive and the graphics card. Nothing runs before you press Start."}
+- {name: New version, icon: save, what: "A new model appears in your experiment, with its parent and every setting that made it."}
+parts:
+- {name: Set up, at: "tab:Set up", what: "Four steps from the choice to the start.", how: "Go through them from left to right. You can go back at any time."}
+- {name: Running work, at: "tab:Running work", what: "What runs now, what waits and what is finished.", how: "Open the log to see what the program writes. You can stop work, and training can go on later from its last saved point."}
+- {name: Model versions, at: "tab:Model versions", what: "Every version as a family tree.", how: "It shows which model was made from which, and why."}
+- {name: How it works, at: "tab:How it works", what: "The full documentation of every pipeline and every setting.", how: "Read the chapter of a pipeline before you use it for the first time."}
+tasks:
+- {name: Make your first changed model, steps: ["Test the plain model on the page Tests first.", "Come back here and choose the model at the top.", "Choose the work and follow the four steps.", "Read the check before you press Start.", "Test the new model with the same questions, and compare."]}
+rules:
+- The model you start from is never changed.
+- Change one thing at a time. With two changes at once, nobody can say which one helped.
+- Training never uses test questions or demo questions.
+words:
+- {word: Pipeline, means: "A fixed series of steps that turns one model into another one."}
+- {word: Quantize, means: "To store each number with fewer bits. The model gets smaller and a little less exact."}
+- {word: Prune, means: "To remove the parts of a model that do the least."}
+- {word: Fine-tune, means: "To train a finished model a little further with your own examples."}
+files:
+- {what: New models, where: "models/ in the folder of the experiment, each with a model.json"}
+more: [docs/guides/PIPELINES.md, docs/FORMATS.md, docs/PRUNING.md]

@@ -48,20 +48,20 @@ export function Home() {
     { name: "Visualize a model", text: "Open a model layer by layer. Move, remove and measure its parts.", icon: Layers3, look: "violet", art: art.look, run: () => pick("Visualizer") },
     { name: "Load a model", text: `Add one from a drive or download it. ${ready ? plural(ready, "original") + " here now." : ""}`, icon: HardDriveDownload, look: "amber", art: art.load, run: () => go("Models", "get") },
   ]
-  return <div className="home">
+  return <div className="home"><h1 className="sr-only">NeuroSLM Lab</h1>
     <div className="homeWave" aria-hidden><Wave /></div>
-    <motion.div className="tools4" initial="hidden" animate="shown" variants={{ shown: { transition: { staggerChildren: .07 } } }}>
+    <motion.div className="tools4" data-guide="home.tools" initial="hidden" animate="shown" variants={{ shown: { transition: { staggerChildren: .07 } } }}>
       {tools.map(t => <motion.button key={t.name} variants={rise} whileHover={{ y: -5 }} whileTap={{ scale: .985 }} className={"tool look-" + t.look} onPointerMove={glow} disabled={!online || (busy && t.look !== "blue")} onClick={t.run}>
         <span className="toolArt">{t.art}</span><span className="toolIcon"><t.icon /></span><strong>{t.name}</strong><span>{t.text}</span><ArrowRight className="toolGo" /></motion.button>)}
     </motion.div>
     <motion.div className="divide" initial={{ scaleX: .2, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ duration: .7, ease: "easeOut" }} />
     <div className="row spread wrap homeHead"><h2>Experiments<small>{experiments.length}</small></h2>
       {experiments.length > 0 && <label className="search row"><Search /><input aria-label="Find an experiment" placeholder="Find by name, question or notes" value={find} onChange={e => setFind(e.target.value)} /></label>}
-      <Button size="sm" variant="secondary" disabled={!online} title="The zip from Export on an experiment page. It never replaces an experiment that is here." onClick={() => zip.current?.click()}><ArchiveRestore />Bring back a saved one</Button>
+      <Button size="sm" variant="secondary" data-guide="home.restore" disabled={!online} title="The zip from Export on an experiment page. It never replaces an experiment that is here." onClick={() => zip.current?.click()}><ArchiveRestore />Bring back a saved one</Button>
       <input ref={zip} type="file" accept=".zip" hidden aria-label="Choose the zip of an experiment" onChange={e => { restore(e.target.files?.[0]); e.target.value = "" }} /></div>
     {back && <p className="small" role="status">{back}</p>}<Problem text={problem} />
     {busy && <p className="note small">A model is answering. Opening another experiment is possible again when it has finished.</p>}
-    <motion.div className="exps" initial="hidden" animate="shown" variants={{ shown: { transition: { staggerChildren: .045, delayChildren: .2 } } }}>
+    <motion.div className="exps" data-guide="home.experiments" initial="hidden" animate="shown" variants={{ shown: { transition: { staggerChildren: .045, delayChildren: .2 } } }}>
       <AnimatePresence mode="popLayout">{shown.map(e => <Tile key={e.id} e={e} last={e.id === last} disabled={busy} open={() => open(e.id)} />)}</AnimatePresence>
       {!find && <motion.button layout variants={rise} className="exp blank" disabled={!online} onClick={create}><Plus /><strong>New experiment</strong><span>Only a name is needed to begin.</span></motion.button>}
     </motion.div>

@@ -1,0 +1,31 @@
+page: Start
+name: Start screen
+section: The whole lab
+purpose: This is where every visit begins. You choose a piece of work to open, or you start with a model directly.
+when: Use it when you begin, when you want to change to another experiment, or when you want to bring back a saved one.
+flow:
+- {name: Say what you want, icon: question, what: "You create an experiment. An experiment is one piece of work with its own models, files, settings and results."}
+- {name: Gather, icon: collect, what: "You choose the models and add your questions, documents and knowledge. Every file is checked before it is added."}
+- {name: Change, icon: change, what: "You add capabilities around the model, or make a changed copy of the model itself."}
+- {name: Test, icon: test, what: "The plain model and the changed one answer the same questions, and the lab counts."}
+- {name: Keep what works, icon: save, what: "You write down what you found, and you pack up the experiment with everything that belongs to it."}
+parts:
+- {name: The four cards, at: home.tools, what: "Each card starts one kind of work.", how: "Create an experiment opens a short setup. Chat and Visualize ask for a model and open it at once, without an experiment. Load a model takes you to the downloads."}
+- {name: Your experiments, at: home.experiments, what: "Every experiment on this computer is a tile.", how: "Click a tile to open it. The small numbers at the bottom count its models, files, tests and chats. The one you opened last comes first."}
+- {name: Bring back a saved one, at: home.restore, what: "Opens a zip file that was made with Export on an experiment page.", how: "It never replaces an experiment that is here. If the number is taken, the one you bring back gets a new number, and the page tells you so."}
+- {name: API connected, at: app.connection, what: "Shows whether the lab program is running behind this page.", how: "Green means that it answers. If it says offline, start the lab with ./start.sh in the lab's folder. Nothing you saved is lost."}
+- {name: Lab settings, at: app.settings, what: "Settings that belong to this computer and not to one experiment.", how: "You find the computer profile, storage, the optional AI assistant, and your keys. Keys are stored encrypted."}
+tasks:
+- {name: Start your first experiment, steps: ["Press Create an experiment and give it a name. Only the name is required.", "Say what kind of work it is and write down your question.", "Choose at least one model.", "Add your files now or later.", "Open the experiment and follow the list of what is still missing."]}
+- {name: Try a model without an experiment, steps: ["Press Chat with a model.", "Choose a model from the list.", "Ask your question. The first answer takes longer, because the model is loaded into memory."]}
+rules:
+- One experiment is open at a time, and no page shows anything from another one.
+- Everything runs on this computer, unless you connect a service yourself.
+words:
+- {word: Experiment, means: "One piece of work with one question. It is a folder with everything that belongs to it."}
+- {word: Model, means: "A language model. It is a large file of numbers that turns text into the next words."}
+- {word: Original, means: "A model as it was published. The lab never changes it."}
+files:
+- {what: Experiments, where: "experiments/, one folder for each"}
+- {what: Original models, where: "models/, or the model folders you chose"}
+more: [docs/EXPERIMENTS.md, docs/ARCHITECTURE.md]

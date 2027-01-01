@@ -6,31 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { MethodBrowser } from "./Explain"
-
-/* The same three sections as the menu. */
-const PAGES: [string, string, [string, string, string][]][] = [
-  ["Plan and set up", "Decide what you want, and gather the models, knowledge and methods for it.", [
-    ["Experiment", "The experiment you have open: its models, its files, its capabilities and its history.",
-      "Everything belongs to one experiment. Nothing is shared with another experiment unless you say so."],
-    ["Models", "Every model on this computer, where it came from, its size and what can be done with it. You download or add models here.",
-      "An original is never changed. An operation always writes a new copy."],
-    ["Knowledge graph", "The things and links this experiment knows about, such as customers, rules and how they belong together.",
-      "A graph is data, not a capability. It only helps the model once a capability uses it."],
-    ["Library", "What this lab can run: methods, tools, measures and model families, one card each.",
-      "A card says what it needs, what must not get worse and what happened when it was tried."],
-    ["Methods", "A reference of methods that are known in research, explained one by one.",
-      "It says what exists in the world. It does not say that a method works here."]]],
-  ["Change models", "Look inside a model, choose what to change, and make a new version.", [
-    ["Visualizer", "The layers of a model, drawn. You can open a layer, measure what it does, and choose parts to change.",
-      "Read it before you prune, merge or quantize anything. It shows what you are about to change."],
-    ["Pipelines", "Make a new version of a model: quantize, prune, train, combine or check it. Four steps lead you from the choice to the start, and the page shows running work and every version as a family tree.",
-      "Nothing runs before you press Start, and the model you start from is never changed."]]],
-  ["Run and test", "Ask the models you made, and measure which one is better.", [
-    ["Chat", "Ask one model, or up to six side by side, with the capabilities switched on or off.",
-      "Start with everything off. That answer is the one every later change has to beat."],
-    ["Tests", "Find out how good a model is and whether a change helped. A model answers a list of questions, the lab marks every answer, and you see what was gained and lost.",
-      "A test question is never used for training. A final test is never opened to tune something."]]],
-]
+import { useGuides } from "./guides"
 
 const STEPS = [
   "Create or open an experiment. Every page below the header works on that one experiment.",
@@ -42,7 +18,7 @@ const STEPS = [
 ]
 
 export function HelpDialog({ close }: { close: () => void }) {
-  const [methods, setMethods] = useState(false)
+  const [methods, setMethods] = useState(false), { guides, problem } = useGuides()
   return <>
     <Dialog open onOpenChange={v => !v && close()}>
       <DialogContent className="reader sm:max-w-3xl">
@@ -66,10 +42,12 @@ export function HelpDialog({ close }: { close: () => void }) {
             </div>
           </TabsContent>
           <TabsContent value="pages">
-            {PAGES.map(([section, about, pages]) => <section key={section} className="helpPart"><h3>{section}</h3><p>{about}</p>
-              <dl className="explain">{pages.map(([name, what, rule]) => <div key={name}>
-                <dt>{name}</dt><dd>{what} <span className="quiet">{rule}</span></dd>
+            {!guides && <p role={problem ? "alert" : "status"}>{problem ? "The description of the pages could not be read. " + problem : "Reading…"}</p>}
+            {[...new Set(guides?.map(g => g.section))].map(section => <section key={section} className="helpPart"><h3>{section}</h3>
+              <dl className="explain">{guides!.filter(g => g.section === section).map(g => <div key={g.page}>
+                <dt>{g.name}</dt><dd>{g.purpose} <span className="quiet">{g.when}</span></dd>
               </div>)}</dl></section>)}
+            <p className="quiet">Every page has a button Guide at the top. It explains each part of that page, and can walk you through it.</p>
           </TabsContent>
           <TabsContent value="rules">
             <ul className="helpSteps">

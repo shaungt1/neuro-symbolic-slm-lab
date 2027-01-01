@@ -1,0 +1,35 @@
+page: Library
+name: Library
+section: Plan and set up
+purpose: This page lists what this lab can run today, with one card for each method, tool and measure.
+when: Use it when you want to do something to a model and need to know how, what it costs, and how to prove that it worked.
+flow:
+- {name: Find a method, icon: question, what: "You search for what you want to reach, such as smaller, facts or rules."}
+- {name: Check that it fits, icon: model, what: "You choose your model. The lab says whether the method can be used on it now, and what is missing."}
+- {name: Use it, icon: change, what: "One button adds it to your experiment, or opens it in Pipelines with good starting values."}
+- {name: Prove it, icon: test, what: "The card lists what must get better, what must not get worse, and how to test it fairly."}
+- {name: Write it down, icon: save, what: "What happened is kept on the card, so that nobody has to try it blindly again."}
+parts:
+- {name: Methods you can run, at: "tab:Methods you can run", what: "One card for each thing the lab can do to a model or add to it.", how: "Open a card to read how it works, what it needs, and how to test it. Then use it with one button."}
+- {name: Which ones fit this model, at: library.fit, what: "Checks every card against one model.", how: "Each card then says that it can be used now, what it still needs, or why it does not work."}
+- {name: Status, at: library.status, what: "How far a card has come.", how: "The i beside it explains each word. Only a card that was tested here can be called proven."}
+- {name: Tools and benchmarks, at: "tab:Tools and benchmarks", what: "Programs and public question sets that were looked at, with licence and date.", how: "Used means that it is part of the lab. Avoid means that there is a reason against it. Nothing in this list is installed by itself."}
+- {name: Measures, at: "tab:Measures", what: "Everything a test can count, and the question that each count answers.", how: "Read the line that starts with Careful before you trust a number."}
+- {name: Model families, at: "tab:Model families", what: "What is special about each kind of model, and what was tried on it.", how: "Look here before you prune or convert a model of that family."}
+- {name: Inbox, at: "tab:Inbox", what: "Raw material, such as links, ideas and papers, that is not a card yet.", how: "Throw anything in. Turn it into a card by hand, with the assistant, or with any other AI."}
+- {name: Upkeep, at: "tab:Upkeep", what: "What is broken, old or unfinished in the library.", how: "The list is worked out again each time you open it."}
+- {name: Add, at: library.add, what: "Puts something new into the library.", how: "You can add an idea, a table with many rows, an answer from another AI, or a finished card. Every card is checked before it is saved."}
+tasks:
+- {name: Use a method on your model, steps: ["Choose your model in the list Which ones fit this model.", "Open a card that says Can be used now.", "Read how it works and what must not get worse.", "Press Add to your experiment, or Open in Pipelines.", "Follow the part How to test it fairly."]}
+- {name: Add your own method, steps: ["Press Add and choose Write a card.", "Fill in the template. Every line says what belongs there.", "Press Check and save. The lab says what is missing."]}
+rules:
+- The Library says what runs here. The page Methods says what exists in the world. A method there is not proven here.
+- A method that only adds text, examples or votes is a general method, and the lab does not call it neuro-symbolic.
+words:
+- {word: Card, means: "One file that describes one method, tool or measure in a fixed form, so that the lab can check it."}
+- {word: Target, means: "A number that decides whether a method worked, for example at least 5 points more right answers."}
+- {word: Neuro-symbolic, means: "A model that learned from examples, joined with something exact, such as rules, a graph or a solver."}
+files:
+- {what: Shared cards, where: "library/"}
+- {what: Inbox, where: "library/inbox/, only on this computer and not in Git"}
+more: [docs/LIBRARY.md, docs/TECHNIQUES.md]

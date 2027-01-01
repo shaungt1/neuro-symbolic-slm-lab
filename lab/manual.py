@@ -386,13 +386,12 @@ def document():
 
 
 def main():
-    from . import testguide
+    from . import pageguide, testguide
 
-    p = argparse.ArgumentParser(description="Write the documentation of the pipelines and the tests.")
+    p = argparse.ArgumentParser(description="Write the documentation of the pages, the pipelines and the tests.")
     p.add_argument("--check", action="store_true", help="only say whether the files are up to date")
     a = p.parse_args()
-    for guide in (document, testguide.document):
-        file, text = (FILE if guide is document else testguide.FILE), guide()
+    for file, text in ((FILE, document()), (testguide.FILE, testguide.document()), (pageguide.FILE, pageguide.document())):
         name = file.relative_to(ROOT).as_posix()
         if not a.check:
             file.parent.mkdir(parents=True, exist_ok=True)

@@ -15,7 +15,7 @@ const measures = [
 export function Inspector({ graph, run, expand, online }: { graph?: Graph; run?: Run; expand: () => void; online: boolean }) {
   const metrics = run?.metrics
   const rows = run?.trace ?? (online ? [{ label: "API connected", detail: "Local FastAPI", ms: null }, ...(graph ? [{ label: "Graph available", detail: `${graph.nodes.length} things · ${graph.edges.length} links`, ms: null }] : [])] : [])
-  return <aside>
+  return <aside data-guide="chat.inspector" aria-label="How the answer was made"><h2 className="sr-only">How the answer was made</h2>
     {graph ? <GraphView graph={graph} expand={expand} /> : <section><h3><Network />Knowledge graph</h3><p className="small">No graph here. It appears when the loaded experiment has one.</p></section>}
     <section className="trace">
       <div className="row spread"><h3><Workflow />Execution trace<Tip title="Execution trace">Each step the lab took for the chosen answer, in order, with the time since the start. Open a step to see exactly what was used, such as the facts and the full prompt. Click a model's name in the chat to choose another answer.</Tip></h3><span className={"state " + (run?.status ?? "")}><i />{run?.status ?? "Idle"}</span></div>

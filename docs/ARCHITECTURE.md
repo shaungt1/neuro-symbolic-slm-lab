@@ -249,6 +249,8 @@ What each pipeline does, every setting, and how it can go wrong is in [guides/PI
 
 Tests are documented the same way: [guides/TESTS.md](guides/TESTS.md) is written by the same command from [testguide.py](../lab/testguide.py), and the Tests page shows it under "How it works". For every answer, a test also saves the steps the lab took and when, so that one answer can be opened and followed from the question to the mark. A test that is running can be read but not renamed, repeated or compared.
 
+Every page has a guide. Its text is one file in [lab/guides/](../lab/guides/), checked by [pageguide.py](../lab/pageguide.py) and given to the pages by `GET /api/guides`. The Guide button, the walkthrough, the help window and the [handbook](guides/HANDBOOK.md) all show that one text. A part of a page is found by its `data-guide` mark or by the name of its tab. `tests/test_pageguide.py` fails when a page has no guide, or when a guide names a part that is no longer there. To explain a new page, add a file and the marks. No other code changes.
+
 Every new model has a `model.json` with its parent, the reason you gave, all settings, a fingerprint of the data, and the sizes. That is how the Models page draws the family tree.
 
 ### Other formats
@@ -456,7 +458,7 @@ flowchart LR
 | Running models | [runs.py](../lab/runs.py) one chat request · [models.py](../lab/models.py) list, load, unload · [llama.py](../lab/llama.py) GGUF · [devices.py](../lab/devices.py) GPUs · [optimizations.py](../lab/optimizations.py) speed switches and what applies to each model · [families.py](../lab/families.py) what a model's structure allows |
 | Changing models | [operations.py](../lab/operations.py) train, prune, remove, merge, compress · [distill.py](../lab/distill.py) · [experts.py](../lab/experts.py) mixture of experts: measure, trim, combine, and averaging models · [export.py](../lab/export.py), [gguf_convert.py](../lab/gguf_convert.py), [onnx_export.py](../lab/onnx_export.py) formats made with the lab's own packages · [formats/](../lab/formats/) every other format · [surgery.py](../lab/surgery.py) live switches, measuring and tracing · [workbench.py](../lab/workbench.py) layer designs and estimates |
 | Looking inside | [layers.py](../lab/layers.py) layer list · [viewer.py](../lab/viewer.py) Netron graph viewer |
-| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [testguide.py](../lab/testguide.py) the same for tests · [review.py](../lab/review.py) the check before a start, for pipelines and for tests · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
+| Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [testguide.py](../lab/testguide.py) the same for tests · [pageguide.py](../lab/pageguide.py) the same for every page, from [guides/](../lab/guides/) · [review.py](../lab/review.py) the check before a start, for pipelines and for tests · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
 | Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
@@ -495,7 +497,7 @@ flowchart TB
 | File | What it is |
 |---|---|
 | [App.tsx](../web/src/App.tsx) | Header, page switching, loading an experiment, the live connection |
-| [Help.tsx](../web/src/Help.tsx), [Explain.tsx](../web/src/Explain.tsx) | How the lab works, and the information icon: one method of the catalogue in full, or the whole catalogue searched |
+| [Help.tsx](../web/src/Help.tsx), [Explain.tsx](../web/src/Explain.tsx) | First steps, the pages (from the guides) and the rules of the lab, and the information icon: one method of the catalogue in full, or the whole catalogue searched |
 | [session.tsx](../web/src/session.tsx), [news.ts](../web/src/news.ts) | What every page shares, and the connection for news |
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
 | [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
@@ -525,6 +527,8 @@ flowchart TB
 | [Library.tsx](../web/src/Library.tsx) | Methods, tools, measures, families, inbox, adding, upkeep |
 | [Settings.tsx](../web/src/Settings.tsx) | Computer profile, storage, assistant, keys, refresh, reset |
 | [Cloud.tsx](../web/src/Cloud.tsx) | Settings for rented computers, and the question before money is spent |
+| [Guide.tsx](../web/src/Guide.tsx), [Tour.tsx](../web/src/Tour.tsx), [guides.ts](../web/src/guides.ts) | The guide of the open page, the walkthrough that points at its parts, and reading the guides |
+| [access.ts](../web/src/access.ts) | Used by the page tests only: finds controls without a name, skipped headings and similar faults |
 | [parts.tsx](../web/src/parts.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
 
 ## 13. Web addresses the pages call

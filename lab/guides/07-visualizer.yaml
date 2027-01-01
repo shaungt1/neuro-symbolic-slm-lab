@@ -1,0 +1,38 @@
+page: Visualizer
+name: Visualizer
+section: Change models
+purpose: This page opens a model and shows its layers, its parts and its numbers. You can plan a change here and see its effect before anything is made.
+when: Use it before you remove, merge or compress anything, and afterwards to see what really changed.
+flow:
+- {name: Look, icon: model, what: "You see every layer, and you can go down to single heads and channels."}
+- {name: Measure, icon: test, what: "You find out which layers matter for your questions, by leaving each one out."}
+- {name: Plan, icon: change, what: "You remove, move or switch off layers. This is only a plan, and the model stays as it is."}
+- {name: See the effect, icon: graph, what: "Size, memory and speed are worked out at once from the files."}
+- {name: Build, icon: save, what: "You hand the plan to a pipeline, which makes a new model. The original is never changed."}
+parts:
+- {name: The model, at: viz.model, what: "Shows which model is open. Click it to open another one.", how: "You see only models that the open experiment uses or made."}
+- {name: Colour by, at: viz.color, what: "Chooses what the colours of the layers mean.", how: "Type, size and bits are read from the file. Importance needs a measurement, and Trace needs a question that you follow."}
+- {name: What changed, at: viz.changes, what: "Compares this model with the one it was made from, layer by layer.", how: "Use it after training or pruning to see where the model moved."}
+- {name: Model tree, at: viz.tree, what: "The model as a list that you can open step by step.", how: "A layer has an attention part and a feed-forward part. Attention is made of heads, and feed-forward is made of channels."}
+- {name: The drawing, at: viz.canvas, what: "One box for each layer, in the order in which text passes through them.", how: "Click a box to choose it, and double-click to look inside. Hold Shift and drag to choose several. Buttons for the chosen layers appear at the bottom."}
+- {name: Look, at: "tab:Look", what: "Everything about what you have chosen, with its real numbers.", how: "Choose a layer first. Inside a layer, choose a head or a channel."}
+- {name: Measure, at: "tab:Measure", what: "Three measurements: which layers matter, what your design does, and how one question travels through the model.", how: "These run the model, so they take time and need memory. You see how far it is, and you can stop it. Use your own texts, because general ones can make an important layer look useless."}
+- {name: Effect, at: "tab:Effect", what: "Size, memory and speed before and after your plan.", how: "These numbers are worked out from the file. They say nothing about how good the answers will be."}
+- {name: Build, at: "tab:Build", what: "Turns the plan into a list of work.", how: "You see every step before it starts. The new model appears in your experiment."}
+- {name: Try in Chat, at: viz.try, what: "Asks the original and your plan the same question.", how: "It works for layers that are switched off or removed. Moved or added layers can be tried after the model is built."}
+tasks:
+- {name: Make a model smaller by removing layers, steps: ["Open the tab Measure and measure the layers with your own questions.", "Choose Importance as the colour. Green layers change the answers least.", "Click a green layer and press Remove.", "Read the tab Effect to see what you save.", "Press Try in Chat and compare the two answers.", "Open the tab Build and start the work.", "Test the new model on the page Tests."]}
+- {name: See what training did, steps: ["Open the trained model.", "Press What changed.", "Read which layers moved most."]}
+rules:
+- Nothing on this page changes a model file. Only Build starts work, and it always writes a new model.
+- A compressed GGUF file can be looked at, but its layers cannot be changed. Open the original for that.
+- Measure with questions like your own. A layer that seems useless for one task can matter for another.
+words:
+- {word: Layer, means: "One step of a model. Text passes through all layers, one after another."}
+- {word: Attention, means: "The part of a layer that decides which earlier words matter for the next one."}
+- {word: Head, means: "One of several small attention parts that work side by side. Each can look for something else."}
+- {word: Feed-forward, means: "The part of a layer that works on what attention found. It usually holds most of the numbers."}
+- {word: Channel, means: "One single path through the feed-forward part. Pruning removes the ones that do the least."}
+files:
+- {what: Saved plans, where: "configs/ in the folder of the experiment"}
+more: [docs/PRUNING.md, docs/guides/PIPELINES.md]

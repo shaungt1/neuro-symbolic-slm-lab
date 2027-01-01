@@ -36,8 +36,11 @@ Two experiments come with the lab:
 
 ## Guides
 
+Every page of the app has a **Guide** button at the top. It says what the page is for, explains each part, and can walk you through the page.
+
 | Guide | Read it to |
 |---|---|
+| [Handbook](docs/guides/HANDBOOK.md) | Learn every page of the app: what it is for, its parts, and the steps of common tasks |
 | [Working with experiments](docs/EXPERIMENTS.md) | Create one and get results you can trust |
 | [Preparing data](docs/DATA.md) and [data formats](docs/DATA-FORMATS.md) | Write or request the files |
 | [Capabilities](docs/TECHNIQUES.md) | See what you can add to a model |

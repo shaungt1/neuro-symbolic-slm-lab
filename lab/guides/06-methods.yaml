@@ -1,0 +1,30 @@
+page: Methods
+name: Methods
+section: Plan and set up
+purpose: This page is a reference book of methods that are described in research and practice. It explains them, and it runs nothing.
+when: Use it when you look for an idea, or when you meet a word such as abduction or constrained decoding and want to know what it means.
+flow:
+- {name: Need, icon: question, what: "You know what the model should do better."}
+- {name: Look it up, icon: collect, what: "You search, or you narrow the list down by kind, by place and by shape."}
+- {name: Read, icon: save, what: "You read what it does, what it needs, what it costs and where it fails."}
+- {name: Define it, icon: change, what: "You define it as a capability in your experiment, with your own files."}
+- {name: Test it, icon: test, what: "Only your own test shows whether it helps with your task."}
+parts:
+- {name: Search, at: methods.find, what: "Looks through every described method.", how: "Use one or two plain words, such as rules, smaller or verify."}
+- {name: What kind of method it is, at: methods.family, what: "Groups the methods by the idea behind them.", how: "Press a tile to see only that group. Press it again to see everything."}
+- {name: Where it acts on the model, at: methods.place, what: "Says what a method touches. Some change the model itself, and others work around it.", how: "Weights, layers and hidden states are inside the model. Context, loop and output are around it."}
+- {name: What shape the part has, at: methods.template, what: "Says how a method is built, and so how much work it takes.", how: "Two shapes run in the lab without any code. For the others, your experiment gets a file to start from."}
+- {name: The list, at: methods.list, what: "Every method that matches, with a sentence in plain words.", how: "Press one to open the full description."}
+tasks:
+- {name: Turn a method into something you can test, steps: ["Find a method here and read where it fails.", "Open your experiment and go to the tab Capabilities.", "Press Define a capability and choose the same method.", "Give it your own files and settings.", "Go to Tests and compare the model with it and without it."]}
+rules:
+- Every entry was researched by an AI from papers and documentation. No expert has reviewed it yet.
+- The examples and numbers in an entry are invented to explain the idea. They are not results.
+- What the lab can really run is on the page Library.
+words:
+- {word: Established, means: "There are maintained tools, and it is used in real work outside this lab."}
+- {word: Emerging, means: "There is usable code, but little real use."}
+- {word: Research, means: "There are mostly papers, and often no maintained code."}
+files:
+- {what: The reference, where: docs/reference/capabilities.yaml}
+more: [docs/reference/README.md, docs/Applied-Neurosymbolic-Techniques.md]

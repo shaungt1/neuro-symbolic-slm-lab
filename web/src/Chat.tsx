@@ -150,17 +150,17 @@ export function Chat({ shown }: { shown: boolean }) {
   return <>
     <main>
       <div className="toolbar row">
-        <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button className="picker row" disabled={busy}><i className="sr-only">Choose a model: </i><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
+        <Popover open={menu} onOpenChange={openMenu}><PopoverTrigger asChild><button data-guide="chat.model" className="picker row" disabled={busy}><i className="sr-only">Choose a model: </i><span className="gem"><Box /></span>{title(a, models)}<ChevronDown /></button></PopoverTrigger>
           <PopoverContent align="start" className="menuWide"><ModelMenu chosen={a.model} able={m => m.can.includes("chat")} choose={m => { openMenu(false); setTarget(0, plain(m)) }} />
             <div className="row spread wrap"><Button size="sm" variant="ghost" onClick={() => { openMenu(false); open("Models") }}><SlidersHorizontal />Precision, adapter and comparison</Button><Button size="sm" variant="ghost" onClick={() => { openMenu(false); go("Models", "get") }}><Plus />Load a model</Button></div></PopoverContent></Popover>
         <Badge variant="outline" className="role">{current?.original === false ? "Made here" : "Original"}</Badge>
         <button disabled={busy} className="bits" onClick={() => open("Models")}>{precision(a.precision)}{a.adapter && " + " + a.adapter}</button>
         {a.off.length > 0 && <button className="bits warn" onClick={() => open("Models")}>{plural(a.off.length, "part")} off</button>}
         <div className="row actions">
-          <div className="segmented" role="group" aria-label="What to do"><button className={list ? "" : "on"} aria-pressed={!list} onClick={() => showList(false)}>Chat</button><button className={list ? "on" : ""} aria-pressed={list} onClick={() => showList(true)}><ListChecks />Question list</button></div>
+          <div className="segmented" data-guide="chat.mode" role="group" aria-label="What to do"><button className={list ? "" : "on"} aria-pressed={!list} onClick={() => showList(false)}>Chat</button><button className={list ? "on" : ""} aria-pressed={list} onClick={() => showList(true)}><ListChecks />Question list</button></div>
           <Button variant="ghost" size="icon-sm" title="Everything about this model" disabled={!current} onClick={() => showDetails(true)} aria-label="Everything about this model"><Info /></Button>
           <Button variant="ghost" size="icon-sm" title={current?.ready && !current.readable ? "The layers of this file type cannot be shown" : "Look inside this model"} disabled={!current?.ready || !current.readable} onClick={() => visualize(a.model)} aria-label={current?.ready && !current.readable ? "The layers of this file type cannot be shown" : "Look inside this model"}><Layers3 /></Button>
-          <label className="row compare"><GitCompareArrows />Compare<Switch checked={compare} disabled={busy} onCheckedChange={setCompare} /></label>
+          <label className="row compare" data-guide="chat.compare"><GitCompareArrows />Compare<Switch checked={compare} disabled={busy} onCheckedChange={setCompare} /></label>
           <Button variant="ghost" size="icon-sm" title={raw ? "Show formatted answers" : "Show answers as plain text"} aria-pressed={raw} onClick={() => setRaw(!raw)} aria-label={raw ? "Show formatted answers" : "Show answers as plain text"}><Code /></Button>
           <Button variant="ghost" size="icon-sm" title="New chat" disabled={busy} onClick={clear} aria-label="New chat"><SquarePen /></Button>
           <Button variant="ghost" size="icon-sm" title="Toggle inspector" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label="Toggle inspector"><PanelRight /></Button>
@@ -171,7 +171,7 @@ export function Chat({ shown }: { shown: boolean }) {
         {chat.length === 0 ? <div className="welcome"><Wave />
           <h1>What should we test?</h1>
           <p>{view ? <>{view.experiment.question || view.experiment.name}</> : "Talk to a plain model, or load an experiment to work with its models, facts and tests."}</p>
-          <div className="suggestions">{ideas?.map(({ id, icon: Icon, name, text, expected }) => <button key={id} title={text} disabled={busy} onClick={() => { write(text); expectAnswer(expected); field.current?.focus() }}><Icon />{name}<ArrowUpRight /></button>)}
+          <div className="suggestions" data-guide="chat.ideas">{ideas?.map(({ id, icon: Icon, name, text, expected }) => <button key={id} title={text} disabled={busy} onClick={() => { write(text); expectAnswer(expected); field.current?.focus() }}><Icon />{name}<ArrowUpRight /></button>)}
             {ideas?.length === 0 && <button onClick={() => go("Experiment", "data")}><Plus />Add questions to this experiment<ArrowUpRight /></button>}</div></div> :
           <div className="thread">{chat.map(({ prompt: said, expected: right, results }, i) => <div key={i}>
             <Message align="end"><MessageContent><Bubble variant="secondary"><BubbleContent>{said}</BubbleContent></Bubble>
@@ -192,9 +192,9 @@ export function Chat({ shown }: { shown: boolean }) {
         <form onSubmit={e => { e.preventDefault(); submit() }}>
           <Textarea ref={field} value={prompt} maxLength={32000} aria-label="Prompt" placeholder={"Message " + title(a, models) + "…"} onChange={e => write(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} />
           <div className="row">
-            <label className={"row graphSwitch " + (graphOn ? "on" : "")} title={graphId ? "Add facts from this experiment's graph to the prompt" : "This experiment has no graph"}><Network />Graph context<Switch size="sm" disabled={busy || !graphId || needsPerson} checked={graphOn} onCheckedChange={setGraphOn} /></label>
-            <Button type="button" className="params" variant="ghost" onClick={() => open("Parameters")}><SlidersHorizontal />Parameters</Button>
-            <Button type="button" className={"params " + (on.length ? "on" : "")} variant="ghost" onClick={() => open("Capabilities")}><Puzzle />{on.length ? `${person ? person.name + " · " : ""}${on.length} on` : "Capabilities"}</Button>
+            <label data-guide="chat.graph" className={"row graphSwitch " + (graphOn ? "on" : "")} title={graphId ? "Add facts from this experiment's graph to the prompt" : "This experiment has no graph"}><Network />Graph context<Switch size="sm" disabled={busy || !graphId || needsPerson} checked={graphOn} onCheckedChange={setGraphOn} /></label>
+            <Button type="button" data-guide="chat.parameters" className="params" variant="ghost" onClick={() => open("Parameters")}><SlidersHorizontal />Parameters</Button>
+            <Button type="button" data-guide="chat.capabilities" className={"params " + (on.length ? "on" : "")} variant="ghost" onClick={() => open("Capabilities")}><Puzzle />{on.length ? `${person ? person.name + " · " : ""}${on.length} on` : "Capabilities"}</Button>
             {busy ? <Button type="button" className="submit" disabled={stopping} aria-label="Stop" onClick={() => { setStopping(true); cancel() }}><Square fill="currentColor" /></Button> : <Button className="submit" type="submit" disabled={!online || !prompt.trim()} aria-label="Send"><ArrowUp /></Button>}
           </div>
         </form>

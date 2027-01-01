@@ -1,0 +1,30 @@
+page: Tests
+name: Tests
+section: Run and test
+purpose: This page finds out how good a model is, and whether a change really made it better.
+when: Use it before you change anything, and again after every change.
+flow:
+- {name: Questions, icon: question, what: "A list of questions whose right answers are known."}
+- {name: Answers, icon: model, what: "Each model answers all of them, under the same conditions."}
+- {name: Marks, icon: test, what: "Every answer is compared with the right one, and marked right or wrong."}
+- {name: Score, icon: graph, what: "The lab counts, and says how sure the score is."}
+- {name: Comparison, icon: change, what: "Two tests side by side show which questions were gained and which were lost."}
+parts:
+- {name: Set up, at: "tab:Set up", what: "Four steps that begin with what you want to find out.", how: "The last step tells you how sure the score can be, and about how long it takes if there are earlier tests to go by."}
+- {name: Running, at: "tab:Running", what: "Shows every question as it is marked.", how: "You can leave the page. You can also stop a test, and it keeps the answers it already has."}
+- {name: Results, at: "tab:Results", what: "Every finished test, with its score and the range in which the true score probably lies.", how: "Open one to read every answer, step by step."}
+- {name: Compare, at: "tab:Compare", what: "Two tests side by side.", how: "The page says in words whether the difference is real or can be chance."}
+- {name: How it works, at: "tab:How it works", what: "The full documentation, with every goal, every measure and every word.", how: "Read How tests work first."}
+tasks:
+- {name: Prove that a change helped, steps: ["Test the plain model on your development questions.", "Make one change.", "Test again with the same questions.", "Open Compare and choose the two tests.", "Read which questions were lost, and not only the average."]}
+rules:
+- Two tests can be compared only when they use the same questions and the same way of marking.
+- With few questions, a difference is often chance. The page says so.
+- A final test is opened once, at the end.
+words:
+- {word: Score, means: "The share of questions that were answered correctly."}
+- {word: Likely range, means: "Where the true score probably lies. More questions make it narrower."}
+- {word: Baseline, means: "The result of the unchanged model. Every change is compared with it."}
+files:
+- {what: Tests, where: "tests/ in the folder of the experiment, one folder for each test"}
+more: [docs/guides/TESTS.md, docs/SCORING.md]

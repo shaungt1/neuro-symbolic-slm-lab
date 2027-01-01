@@ -1,0 +1,32 @@
+page: Models
+name: Models
+section: Plan and set up
+purpose: This page shows every model you can use, where it came from, and what can be done with it.
+when: Use it to get a new model, to add one to your experiment, or to find out what a model is made of.
+flow:
+- {name: Get, icon: collect, what: "You download a model, copy one in, or point the lab at a folder where your models already are."}
+- {name: Keep the original, icon: save, what: "The lab treats it as an original. You can lock it so that nothing can change it by accident."}
+- {name: Add to the experiment, icon: model, what: "An experiment uses only the models that you add to it."}
+- {name: Use or change, icon: change, what: "You ask it in Chat, look inside it, or make a changed copy. The copy appears here with its parent."}
+parts:
+- {name: The tabs, at: models.tabs, what: "In this experiment shows the models of the open experiment. Originals shows all published models on this computer.", how: "Download gets a new one. Folders is for models that are on another drive."}
+- {name: A model card, at: models.card, what: "Name, size, number of layers, and how much text the model can read at once.", how: "Open shows everything about it. Use in Chat starts a conversation. For a model that was made here, the card also says why it was made and from which model."}
+- {name: In memory, at: models.memory, what: "Shows which model is loaded right now.", how: "Press Unload to free the memory of the graphics card. The files stay where they are."}
+- {name: Download, at: "tab:Download", what: "Searches Hugging Face, a public collection of models, and downloads from it.", how: "Look closer shows size, licence and free space before anything starts. Your search words are sent to huggingface.co."}
+- {name: Folders, at: "tab:Folders", what: "Tells the lab where else your models are.", how: "Add a folder on any drive. Models in it can be used where they are, without copying them."}
+tasks:
+- {name: Download a model, steps: ["Open the tab Download.", "Type a name, for example Qwen3-0.6B, and press Search.", "Press Look closer and read the size and the licence.", "Press Download. You can leave the page while it works.", "Open the tab Originals on this computer, and add the model to your experiment."]}
+- {name: Find out what can be done with a model, steps: ["Press Open on its card.", "Read the tab Optimizations. It is worked out from the files of this model.", "Click an entry to see what it does. Nothing starts by itself."]}
+rules:
+- An original is never changed. Every operation writes a new copy.
+- Only models in the safe safetensors format, and GGUF files, are used. The lab never runs program code that comes with a model.
+- A model that exists only behind a service on the internet can be tested, but not opened or changed.
+words:
+- {word: Parameters, means: "The numbers a model consists of. More parameters usually mean better answers, more memory and less speed."}
+- {word: Safetensors, means: "A file format that holds only numbers and no program code. Models in it can be changed here."}
+- {word: GGUF, means: "A file format for compressed models that run with llama.cpp. They are small and fast, but cannot be trained."}
+- {word: Adapter, means: "A small add-on made by training. It changes how a model answers while it is attached."}
+files:
+- {what: Originals, where: "models/, or the folders you added"}
+- {what: Models made here, where: "models/ inside the experiment that made them, each with a model.json"}
+more: [docs/FORMATS.md, docs/PRUNING.md]

@@ -1,10 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MotionConfig, motion } from "motion/react"
-import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, CircleQuestionMark, FlaskConical, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Shapes, Workflow, X } from "lucide-react"
+import { ArrowLeft, Boxes, ChartNoAxesColumn, ChevronDown, CircleQuestionMark, FlaskConical, Info, Layers3, LibraryBig, LoaderCircle, MessageSquare, Network, Plus, Settings2, Shapes, Workflow, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { close, listen, open } from "./news"
 import { Provider, usePoll, type Event, type Lab, type Page } from "./session"
+import { isNew } from "./guides"
+import "./guide.css"
 import { Gate, Safe } from "./parts"
 import { Chat } from "./Chat"
 import { Home } from "./Home"
@@ -22,6 +24,7 @@ const Models = lazy(() => import("./Models").then(m => ({ default: m.Models })))
 const Library = lazy(() => import("./Library").then(m => ({ default: m.Library })))
 const MethodsPage = lazy(() => import("./Methods").then(m => ({ default: m.MethodsPage })))
 const SettingsDialog = lazy(() => import("./Settings").then(m => ({ default: m.SettingsDialog })))
+const Guide = lazy(() => import("./Guide").then(m => ({ default: m.Guide })))
 const HelpDialog = lazy(() => import("./Help").then(m => ({ default: m.HelpDialog })))
 
 export const defaults: Settings = {
@@ -54,7 +57,7 @@ export default function App() {
   const [settings, configure] = useState<Settings>(defaults)
   const [busy, setBusy] = useState(false), [assistant, setAssistant] = useState<Assistant>()
   const [prefill, setPrefill] = useState<Lab["prefill"]>(), [config, openSettings] = useState<string>()
-  const [help, openHelp] = useState(false), [said, say_] = useState("")
+  const [guide, openGuide] = useState(false), [help, openHelp] = useState(false), [said, say_] = useState("")
   const [switcher, openSwitcher] = useState(false)
   const socket = useRef<WebSocket | null>(null), known = useRef<Model[]>([])
   const key = view?.experiment.id
@@ -153,9 +156,9 @@ export default function App() {
           <button onClick={() => { openSwitcher(false); setCreating(true) }}><Plus />New experiment</button></PopoverContent>
       </Popover>
       <nav aria-label="Pages">{offered.map(s => <div key={s.name} role="group" aria-label={s.name} className={"navPart" + (s.pages.some(([name]) => name === page) ? " on" : "")} title={s.what}><small aria-hidden>{s.name}</small><div>{s.pages.map(([name, Icon]) => <button key={name} className={page === name ? "selected" : ""} aria-current={page === name ? "page" : undefined} onClick={() => go(name)}><Icon />{name}{page === name && <motion.i layoutId="here" className="here" transition={{ type: "spring", stiffness: 480, damping: 38 }} />}</button>)}</div></div>)}</nav></>}
-      <div className="tools row"><span className={"connection " + (online ? "online" : "")}><i />{online ? "API connected" : "API offline"}</span>
+      <div className="tools row"><Button variant="outline" size="sm" className="guideBtn" data-guide="app.guide" onClick={() => openGuide(true)} title={"What this page is for, how it works, and a walkthrough"} aria-label={"Guide to this page: " + (start_ ? "Start screen" : page)}><Info /><span className="word">Guide</span>{isNew(page) && <span className="isNew" aria-hidden />}</Button><span data-guide="app.connection" className={"connection " + (online ? "online" : "")}><i />{online ? "API connected" : "API offline"}</span>
         <Button variant="ghost" size="icon" onClick={() => openHelp(true)} title="How this lab works" aria-label="How this lab works"><CircleQuestionMark /></Button>
-        <Button variant="ghost" size="icon" onClick={() => openSettings("This computer")} title="Lab settings" aria-label="Lab settings"><Settings2 /></Button></div>
+        <Button variant="ghost" size="icon" data-guide="app.settings" onClick={() => openSettings("This computer")} title="Lab settings" aria-label="Lab settings"><Settings2 /></Button></div>
     </header>
     <div className="sr-only" aria-live="polite">{said}</div>
     {stale && <div className="alert row" role="alert">
@@ -175,6 +178,7 @@ export default function App() {
     </Suspense></Safe></main>}
     {creating && <Suspense><Wizard close={() => setCreating(false)} made={v => { setCreating(false); refresh(); load(v.experiment.id).then(() => go("Experiment")) }} /></Suspense>}
     {config && <Suspense><SettingsDialog tab={config} close={() => openSettings(undefined)} /></Suspense>}
+    {guide && <Suspense><Guide key={page} page={page} close={() => openGuide(false)} /></Suspense>}
     {help && <Suspense><HelpDialog close={() => openHelp(false)} /></Suspense>}
   </div></MotionConfig></Provider>
 }

@@ -8,6 +8,20 @@ Read this whole file before you do anything. It is the owner's hard requirement.
 
 It is a test bed for real work on real models. It is not a demo, not a chat app with extra prompts, and not a fixed list of features.
 
+## Stop: the interface comes first
+
+**On 1 January 2027 the owner stopped all model work until the interface is finished.** No
+stage runs, no model is made, trained, shrunk or converted, until phase 1 of
+[plan/TODO.md](plan/TODO.md) is done and the owner has seen it.
+
+**Before you open any file under `web/src/`, read [plan/UX-RULES.md](plan/UX-RULES.md).** Every
+time. The skill [work-on-the-interface](.agents/skills/work-on-the-interface/SKILL.md) is the
+short form. Everything the owner requires of this application is written in
+[plan/](plan/README.md); read it before planning anything.
+
+**You are not allowed to assume.** Read the code, the file or the log. If it is still not
+confirmed, say "I do not know yet, I need to research this", then research it.
+
 ## Stop: what may be done now
 
 The owner approved the separation step on 30 December 2026 and it is built. **R6, R7 and R8 are now enforced by the code and by a test.** Read [6. What is reusable](docs/plans/modular/6-WHAT-IS-REUSABLE.md) before you add anything.
@@ -108,6 +122,10 @@ Use Git Bash on Windows.
 ## Skills
 
 Step-by-step instructions for common work are in [.agents/skills](.agents/skills/). Each folder has one `SKILL.md`. **`add-capability`, `add-operation` and `add-format` describe the old way and wait for the approved plan.**
+
+**Before touching any page, use [work-on-the-interface](.agents/skills/work-on-the-interface/SKILL.md).**
+It points at [plan/UX-RULES.md](plan/UX-RULES.md), which is the owner's hard requirement for every
+screen in this application.
 
 **Before adding anything to an experiment, use [choose-capabilities](.agents/skills/choose-capabilities/SKILL.md).**
 It is the way into the catalogue of 555 described methods ([docs/reference](docs/reference/README.md),

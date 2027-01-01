@@ -252,3 +252,19 @@ it("uses the one model at the top of Pipelines for every pipeline", async () => 
   // The same model is still chosen for the next piece of work.
   expect((screen.getByLabelText("Model you are working on") as HTMLSelectElement).value).toBe("made")
 })
+
+it("says on the page what every tab is for, instead of hiding it from sighted readers", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  // The heading of the open tab is a real heading, not one marked sr-only.
+  const head = await screen.findByRole("heading", { level: 2, name: "Overview" })
+  expect(head.className).not.toContain("sr-only")
+  // And it is followed by a lead-in that says what the tab is for and when to use it.
+  expect(screen.getByText(/What this experiment is trying to prove/)).toBeTruthy()
+  expect(screen.getByText(/before anything is measured/)).toBeTruthy()
+  // Every other tab carries its own, so no tab opens with nothing to explain it.
+  fireEvent.click(screen.getByRole("tab", { name: /Measurements/ }))
+  const next = await screen.findByRole("heading", { level: 2, name: "Measurements" })
+  expect(next.className).not.toContain("sr-only")
+  expect(screen.getByText(/with the margin of error on each/)).toBeTruthy()
+})

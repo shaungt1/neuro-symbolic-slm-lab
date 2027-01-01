@@ -21,8 +21,35 @@ import { Preview } from "./Preview"
 import { Lookup } from "./Explain"
 import { display, get, plural, say, send, size, when, type Capability, type CapabilityKind, type Experiment, type Held, type Kinds, type Payload, type Run, type Summary, type Turn, type View } from "./types"
 
-/* In the order in which the work is done. The text says what each tab is for. */
-const tabs = [["overview", "Overview", "What this experiment is about and what is still missing"], ["stages", "Stages", "The steps of the work, one after another"], ["models", "Models", "The models it uses and the ones it made"], ["data", "Data", "Questions, examples, rules and graphs"], ["documents", "Documents", "Papers, notes and pictures"], ["capabilities", "Capabilities", "What is added to a model or around it"], ["tools", "Tools", "Programs for the data of this experiment"], ["scripts", "Code", "Scripts this experiment keeps and runs itself"], ["tests", "Tests", "Scored tests and comparisons"], ["measures", "Measurements", "Every measurement so far, run beside run"], ["history", "History", "Everything that happened, and the chats"], ["notes", "Notes", "Your notes and the conclusion"]] as const
+/* In the order in which the work is done. Each tab carries a short label for its button and a
+   lead-in that is SHOWN on the page, because somebody opening this tab for the first time has
+   no other way of knowing what it is for or when they would use it. */
+const tabs = [
+  ["overview", "Overview", "What this experiment is trying to prove",
+    "Everything this experiment is trying to find out, and how an answer will be judged. Start here: write the objective, the question and what you expect to happen, before anything is measured. Saying the expectation first is what stops a result being explained away afterwards."],
+  ["stages", "Stages", "The work, one step at a time",
+    "The work is done in stages, in order. A stage takes one model, changes one thing about it or nothing at all, asks the same questions, and keeps its result so it can be held against the stage before it. Work down the list from the top."],
+  ["models", "Models", "The models it starts from and the ones it made",
+    "The untouched models this experiment works with, and every model it has produced. Originals are only ever read and are never changed. Anything done to one makes a new copy that belongs to this experiment alone and is offered to no other."],
+  ["data", "Data", "Questions, answers, records and rules",
+    "The questions this experiment asks, the confirmed answers it marks against, and the records, rules and graphs its capabilities read. Everything here belongs to this experiment only. Add a file, say what kind it is, and the stages and capabilities can then use it."],
+  ["documents", "Documents", "Papers and notes that explain the experiment",
+    "Papers, notes and pictures kept so that a person can read them and understand the experiment. They do not enter a prompt unless you connect one to a capability that reads documents."],
+  ["capabilities", "Capabilities", "What is added to the model or put around it",
+    "A capability gives the model something it does not have on its own: facts from a graph, rules it has to follow, or a check on its answer. Each one is switched on and off by itself, in Chat and in tests, so you can measure exactly what it adds. To measure a model as it is, you need none."],
+  ["tools", "Tools", "Programs that work on this experiment's files",
+    "Programs that do something to this experiment's own files: build a graph from records, convert a file, export a model for use outside the lab. A tool changes files. It never changes a result."],
+  ["scripts", "Code", "Python this experiment keeps and runs itself",
+    "Python that belongs to this experiment and that no other experiment can see, name or copy. Use it for anything the lab does not already do. A capability goes in extensions/, and the way this experiment asks and grades goes in plugins/."],
+  ["tests", "Tests", "Every scored test, and how two compare",
+    "Every scored test this experiment has run: what was asked, what the model answered, what it scored, and how any two runs compare question by question. A test is read-only once it has finished."],
+  ["measures", "Measurements", "Every number so far, run beside run",
+    "Every measurement this experiment has produced, in the order the runs were made, with the margin of error on each. This is where you see whether a change really moved a number or whether the run simply went well."],
+  ["history", "History", "Everything that happened, in order",
+    "Everything that has happened in this experiment, oldest first, together with every chat held while one of its models was loaded. Nothing here is edited; it is the record."],
+  ["notes", "Notes", "Your notes, the conclusion and the write-up",
+    "Your own notes, the conclusion you draw once the question has an answer, and the full write-up built from everything the experiment holds."],
+] as const
 
 /* The loaded experiment: what it is about, its files, what it adds and what it found. */
 export function Profile() {
@@ -34,8 +61,10 @@ export function Profile() {
   return <div className="page wide"><div className={"profileHead look-" + look}><span className="expIcon"><Icon /></span><div><small className="mint">{e.id} · {e.status}</small><h1>{e.name}</h1>{(e.description || e.question) && <p>{e.description || e.question}</p>}</div>
       <div className="row wrap"><Button variant="secondary" onClick={() => go("Visualizer")}><Layers3 />Visualize</Button><Button onClick={() => go("Chat")}>Open Chat<ArrowRight /></Button></div></div>
     <Tabs value={tab} onValueChange={setTab} className="tabbed"><TabsList>{tabs.map(([id, name, what]) => { const n = count(shown, id); return <TabsTrigger key={id} value={id} title={what}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>
-      {tabs.map(([id, name, what]) => <TabsContent key={id + "-head"} value={id} className="tabHeading" forceMount={undefined}>
-        <h2 className="sr-only">{name}. {what}</h2></TabsContent>)}
+      {/* Shown, not hidden. A heading marked sr-only left every tab with nothing on screen to
+          say what it was for, which is the single thing people asked about most. */}
+      {tabs.map(([id, name, what, lead]) => <TabsContent key={id + "-head"} value={id} className="tabIntro" forceMount={undefined}>
+        <h2>{name}</h2><p className="lede">{what}</p><p>{lead}</p></TabsContent>)}
       <TabsContent value="overview"><Overview view={shown} done={done} open={setTab} help={() => setHelp(true)} /></TabsContent>
       <TabsContent value="stages"><Safe><StagesTab view={shown} done={done} open={setTab} /></Safe></TabsContent>
       <TabsContent value="models"><ModelsTab view={shown} done={done} open={setTab} /></TabsContent>

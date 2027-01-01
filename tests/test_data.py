@@ -7,7 +7,16 @@ import zipfile
 
 import pytest
 
-from lab import explore, importing, intake, library, resources, store, workspace
+from lab import (
+    explore,
+    importing,
+    intake,
+    library,
+    quality,
+    resources,
+    store,
+    workspace,
+)
 from lab.paths import ROOT
 
 
@@ -377,3 +386,33 @@ def test_an_ontology_can_check_the_fields_a_graph_carries():
         if f not in n
     ]
     assert missing == []
+
+
+def test_a_file_a_script_rewrote_is_read_again(key):
+    """An experiment's own script may rewrite its data. Until the lab reads it, nothing can use it."""
+    r = add(key, "set.jsonl", [dict(prompt=f"Question {i}?", answer=str(i)) for i in range(4)])
+    e = store.load(key)
+    path = store.locate(e, next(x for x in e.resources if x.id == r.id))
+
+    # A script of the experiment writes two more questions, the way a person would outside the lab.
+    path.write_text("".join(json.dumps(dict(prompt=f"Question {i}?", answer=str(i))) + "\n" for i in range(6)), encoding="utf8", newline="\n")
+    assert any("was changed outside the lab" in f["title"] for f in quality.report(key)["findings"])
+
+    found = {x["id"]: x for x in workspace.reseal(key)}
+    assert found[r.id]["state"] == "resealed" and (found[r.id]["was"], found[r.id]["now"]) == (4, 6)
+    assert store.load(key).resources[-1].count == 6
+    assert not any("was changed outside the lab" in f["title"] for f in quality.report(key)["findings"])
+    assert workspace.reseal(key)[0]["state"] == "unchanged"  # reading it twice changes nothing
+
+
+def test_a_rewritten_file_that_no_longer_fits_is_refused_and_the_old_record_kept(key):
+    """A broken file must not quietly replace a good one, and must say what is wrong with it."""
+    r = add(key, "set.jsonl", [dict(prompt=f"Question {i}?", answer=str(i)) for i in range(4)])
+    e = store.load(key)
+    path = store.locate(e, next(x for x in e.resources if x.id == r.id))
+    path.write_text("this is not a question set at all\n", encoding="utf8", newline="\n")
+
+    found = workspace.reseal(key, (r.id,))[0]
+    assert found["state"] == "refused" and found["why"]
+    kept = next(x for x in store.load(key).resources if x.id == r.id)
+    assert kept.count == 4 and kept.sha256 == r.sha256  # the experiment keeps what it had

@@ -94,6 +94,49 @@ def attach(key, name, data, kind, *, split=None, title="", source="", made_by=""
     return found
 
 
+def reseal(key, only=()):
+    """Read an experiment's own files again and record what they now hold.
+
+    A file of an experiment can be rewritten by a script that experiment owns. Until the lab reads
+    it again it reports the file as changed outside the lab and keeps the old count, so nothing the
+    script produced can be used. This checks each file exactly as an upload is checked: a file that
+    no longer fits its kind is refused and left alone, and the experiment keeps the old record.
+
+    Returns one entry per file looked at, saying what changed and why it was refused if it was.
+    """
+    with store.guard:
+        experiment = store.load(key)
+        out, touched = [], False
+        for r in experiment.resources:
+            if only and r.id not in only:
+                continue
+            path = store.locate(experiment, r)
+            if not path.exists():
+                out.append(dict(id=r.id, name=r.name, state="missing", why=f"{r.path} is not there"))
+                continue
+            body = path.read_bytes()
+            digest = store.digest(path)
+            if digest == r.sha256:
+                out.append(dict(id=r.id, name=r.name, state="unchanged"))
+                continue
+            report = resources.inspect(r.kind, path.name, body)
+            if report["errors"]:
+                out.append(dict(id=r.id, name=r.name, state="refused", why=". ".join(report["errors"][:5])))
+                continue
+            # Exactly what an upload does, so a file a script wrote is held to the same standard and
+            # is given the same things an uploaded one gets, such as an id for a row that has none.
+            _, body = resources.clean(r.kind, path.name, body)
+            path.write_bytes(body)
+            was, digest = r.count, store.digest(path)
+            r.sha256, r.bytes, r.count = digest, len(body), report["count"]
+            touched = True
+            out.append(dict(id=r.id, name=r.name, state="resealed", was=was, now=r.count))
+        if touched:
+            experiment.updated = store.now()
+            store.save(experiment)
+        return out
+
+
 def overlap(experiment, kind, name, data, split=None):
     """The same question in two places makes a score meaningless, so it is refused."""
     if kind not in resources.ROWS:
@@ -552,8 +595,10 @@ def main(words=None):
     a = sub.add_parser("add", help="check a file and copy it in")
     c = sub.add_parser("capability", help="add a capability")
     b = sub.add_parser("brief", help="instructions for whoever prepares the missing data")
-    for x in (s, a, c, b):
+    rs = sub.add_parser("reseal", help="read this experiment's files again after a script rewrote one")
+    for x in (s, a, c, b, rs):
         x.add_argument("experiment", help="for example EXP-003")
+    rs.add_argument("--only", nargs="*", default=(), help="file ids; every file when left out")
     a.add_argument("file", type=Path)
     a.add_argument("--kind", choices=list(resources.KINDS), help="found from the contents when left out")
     a.add_argument("--split", choices=list(resources.SPLITS), help="what a question set is for")
@@ -629,6 +674,18 @@ def main(words=None):
         for x in readiness(e, registry()):
             print(f"  [{'x' if x['done'] else ' '}] {x['label']}{' (optional)' if x['optional'] else ''}"
                   + ("" if x["done"] else f". {x['why']}"))  # fmt: skip
+    elif args.action == "reseal":
+        rows = reseal(args.experiment, tuple(args.only))
+        for r in rows:
+            if r["state"] == "resealed":
+                print(f"  resealed   {r['name']} ({r['was']} -> {r['now']} items)")
+            elif r["state"] == "refused":
+                print(f"  REFUSED    {r['name']}: {r['why']}")
+            elif r["state"] == "missing":
+                print(f"  MISSING    {r['name']}: {r['why']}")
+        kept = sum(1 for r in rows if r["state"] == "unchanged")
+        print(f"  {kept} unchanged, {sum(1 for r in rows if r['state'] == 'resealed')} resealed, "
+              f"{sum(1 for r in rows if r['state'] in ('refused', 'missing'))} not usable")
     elif args.action == "add":
         data = args.file.read_bytes()
         kind = args.kind or resources.detect(args.file.name, data)

@@ -12,10 +12,14 @@ class Question:
     """One question of one experiment."""
 
     def __init__(self, record, task, draft=False):
-        self.id, self.record, self.task, self.draft = str(record["id"]), record, task, draft
+        # An id is optional in a question set: the lab makes one when a file arrives without it. A
+        # file rewritten outside the lab has not been through that yet, so one is made here rather
+        # than ending whatever is reading the file.
+        self.id = str(record.get("id") or f"row-{abs(hash(record.get('prompt'))) % 10**8:08d}")
+        self.record, self.task, self.draft = record, task, draft
         self.key = record.get("answer") if record.get("answer") not in (None, "") else None
         self.facts = record.get("facts") or {}
-        self.text = "\n".join(filter(None, [record.get("context"), record["prompt"]]))
+        self.text = "\n".join(filter(None, [record.get("context"), record.get("prompt") or ""]))
         self.meta = dict(pair_id=record.get("pair"), pair_expects=record.get("pair_expects"),
                          group=record.get("group"))  # fmt: skip
 

@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
-from . import events, folders, jobs, runs
+from . import events, folders, jobs, live, runs
 from .launch import API, UI
 from .routes import ROUTERS
 
@@ -165,46 +165,43 @@ async def news(ws: WebSocket):
 async def socket(ws: WebSocket):
     if not await welcome(ws):
         return
-    stop = threading.Event()
-    loop = asyncio.get_running_loop()
-    queue = asyncio.Queue()
-
-    def send(event):
-        loop.call_soon_threadsafe(queue.put_nowait, event)
+    queue, work, both = asyncio.Queue(), None, []
 
     async def listen():
+        """The page presses Stop, or it goes away. A chat answer is finished without it: see lab/live.py."""
         try:
             while True:
                 if (await ws.receive_json()).get("op") == "cancel":
-                    return
+                    work.stop.set()
         finally:
-            stop.set()
+            if work.req.op not in live.KEEP_GOING:
+                work.stop.set()
 
-    reader = None
-    try:
-        req = runs.Request.model_validate(await ws.receive_json())
-        reader = asyncio.create_task(listen())
-
-        def run():
-            try:
-                runs.execute(req, stop, send)
-            finally:
-                send(dict(type="done"))
-
-        worker = asyncio.create_task(asyncio.to_thread(run))
-        while True:
-            event = await queue.get()
+    async def tell():
+        for event in work.follow(asyncio.get_running_loop(), queue):
             await ws.send_json(event)
             if event["type"] == "done":
-                break
-        await worker
+                return
+        while (event := await queue.get())["type"] != "done":
+            await ws.send_json(event)
+        await ws.send_json(event)
+
+    try:
+        asked = await ws.receive_json()
+        if isinstance(asked, dict) and asked.get("op") == "follow":
+            work = live.find(asked.get("id"))
+        else:
+            work = live.start(runs.Request.model_validate(asked))
+        both = [asyncio.create_task(listen()), asyncio.create_task(tell())]
+        await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
     except (ValidationError, ValueError) as e:
         await ws.send_json(dict(type="error", message=str(e)[:600]))
     except (WebSocketDisconnect, OSError):
         pass
     finally:
-        stop.set()
-        if reader:
-            await end_all(reader)
+        if work:
+            work.leave(queue)
+        if both:
+            await end_all(*both)
         if ws.client_state.name == "CONNECTED":
             await ws.close()

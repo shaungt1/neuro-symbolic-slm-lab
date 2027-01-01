@@ -95,6 +95,28 @@ def listing(kind, experiment=None, everywhere=False, limit=100):
     return [dict(json.loads(data), experiment=key) for key, data in rows]
 
 
+def headlines(experiment, limit):
+    """What a list of chats shows of each answer, newest first. The long texts are not read."""
+    names = ("id", "created", "prompt", "conversation", "model")
+    with closing(connect()) as db:
+        sync(db)
+        rows = db.execute("""select id, created, title, json_extract(data, '$.request.conversation'),
+            json_extract(data, '$.target.model') from records where kind='run' and experiment is ?
+            order by created desc limit ?""", (experiment, limit)).fetchall()
+    return [dict(zip(names, r)) for r in rows]
+
+
+def conversation(ident, experiment):
+    """Every answer of one conversation, oldest first. An answer from before conversations had names is found by the
+    first part of its own ID."""
+    with closing(connect()) as db:
+        sync(db)
+        rows = db.execute("""select data from records where kind='run' and experiment is ?
+            and (json_extract(data, '$.request.conversation')=? or substr(id, 1, 33)=?) order by created""",
+                          (experiment, ident, ident + "-")).fetchall()  # fmt: skip
+    return [json.loads(data) for (data,) in rows]
+
+
 def studies(model):
     """Every saved measurement of one model, newest first, whichever experiment made it."""
     return [s for s in listing("study", everywhere=True, limit=400) if s["target"]["model"] == model]

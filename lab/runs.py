@@ -48,6 +48,8 @@ class Request(Sampling):
     bulk: str | None = Field(default=None, pattern=r"^[a-f0-9]{16}$")  # The question run, for op "bulk".
     variants: list[list[str]] = Field(default_factory=list, max_length=40)  # Sets of capabilities to try in turn.
     first: int | None = Field(default=None, ge=1, le=5000)  # Only this many questions.
+    conversation: str | None = Field(default=None, pattern=r"^([a-f0-9]{16}|[a-f0-9]{32})$")  # The chat this belongs to.
+    turn: int | None = Field(default=None, ge=0, le=5000)  # Its place in that chat, counted from 0.
 
     def sampling(self):
         return Sampling(**self.model_dump(include=set(Sampling.model_fields)))

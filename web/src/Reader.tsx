@@ -84,7 +84,7 @@ function Thumbnail({ file, experiment }: { file: Resource; experiment: string })
   const url = fileUrl(experiment, file), kind = ending(file)
   useEffect(() => { if (!drawn(file) && written(file)) get<Text>(url.slice(5)).then(r => setText(r.text?.slice(0, 1400) ?? "")).catch(() => undefined) }, [url])
   if (drawn(file) && !broken) return <img loading="lazy" alt="" src={url + "/thumbnail"} onError={() => setBroken(true)} />
-  if (text) return <div className="mini" aria-hidden>{["md", "docx"].includes(kind) ? <Markdown text={text} /> : <pre>{text}</pre>}</div>
+  if (text) return <div className="mini" aria-hidden>{["md", "docx"].includes(kind) ? <Markdown text={text} still /> : <pre>{text}</pre>}</div>
   const Icon = kind === "xlsx" || kind === "csv" ? Sheet : drawn(file) ? Image : FileText
   return <Icon />
 }

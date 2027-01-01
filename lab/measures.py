@@ -15,28 +15,29 @@ ELSEWHERE = dict(
     judge_agreement="Comes from the exam of a judge",
 )  # fmt: skip
 
-# Why a measure can be empty after a run that finished, and what would fill it. An empty cell that
-# says nothing reads as a nought, which is the difference between a scorecard and a lie; these
-# sentences are what a reader sees instead. Keyed by measure, never by use case.
-NEEDS = dict(
-    request_understood="A run with the method that marks how the question was read switched on. A plain model returns an answer, not a reading of the question.",
-    decision="A run with the method that marks the decision on its own switched on.",
-    evidence="A run with the method that checks the evidence behind the answer switched on.",
-    assisted_decision="A run with a method that decides beside the model, such as a rule engine, so its answer can be scored apart from the model's.",
-    wrong_blocked="A run with a method that checks answers, so the ones it caught can be counted.",
-    correct_blocked="A run with a method that checks answers, so the right ones it blocked can be counted.",
-    repeat_agreement="The same question asked more than once in one run. Switch on a method that answers several times and votes, otherwise there is nothing to agree with.",
-    how_sure="The same question asked more than once in one run, because how sure a model is comes from how often it says the same thing.",
-    calibration="The same question asked more than once in one run.",
-    kept_answers="A finished test of the model this one is held against, over the same questions.",
-    fixed_answers="A finished test of the model this one is held against, over the same questions.",
-    general_skill="A question set taken from a public data set. These questions measure the task, not general skill.",
-)  # fmt: skip
+def needs():
+    """{measure: what it needs before it can have a number at all}.
 
+    An empty cell that says nothing reads as a nought, and a nought is a result while a dash is
+    the absence of one: that confusion is the most common way a scorecard misleads. So every
+    measure has to be able to say why it is empty.
 
-def needs(measure):
-    """In one sentence, what would fill this measure. Nothing invented: '' when there is no reason to give."""
-    return ELSEWHERE.get(measure) or NEEDS.get(measure, "")
+    The answers are not kept here. Each card in library/measures/ already declares what it needs,
+    so that is what is read: one source of truth, which cannot drift away from the card a reader
+    opens from the information icon. A measure whose card declares nothing needs nothing beyond a
+    run that finished, and gets nothing invented for it.
+
+    Read once per request, not once per line: the cards are cached per file, but the walk over the
+    folder is not, and a scorecard has as many lines as it likes.
+    """
+    from . import library
+
+    try:
+        found = library.cards("measures")[0]
+    except (OSError, ValueError, KeyError):
+        found = {}
+    said = {k: text for k, card in found.items() if (text := (card.needs or "").strip())}
+    return {**ELSEWHERE, **said}
 
 
 def total(row):

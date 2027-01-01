@@ -72,10 +72,11 @@ def one_stage(key, experiment, stage, by_id):
         columns = [*held, *done[:4]]
         head = " | ".join(("compared: " if t in held else "") + benchmark.name_of(t) for t in columns)
         out += ["**Measured**", "", f"| Measure | {head} | Good enough |", "|---" * (len(columns) + 2) + "|"]
+        was = {t["id"]: stages.taken(key, t) for t in columns}  # Once for each test, not once for every line.
         for line in experiment.scorecard:
             cells = []
             for t in columns:
-                cell = stages.reading(key, t, line)
+                cell = stages.cell(was[t["id"]], line)
                 if not cell or cell.get("value") is None:
                     cells.append("—")
                     continue

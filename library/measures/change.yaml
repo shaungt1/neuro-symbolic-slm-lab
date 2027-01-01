@@ -7,6 +7,7 @@
   by: code
   shape: rate
   better: higher
+  needs: A finished test of the model this one is held against, over the same questions
   caution: Read the list of lost questions. An average can hide them.
 - type: measure
   format: 1

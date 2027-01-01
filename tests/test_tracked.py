@@ -40,7 +40,8 @@ def test_a_line_nothing_measures_is_reported_not_zero(key, monkeypatch):
     one = dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="Set",
                split="development", draft_keys=[], stage=None, label="", target={"precision": "bf16"})  # fmt: skip
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: [one])
-    monkeypatch.setattr(stages, "reading", lambda k, t, line: (
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: (
         dict(value=0.5) if line.metric == "accuracy" else dict(value=None)))  # fmt: skip
     out = stages.tracked(key)
     by = {x["id"]: x for x in out["lines"]}
@@ -57,7 +58,8 @@ def test_the_runs_come_back_oldest_first(key, monkeypatch):
                     split="development", draft_keys=[], stage=None, label="", target={})  # fmt: skip
     listed = [one(3, "2027-03-01T00:00:00+00:00"), one(1, "2027-01-01T00:00:00+00:00"), one(2, "2027-02-01T00:00:00+00:00")]
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
-    monkeypatch.setattr(stages, "reading", lambda k, t, line: dict(value=0.1))
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=0.1))
     assert [t["id"] for t in stages.tracked(key)["tests"]] == ["t1", "t2", "t3"]
 
 
@@ -69,7 +71,8 @@ def test_a_test_that_did_not_finish_is_left_out(key, monkeypatch):
         dict(id="gone", status="failed", created="2027-01-03T00:00:00+00:00", model="m", set_name="S", split=None, draft_keys=[], stage=None, label="", target={}),
     ]  # fmt: skip
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
-    monkeypatch.setattr(stages, "reading", lambda k, t, line: dict(value=1.0))
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=1.0))
     assert [t["id"] for t in stages.tracked(key)["tests"]] == ["done"]
 
 
@@ -79,7 +82,8 @@ def test_a_draft_test_is_marked_as_one(key, monkeypatch):
     listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S",
                    split=None, draft_keys=["case-1"], stage=None, label="", target={})]  # fmt: skip
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
-    monkeypatch.setattr(stages, "reading", lambda k, t, line: dict(value=1.0))
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=1.0))
     assert stages.tracked(key)["tests"][0]["draft"] is True
 
 
@@ -91,7 +95,8 @@ def test_the_stage_a_test_belongs_to_comes_with_its_name(key, monkeypatch):
     listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S",
                    split=None, draft_keys=[], stage="s1", label="", target={})]  # fmt: skip
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
-    monkeypatch.setattr(stages, "reading", lambda k, t, line: dict(value=1.0))
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=1.0))
     t = stages.tracked(key)["tests"][0]
     assert t["stage"] == "s1" and t["stage_name"] == "Stage 1 — the plain model"
 
@@ -108,27 +113,45 @@ def test_every_line_carries_the_unit_it_is_read_in(key, monkeypatch):
     assert units["response_ms"] == "ms"
 
 
-def test_an_empty_line_says_what_would_fill_it(key, monkeypatch):
-    """A dash that explains itself is a measurement; a dash that does not is read as a nought."""
+def test_an_empty_line_says_what_would_fill_it_in_the_librarys_own_words(key, monkeypatch):
+    """A dash that explains itself is a measurement; a dash that does not is read as a nought.
+
+    The sentence is the one on the measure's own card in library/measures/, not a second copy kept
+    beside it. A copy drifts, and then the panel and the information icon tell a reader two
+    different things about the same measure.
+    """
+    from lab import library
+
+    cards = library.cards("measures")[0]
     scored(key, [
         dict(id="repeat_agreement", name="Says the same twice", what="", metric="repeat_agreement", role="info", target=None, lower=False),
-        dict(id="drift", name="Drift", what="", metric="drift", role="info", target=None, lower=False),
+        dict(id="kept_answers", name="Kept from the baseline", what="", metric="kept_answers", role="info", target=None, lower=False),
     ])  # fmt: skip
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: [])
-    out = stages.tracked(key)
-    said = {x["name"]: x["needs"] for x in out["empty"]}
-    assert "more than once" in said["Says the same twice"]
-    assert "Visualizer" in said["Drift"]  # A test cannot give this one at all, and says so.
+    said = {x["name"]: x["needs"] for x in stages.tracked(key)["empty"]}
+    assert said["Says the same twice"] == cards["repeat_agreement"].needs
+    assert said["Kept from the baseline"] == cards["kept_answers"].needs
+    assert said["Says the same twice"].strip()  # And the card actually says something.
 
 
-def test_a_measure_with_no_reason_to_give_invents_none(key, monkeypatch):
-    """Rule 5 of the project: nothing is made up. An unknown reason stays blank, not plausible."""
+def test_a_measure_that_declares_nothing_gets_nothing_invented(key, monkeypatch):
+    """Rule 5 of the project: nothing is made up. An undeclared reason stays blank, not plausible."""
     from lab import measures
 
-    assert measures.needs("accuracy") == ""
-    scored(key, [dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False)])
+    assert "repeat_agreement" in measures.needs()
+    assert "no_such_measure_exists" not in measures.needs()
+    scored(key, [dict(id="made_up", name="Made up", what="", metric="no_such_measure_exists", role="info", target=None, lower=False)])
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: [])
-    assert stages.tracked(key)["empty"] == [dict(name="Fully right", needs="")]
+    assert stages.tracked(key)["empty"] == [dict(name="Made up", needs="")]
+
+
+def test_a_measure_that_needs_nothing_beyond_a_run_says_nothing(key, monkeypatch):
+    """Speed and size come out of any run that finished. Those cards declare nothing, by design."""
+    from lab import measures
+
+    said = measures.needs()
+    assert said.get("tokens_per_second", "") == ""
+    assert said.get("size_gb", "") == ""
 
 
 def test_a_line_that_was_measured_carries_no_reason(key, monkeypatch):
@@ -136,5 +159,6 @@ def test_a_line_that_was_measured_carries_no_reason(key, monkeypatch):
     listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S",
                    split=None, draft_keys=[], stage=None, label="", target={})]  # fmt: skip
     monkeypatch.setattr(stages.benchmark, "listing", lambda k, **kw: listed)
-    monkeypatch.setattr(stages, "reading", lambda k, t, line: dict(value=0.8))
+    monkeypatch.setattr(stages, "taken", lambda k, t: ({}, {}))
+    monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=0.8))
     assert stages.tracked(key)["lines"][0]["needs"] == ""

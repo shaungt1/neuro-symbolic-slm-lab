@@ -433,11 +433,25 @@ def numbers(key, run_id, stamp):
     return measures.values(test), test.get("summary") or {}
 
 
-def reading(key, test, line):
-    """One line of the scorecard for one test, or nothing when this test cannot say it."""
+def taken(key, test):
+    """Everything one test measured. Read it once and hand it to every line, not once per line.
+
+    The measures themselves are cached, but the look at the files that tells the cache whether they
+    are still good is not, and a scorecard is as long as its owner wants it to be.
+    """
     home = benchmark.find(test["id"])[0]
     stamp = tuple(f.stat().st_mtime_ns for name in ("predictions.jsonl", "grades.json") if (f := home / name).exists())
-    found, summary = numbers(key, test["id"], stamp)
+    return numbers(key, test["id"], stamp)
+
+
+def reading(key, test, line):
+    """One line of the scorecard for one test, or nothing when this test cannot say it."""
+    return cell(taken(key, test), line)
+
+
+def cell(taken, line):
+    """One line against what one test measured. No files are opened here."""
+    found, summary = taken
     kind, _, name = line.metric.partition(":")
     if name:
         rates = (summary.get("quality") or {}).get("fields") if kind == "field" else summary.get("groups")
@@ -456,10 +470,12 @@ def results(key, experiment, stage, compared=None):
     mine = [t for t in tests_of(key, stage.id) if t["status"] == "complete"]
     held = [t for t in tests_of(key, compared.id) if t["status"] == "complete" and t.get("split") == "test"][:1] if compared else []
     columns = [*held, *mine[:6]]
+    was = {t["id"]: taken(key, t) for t in columns}  # Once for each test, not once for every line.
     return dict(
         columns=[dict(id=t["id"], name=benchmark.name_of(t), model=t["model"], split=t.get("split"), set=t.get("set_name"),
                       help=t.get("technique_names") or [], created=t["created"], draft=bool(t["draft_keys"]), before=t in held) for t in columns],
-        rows=[dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=[reading(key, t, line) for t in columns])
+        rows=[dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"),
+                   cells=[cell(was[t["id"]], line) for t in columns])
               for line in experiment.scorecard],
     )  # fmt: skip
 
@@ -472,7 +488,8 @@ def tracked(key):
     judging a step, the other for seeing a trend, and a trend over two numbers is the only way to
     tell a real change from a run that happened to go well.
 
-    Nothing is computed twice: the same cached per-test measures the board reads.
+    Nothing is computed twice: the same cached per-test measures the board reads, looked at once
+    for each test rather than once for each line of the scorecard.
     """
     e = store.load(key)
     named = {s.id: s.name for s in e.stages}
@@ -484,16 +501,17 @@ def tracked(key):
         split=t.get("split"), created=t["created"], draft=bool(t["draft_keys"]),
         capabilities=t.get("technique_names") or [],
     ) for t in done]  # fmt: skip
-    lines = []
+    lines, said = [], measures.needs()
+    held = {t["id"]: taken(key, t) for t in done}  # Each test's files are looked at once, not once per line.
     for line in e.scorecard:
         cells = {}
         for t in done:
-            cell = reading(key, t, line)
-            if cell and cell.get("value") is not None:
-                cells[t["id"]] = dict(value=cell["value"], range=cell.get("range"),
-                                      hits=cell.get("hits"), total=cell.get("total"), ok=cell.get("ok"))  # fmt: skip
+            got = cell(held[t["id"]], line)
+            if got and got.get("value") is not None:
+                cells[t["id"]] = dict(value=got["value"], range=got.get("range"),
+                                      hits=got.get("hits"), total=got.get("total"), ok=got.get("ok"))  # fmt: skip
         lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
-                          measured=len(cells), needs=measures.needs(line.metric.partition(":")[0]) if not cells else ""))  # fmt: skip
+                          measured=len(cells), needs="" if cells else said.get(line.metric.partition(":")[0], "")))  # fmt: skip
     return dict(tests=tests, lines=lines,
                 empty=[dict(name=x["name"], needs=x["needs"]) for x in lines if not x["measured"]])  # fmt: skip
 

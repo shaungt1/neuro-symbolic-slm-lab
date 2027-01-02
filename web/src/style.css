@@ -702,3 +702,29 @@ input[type=search]{width:200px}.page .row>select[aria-label^="Which"],.page .row
 .capView>*,.capForm>*,.capAdd>*,.reader>*,.capView [data-slot=tabs],.capView [data-slot=tabs-content],.reader [data-slot=tabs]{min-width:0}.capView [data-slot=tabs-content]>*,.stack>*{min-width:0}.capView [data-slot=tabs-list],.geSide [data-slot=tabs-list]{max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap}.capView [data-slot=tabs-trigger]{flex:none}
 @media(max-width:700px){.capView .fileRow,.capFactsList>div{grid-template-columns:minmax(0,1fr);gap:5px}.capView .fileRow{flex-wrap:wrap}.capForm .wizardBody{grid-template-columns:minmax(0,1fr)}.wizardSteps button>span{font-size:12px}.capForm .row{flex-wrap:wrap}}
 .capForm textarea.tall,.capOwnBody textarea.tall,[data-slot=dialog-content] textarea.tall{height:auto;min-height:112px;max-height:38vh}
+
+/* --- The stage form. Classes start with sg, to stay clear of the Capabilities tab's own. */
+
+/* Constraints and rules: the same shape the Overview uses, one step further down. */
+.sgLines{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:15px}
+.sgLines h4{display:flex;gap:7px;align-items:center;font-size:13.5px;font-weight:570;margin:0}
+.sgLines>p.quiet{margin:0;font-size:12.5px;max-width:86ch}
+.sgLineList{display:grid;gap:11px;margin-top:3px}
+.sgLineList>li{display:flex;gap:10px;align-items:flex-start;border:1px solid #29313c;background:#141920;border-radius:12px;padding:12px 13px}
+.sgLineFields{display:grid;grid-template-columns:minmax(170px,260px) 1fr;gap:11px 17px;flex:1;min-width:0}
+@media (max-width:760px){.sgLineFields{grid-template-columns:1fr}}
+
+/* The optional helper that writes a stage's objective from a common kind of stage. */
+.sgKinds summary{font-size:12.5px;color:var(--mint);cursor:pointer;padding:5px 0}
+.sgKinds>p{margin:2px 0 9px;font-size:12.5px}
+
+/* What is put around the model. The drop area itself is drawn by the Capabilities tab. */
+.sgCaps{display:grid;gap:9px}
+.sgCaps h4{font-size:13.5px;font-weight:570;margin:0}
+.sgCaps>p.quiet{margin:0;font-size:12.5px;max-width:92ch}
+
+/* What is measured in every stage. */
+.sgMeasures{display:grid;gap:8px}
+.sgMeasures>li{display:grid;gap:3px;border-left:2px solid #29313c;padding:2px 0 2px 11px}
+.sgMeasures b{font-weight:560;font-size:13px;margin-right:7px}
+.sgMeasures small{display:block;font-size:12px;color:var(--soft);font-family:inherit;line-height:1.5}

@@ -626,7 +626,7 @@ def board(key):
             training=framework.shared_training(e, s.capabilities),
             moved=[k for k, v in old.items() if marks(e, s).get(k) != v],
         ))  # fmt: skip
-    return dict(stages=out, changes=CHANGES, starts=[dict(id=x["id"], name=x["name"], text=x["text"]) for x in STARTS],
+    return dict(stages=out, changes=CHANGES, starts=[dict(id=x["id"], name=x["name"], text=x["text"], goal=x["goal"]) for x in STARTS],
                 scorecard=[dict(x.model_dump(), unit=UNITS.get(x.metric, "percent")) for x in e.scorecard])  # fmt: skip
 
 

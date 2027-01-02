@@ -50,6 +50,7 @@ Every page of the app has a **Guide** button at the top. It says what the page i
 | [Pipelines, how they work](docs/guides/PIPELINES.md) | Make a new version of a model: what each operation does, every setting, and how it can go wrong |
 | [File formats](docs/FORMATS.md) | Choose a format for your hardware, and check that a compressed copy is right |
 | [Architecture](docs/ARCHITECTURE.md) | See how every part of the lab fits together, with diagrams |
+| [The lab for agents and scripts](docs/guides/API.md) | Use the lab from a program: every address that is described so far, with its fields and examples |
 | [Adding to the lab](docs/EXTENDING.md) | Add a capability, file type or pipeline |
 | [Model engineering manual](docs/Gemma-4-Model-Engineering.md) | Understand the methods in depth |
 

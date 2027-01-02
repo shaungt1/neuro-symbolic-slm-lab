@@ -41,38 +41,38 @@ export function StagesTab({ view, done, open }: { view: View; done: (v: View) =>
   const key = view.experiment.id, { board, set, error, read } = useBoard(key), [at, choose] = useKept(key + ".stage", "")
   const [adding, add] = useState(false), [card, edit] = useState(false), [asking, ask] = useState<Stage>(), [trouble, setTrouble] = useState("")
   const act = async (work: () => Promise<Board>) => { setTrouble(""); try { set(await work()); done(await get<View>("experiments/" + key)) } catch (e) { setTrouble(say(e)) } }
+  /* One press makes the next stage, calls it Stage N and opens it. The kind of stage is chosen
+     inside it, where the choice can be seen and changed, rather than in a dialog in front of it. */
+  async function newStage() {
+    setTrouble(""); add(true)
+    try {
+      const b = await send<Board & { added: string }>("POST", `experiments/${key}/stages`, { start: "empty" })
+      set(b); choose(b.added); done(await get<View>("experiments/" + key))
+    } catch (e) { setTrouble(say(e)) } finally { add(false) }
+  }
   if (!board) return <section>{error ? <><Problem text={"The stages could not be read. " + error} /><div><Button size="sm" variant="secondary" onClick={read}>Try again</Button></div></> : <p role="status"><LoaderCircle className="spin stInline" /> Reading the stages…</p>}</section>
   const one = board.stages.find(s => s.id === at)
   if (one) return <StagePage key={one.id} view={view} board={board} stage={one} set={set} reload={read} back={() => choose("")} go={choose} open={open} done={done} edit={() => edit(true)}>{card && <Scorecard view={view} lines={board.scorecard} close={() => edit(false)} done={v => { done(v); read() }} />}</StagePage>
   return <><section><div className="row spread wrap"><div><h3><FlaskConical />Stages of this experiment<Tip title="Stages of this experiment">
     <p>An experiment is done in steps, in order. A stage says which model it starts from, what is done to that model or that nothing is, which questions it has to answer, and what it is compared against.</p>
     <p>Work down the list. Each stage shows the next thing it needs, and keeps every go at it, kept or dropped, so nobody covers the same ground twice.</p>
-    <p>Finishing a stage locks its settings and keeps a fingerprint of the data and models it used, so a result can always be traced back to exactly what produced it.</p></Tip></h3><p>One stage is one step of the work. It says which model it starts from, what is done to that model, which questions it has to answer and what came of it. Do them from top to bottom.</p></div><Button onClick={() => add(true)}><Plus />Add a stage</Button></div><Problem text={trouble} />
-      {!board.stages.length ? <div className="stEmpty"><strong>There is no stage yet</strong><p>Most experiments begin with the stage <b>Measure the model as it is</b>. Nothing is changed in it. It shows what the model can already do, so that you can see later whether a change helped.</p><div><Button onClick={() => add(true)}><Plus />Plan the first stage</Button></div></div> :
+    <p>Finishing a stage locks its settings and keeps a fingerprint of the data and models it used, so a result can always be traced back to exactly what produced it.</p></Tip></h3><p>One stage is one step of the work. It says which model it starts from, what is done to that model, which questions it has to answer and what came of it. Do them from top to bottom.</p></div>{board.stages.length > 0 && <Button disabled={adding} onClick={newStage}><Plus />Add stage {board.stages.length + 1}</Button>}</div><Problem text={trouble} />
+      {!board.stages.length ? <div className="stEmpty"><strong>There is no stage yet</strong><p>Stage 1 of most experiments measures one model exactly as it is, changing nothing about it. That is what every later stage is held against: without it you can show that a model scored well, but not that anything you did caused it.</p><div><Button disabled={adding} onClick={newStage}><Plus />Add stage 1</Button></div></div> :
         <ol className="stageList">{board.stages.map((s, i) => { const next = s.steps.find(x => !x.done); return <li key={s.id}><button className="stageCard" onClick={() => choose(s.id)}><span className="stNum">{i + 1}</span><span className="grow"><strong>{s.name}</strong><span>{s.goal || "No goal written yet"}</span><small>{s.done ? s.result : next ? `Next: ${next.name}. ${next.why}` : "Every step is filled in."}</small></span><span className={"tag at-" + s.state}>{STATES[s.state]}</span><ArrowRight aria-hidden /></button>
           <div className="row"><Button size="icon-sm" variant="ghost" disabled={i === 0} aria-label={`Move ${s.name} up`} title="Move up" onClick={() => act(() => send("POST", `experiments/${key}/stages/${s.id}/move`, { by: -1 }))}><ArrowUp /></Button><Button size="icon-sm" variant="ghost" disabled={i === board.stages.length - 1} aria-label={`Move ${s.name} down`} title="Move down" onClick={() => act(() => send("POST", `experiments/${key}/stages/${s.id}/move`, { by: 1 }))}><ArrowDown /></Button>
             <Button size="icon-sm" variant="ghost" aria-label={`Copy ${s.name}`} title="Copy this stage with its settings, without its results" onClick={() => act(() => send("POST", `experiments/${key}/stages`, { copy_of: s.id }))}><Copy /></Button><Button size="icon-sm" variant="ghost" disabled={!!s.done} aria-label={`Remove ${s.name}`} title={s.done ? "Finished. Open it and reopen it first" : "Remove"} onClick={() => ask(s)}><Trash2 /></Button></div></li> })}</ol>}</section>
     <section><div className="row spread wrap"><div><h3><Ruler />Scorecard<Tip title="Scorecard">The same list of measurements for every stage, so the stages can be compared. Decide what is good enough before you see a result. Otherwise it is easy to be happy with whatever comes out.</Tip></h3><p>What is measured in every stage, and what would be good enough.</p></div><Button size="sm" variant="secondary" onClick={() => edit(true)}><Pencil />{board.scorecard.length ? "Change the scorecard" : "Set up the scorecard"}</Button></div>
       {board.scorecard.length ? <div className="table stTable"><table><thead><tr><th scope="col">Measurement</th><th scope="col">What it is for</th><th scope="col">Good enough</th></tr></thead><tbody>{board.scorecard.map(l => <tr key={l.id}><th scope="row">{l.name}<small>{l.what}</small></th><td>{ROLES[l.role][0]}</td><td>{limit(l)}</td></tr>)}</tbody></table></div> : <p>Nothing is measured yet. The lab can propose a list that fits the answers of this experiment.</p>}</section>
-    {adding && <AddStage board={board} close={() => add(false)} make={async body => { const b = await send<Board & { added: string }>("POST", `experiments/${key}/stages`, body); set(b); add(false); choose(b.added); done(await get<View>("experiments/" + key)) }} />}
     {card && <Scorecard view={view} lines={board.scorecard} close={() => edit(false)} done={v => { done(v); read() }} />}
     {asking && <Confirm title={`Remove the stage ${asking.name}?`} text="Its settings and notes are removed. Models, adapters and tests that it made stay in the experiment." action="Remove the stage" onClose={() => ask(undefined)} onDone={() => act(() => send("DELETE", `experiments/${key}/stages/${asking.id}`))} />}</>
 }
 const limit = (l: Line) => l.target == null ? "No limit set" : `${reads(l.target, l.unit)} ${l.lower ? "or less" : "or more"}`
 
-function AddStage({ board, close, make }: { board: Board; close: () => void; make: (body: { start: string; name: string }) => Promise<void> }) {
-  const [start, choose] = useState(board.stages.length ? "train" : "baseline"), [name, setName] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false)
-  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-2xl"><DialogTitle>Add a stage</DialogTitle><DialogDescription>Choose what the stage is for. It fills in what it can, and you can change everything afterwards. Nothing runs yet.</DialogDescription>
-    <form className="stack stPlainForm" onSubmit={async e => { e.preventDefault(); setBusy(true); setError(""); try { await make({ start, name }) } catch (x) { setError(say(x)); setBusy(false) } }}>
-      <fieldset className="stPicks"><legend>What do you want to do?</legend>{board.starts.map(s => <label key={s.id} className={"stPick" + (start === s.id ? " on" : "")}><input type="radio" name="start" checked={start === s.id} onChange={() => choose(s.id)} /><span><strong>{s.name}</strong><small>{s.text}</small></span></label>)}</fieldset>
-      <Label text="Name of the stage (optional)"><input value={name} maxLength={120} placeholder={board.starts.find(s => s.id === start)?.name} onChange={e => setName(e.target.value)} /></Label>
-      <Problem text={error} /><div className="row"><Button type="submit" disabled={busy}>Add the stage</Button><Button type="button" variant="secondary" onClick={close}>Cancel</Button></div></form></DialogContent></Dialog>
-}
 
 /* --- One stage, step by step */
 
-type Draft = Pick<Stage, "name" | "goal" | "models" | "compare" | "unchanged" | "changes" | "precision" | "capabilities" | "practice" | "final">
-const drafted = (s: Stage): Draft => ({ name: s.name, goal: s.goal, models: s.models, compare: s.compare, unchanged: s.unchanged, changes: s.changes, precision: s.precision, capabilities: s.capabilities, practice: s.practice, final: s.final })
+type Draft = Pick<Stage, "name" | "goal" | "constraints" | "rules" | "instructions" | "models" | "compare" | "unchanged" | "changes" | "precision" | "capabilities" | "practice" | "final">
+const drafted = (s: Stage): Draft => ({ name: s.name, goal: s.goal, constraints: s.constraints ?? [], rules: s.rules ?? [], instructions: s.instructions ?? "", models: s.models, compare: s.compare, unchanged: s.unchanged, changes: s.changes, precision: s.precision, capabilities: s.capabilities, practice: s.practice, final: s.final })
 
 function StagePage({ view, board, stage: s, set, reload, back, go, open, done, edit, children }: { view: View; board: Board; stage: Stage; set: (b: Board) => void; reload: () => void; back: () => void; go: (id: string) => void; open: (tab: string) => void; done: (v: View) => void; edit: () => void; children: ReactNode }) {
   const key = view.experiment.id, url = `experiments/${key}/stages/${s.id}`, index = board.stages.indexOf(s)
@@ -82,7 +82,7 @@ function StagePage({ view, board, stage: s, set, reload, back, go, open, done, e
   const act = async (work: () => Promise<Board>) => { setError(""); setBusy(true); try { set(await work()); return true } catch (e) { setError(say(e)); return false } finally { setBusy(false) } }
   const save = () => dirty ? act(() => send("PATCH", url, d)) : Promise.resolve(true)
   const away = (work: () => void) => dirty ? leave(() => work) : work()
-  const shown = { goal: <Goal d={d} put={put} board={board} stage={s} />, model: <Start d={d} put={put} view={view} open={open} />, change: <What d={d} put={put} view={view} board={board} open={open} />, data: <Questions d={d} put={put} view={view} board={board} open={open} edit={edit} />, run: <Run view={view} stage={s} dirty={dirty} set={set} reload={reload} />, result: <Result view={view} stage={s} act={act} done={done} /> }[step] ?? null
+  const shown = { goal: <Purpose d={d} put={put} board={board} stage={s} />, model: <Start d={d} put={put} view={view} open={open} />, change: <What d={d} put={put} view={view} board={board} open={open} stage={s} done={done} />, data: <Questions d={d} put={put} view={view} board={board} open={open} edit={edit} />, run: <Run view={view} stage={s} dirty={dirty} set={set} reload={reload} />, result: <Result view={view} stage={s} act={act} done={done} /> }[step] ?? null
   const settings = at < 4
   return <><div role="navigation" aria-label="Where you are" className="stCrumbs"><Button size="sm" variant="ghost" onClick={() => away(back)}><ArrowLeft />All stages</Button>{index > 0 && <Button size="sm" variant="ghost" onClick={() => away(() => go(board.stages[index - 1].id))}>Previous stage</Button>}{index < board.stages.length - 1 && <Button size="sm" variant="ghost" onClick={() => away(() => go(board.stages[index + 1].id))}>Next stage</Button>}</div>
     <div className="stageHead"><small className="mint">Stage {index + 1} of {board.stages.length}</small><h2>{s.name}</h2><span className={"tag at-" + s.state}>{STATES[s.state]}</span></div>
@@ -98,24 +98,93 @@ function StagePage({ view, board, stage: s, set, reload, back, go, open, done, e
 
 type Part = { d: Draft; put: (p: Partial<Draft>) => void }
 
-function Goal({ d, put, board, stage }: Part & { board: Board; stage: Stage }) {
-  return <div className="stack"><Label text="Name"><input value={d.name} maxLength={120} onChange={e => put({ name: e.target.value })} /></Label>
-    <Label text="What do you want to know after this stage?"><Textarea value={d.goal} placeholder="For example: does training on our examples raise the share of fully right answers without more wrong approvals?" onChange={e => put({ goal: e.target.value })} /></Label>
-    <Label text="Compare the result with" tip="The scorecard then shows the final test of that stage beside this one. Usually this is the stage in which the unchanged model was measured."><select value={d.compare ?? ""} onChange={e => put({ compare: e.target.value || null })}><option value="">Nothing. This is the starting point</option>{board.stages.filter(s => s.id !== stage.id).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Label></div>
+/* Lines of free text the owner writes about one stage: what it has to work inside, and the
+   rules it holds itself to. The same shape as the experiment's own, one step further down. */
+function Lines({ title, lead, icon, placeholder, empty, rows, onChange }: {
+  title: string; lead: string; icon: ReactNode; placeholder: string; empty: string
+  rows: Item[]; onChange: (rows: Item[]) => void
+}) {
+  const put = (i: number, part: Partial<Item>) => onChange(rows.map((r, n) => n === i ? { ...r, ...part } : r))
+  return <div className="sgLines"><div className="row spread wrap"><h4>{icon}{title}</h4>
+    <Button type="button" size="sm" variant="secondary" onClick={() => onChange([...rows, { name: "", note: "" }])}><Plus />Add one</Button></div>
+    <p className="quiet">{lead}</p>
+    {!rows.length ? <p className="quiet">{empty}</p>
+      : <ul className="plain sgLineList">{rows.map((r, i) => <li key={i}>
+        <div className="sgLineFields">
+          <Label text="In a few words"><Input value={r.name} placeholder={placeholder} onChange={e => put(i, { name: e.target.value })} /></Label>
+          <Label text="What it means for this stage" wide><Textarea value={r.note} onChange={e => put(i, { note: e.target.value })} /></Label></div>
+        <Button type="button" size="icon-sm" variant="ghost" title={"Delete " + (r.name || "this line")} aria-label={"Delete " + (r.name || "this line")}
+          onClick={() => onChange(rows.filter((_, n) => n !== i))}><Trash2 /></Button></li>)}</ul>}
+  </div>
 }
 
+/* Step one. What this stage is for, before anything is chosen to do it with: its name, what it
+   should tell you by the end, what it cannot change, the rules it keeps, and which earlier
+   stage its result is read against. */
+function Purpose({ d, put, board, stage }: Part & { board: Board; stage: Stage }) {
+  const kind = (k: Board["starts"][number]) => put({ name: d.name, goal: k.goal || d.goal, unchanged: k.id === "baseline" || k.id === "help", changes: k.id === "baseline" || k.id === "help" ? [] : d.changes })
+  return <div className="stack">
+    <div className="fields">
+      <Label text="Name of this stage" tip="It is called Stage 1, Stage 2 and so on until you give it a name. Name it for what it does, so the list of stages reads as the plan of the experiment.">
+        <Input value={d.name} maxLength={120} onChange={e => put({ name: e.target.value })} /></Label>
+      <Label text="Which earlier stage is its result read against?" tip="The scorecard then shows that stage's final test beside this one, question by question. It is usually the stage where the model was measured with nothing done to it.">
+        <Pick value={d.compare ?? ""} onChange={e => put({ compare: e.target.value || null })} aria-label="Which earlier stage is its result read against?">
+          <option value="">Nothing. This stage is the starting point</option>
+          {board.stages.filter(s => s.id !== stage.id).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</Pick></Label>
+    </div>
+    <Label text="What do you want to know by the end of this stage?" wide
+      tip="The objective of this one step, not of the whole experiment. Write it so that the result could answer it: a sentence you could be wrong about is an objective, and one you could not is a description.">
+      <Textarea className="tall" value={d.goal} placeholder="For example: does training on our own examples raise the share of fully right answers without approving more people who should have been refused?" onChange={e => put({ goal: e.target.value })} /></Label>
+
+    {board.starts.length > 0 && <details className="sgKinds"><summary><Wand2 className="stInline" aria-hidden /> Fill this in from a common kind of stage</summary>
+      <p className="quiet">Each of these writes an objective and sets whether the model itself is changed. Everything it writes can be changed afterwards, and nothing runs.</p>
+      <div className="stChoices">{board.starts.filter(k => k.id !== "empty").map(k => <button type="button" key={k.id} onClick={() => kind(k)}><strong>{k.name}</strong><span>{k.text}</span></button>)}</div></details>}
+
+    <Separator />
+    <Lines icon={<Lock className="stInline" aria-hidden />} title="What this stage has to work inside" rows={d.constraints ?? []} onChange={constraints => put({ constraints })}
+      lead="Anything this one step cannot change: the card it has to fit on, the data it is allowed to use, how long it may take. The limits of the whole experiment are on the Overview; these are the ones that apply here only."
+      placeholder="Must fit in 24 GB"
+      empty="Nothing written down yet. Whoever reads this result later has no other way of knowing what you were working inside." />
+    <Lines icon={<Scale className="stInline" aria-hidden />} title="Rules this stage keeps" rows={d.rules ?? []} onChange={rules => put({ rules })}
+      lead="What you hold yourself to while you run it, so that the result means what it says: the final test opened once and not before the end, no training on questions it will be scored on, one thing changed at a time."
+      placeholder="Open the final test once only"
+      empty="No rules written down yet. The rules are what separate a measurement from a demonstration, and they are worth stating even when they seem obvious." />
+  </div>
+}
+
+/* Step two. Which model this stage starts from. The two kinds are kept apart on purpose: a
+   model the experiment was given is read and never altered, while a model an earlier stage
+   produced carries everything that was done to it, and reading a result means knowing which
+   of the two you are looking at. */
 function Start({ d, put, view, open }: Part & { view: View; open: (tab: string) => void }) {
   const { models } = useLab(), mine = modelsOf(view, models)
-  return <div className="stack"><fieldset className="stPicks"><legend>Models this stage works on</legend><p>With more than one, the same is done to each of them, so you can compare them fairly.</p>
-    {mine.map(m => <label key={m.id} className={"stPick" + (d.models.includes(m.id) ? " on" : "")}><input type="checkbox" checked={d.models.includes(m.id)} onChange={() => put({ models: flip(d.models, m.id) })} /><span><strong>{m.name}</strong><small>{m.experiment ? `Made in this experiment${m.parent ? " from " + m.parent : ""}${m.method ? " by " + m.method : ""}` : "An original. It is only read, never changed"} · {size(m.bytes)}{!m.ready && " · not on this computer yet"}</small></span></label>)}
-    {!mine.length && <p className="note">This experiment has no model yet.</p>}</fieldset><div><Button size="sm" variant="secondary" onClick={() => open("models")}>Choose other models for this experiment</Button></div></div>
+  const core = mine.filter(m => !m.experiment), made = mine.filter(m => m.experiment)
+  const group = (rows: typeof mine, title: string, lead: string) => rows.length > 0 && <fieldset className="stPicks" key={title}><legend>{title}</legend><p>{lead}</p>
+    {rows.map(m => <label key={m.id} className={"stPick" + (d.models.includes(m.id) ? " on" : "")}>
+      <input type="checkbox" checked={d.models.includes(m.id)} onChange={() => put({ models: flip(d.models, m.id) })} />
+      <span><strong>{m.name}</strong>
+        <small>{m.experiment ? `Made in ${m.experiment}${m.parent ? " from " + m.parent : ""}${m.method ? " by " + m.method : ""}` : "Read only. Anything done to it makes a copy and leaves this one alone"} · {size(m.bytes)}</small>
+        {!m.ready && <small className="note">Not on this computer yet. It is fetched before the stage runs.</small>}</span></label>)}</fieldset>
+  return <div className="stack">
+    <p>One model to a stage is the usual way, because then whatever the result shows belongs to that model. Choosing more than one does the same work to each of them and scores them side by side, which is worth doing only when the comparison between them is the point of the stage.</p>
+    {!mine.length
+      ? <div className="stEmpty"><strong>This experiment has no model yet</strong><p>A stage has nothing to work on until the experiment has been given at least one model. Models are chosen on the Models tab, and an original is only ever read.</p><div><Button onClick={() => open("models")}>Open the models</Button></div></div>
+      : <>{group(core, "Models this experiment started from", "Given to the experiment and never changed by it. Anything done to one of these makes a copy that belongs to this experiment.")}
+        {group(made, "Models made in an experiment", "Produced by an earlier stage. Each one carries everything that was done to it, which is what makes it worth testing on its own.")}
+        {!made.length && <p className="quiet">No stage has produced a model yet, so there is nothing here but the models this experiment started from.</p>}
+        <div className="row wrap">{d.models.length > 1 && <Badge variant="secondary">{plural(d.models.length, "model")} in this stage</Badge>}
+          <Button size="sm" variant="secondary" onClick={() => open("models")}>Give this experiment other models</Button></div></>}
+  </div>
 }
 
-function What({ d, put, view, board, open }: Part & { view: View; board: Board; open: (tab: string) => void }) {
+function What({ d, put, view, board, open, stage, done }: Part & { view: View; board: Board; open: (tab: string) => void; stage: Stage; done: (v: View) => void }) {
   const { catalog, models } = useLab(), [adding, add] = useState(false), known = catalog?.pipelines ?? []
+  /* A stage that uses none should not be shown every capability the experiment owns. The
+     switch starts on only when this stage already uses one. */
+  const [wanted, want] = useState(d.capabilities.length > 0)
   const change = (i: number, part: Partial<Change>) => put({ changes: d.changes.map((c, n) => n === i ? { ...c, ...part } : c) })
   const step = (i: number, by: number) => { const l = [...d.changes]; l.splice(i + by, 0, l.splice(i, 1)[0]); put({ changes: l }) }
-  const caps = view.experiment.capabilities, first = models.find(m => m.id === d.models[0])
+  const first = models.find(m => m.id === d.models[0])
   return <div className="stack"><fieldset className="stPicks two"><legend>Is the model itself changed?</legend>
     <label className={"stPick" + (d.unchanged ? " on" : "")}><input type="radio" name="touch" checked={d.unchanged} onChange={() => put({ unchanged: true, changes: [] })} /><span><strong>No, test it as it is</strong><small>For a starting point, or to see what help around the model adds.</small></span></label>
     <label className={"stPick" + (!d.unchanged ? " on" : "")}><input type="radio" name="touch" checked={!d.unchanged} onChange={() => put({ unchanged: false })} /><span><strong>Yes, make a changed copy</strong><small>Train it, remove parts, or make it smaller. The original stays as it is.</small></span></label></fieldset>
@@ -128,24 +197,57 @@ function What({ d, put, view, board, open }: Part & { view: View; board: Board; 
           {basic.length > 0 && <div className="fields">{basic.map(control)}</div>}{more.length > 0 && <details><summary>More settings ({more.length}). The normal values are filled in</summary><div className="fields">{more.map(control)}</div></details>}
           <Label text={"Why you do this" + (reason?.required ? " (needed)" : "")} tip="Kept with the new model, so that anyone can see later why it exists."><input value={c.why} maxLength={600} onChange={e => change(i, { why: e.target.value })} /></Label></div> })}
       <div><Button size="sm" variant="secondary" onClick={() => add(true)}><Plus />{d.changes.length ? "Add another step" : "Choose what is done"}</Button></div></div>}
-    <fieldset className="stPicks"><legend>Help around the model</legend><p>Capabilities of this experiment that supply facts, guide the answer or check it. The model is always tested <b>alone</b> as well, so you see what the help adds.</p>
-      {caps.map(c => { const open_ = view.problems[c.id]; return <label key={c.id} className={"stPick" + (d.capabilities.includes(c.id) ? " on" : "")}><input type="checkbox" checked={d.capabilities.includes(c.id)} onChange={() => put({ capabilities: flip(d.capabilities, c.id) })} /><span><strong>{c.name}</strong><small>{c.description || view.offers.find(k => k.id === c.kind)?.summary}</small>{open_ && <small className="note">Not ready: {open_.join("; ")}</small>}</span></label> })}
-      {!caps.length && <p>This experiment has no capability yet. That is fine for a stage without help.</p>}<div><Button type="button" size="sm" variant="ghost" onClick={() => open("capabilities")}>Open the capabilities</Button></div></fieldset>
+    <Separator />
+    <div className="sgCaps"><h4>What is put around the model</h4>
+      <p className="quiet">Capabilities of this experiment that supply facts, shape the answer or check it afterwards. The weights are untouched, so each one can be switched on and off by itself. Drag one in, or press its plus. The model is always asked <b>alone</b> as well, so the score shows what the capability added rather than what the pair of them managed together.</p>
+      {!wanted ? <p className="quiet">This stage uses none, so the model is asked exactly as it is. That is what a stage measuring a model on its own should do. Turn this on to put something around it.</p>
+        : <StageCapabilities view={view} stage={stage} value={d.capabilities} onChange={capabilities => put({ capabilities })} done={done} open={open}
+            changes={d.changes} useTraining={change => put({ unchanged: false, changes: [...d.changes, change] })} />}
+      <label className="row toggle"><input type="checkbox" checked={wanted} onChange={e => { want(e.target.checked); if (!e.target.checked) put({ capabilities: [] }) }} />
+        <span><strong>Put capabilities around the model in this stage</strong><small>Off, the model is asked on its own and nothing is added to the question. Turning it off again takes every capability out of this stage.</small></span></label></div>
     <Label text="How the model is loaded for the tests" tip="A smaller form needs less memory and may answer slightly worse. A copy that is already compressed keeps its own form."><select value={d.precision} onChange={e => put({ precision: e.target.value })}><option value="bf16">Full quality (16 bit)</option><option value="int8">Half the memory (8 bit)</option><option value="nf4">A quarter of the memory (4 bit)</option></select></Label>
     {adding && <Dialog open onOpenChange={add}><DialogContent className="reader sm:max-w-3xl"><DialogTitle>What is done to the model?</DialogTitle><DialogDescription>Choose one. You fill in its settings next. Nothing starts now.</DialogDescription>
       {(["Train", "Shrink"] as const).map(g => <div key={g}><h4>{g === "Train" ? "Teach it something" : "Make it smaller or remove parts"}</h4><div className="stChoices">{known.filter(p => p.group === g && board.changes.includes(p.id)).map(p => { const no = first && p.needs && !d.changes.length && !first.can.includes(p.needs); return <button key={p.id} disabled={!!no} onClick={() => { put({ changes: [...d.changes, { pipeline: p.id, values: {}, why: "" }] }); add(false) }}><strong>{p.name}</strong><span>{p.summary}</span><small>{no ? `Not possible with ${first.name}. ${first.cannot?.[p.needs!] ?? ""}` : "Gives: " + p.makes}</small></button> })}</div></div>)}</DialogContent></Dialog>}</div>
 }
 
+/* What each split of questions is for, said on the page. "Test cases" on its own tells a
+   reader nothing: every set in the lab is test cases of some sort, and which sort decides
+   whether a score from it may be reported at all. */
+const SPLITS: Record<string, string> = {
+  development: "For working with. Read the answers, learn from the mistakes, change things and ask again.",
+  demo: "A handful to look at by hand, to see what the answers actually look like.",
+  calibration: "For settling the instruction and the marking before anything is measured.",
+  test: "Held back. A model must never be trained or tuned on these, or its score means nothing.",
+}
+
 function Questions({ d, put, view, board, open, edit }: Part & { view: View; board: Board; open: (tab: string) => void; edit: () => void }) {
   const sets = view.experiment.resources.filter(r => r.kind === "questions")
+  const describe = (r: typeof sets[number]) => [
+    plural(r.count ?? 0, "question"),
+    r.split ? SPLITS[r.split] ?? r.split : "No kind set, so the lab cannot tell what it may be used for",
+    r.reviewed_by ? "answers confirmed by " + r.reviewed_by : "answers not confirmed by anybody yet",
+  ].join(" · ") + (r.note ? " · " + r.note : "")
   const pick = (field: "practice" | "final", title: string, text: string, fit: typeof sets) => <fieldset className="stPicks"><legend>{title}</legend><p>{text}</p>
-    <label className={"stPick" + (!d[field] ? " on" : "")}><input type="radio" name={field} checked={!d[field]} onChange={() => put({ [field]: null })} /><span><strong>None</strong></span></label>
-    {fit.map(r => <label key={r.id} className={"stPick" + (d[field] === r.id ? " on" : "")}><input type="radio" name={field} checked={d[field] === r.id} onChange={() => put({ [field]: r.id })} /><span><strong>{r.name}</strong><small>{plural(r.count ?? 0, "question")} · {r.reviewed_by ? "answers confirmed by " + r.reviewed_by : "answers not confirmed yet"}{r.note && " · " + r.note}</small></span></label>)}
-    {!fit.length && <p className="note">There is no such set yet.</p>}</fieldset>
-  return <div className="stack">{pick("practice", "Practice questions", "Ask these as often as you like while you work on the stage. You may read the answers and learn from the mistakes.", sets.filter(r => r.split !== "test"))}
-    {pick("final", "Final test", "Kept closed until the stage is ready. A model must never be trained or tuned with these. Otherwise the score says nothing.", sets.filter(r => r.split === "test"))}
-    <div><Button size="sm" variant="secondary" onClick={() => open("data")}><Database />Open the data</Button></div>
-    <div><div className="row spread wrap"><h4>What is measured</h4><Button size="sm" variant="secondary" onClick={edit}><Pencil />{board.scorecard.length ? "Change the scorecard" : "Set up the scorecard"}</Button></div>{board.scorecard.length ? <ul className="plain">{board.scorecard.map(l => <li key={l.id}><b>{l.name}</b>: {limit(l)}. {l.what}</li>)}</ul> : <p className="note">The scorecard is empty. The final test cannot start without it.</p>}</div></div>
+    <label className={"stPick" + (!d[field] ? " on" : "")}><input type="radio" name={field} checked={!d[field]} onChange={() => put({ [field]: null })} /><span><strong>None</strong><small>This stage asks nothing of this kind.</small></span></label>
+    {fit.map(r => <label key={r.id} className={"stPick" + (d[field] === r.id ? " on" : "")}><input type="radio" name={field} checked={d[field] === r.id} onChange={() => put({ [field]: r.id })} /><span><strong>{r.name}</strong><small>{describe(r)}</small></span></label>)}
+    {!fit.length && <p className="note">This experiment has no question set of that kind. Add one on the Data tab and say which kind it is.</p>}</fieldset>
+  return <div className="stack">
+    {pick("practice", "Questions to work with", "Asked as often as you like while you work on this stage. You may read the answers and change what you are doing because of them, which is exactly why a score from these may never be reported as the result.", sets.filter(r => r.split !== "test"))}
+    {pick("final", "The final test", "Opened once, at the end, when the stage is finished being worked on. Nothing in this set may have been used to train or tune anything the stage produced.", sets.filter(r => r.split === "test"))}
+    <div><Button size="sm" variant="secondary" onClick={() => open("data")}><Database />Open the data of this experiment</Button></div>
+
+    <Separator />
+    <Label text="Anything extra said to the model in this stage only" wide
+      tip="Added after the instruction the whole experiment sends, which is on the Data tab. Leave it empty unless the stage is about the wording: two stages that say different things to the model are not measuring the same question, so whatever is written here is recorded with the result and shown beside the score.">
+      <Textarea value={d.instructions ?? ""} placeholder="Usually empty. Every stage asking the same thing is what makes two stages comparable." onChange={e => put({ instructions: e.target.value })} /></Label>
+    {(d.instructions ?? "").trim() !== "" && <p className="notice">This stage says something to the model that the others do not. Its result is still worth having, but it does not compare cleanly with a stage that asks the plain question.</p>}
+
+    <Separator />
+    <div><div className="row spread wrap"><h4>What is measured</h4><Button size="sm" variant="secondary" onClick={edit}><Pencil />{board.scorecard.length ? "Change what is measured" : "Choose what is measured"}</Button></div>
+      <p className="quiet">The same measurements are taken in every stage of this experiment, which is what lets one stage be held against another. Change them here and they change everywhere.</p>
+      {board.scorecard.length
+        ? <ul className="plain sgMeasures">{board.scorecard.map(l => <li key={l.id}><b>{l.name}</b> <Badge variant="outline">{limit(l)}</Badge><small>{l.what}</small></li>)}</ul>
+        : <p className="note">Nothing is measured yet, and the final test cannot be opened until something is. Press the button above: the lab can propose a list that fits the kind of answers this experiment asks for.</p>}</div></div>
 }
 
 const ACTIONS = [["make", "Make the changed model", "Runs the work you chose. It can take minutes or hours and uses the graphics card."], ["practice", "Test with the practice questions", "The model answers the practice questions. Repeat this until you are satisfied."], ["final", "Open the final test", "The model answers the questions it was never tuned on. This is the result that counts."]] as const

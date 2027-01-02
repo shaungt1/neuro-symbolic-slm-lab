@@ -6,17 +6,17 @@ import { ToolsTab } from "./Tools"
 import { Context, type Lab } from "./session"
 import { reads, type Stage, type View } from "./types"
 
-const names = [["goal", "Goal"], ["model", "Start from"], ["change", "What changes"], ["data", "Questions"], ["run", "Run"], ["result", "Result"]]
-const stage = (id: string, more = {}): Stage => ({ id, name: "Stage " + id, goal: "Find out", models: ["small"], compare: null, unchanged: true, changes: [], precision: "bf16", capabilities: [], practice: "p", final: null, result: "", failed: "", tried: [], makes: [], done: null, state: "planned", steps: names.map(([id, name]) => ({ id, name, done: false, why: "" })), runs: [], ready: [], waiting: [], moved: [], results: { columns: [], rows: [] }, ...more })
+const names = [["goal", "What this stage is for"], ["model", "Which model it works on"], ["change", "What is applied to it"], ["data", "What it is asked and what is measured"], ["run", "Run it"], ["result", "What came of it"]]
+const stage = (id: string, more = {}): Stage => ({ id, name: "Stage " + id, goal: "Find out", constraints: [], rules: [], instructions: "", models: ["small"], compare: null, unchanged: true, changes: [], precision: "bf16", capabilities: [], practice: "p", final: null, result: "", failed: "", tried: [], makes: [], done: null, state: "planned", steps: names.map(([id, name]) => ({ id, name, done: false, why: "" })), runs: [], ready: [], waiting: [], moved: [], results: { columns: [], rows: [] }, ...more })
 const line = { id: "right", name: "Fully right", what: "All parts", metric: "accuracy", role: "goal", target: 0.98, lower: false, unit: "percent" }
 const view = { experiment: { id: "EXP-009", name: "Nine", models: ["small"], capabilities: [], resources: [{ id: "p", kind: "questions", name: "Practice set", split: "development", count: 4, reviewed_by: "", note: "" }], plan_lock: null }, problems: {}, offers: [], own: [], plugins: { own: [], shared: [] }, folder: "x", adapters: [], sets: [], techniques: [] } as unknown as View
 const model = { id: "small", name: "Small", ready: true, bytes: 1e9, can: [], experiment: null }
-let board: { stages: Stage[]; changes: string[]; starts: { id: string; name: string; text: string }[]; scorecard: unknown[] }, plan: Record<string, unknown>, asked: { method: string; path: string; body: unknown }[]
+let board: { stages: Stage[]; changes: string[]; starts: { id: string; name: string; text: string; goal: string }[]; scorecard: unknown[] }, plan: Record<string, unknown>, asked: { method: string; path: string; body: unknown }[]
 
 beforeEach(() => {
   sessionStorage.clear(); asked = []
   vi.stubGlobal("ResizeObserver", class { observe() { } unobserve() { } disconnect() { } })
-  board = { stages: [stage("one"), stage("two")], changes: [], starts: [{ id: "baseline", name: "Measure the model as it is", text: "Nothing is changed." }], scorecard: [line] }
+  board = { stages: [stage("one"), stage("two")], changes: [], starts: [{ id: "baseline", name: "Measure the model as it is", text: "Nothing is changed.", goal: "Find out what the unchanged model can already do." }], scorecard: [line] }
   plan = { action: "practice", stops: [], notes: ["A note"], questions: 4, items: [{ title: "Ask Small", does: "Alone.", gives: "A test.", pipeline: "benchmark", values: { model: "small" } }] }
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const path = url.replace("/api/experiments/EXP-009", "").replace("/api/", ""), method = init?.method ?? "GET"
@@ -30,13 +30,13 @@ const show = (page = <StagesTab view={view} done={() => undefined} open={() => u
 it("leads through a stage and comes back to the same step after a refresh", async () => {
   show(); fireEvent.click(await screen.findByRole("button", { name: /^2Stage two/ }))
   const steps = await screen.findByRole("list", { name: "Steps of this stage" })
-  expect(within(steps).getByRole("button", { name: /1\. Goal/ }).getAttribute("aria-current")).toBe("step")
-  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Another name" } })
+  expect(within(steps).getByRole("button", { name: /1\. What this stage is for/ }).getAttribute("aria-current")).toBe("step")
+  fireEvent.change(screen.getByLabelText("Name of this stage"), { target: { value: "Another name" } })
   fireEvent.click(screen.getByRole("button", { name: /Save and continue/ }))
   await waitFor(() => expect(asked.some(a => a.method === "PATCH" && a.path === "/stages/two" && (a.body as Stage).name === "Another name")).toBe(true))
-  await waitFor(() => expect(screen.getByRole("button", { name: /2\. Start from/ }).getAttribute("aria-current")).toBe("step"))
+  await waitFor(() => expect(screen.getByRole("button", { name: /2\. Which model it works on/ }).getAttribute("aria-current")).toBe("step"))
   cleanup(); show()
-  expect((await screen.findByRole("button", { name: /2\. Start from/ })).getAttribute("aria-current")).toBe("step")
+  expect((await screen.findByRole("button", { name: /2\. Which model it works on/ })).getAttribute("aria-current")).toBe("step")
 })
 
 it("shows everything that would run, and starts nothing before the last button", async () => {
@@ -78,7 +78,7 @@ it("keeps every go at a stage, and the dropped ones most of all", async () => {
   })
   show()
   fireEvent.click(await screen.findByRole("button", { name: /^2Stage two/ }))
-  fireEvent.click(within(await screen.findByRole("list", { name: "Steps of this stage" })).getByRole("button", { name: /Result/ }))
+  fireEvent.click(within(await screen.findByRole("list", { name: "Steps of this stage" })).getByRole("button", { name: /What came of it/ }))
 
   expect(await screen.findByText("Adapter rank 32")).toBeTruthy()
   // The one that failed is marked as such, and is still on the page.
@@ -94,7 +94,7 @@ it("writes down a new go, and what an earlier one found", async () => {
   })
   show()
   fireEvent.click(await screen.findByRole("button", { name: /^2Stage two/ }))
-  fireEvent.click(within(await screen.findByRole("list", { name: "Steps of this stage" })).getByRole("button", { name: /Result/ }))
+  fireEvent.click(within(await screen.findByRole("list", { name: "Steps of this stage" })).getByRole("button", { name: /What came of it/ }))
 
   fireEvent.click(await screen.findByRole("button", { name: "Write one down" }))
   fireEvent.change(screen.getByLabelText("What are you trying"), { target: { value: "Pruned 10% of channels" } })
@@ -106,4 +106,48 @@ it("writes down a new go, and what an earlier one found", async () => {
   fireEvent.blur(found, { target: { value: "Lost 4 points." } })
   await waitFor(() => expect(asked.some(a => a.method === "PATCH" && a.path.endsWith("/tried/r8")
     && (a.body as { found: string }).found === "Lost 4 points.")).toBe(true))
+})
+
+it("makes the next stage on one press, counting from one, and opens it", async () => {
+  show()
+  // The button says which stage it would make, so nobody has to count the list first.
+  const add = await screen.findByRole("button", { name: /Add stage 3/ })
+  fireEvent.click(add)
+  // No dialog stands in front of it asking what kind of stage it is: that is chosen inside.
+  expect(screen.queryByRole("dialog")).toBeNull()
+  await waitFor(() => expect(asked.some(a => a.method === "POST" && a.path === "/stages")).toBe(true))
+})
+
+it("names the first stage of an empty experiment stage one, never stage zero", async () => {
+  board = { ...board, stages: [] }
+  show()
+  expect(await screen.findByRole("button", { name: /Add stage 1/ })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: /stage 0/i })).toBeNull()
+})
+
+it("asks a stage what it works inside and what rules it keeps, beside its objective", async () => {
+  sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "goal")
+  show()
+  expect(await screen.findByLabelText("What do you want to know by the end of this stage?")).toBeTruthy()
+  expect(screen.getByRole("heading", { name: /What this stage has to work inside/ })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: /Rules this stage keeps/ })).toBeTruthy()
+  // Neither is a fixed list: a stage writes its own in its own words.
+  fireEvent.click(within(screen.getByRole("heading", { name: /Rules this stage keeps/ }).parentElement!.parentElement!).getByRole("button", { name: /Add one/ }))
+  expect(screen.getAllByLabelText("In a few words").length).toBeGreaterThan(0)
+})
+
+it("does not flood a stage that uses no capability with every capability there is", async () => {
+  sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "change")
+  show()
+  const toggle = await screen.findByLabelText(/Put capabilities around the model in this stage/)
+  expect((toggle as HTMLInputElement).checked).toBe(false)
+  expect(screen.getByText(/the model is asked exactly as it is/)).toBeTruthy()
+})
+
+it("says what each set of questions is for, because the name alone does not", async () => {
+  sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "data")
+  show()
+  expect(await screen.findByText(/Read the answers, learn from the mistakes/)).toBeTruthy()
+  // And a stage may say something of its own to the model, which the rest of the lab may not.
+  expect(screen.getByRole("textbox", { name: /Anything extra said to the model in this stage only/ })).toBeTruthy()
 })

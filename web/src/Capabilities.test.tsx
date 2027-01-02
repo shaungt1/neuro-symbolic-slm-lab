@@ -104,7 +104,8 @@ it("shows what was offered to every experiment, and takes it back", async () => 
 
 it("lets a stage take a capability in and out, by button or by dropping it, and says what clashes", async () => {
   const put = vi.fn(), train = vi.fn(), change = { pipeline: "lora", values: {}, why: "" }
-  show(<StageCapabilities view={view} value={["two"]} onChange={put} useTraining={train} done={() => undefined} stage={{ conflicts: ["House rules cannot be used with LoRA."], training: { names: ["House rules", "My own"], ids: ["one", "two"], change, pipeline: "LoRA", disagree: [] } }} />)
+  view.experiment.capabilities[1].training = change  // Only this one is also taught.
+  show(<StageCapabilities view={view} value={["two"]} onChange={put} useTraining={train} done={() => undefined} stage={{ conflicts: ["House rules cannot be used with LoRA."], training: { names: ["My own"], ids: ["two"], change, pipeline: "LoRA", disagree: [] } }} />)
   const used = await screen.findByRole("group", { name: "Used in this stage" }); expect(await within(used).findByText("After the answer")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Put House rules into this stage" })); expect(put).toHaveBeenLastCalledWith(["two", "one"])
   fireEvent.drop(used, { dataTransfer: { getData: () => "one" } }); expect(put).toHaveBeenLastCalledWith(["two", "one"])
@@ -112,4 +113,13 @@ it("lets a stage take a capability in and out, by button or by dropping it, and 
   fireEvent.click(screen.getByRole("button", { name: "Take My own out of this stage" })); expect(put).toHaveBeenLastCalledWith([])
   expect(screen.getByRole("alert").textContent).toContain("cannot be used with LoRA")
   fireEvent.click(screen.getByRole("button", { name: "Use this training" })); expect(train).toHaveBeenCalledWith(change)
+})
+it("offers the shared training once, and only while it fits what is in the stage", async () => {
+  const change = { pipeline: "lora", values: {}, why: "" }, plan = { names: ["House rules"], ids: ["one"], change, pipeline: "LoRA", disagree: [] }
+  view.experiment.capabilities.forEach(c => { c.training = change })
+  const page = (value: string[], changes: typeof change[]) => <StageCapabilities view={view} value={value} onChange={() => undefined} changes={changes} useTraining={() => undefined} done={() => undefined} stage={{ training: plan }} />
+  const { unmount } = show(page(["one"], [change]))
+  expect(await screen.findByText("Already in this stage")).toBeTruthy(); expect(screen.queryByRole("button", { name: "Use this training" })).toBeNull(); unmount()
+  show(page(["one", "two"], []))  // The saved stage taught one of them. This draft teaches two.
+  expect(await screen.findByText(/Save this stage to see the training/)).toBeTruthy(); expect(screen.queryByRole("button", { name: "Use this training" })).toBeNull()
 })

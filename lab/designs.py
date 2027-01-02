@@ -74,50 +74,50 @@ PLACE_OF = {
 class Property(Part):
     """One choice the engineer can make about this capability, and the value it has now."""
 
-    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")
-    label: str = Field(min_length=1, max_length=120)
-    kind: Literal["text", "number", "choice", "flag"] = "text"
-    value: Any = None
-    options: list[str] = Field(default_factory=list, max_length=40)
-    low: float | None = None
-    high: float | None = None
-    help: str = Field(default="", max_length=600)
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}$", description="Its name in the code: small letters, digits and underscores.")
+    label: str = Field(min_length=1, max_length=120, description="What the form calls it.")
+    kind: Literal["text", "number", "choice", "flag"] = Field(default="text", description="What it holds. A `flag` is on or off.")
+    value: Any = Field(default=None, description="The value it starts with.")
+    options: list[str] = Field(default_factory=list, max_length=40, description="What can be chosen. A `choice` needs at least one.")
+    low: float | None = Field(default=None, description="The smallest number allowed.")
+    high: float | None = Field(default=None, description="The largest number allowed.")
+    help: str = Field(default="", max_length=600, description="One or two sentences that explain it.")
 
 
 class Slot(Part):
     """One kind of file this capability reads. `many` accepts several at once."""
 
-    role: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")
-    label: str = Field(min_length=1, max_length=120)
-    kind: str
-    many: bool = False
-    required: bool = True
-    why: str = Field(default="", max_length=600)
+    role: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}$", description="Its name in the code, and in `uses` of a capability.")
+    label: str = Field(min_length=1, max_length=120, description="What the form calls it.")
+    kind: str = Field(description="The kind of file. `files` of the shapes lists them.")
+    many: bool = Field(default=False, description="Several files can be given at once.")
+    required: bool = Field(default=True, description="The capability is not ready without it.")
+    why: str = Field(default="", max_length=600, description="What the file is for.")
 
 
 class Design(Part):
     """A capability this experiment defined. Private to it until its owner shares it."""
 
-    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")
-    name: str = Field(min_length=1, max_length=120)
-    shape: str  # one of SHAPES
-    family: str = "universal"  # one of catalogue.FAMILIES
-    place: str = "context"  # one of catalogue.PLACES
-    stage: str = "prompt"
-    source: str = Field(default="", max_length=120)  # the described method it started from
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,39}$", description="Its id. It never changes, because capabilities point at it.")
+    name: str = Field(min_length=1, max_length=120, description="What a person calls it.")
+    shape: str = Field(description="What sort of thing it is. `shapes` lists them, and says which run with no code.")
+    family: str = Field(default="universal", description="The family of methods it belongs to. `families` of the shapes lists them.")
+    place: str = Field(default="context", description="Where on the model it acts. `places` of the shapes lists them.")
+    stage: str = Field(default="prompt", description="When it runs. `stages` of the shapes lists them.")
+    source: str = Field(default="", max_length=120, description="The described method it started from.")
     # What it is, for the information icon. R12 asks for all of this, so the form asks for all of it.
-    simple: str = Field(default="", max_length=2000)
-    what: str = Field(default="", max_length=4000)
-    how: str = Field(default="", max_length=4000)
-    why: str = Field(default="", max_length=2000)
-    example: str = Field(default="", max_length=4000)
-    limits: str = Field(default="", max_length=2000)
-    cost: str = Field(default="", max_length=2000)
-    proof: str = Field(default="", max_length=2000)
-    properties: list[Property] = Field(default_factory=list, max_length=40)
-    slots: list[Slot] = Field(default_factory=list, max_length=20)
-    measures: list[str] = Field(default_factory=list, max_length=20)
-    shared: bool = False  # The owner handed it to every experiment.
+    simple: str = Field(default="", max_length=2000, description="What it is, for somebody without technical knowledge.")
+    what: str = Field(default="", max_length=4000, description="What it is, exactly.")
+    how: str = Field(default="", max_length=4000, description="How it works, step by step.")
+    why: str = Field(default="", max_length=2000, description="Why it should help.")
+    example: str = Field(default="", max_length=4000, description="One example.")
+    limits: str = Field(default="", max_length=2000, description="Where it fails.")
+    cost: str = Field(default="", max_length=2000, description="What it costs in time, memory and model calls.")
+    proof: str = Field(default="", max_length=2000, description="How you would know that it helps.")
+    properties: list[Property] = Field(default_factory=list, max_length=40, description="The choices somebody can make about it. Each becomes a setting.")
+    slots: list[Slot] = Field(default_factory=list, max_length=20, description="The files it reads.")
+    measures: list[str] = Field(default_factory=list, max_length=20, description="The names of the numbers you want out of it.")
+    shared: bool = Field(default=False, description="The owner handed it to every experiment.")
 
     def runs_itself(self):
         return self.shape in RUNS_ITSELF

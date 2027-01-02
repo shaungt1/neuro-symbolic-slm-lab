@@ -1,14 +1,15 @@
 """Experiments: their definition, files, documents, graphs and capabilities."""
 
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Path, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from .. import (
+    apiguide,
     backup,
     benchmark,
     capabilities,
@@ -153,15 +154,18 @@ def change(key: str, body: dict[str, Any]):
 
 
 class Adopt(Body):
-    kind: str = ""
-    name: str = Field(default="", max_length=120)
-    source: str = ""
-    capability: str = ""
+    kind: str = Field(default="", description="The id of a kind from the framework, for a new one with its default settings.")
+    name: str = Field(default="", max_length=120, description="What a person calls it. Empty takes the name of its kind.")
+    source: str = Field(default="", description="For a copy: the id of the experiment it comes from.")
+    capability: str = Field(default="", description="For a copy: its id there.")
 
 
-@router.post("/experiments/{key}/capabilities")
+@router.post("/experiments/{key}/capabilities", summary="Add one with default settings, or copy one")
 def add_capability(key: str, body: Adopt):
-    """A new one from the list, or a copy from another experiment."""
+    """A new one from the list, or a copy from another experiment. To fill in everything at once, use *Add a capability*.
+
+    Gives back the experiment.
+    """
     if body.source:
         workspace.borrow(key, body.source, body.capability)
     else:
@@ -172,9 +176,15 @@ def add_capability(key: str, body: Adopt):
 # --- Capabilities this experiment defines for itself
 
 
-@router.get("/shapes")
+Method = Annotated[str, Path(description="The id of a design of this experiment.")]
+
+
+@router.get("/shapes", summary="Read what a design is made of")
 def shapes():
-    """What an engineer picks from when defining a capability: the shape, the family, the place."""
+    """What an engineer picks from when defining a capability: the shape, the family, the place.
+
+    `runs` says whether the lab can run a shape without any code.
+    """
     return dict(
         shapes=[dict(id=s, text=t, runs=s in designs.RUNS_ITSELF, stage=designs.STAGE_OF[s],
                      place=designs.PLACE_OF[s]) for s, t in designs.SHAPES.items()],
@@ -188,14 +198,19 @@ def shapes():
 class Start(Body):
     """Where a new design comes from: a described method, or a bare shape."""
 
-    source: str = Field(default="", max_length=120)  # a catalogue method id
-    shape: str = Field(default="", max_length=40)
-    name: str = Field(default="", max_length=120)
+    model_config = ConfigDict(json_schema_extra=dict(example=dict(shape="context-provider", name="House style")))
+
+    source: str = Field(default="", max_length=120, description="The id of a described method, from `GET /api/catalogue`. It fills in the design.")
+    shape: str = Field(default="", max_length=40, description="Instead of a source: the shape of an empty design.")
+    name: str = Field(default="", max_length=120, description="The name of an empty design.")
 
 
-@router.post("/experiments/{key}/designs")
+@router.post("/experiments/{key}/designs", summary="Start a design")
 def start_design(key: str, body: Start):
-    """Begin a capability of this experiment's own, pre-filled or empty. Nothing else can see it."""
+    """Begin a capability of this experiment's own, pre-filled or empty. Nothing else can see it.
+
+    The new design is the last one under `experiment.designs` in the answer. Add a capability with its id as `kind` to use it.
+    """
     e = store.load(key)
     taken = {d.id for d in e.designs} | set(capabilities.KINDS)
     if body.source:
@@ -215,14 +230,20 @@ def start_design(key: str, body: Start):
     return view(key)
 
 
-@router.patch("/experiments/{key}/designs/{ident}")
-def change_design(key: str, ident: str, body: dict[str, Any]):
-    """Edit one. Its id never changes, because capabilities already added point at it by id."""
+Redesign = apiguide.partial("Redesign", designs.Design, leave=("id", "shared"))
+
+
+@router.patch("/experiments/{key}/designs/{ident}", summary="Change a design")
+def change_design(key: str, ident: Method, body: Redesign):
+    """Edit one. Send only what changes. Its id never changes, because capabilities already added point at it by id.
+
+    Gives back the experiment.
+    """
     e = store.load(key)
     found = next((d for d in e.designs if d.id == ident), None)
     if not found:
         raise ValueError(f"{key} has no capability of its own called {ident}")
-    design = designs.Design.model_validate(found.model_dump() | body | dict(id=ident))
+    design = designs.Design.model_validate(found.model_dump() | body.model_dump(exclude_unset=True))
     if wrong := design.check():
         raise ValueError(". ".join(wrong))
     rows = [design if d.id == ident else d for d in e.designs]
@@ -230,8 +251,9 @@ def change_design(key: str, ident: str, body: dict[str, Any]):
     return view(key)
 
 
-@router.delete("/experiments/{key}/designs/{ident}")
-def drop_design(key: str, ident: str):
+@router.delete("/experiments/{key}/designs/{ident}", summary="Remove a design")
+def drop_design(key: str, ident: Method):
+    """Refused while a capability uses it. A program already written for it stays. Gives back the experiment."""
     e = store.load(key)
     if used := [c.name for c in e.capabilities if c.kind == ident]:
         raise ValueError(f"Remove {', '.join(used)} from this experiment first")
@@ -242,9 +264,12 @@ def drop_design(key: str, ident: str):
     return view(key)
 
 
-@router.post("/experiments/{key}/designs/{ident}/starter")
-def write_starter(key: str, ident: str):
-    """Write the Python file for a shape the lab cannot run on its own, ready to be filled in."""
+@router.post("/experiments/{key}/designs/{ident}/starter", summary="Write the program to fill in")
+def write_starter(key: str, ident: Method):
+    """Write the Python file for a shape the lab cannot run on its own, ready to be filled in.
+
+    A file that is already there is never written over. `wrote` is where it is, and `view` is the experiment.
+    """
     e = store.load(key)
     design = next((d for d in e.designs if d.id == ident), None)
     if not design:
@@ -468,14 +493,15 @@ async def return_sheet(key: str, rid: str, request: Request):
 
 
 class Build(Body):
-    things: str
-    links: str
-    ontology: str | None = None
-    name: str = Field(min_length=1, max_length=80)
+    things: str = Field(description="The id of a table with the columns id, label and kind.")
+    links: str = Field(description="The id of a table with the columns source, relation and target.")
+    ontology: str | None = Field(default=None, description="The id of an ontology file. The graph is refused when it does not fit.")
+    name: str = Field(min_length=1, max_length=80, description="The name of the new graph.")
 
 
-@router.post("/experiments/{key}/graphs")
+@router.post("/experiments/{key}/graphs", summary="Build a graph from two tables")
 def build_graph(key: str, body: Build):
+    """Joins a table of things and a table of links into one new graph file. Gives back the experiment."""
     quality.build_graph(key, body.things, body.links, body.name, body.ontology)
     return view(key)
 
@@ -483,8 +509,10 @@ def build_graph(key: str, body: Build):
 # --- Graphs, hand-over and history
 
 
-@router.get("/experiments/{key}/graphs/{name}")
-def one_graph(key: str, name: str, case: str = ""):
+@router.get("/experiments/{key}/graphs/{name}", summary="Read a graph")
+def one_graph(key: str, name: Annotated[str, Path(description="The id of a graph. `graphs` of the experiment lists them.")],
+              case: Annotated[str, Query(description="Which question, when there is a graph for each. Empty opens the first.")] = ""):  # fmt: skip
+    """Its `nodes` and `edges`, ready to be drawn."""
     return graph.query(key, name, case)
 
 
@@ -571,9 +599,9 @@ def search(q: str):
     return index.search(q)
 
 
-@router.post("/experiments/{key}/designs/{ident}/share")
-def share_design(key: str, ident: str):
-    """Hand a capability this experiment defined to every experiment. Only an owner does this."""
+@router.post("/experiments/{key}/designs/{ident}/share", summary="Share a design")
+def share_design(key: str, ident: Method):
+    """Hand a capability this experiment defined to every experiment. **Only the owner does this. An agent never does.**"""
     e = store.load(key)
     design = next((d for d in e.designs if d.id == ident), None)
     if not design:
@@ -583,15 +611,15 @@ def share_design(key: str, ident: str):
     return dict(wrote=f"templates/{file.name}", view=view(key))
 
 
-@router.delete("/shared/{ident}")
-def unshare_design(ident: str):
-    """Take a shared capability back out of the lab. Experiments that hold one keep working."""
+@router.delete("/shared/{ident}", summary="Take a shared design back")
+def unshare_design(ident: Annotated[str, Path(description="The id of a shared design.")]):
+    """Take a shared capability back out of the lab. Experiments that hold one keep working. **Only the owner does this. An agent never does.**"""
     designs.take_back(ident)
     capabilities.load_templates()
     return dict(took_back=ident)
 
 
-@router.get("/shared")
+@router.get("/shared", summary="List the shared designs")
 def shared_designs():
     """Every capability an owner handed to the whole lab, and any template that would not load."""
     found, problems = designs.templates()
@@ -700,8 +728,14 @@ def scorecard_choices(key: str):
     return dict(choices=stages.choices(key), proposal=stages.suggest(key))
 
 
-@router.get("/experiments/{key}/trial/{rid}")
-def try_capabilities(key: str, rid: str, number: int = 0):
+@router.get("/experiments/{key}/trial/{rid}", summary="See what the capabilities add to a question")
+def try_capabilities(key: str, rid: Annotated[str, Path(description="The id of a question set. A final test is refused.")],
+                     number: Annotated[int, Query(description="Which question to show, counted from 0.")] = 0):  # fmt: skip
+    """Runs the code of every capability over the whole set, and shows one question with and without them.
+
+    `alone` and `sent` are the two versions of that question. In `capabilities`, `verdict` says in words whether each one works,
+    and `alone` counts how often its code is right by itself, where that can be told. A capability that cannot run is under `idle`.
+    """
     return trials.trial(key, rid, number)
 
 

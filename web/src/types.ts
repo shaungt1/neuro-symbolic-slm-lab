@@ -369,6 +369,10 @@ export type Attempt = {
 }
 export type Stage = {
   id: string; name: string; goal: string; models: string[]; compare: string | null; unchanged: boolean; changes: Change[]
+  /* What this one step has to work inside, the rules it keeps while it runs, and anything said
+     to the model in this stage alone. The experiment has its own constraints and trade-offs on
+     the Overview; these apply to the stage only. */
+  constraints: Item[]; rules: Item[]; instructions: string
   tried: Attempt[]
   precision: string; capabilities: string[]; practice: string | null; final: string | null; result: string; failed: string
   makes: { source: string; model: string; adapter: string | null }[]; done: { at: string; models: Record<string, { name: string }> } | null
@@ -380,7 +384,7 @@ export type Stage = {
     rows: (Line & { unit: string; cells: Cell[] })[]
   }
 }
-export type Board = { stages: Stage[]; changes: string[]; starts: { id: string; name: string; text: string }[]; scorecard: Line[] }
+export type Board = { stages: Stage[]; changes: string[]; starts: { id: string; name: string; text: string; goal: string }[]; scorecard: Line[] }
 export type StagePlan = {
   action: string; stops: string[]; notes: string[]; questions: number
   items: { title: string; does: string; gives: string; pipeline: string; values: Record<string, unknown> }[]

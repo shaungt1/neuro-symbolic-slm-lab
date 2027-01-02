@@ -314,3 +314,30 @@ def test_private_data_is_not_sent_to_a_service(monkeypatch):
     monkeypatch.setitem(assistant.session, "leaves", True)
     answer = client.post(f"/api/experiments/{e.id}/draft", json=dict(what="graph", words="Anna drove"))
     assert answer.status_code == 422 and "stay on this computer" in answer.json()["detail"]
+
+
+# --- What the reference for agents promises
+
+
+def test_the_examples_in_the_reference_work(key):
+    """An agent copies these. Each one is sent exactly as it is written there."""
+    from lab import apiguide
+
+    forms, at = apiguide.schema()["components"]["schemas"], f"/api/experiments/{key}"
+    send = lambda method, path, form: ok(client.request(method, at + path, json=forms[form]["example"]))  # noqa: E731
+    made = send("POST", "/capabilities/new", "Added")["added"]
+    found = send("POST", f"/capabilities/{made}/what-if", "WhatIf")
+    assert found["changed"] and found["after"]["outcome"]["may"] == "no"
+    assert send("PUT", "/graphs", "Drawn")["saved"]
+    assert {e["relation"] for e in send("POST", "/graphs/generate", "Generate")["edges"]} == {"WENT_TO"}
+    assert send("POST", "/designs", "Start")["experiment"]["designs"][-1]["name"] == "House style"
+    documented = {n for n, f in forms.items() if "example" in f}
+    assert documented == {"Added", "WhatIf", "Drawn", "Generate", "Start"}  # A new example belongs in this test too.
+
+
+def test_a_change_holds_only_what_may_be_changed(key):
+    made = ok(client.post(f"/api/experiments/{key}/designs", json=dict(shape="context-provider", name="Notes")))["experiment"]["designs"][-1]["id"]
+    for wrong in (dict(shared=True), dict(id="other"), dict(nmae="x")):  # Sharing has its own address, and a slip is never lost.
+        assert client.patch(f"/api/experiments/{key}/designs/{made}", json=wrong).status_code == 422
+    after = ok(client.patch(f"/api/experiments/{key}/designs/{made}", json=dict(name="Our notes")))["experiment"]["designs"][-1]
+    assert after["name"] == "Our notes" and after["shape"] == "context-provider" and not after["shared"]

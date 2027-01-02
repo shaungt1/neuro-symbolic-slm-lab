@@ -157,43 +157,43 @@ class Extra(Part):
     "note" only records it, and the page says so. An added part never pretends to do more.
     """
 
-    id: str = Field(pattern=NAME)
-    type: Literal["field", "resource", "rule", "step", "metric"]
-    name: str = Field(min_length=1, max_length=120)
-    value: str = Field(default="", max_length=8000)  # The text, the file of a resource, or the measurement of a metric.
-    to: Literal["model", "note"] = "note"
+    id: str = Field(pattern=NAME, description="A short name of your choice, used once in this capability.")
+    type: Literal["field", "resource", "rule", "step", "metric"] = Field(description="What kind of part it is: a fact, a file, a rule, a step or a measurement.")
+    name: str = Field(min_length=1, max_length=120, description="What a person calls it.")
+    value: str = Field(default="", max_length=8000, description="Its text. For a resource, the id of a file of this experiment. For a metric, the measurement.")
+    to: Literal["model", "note"] = Field(default="note", description="`model` writes it into every question, so the model reads it. `note` only records it.")
 
 
 class Limit(Part):
     """What must not, or must, be combined with a capability. Checked before a stage starts."""
 
-    about: Literal["training", "model", "capability", "written"]
-    says: Literal["only", "never", "needs"] = "never"
-    values: list[str] = Field(default_factory=list, max_length=40)
-    why: str = Field(default="", max_length=600)
+    about: Literal["training", "model", "capability", "written"] = Field(
+        description="What the limit is about. `written` is a limit in your own words, which a person reads and no code checks.")
+    says: Literal["only", "never", "needs"] = Field(default="never", description="`only` with these, `never` with these, or `needs` these. Only another capability can be needed.")
+    values: list[str] = Field(default_factory=list, max_length=40, description="The ids it names: pipelines, models or capabilities. A written limit has none.")
+    why: str = Field(default="", max_length=600, description="The reason. It is shown when the limit stops something.")
 
 
 class Change(Part):
     """One thing done to the model: a pipeline of the lab and its settings."""
 
-    pipeline: str = Field(max_length=40)
-    values: dict[str, Any] = Field(default_factory=dict)
-    why: str = Field(default="", max_length=600)
+    pipeline: str = Field(max_length=40, description="The id of the pipeline, such as `qlora`.")
+    values: dict[str, Any] = Field(default_factory=dict, description="Its settings by name. A setting that is left out keeps its default.")
+    why: str = Field(default="", max_length=600, description="Why this was chosen.")
 
 
 class Capability(Part):
-    id: str = Field(pattern=NAME)
-    kind: str
-    name: str = Field(min_length=1, max_length=120)
-    description: str = Field(default="", max_length=8000)
-    expected: str = Field(default="", max_length=4000)
-    settings: dict[str, Any] = Field(default_factory=dict)
-    uses: dict[str, str] = Field(default_factory=dict)
-    families: list[str] = Field(default_factory=list, max_length=12)  # Empty means those of its method.
-    extras: list[Extra] = Field(default_factory=list, max_length=60)
-    limits: list[Limit] = Field(default_factory=list, max_length=20)
-    # How it is also taught to the model. Capabilities of one stage share one training run.
-    training: Change | None = None
+    id: str = Field(pattern=NAME, description="Its id in this experiment. It never changes.")
+    kind: str = Field(description="The method that runs it. It never changes.")
+    name: str = Field(min_length=1, max_length=120, description="What a person calls it.")
+    description: str = Field(default="", max_length=8000, description="What it does in this experiment.")
+    expected: str = Field(default="", max_length=4000, description="What should be better with it. Written before it is measured.")
+    settings: dict[str, Any] = Field(default_factory=dict, description="The settings of its method, by name. `settings` of its kind in the framework lists them.")
+    uses: dict[str, str] = Field(default_factory=dict, description="The files it reads: the role, then the id of a file of this experiment. `needs` of its kind lists the roles.")
+    families: list[str] = Field(default_factory=list, max_length=12, description="The ids of its families. Empty means those of its method.")
+    extras: list[Extra] = Field(default_factory=list, max_length=60, description="Parts you added that its method does not ask for.")
+    limits: list[Limit] = Field(default_factory=list, max_length=20, description="What it must not, or must, be combined with.")
+    training: Change | None = Field(default=None, description="How it is also taught to the model. Capabilities of one stage share one training run.")
 
 
 class Wanted(Part):

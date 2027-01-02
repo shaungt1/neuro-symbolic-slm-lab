@@ -70,7 +70,19 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
       are free text in one experiment and invisible to every other.
 - [ ] **2.3 A universal way to add any kind of provision** and customize it, not only a capability.
 - [x] **2.4 Reproduce the owner's experiment from scratch through the forms alone,** one to one,
-      with nothing hand-written. **Proved, and the proof is run again on every check.**
+      with nothing hand-written. **Done, and carried out rather than asserted.**
+      `./start.sh byhand --rebuild KEY` builds a copy of a real experiment by walking the fourteen
+      steps, writing only through the addresses the forms call, then holds the copy against the
+      original field for field and removes it again. Run against the owner's own on 2 January 2027:
+      **twenty of twenty the same, nothing refused** — including all 37 scorecard lines, all 7
+      capabilities with their properties, files and additions, all 9 stages, and the contents of all
+      50 files by checksum. Nothing measured is copied, on purpose. `tests/test_byhand.py` runs the
+      same proof on an experiment built in the test, so the mechanism is checked on every run.
+      Two ids a copy cannot keep, both rightly: a file's, made from its name the first time it joins
+      and then frozen, and a capability's, made from what it is called. Both are chosen again on the
+      screen from a drop-down and a tick box, and the rebuild chooses them the same way.
+
+      The written guide, and the check that it is true rather than plausible:
       `./start.sh byhand` writes [docs/guides/BY-HAND.md](../docs/guides/BY-HAND.md): fourteen
       steps from an empty lab to a finished experiment, using nothing but the forms. It is
       generated, and writing it checks four things against the code — every address it names is

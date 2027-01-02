@@ -5,6 +5,9 @@
                                    an address or a field that is not there
     ./start.sh byhand --like KEY   write the same steps with one experiment's own values filled in,
                                    into that experiment's own folder
+    ./start.sh byhand --rebuild KEY   carry the steps out: build a copy of that experiment through
+                                   the addresses the forms call, say what did not survive, and
+                                   remove the copy again
 
 Why this is generated and not written once. The owner's test of the lab is this: take an experiment
 that exists, sit down in front of an empty one, and build the same thing again by hand, without an
@@ -17,6 +20,18 @@ fails the check instead of quietly becoming a thing only an agent can set.
 `--like` writes the same steps with one experiment's own answers in them. That file goes into the
 experiment's own folder and never into the shared documentation, because an experiment's subject is
 its own and no part of it belongs to the lab.
+
+`--rebuild` stops asserting and does it. It walks the steps against a real experiment, writing only
+through the addresses a form calls, and then holds the copy against the original field for field. A
+design that cannot be built again shows up as something the forms refused or something that did not
+survive. The copy is removed when it finishes. Nothing measured is copied: a result, a model, a
+test, a note and an attempt stay where they were earned, and only the design is compared.
+
+Two things a copy cannot carry, and both are right. A file's id is made from its name the first time
+it joins and then frozen, so the same file can have a different id in a copy; and a capability's id
+is made from what it is called. Both are chosen again from a drop-down or a tick box on the screen,
+and `--rebuild` chooses them again the same way — by which file it is and by what the capability is
+called, never by an id.
 """
 
 import argparse
@@ -708,11 +723,178 @@ def jsonable(got):
     return got
 
 
+def rebuild(source, keep=False):
+    """Build a copy of one experiment by walking these steps, and say what did not survive.
+
+    This is the owner's own test, carried out rather than asserted: sit in front of an empty
+    experiment and build the same thing again, using nothing but what the forms offer. Every write
+    here goes through the address a form calls, so anything refused here cannot be done on the
+    screen either.
+
+    What it does not copy, on purpose: anything that was measured. A result, a model, a test, a note
+    and an attempt all stay where they were earned. What is compared is the design.
+
+    Returns (the id of the copy, what is the same, what differs, what the forms refused). Unless
+    `keep`, the copy is removed again, and only the copy — nothing else is ever deleted.
+    """
+    import shutil
+
+    from fastapi.testclient import TestClient
+
+    from .api import app
+
+    client = TestClient(app)
+    old = store.load(source)
+    refused, made = [], None
+
+    def sent(how, path, body=None, **more):
+        answer = getattr(client, how)(path, **(dict(json=body) if body is not None else {}), **more)
+        if answer.status_code != 200:
+            refused.append(f"{how.upper()} {path}: {answer.text[:200]}")
+        return answer
+
+    try:
+        # Step 1, then step 2: what it is and what it is trying to prove.
+        made = sent("post", "/api/experiments", dict(
+            name=f"Built by hand from {old.id}", goal=old.goal, description=old.description,
+            question=old.question, expectation=old.expectation, models=old.models,
+            optimizations=old.optimizations, task=old.task.model_dump(),
+            success=old.success.model_dump(), wanted=[w.model_dump() for w in old.wanted],
+            local_only=old.local_only)).json()["experiment"]["id"]
+        sent("patch", f"/api/experiments/{made}", dict(
+            objective=old.objective, status=old.status,
+            constraints=[x.model_dump() for x in old.constraints],
+            tradeoffs=[x.model_dump() for x in old.tradeoffs]))
+
+        # Step 3: the files, through the path the Data tab uses. The bytes are sent, each one is
+        # said to be of a kind, and the lab checks it before it joins.
+        home, token, chosen = store.folder(source), "", []
+        for res in old.resources:
+            whole = home / res.path
+            if not whole.exists():
+                refused.append(f"{res.path} is registered and is not on disk")
+                continue
+            answer = sent("post", f"/api/experiments/{made}/uploads?name={whole.name}"
+                          + (f"&token={token}" if token else ""), content=whole.read_bytes())
+            if answer.status_code != 200:
+                continue
+            token = answer.json().get("token") or token
+            taken = {c["id"] for c in chosen}
+            ident = next((f["id"] for f in answer.json().get("files") or [] if f["id"] not in taken), None)
+            if ident is None:
+                refused.append(f"{res.path} was sent and nothing was offered to add")
+                continue
+            chosen.append(dict(id=ident, kind=res.kind, split=res.split, title=res.name, about=[]))
+        if chosen:
+            sent("post", f"/api/experiments/{made}/uploads/{token}",
+                 dict(files=chosen, source=old.resources[0].source, vouched="the owner"))
+
+        # Step 4: how a question is asked and an answer marked.
+        sent("patch", f"/api/experiments/{made}", dict(task=old.task.model_dump(), plugin=old.plugin))
+
+        # Step 5: the capabilities. A file is chosen by which file it is, not by an id, because an
+        # id is made from a file's name the first time it joins and then frozen, so the same file
+        # can carry a different id in a copy. On the screen that choice is a drop-down.
+        where, instead = {r.id: r.path for r in old.resources}, {}
+        for c in old.capabilities:
+            if sent("post", f"/api/experiments/{made}/capabilities", dict(kind=c.kind, name=c.name)).status_code != 200:
+                continue
+            ident = store.load(made).capabilities[-1].id
+            instead[c.id] = ident  # A copy makes its own, from the name; a stage has to point at the new one.
+            by_path = {r.path: r.id for r in store.load(made).resources}
+            body = c.model_dump(exclude={"id", "kind"})
+            body["uses"] = {role: by_path.get(where.get(rid), rid) for role, rid in c.uses.items()}
+            sent("patch", f"/api/experiments/{made}/capabilities/{ident}", body)
+
+        # Step 7: the scorecard.
+        sent("patch", f"/api/experiments/{made}", dict(scorecard=[x.model_dump() for x in old.scorecard]))
+
+        # Step 8: the stages, added first so that one can be read against another.
+        mapping = {}
+        for s in old.stages:
+            if sent("post", f"/api/experiments/{made}/stages", dict(start="empty", name=s.name)).status_code == 200:
+                mapping[s.id] = store.load(made).stages[-1].id
+        for s in old.stages:
+            if s.id not in mapping:
+                continue
+            body = s.model_dump(exclude={"id", "jobs", "done", "tried", "result", "failed", "makes"})
+            body["compare"] = mapping.get(s.compare) if s.compare else None
+            # Which capabilities this stage switches on. On the screen they are tick boxes of this
+            # experiment's own capabilities, so they are chosen again rather than carried by id.
+            body["capabilities"] = [instead.get(k, k) for k in s.capabilities]
+            sent("patch", f"/api/experiments/{made}/stages/{mapping[s.id]}", body)
+
+        return (made, *compared(old, store.load(made)), refused)
+    finally:
+        if made and not keep:
+            shutil.rmtree(store.folder(made), ignore_errors=True)
+
+
+def compared(old, new):
+    """(what is the same, what differs) between two experiments, by what defines the design."""
+    same, differs = [], []
+    here = {r.id: r.path for r in old.resources}
+    there = {r.id: r.path for r in new.resources}
+
+    def shown(c, paths):
+        """A capability with its files named by which file they are, not by an id a copy cannot keep,
+        and without its own id, which is made from its name and is referenced by nothing else."""
+        got = c.model_dump(exclude={"id"})
+        got["uses"] = {role: paths.get(rid, rid) for role, rid in c.uses.items()}
+        return got
+
+    named = ({c.id: c.name for c in old.capabilities}, {c.id: c.name for c in new.capabilities})
+
+    def shaped(s, names):
+        """A stage without the ids a copy cannot keep: its own, the stage it is read against, and
+        the capabilities it switches on, which are compared by what they are called instead."""
+        got = {k: v for k, v in s.model_dump().items()
+               if k not in ("id", "jobs", "done", "tried", "result", "failed", "makes", "compare")}
+        got["capabilities"] = [names.get(k, k) for k in s.capabilities]
+        return got
+
+    rows = [(f, getattr(old, f), getattr(new, f)) for f in
+            ("goal", "description", "question", "expectation", "objective", "local_only", "status",
+             "models", "optimizations")]
+    rows += [
+        ("allowed", sorted(old.allowed), sorted(new.allowed)),
+        ("how answers are marked", old.task.model_dump(), new.task.model_dump()),
+        ("what counts as success", old.success.model_dump(), new.success.model_dump()),
+        ("what it works inside", [x.model_dump() for x in old.constraints], [x.model_dump() for x in new.constraints]),
+        ("what it gives up", [x.model_dump() for x in old.tradeoffs], [x.model_dump() for x in new.tradeoffs]),
+        ("what is still wanted", [x.model_dump() for x in old.wanted], [x.model_dump() for x in new.wanted]),
+        ("the scorecard", [x.model_dump() for x in old.scorecard], [x.model_dump() for x in new.scorecard]),
+        ("the capabilities", [shown(c, here) for c in old.capabilities], [shown(c, there) for c in new.capabilities]),
+        ("the files and their kinds", sorted((r.kind, r.path, r.split) for r in old.resources),
+         sorted((r.kind, r.path, r.split) for r in new.resources)),
+        ("the contents of every file", sorted(r.sha256 for r in old.resources), sorted(r.sha256 for r in new.resources)),
+        ("the stages", [shaped(s, named[0]) for s in old.stages], [shaped(s, named[1]) for s in new.stages]),
+    ]
+    for name, a, b in rows:
+        (same if a == b else differs).append(name)
+    return same, differs
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--check", action="store_true", help="fail when the guide is out of date or a step is not backed up")
     p.add_argument("--like", metavar="KEY", help="write one experiment's own answers into its own folder")
+    p.add_argument("--rebuild", metavar="KEY", help="build a copy of one experiment through the forms and say what did not survive")
+    p.add_argument("--keep", action="store_true", help="with --rebuild, leave the copy in place to look at")
     args = p.parse_args()
+    if args.rebuild:
+        made, same, differs, refused = rebuild(args.rebuild, keep=args.keep)
+        print(f"Built {made} from {args.rebuild} through the addresses the forms call.\n")
+        print(f"The same, field for field ({len(same)}): {', '.join(same)}")
+        print(f"Different ({len(differs) or 'nothing'})" + (f": {', '.join(differs)}" if differs else ""))
+        if refused:
+            print(f"\n{len(refused)} things the forms could not do:")
+            for r in refused:
+                print("  -", r)
+        else:
+            print("\nNothing was refused.")
+        print(f"\n{made} " + ("is still there." if args.keep else "has been removed."))
+        return 1 if refused else 0
     if args.like:
         text, _ = recipe(args.like)
         where = store.folder(args.like) / "SET-UP-AGAIN.md"

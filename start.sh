@@ -33,6 +33,7 @@ Set up and check
   parts           Write the parts lists (CycloneDX) used to audit where software comes from
   screens         Map every screen, section, field and button, and say what is wrong with them
   byhand          The step-by-step guide to building an experiment by hand, and a check that every part of one can be
+                  --like KEY writes one experiment's own answers; --rebuild KEY builds a copy through the forms and compares it
 
 Experiments
   experiment ...  list, create, show, add, capability, design, plugin, reseal, backup, restore

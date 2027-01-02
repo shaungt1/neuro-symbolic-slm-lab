@@ -145,3 +145,70 @@ def test_a_stage_pointing_at_something_that_is_not_there_is_caught(fresh):
     said = " ".join(byhand.settable(store.load(fresh)))
     assert "does not have (a-capability-nobody-added)" in said
     assert "does not start from (a-model-nobody-has)" in said
+
+
+def test_an_experiment_is_rebuilt_by_hand_field_for_field(fresh):
+    """The owner's test, carried out rather than asserted: build the same thing again from nothing.
+
+    Every write in `rebuild` goes through the address a form calls, so anything refused here cannot
+    be done on a screen either. Run on an experiment built here, never on the owner's own, which no
+    test reads. What it proves is the mechanism.
+    """
+    from fastapi.testclient import TestClient
+
+    from lab import framework, resources, stages, workspace
+    from lab.api import app
+
+    client = TestClient(app)
+
+    # Something with one of everything: files of two kinds, a capability that reads one, a
+    # scorecard, constraints, trade-offs, a marking, and stages that are read against each other.
+    workspace.write_text(fresh, "asking.jsonl", '{"id": "q1", "prompt": "Late?", "answer": "yes"}\n',
+                         "questions", "development", [])
+    kind = next(k["kind"] for k in framework.listing(None)
+                if len(k["needs"]) == 1 and k["needs"][0]["kind"] in resources.KINDS)
+    need = next(k for k in framework.listing(None) if k["kind"] == kind)["needs"][0]
+    workspace.write_text(fresh, "reading." + resources.KINDS[need["kind"]]["extensions"][0].lstrip("."),
+                         _example(need["kind"]), need["kind"], None, [])
+    store.update(fresh, dict(
+        question="Does it help?", expectation="A little.", objective="## Why\n\nTo find out.",
+        success=dict(metric="accuracy", floor=0.8, target=0.95, max_loss=0.02),
+        constraints=[dict(name="One card", note="12 GB")],
+        tradeoffs=[dict(name="Size over accuracy", note="")],
+        task=dict(scoring="label", labels=["yes", "no"], positive="yes"),
+        scorecard=[dict(id="one", name="Fully correct", what="", metric="accuracy", role="goal",
+                        target=0.95, lower=False)],
+        wanted=[dict(kind="data", name="More questions", note="", done=False)]))
+    held = next(r for r in store.load(fresh).resources if r.kind == need["kind"])
+    workspace.extend(fresh, kind)
+    one = store.load(fresh).capabilities[-1]
+    client.patch(f"/api/experiments/{fresh}/capabilities/{one.id}",
+                 json=dict(uses={need["role"]: held.id}, description="What it does here."))
+    first = stages.add(fresh, "empty", name="Stage one").id
+    second = stages.add(fresh, "empty", name="Stage two").id
+    stages.edit(fresh, first, dict(goal="Measure it as it is.", unchanged=True, practice="asking"))
+    stages.edit(fresh, second, dict(goal="Measure it with the capability on.", capabilities=[one.id],
+                                    compare=first, practice="asking"))
+
+    made, same, differs, refused = byhand.rebuild(fresh)
+    assert refused == [], "a form could not do something the experiment holds"
+    assert differs == [], f"these did not survive being built again: {', '.join(differs)}"
+    assert len(same) >= 20
+    for wanted in ("the capabilities", "the files and their kinds", "the contents of every file",
+                   "the stages", "the scorecard", "what it works inside", "what it gives up",
+                   "what counts as success", "allowed"):
+        assert wanted in same
+    # And the copy is gone again: the proof leaves nothing behind.
+    assert made not in store.folders()
+
+
+def _example(kind):
+    """The smallest file of a kind that passes its own check, from the kind's own example."""
+    import json as _json
+
+    from lab import resources
+
+    example = resources.KINDS[kind]["example"]
+    if isinstance(example, list):
+        return "\n".join(_json.dumps(x) for x in example) + "\n"
+    return _json.dumps(example, indent=1) + "\n"

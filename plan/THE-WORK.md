@@ -426,6 +426,68 @@ learned nothing that transfers.
 structure, or whether the six capabilities already supply the rule so nothing is left for the weights
 to learn. Both are plausible, neither has evidence. Settling it means more training data with
 everything else frozen, which is a new stage.
+### Stage 6: the same six capabilities help one small model and harm the other
+
+Measured 2 January 2027 on the same 20 development questions. Two adapters trained — one per small
+model, identical settings to stage 5 — and four scored tests run.
+
+| Fully right, out of 20 | No adapter | With its adapter |
+|---|---|---|
+| E4B, nothing else | 0 | 2 |
+| E4B, all six capabilities | **14** | 13 |
+| E2B, nothing else | 0 | **7** |
+| E2B, all six capabilities | 1 | 0 |
+
+**Start from each small model with its adapter and nothing else, then switch all six capabilities on:**
+
+| | Before | After | Fixed | Broken | Chance of a fluke | Difference, 95% range |
+|---|---|---|---|---|---|---|
+| **E4B + adapter** | 2 of 20 | **13 of 20** | 12 | 1 | 0.0034 | **+55 points** (+23 to +77) |
+| **E2B + adapter** | 7 of 20 | **0 of 20** | 0 | 7 | 0.0156 | **−35 points** (−55 to −9) |
+
+Neither is chance. **The capabilities are not a setting that is better or worse — they are a change
+whose sign depends on the model.**
+
+**Why E2B breaks, read out of its answers rather than inferred.** The six capabilities make the
+prompt five times longer: 9,340 word pieces across the 20 questions becomes 47,154. Under that prompt
+E2B stops writing valid JSON — **only 9 of its 20 answers could be read at all**, against 20 of 20
+with the adapter alone. The fault is specific and visible in the text: it writes `"industry":software`
+where the format requires `"industry":"software"`. Not silence, not a cut-off answer, not a code
+fence. A model given more instruction than it can hold while also holding a format.
+
+**And the adapter is the only thing that has ever made E2B work.** It had never produced one
+fully-correct answer: 0 of 20 unchanged, 1 of 20 with all six (indistinguishable from chance). With
+21 MB of trained adapter and nothing else it answers **7 of 20** and breaks nothing it previously had
+right — fixed 7, broken 0, p = 0.0156, +35 points (+9 to +55). E2B's best configuration in this
+experiment is its adapter with the capabilities **off**.
+
+**Where the three models stand**, same 20 questions, best configuration each:
+
+| | Fully right | Best configuration |
+|---|---|---|
+| Gemma 4 12B | **18 of 20** | six capabilities, no adapter |
+| E4B | **14 of 20** | six capabilities, no adapter (13 of 20 with its adapter too) |
+| E2B | **7 of 20** | its adapter alone, no capabilities — up from 1 of 20 |
+
+**On the adapters themselves.** E4B's validation loss rose on the third pass — 0.0521 then 0.0620 —
+and "keep the best epoch" kept epoch 2. That is the first time in this experiment that held-back
+examples have changed which weights were saved, and it is exactly the warning the 12B never gave in
+stage 5, where the loss fell to 0.029 and predicted nothing. The same settings and the same data gave
+the warning on one model and not the other.
+
+**Cost, measured.** Training peaked at 8,613 MB for E4B and 6,173 MB for E2B, both inside the
+12,282 MB card. Testing: E4B with adapter 16.0 s a question at 8,982 MB, with adapter and six 13.6 s
+at 9,317 MB; E2B with adapter 10.6 s at 4,440 MB, with adapter and six 11.8 s at 4,658 MB. All four
+fit the card; none touched main memory, unlike the 12B.
+
+**The obvious next experiment, and it has not been run.** Stage 4 found the symbolic rules were the
+only capability that did anything alone. Nobody has tested whether a *shorter* set — the rules alone,
+or the rules plus the graph — lets E2B keep both the rule and its answer format. That is a
+one-capability-at-a-time run on E2B with its adapter, about 11 seconds a question on this card, and
+it would turn "the capabilities break the smallest model" into "this much capability is what the
+smallest model can carry". It is a new question rather than part of stage 6, so it is written down
+and not smuggled into a finished stage.
+
 
 ### Still not done
 

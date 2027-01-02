@@ -85,7 +85,7 @@ objective: |-
   Nothing else has been run. Stages 2 and 4 to 9 have no measurement, and the 100-case test set has
   never been opened.
 created: '2026-12-31T05:16:53+00:00'
-updated: '2027-01-02T18:48:08+00:00'
+updated: '2027-01-02T19:29:12+00:00'
 models:
 - 12b
 - e4b
@@ -2055,11 +2055,119 @@ stages:
   - 6-counterfactual-reasoning
   practice: development
   final: test
-  makes: []
+  makes:
+  - source: e4b
+    model: e4b
+    adapter: stage-5-adapt-the-small-models-d
+  - source: e2b
+    model: e2b
+    adapter: stage-5-adapt-the-small-models-d-2
   jobs: []
-  result: ''
+  result: |-
+    Measured on the 20 development cases on 2 January 2027. Two adapters trained and four scored tests run. This is the stage that found something.
+
+    WHAT WAS TRAINED. One QLoRA adapter per small model, identical settings to stage 5 so the arms differ in the model and nothing else: rank 16, all attention projections, 3 epochs, learning rate 0.0001, accumulation 4, dropout 0.05, seed 42, on the same 100 training examples split 90 trained on and 10 held back. No development or final-test question was used.
+      E4B: 9,076,736 trainable weights, 35 MB, peak 8,613 MB of the card's 12,282 MB. Validation loss 0.2104, 0.0521, 0.0620 - it went UP on the third pass, so epoch 2 was kept.
+      E2B: 5,357,568 trainable weights, 21 MB, peak 6,173 MB. Validation loss 0.2745, 0.0825, 0.0673, epoch 3 kept.
+    E4B's rise on the third pass is the first time in this experiment that held-back examples have actually changed which weights were saved. It is the memorizing warning working, and it is exactly what the 12B's loss of 0.029 in stage 5 failed to give.
+
+    RESULT, fully-right answers out of the same 20 questions. A question counts only when the decision, the reason and the cited records are all right.
+
+                              no adapter    with its adapter
+      E4B, nothing else            0              2
+      E4B, all six capabilities   14             13
+      E2B, nothing else            0              7
+      E2B, all six capabilities    1              0
+
+    Paired, question by question, with McNemar's exact two-sided p:
+      E4B, nothing else:    0 to 2 of 20.  Fixed 2, broke 0.  p = 0.5.     +10 points (likely -8 to +26).  No effect shown.
+      E4B, all six:        14 to 13 of 20. Fixed 1, broke 2.  p = 1.0.      -5 points (likely -24 to +15). No effect shown.
+      E2B, nothing else:    0 to 7 of 20.  Fixed 7, broke 0.  p = 0.0156.  +35 points (likely +9 to +55). A REAL EFFECT.
+      E2B, all six:         1 to 0 of 20.  Fixed 0, broke 1.  p = 1.0.      -5 points (likely -20 to +11). No effect shown.
+
+    THE FINDING. On its own, the adapter is the only thing in this entire experiment that has ever made E2B work. E2B had never produced one fully-correct answer: 0 of 20 unchanged, 1 of 20 with all six capabilities. With 21 MB of trained adapter and nothing else it answers 7 of 20, it broke none of the questions it previously had right, and seven times in twenty it is now right where it was wrong. That is E2B's best result anywhere in this experiment, and it came from weights, not from prompting.
+
+    AND THE COUNTER-FINDING, which is larger. Putting the six capabilities on top of the adapter does opposite things to the two models:
+      E4B, adapter alone to adapter plus six:  2 to 13 of 20. Fixed 12, broke 1. p = 0.0034. +55 points (likely +23 to +77).
+      E2B, adapter alone to adapter plus six:  7 to 0 of 20.  Fixed 0, broke 7.  p = 0.0156. -35 points (likely -55 to -9).
+    The same six capabilities that lift E4B by 55 points cost E2B 35 points. Both are real; neither is chance.
+
+    WHY E2B BREAKS, read out of the answers rather than guessed. The six capabilities make the prompt five times longer: 9,340 word pieces for 20 questions becomes 47,154. Under that prompt E2B stops writing valid JSON. Only 9 of its 20 answers could be read at all, against 20 of 20 with the adapter alone. The failure is specific and visible: it emits unquoted values, writing "industry":software where the format needs "industry":"software". It is not silence, not a cut-off answer, and not a code fence. It is a model that has been given more instruction than it can hold while also holding a format.
+
+    So the answer to "does adapting a small model reach the large model's ceiling" is no, and the answer to "does adapting a small model help at all" is yes for the smallest one and only when nothing else is asked of it.
+
+    BEST PER MODEL after this stage, all on the same 20 development questions:
+      Gemma 4 12B: 18 of 20, six capabilities, no adapter.
+      E4B:         14 of 20, six capabilities, no adapter. With its adapter as well, 13 of 20.
+      E2B:          7 of 20, its adapter alone, no capabilities. Up from 1 of 20.
+
+    COST, measured. Training: 8,613 MB peak for E4B, 6,173 MB for E2B, both inside a 12,282 MB card. Testing, median seconds a question and peak memory: E4B with adapter 16.0 s at 8,982 MB, E4B with adapter and six 13.6 s at 9,317 MB, E2B with adapter 10.6 s at 4,440 MB, E2B with adapter and six 11.8 s at 4,658 MB. All four fit the card with room; none needed main memory, unlike the 12B.
+
+    WHAT THIS STAGE DOES NOT SHOW. Twenty questions. The two significant results here (E2B +35 and E4B +55) would survive a smaller sample; the two null ones would not be detected at this size whatever their true value. Every run is seed 42 at temperature nought, so nothing here separates the change from the run. And nothing has tested whether a shorter set of capabilities - say the symbolic rules alone, which were the only capability that did anything by itself - would let E2B keep both the rule and its format. That is the obvious next experiment and it has not been run.
   failed: ''
-  tried: []
+  tried:
+  - id: trained-one-qlora-adapter-on-e4b-and-tes
+    at: '2027-01-02T19:28:47+00:00'
+    what: Trained one QLoRA adapter on E4B and tested it two ways
+    model: e4b
+    pipeline: qlora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      dropout: 0.05
+      seed: 42
+    found: '9,076,736 trainable weights, 35 MB, peak 8,613 MB of the card''s 12,282 MB. Validation loss
+      0.2104, 0.0521 then 0.0620 - it rose on the third pass, so epoch 2 was kept, the first time held-back
+      examples have changed which weights this experiment saved. Scored on the 20 development questions:
+      with the adapter alone 2 of 20 against 0 of 20 unchanged (fixed 2, broke 0, p = 0.5, +10 points,
+      likely -8 to +26: no effect shown). With the adapter and all six capabilities 13 of 20 against 14
+      of 20 with the six alone (fixed 1, broke 2, p = 1.0, -5 points, likely -24 to +15: no effect shown).
+      But adapter alone to adapter plus six is 2 to 13 of 20 (fixed 12, broke 1, p = 0.0034, +55 points,
+      likely +23 to +77): on E4B the capabilities carry the result and the adapter adds nothing measurable
+      either way.'
+    outcome: open
+    tests:
+    - b3f90cffd0e54949835668de39d6e725
+    - d4b3c9babf6548e9a5b66884dc74b000
+    - 4f2a6fc4a2614c718ffb76969467f188
+    - 910dbc79c591436fba5c798e89922b08
+  - id: trained-one-qlora-adapter-on-e2b-which
+    at: '2027-01-02T19:28:47+00:00'
+    what: Trained one QLoRA adapter on E2B, which is the first thing that ever made E2B work
+    model: e2b
+    pipeline: qlora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      dropout: 0.05
+      seed: 42
+    found: '5,357,568 trainable weights, 21 MB, peak 6,173 MB of the card''s 12,282 MB. Validation loss
+      0.2745, 0.0825, 0.0673, epoch 3 kept. Scored on the 20 development questions: with the adapter alone
+      7 of 20 against 0 of 20 unchanged (fixed 7, broke 0, p = 0.0156, +35 points, likely +9 to +55).
+      A real effect, and E2B''s best result anywhere in this experiment - it had never produced one fully-correct
+      answer before, 0 of 20 unchanged and 1 of 20 with all six capabilities. Then adding the six capabilities
+      on top of the adapter takes it from 7 to 0 of 20 (fixed 0, broke 7, p = 0.0156, -35 points, likely
+      -55 to -9), also real. The cause is in the answers, not guessed: the six capabilities make the prompt
+      five times longer, 9,340 word pieces to 47,154, and under it E2B stops writing valid JSON - only
+      9 of 20 answers could be read at all, against 20 of 20 with the adapter alone, and the specific
+      fault is unquoted values such as "industry":software where the format needs "industry":"software".
+      Kept: the adapter alone is E2B''s best configuration and the capabilities are left off it.'
+    outcome: kept
+    tests:
+    - 4620f06f1d3d4fce9746276ee50e7a69
+    - 9439a90e507e4f4488a993935b3e1225
+    - c671575088c349fcba71011d5e6910ad
+    - 855d8bcbddb64a9f93747e377694c33a
   done: null
 - id: stage-6-shrink-the-adapted-large
   name: Stage 7 — Shrink the adapted large model
@@ -3262,6 +3370,41 @@ entries:
   about:
   - stage-5-adapt-the-small-models-d
   - stage-4-adapt-the-large-model-on
+- id: note-31
+  at: '2027-01-02T19:29:12+00:00'
+  text: |-
+    2 January 2027, stage 6 measured, and it changes what this experiment is about.
+
+    The headline is not the one the plan expected. Training the small models was meant to be one arm of "adapt a small model against shrink a large one". What it actually produced is a finding about the capabilities themselves.
+
+    THE SAME SIX CAPABILITIES HELP ONE SMALL MODEL AND HARM THE OTHER, AND BOTH EFFECTS ARE REAL.
+
+    Starting from each small model with its own trained adapter and nothing else, then switching all six capabilities on, on the same 20 development questions:
+      E4B goes from 2 to 13 of 20 fully right. Fixed 12 questions, broke 1. p = 0.0034. +55 points out of 100, likely +23 to +77.
+      E2B goes from 7 to 0 of 20. Fixed none, broke 7. p = 0.0156. -35 points, likely -55 to -9.
+
+    Neither of those is chance. The capabilities are not a setting that is on or off, better or worse - they are a change whose sign depends on the model they are put on.
+
+    WHY E2B BREAKS. Read out of its answers, not inferred. The six capabilities make the prompt five times longer: 9,340 word pieces across 20 questions becomes 47,154. Under that prompt E2B stops writing valid JSON. Only 9 of its 20 answers could be read at all, where with the adapter alone all 20 could. The fault is specific and visible in the text: it writes "industry":software where the format requires "industry":"software" - unquoted values. Not silence, not a cut-off answer, not a code fence. A model given more instruction than it can hold while also holding a format.
+
+    AND THE ADAPTER IS THE ONLY THING THAT HAS EVER MADE E2B WORK. E2B had never produced a single fully-correct answer in this experiment: 0 of 20 unchanged, 1 of 20 with all six capabilities, which is indistinguishable from chance. With 21 MB of trained adapter and nothing else it answers 7 of 20 and breaks nothing it previously had right. Fixed 7, broke 0, p = 0.0156, +35 points, likely +9 to +55.
+
+    So E2B's best configuration in this experiment is its adapter with the capabilities switched OFF, and that is now recorded as the kept result for that model.
+
+    WHERE THE THREE MODELS STAND, all on the same 20 development questions, best configuration each:
+      Gemma 4 12B - 18 of 20. Six capabilities, no adapter.
+      E4B         - 14 of 20. Six capabilities, no adapter. Adding its adapter gives 13 of 20, no measurable difference either way.
+      E2B         -  7 of 20. Its adapter alone. Up from 1 of 20, which was its previous best.
+
+    ON THE ADAPTERS THEMSELVES. E4B's validation loss rose on the third pass, 0.0521 then 0.0620, and the "keep the best epoch" setting kept epoch 2. That is the first time in this experiment that held-back examples have changed which weights were saved, and it is exactly the warning the 12B never gave in stage 5, where the loss fell to 0.029 and predicted nothing. The warning working on one model and being absent on another, with the same settings and the same data, is itself worth keeping.
+
+    THE OBVIOUS NEXT EXPERIMENT, NOT RUN. Stage 4 found that the symbolic rules were the only capability that did anything on its own. Nobody has tested whether a shorter set - the rules alone, or the rules plus the graph - would let E2B keep both the rule and its answer format. That is a one-capability-at-a-time run on E2B with its adapter, it is cheap (about 11 seconds a question on this card), and it would turn "the capabilities break the smallest model" into "this much capability is what the smallest model can carry". I have not run it because it is a new question rather than part of stage 6, and the stage is now measured and recorded as it was planned.
+
+    WHAT IS STILL NOT SHOWN. Twenty questions. The two significant results here would survive a smaller sample; the two null ones (E4B either way) could not be detected at this size whatever their true size. Every run is seed 42 at temperature nought, so nothing separates the change from the run.
+  by: Claude Opus 5 (agent in the editor)
+  about:
+  - stage-5-adapt-the-small-models-d
+  - stage-3-capabilities-around-the
 conclusion: ''
 local_only: false
 plan_lock: null

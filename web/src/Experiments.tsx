@@ -141,7 +141,11 @@ const count = (v: View, tab: string) => ({ stages: v.experiment.stages?.length ?
    without the three things the owner requires: a title somebody can understand, a lead-in
    that says what the panel is and what it is for, and an information icon holding the
    detail. A bare heading with an icon beside it is not a panel. */
-function Panel({ icon, title, lead, info, tools, children }: { icon?: ReactNode; title: string; lead: string; info: ReactNode; tools?: ReactNode; children?: ReactNode }) {
+/* A section of the Overview. The icon is required, not optional: every one of these has carried
+   one since the page was built, and leaving it optional meant the next one added could quietly
+   be the odd one out. The lead-in and the information dialog are required for the same reason —
+   a section that does not say what it is for is a defect under the interface rules. */
+function Panel({ icon, title, lead, info, tools, children }: { icon: ReactNode; title: string; lead: string; info: ReactNode; tools?: ReactNode; children?: ReactNode }) {
   return <section><div className="row spread wrap pnHead"><div className="pnTitle"><h3>{icon}{title}<Tip title={title}>{info}</Tip></h3><p className="pnLead">{lead}</p></div>{tools}</div>{children}</section>
 }
 

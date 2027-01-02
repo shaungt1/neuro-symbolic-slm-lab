@@ -1,0 +1,27 @@
+{
+ "about": "What the lab agent may do with each address. Written by hand, because it is a decision and not a fact. A GET address that is not named here is 'look'. Every other address must be named, or make-map.cjs stops.",
+ "levels": {
+  "look": "Reads or works something out. Nothing is saved. Runs without asking.",
+  "change": "Writes into the open experiment or the library. Asks first, unless the person allowed changes for this chat.",
+  "remove": "Takes something away. Always asks, one thing at a time.",
+  "start": "Starts work that uses the graphics card, the disk or much time. Always asks, and shows what it will use.",
+  "send": "Sends something out of this computer, or can cost money. Always asks, and says what goes where.",
+  "code": "Writes or runs a program. Always asks, and shows the whole program.",
+  "owner": "Only the person does this, on the page. The agent has no tool for it. It can only show where the button is."
+ },
+ "look": ["POST imports/look", "POST imports/try", "POST models/{model}/design", "POST jobs/check", "POST pipelines/review", "POST tests/review", "POST grade", "POST library/check", "POST experiments/{key}/capabilities/{ident}/what-if", "POST cloud/plan"],
+ "change": ["POST experiments", "PATCH experiments/{key}", "POST experiments/{key}/capabilities", "POST experiments/{key}/designs", "PATCH experiments/{key}/designs/{ident}", "POST experiments/{key}/uploads", "POST experiments/{key}/uploads/{token}", "POST experiments/{key}/files", "PATCH experiments/{key}/files/{rid}", "POST experiments/{key}/reseal", "POST experiments/{key}/imports", "POST experiments/{key}/files/{rid}/sheet", "POST experiments/{key}/graphs", "PUT experiments/{key}/graphs", "POST experiments/{key}/stages", "PATCH experiments/{key}/stages/{ident}", "POST experiments/{key}/stages/{ident}/move", "POST experiments/{key}/stages/{ident}/tried", "PATCH experiments/{key}/stages/{ident}/tried/{attempt}", "POST experiments/from", "POST experiments/{key}/from", "POST experiments/{key}/notes", "PATCH experiments/{key}/notes/{ident}", "POST experiments/{key}/capabilities/new", "PATCH experiments/{key}/capabilities/{ident}", "POST experiments/{key}/pool/{ident}", "POST experiments/{key}/graphs/generate", "PUT models/{model}/notes", "POST experiments/{key}/configs", "PUT tests/{run}/name", "POST tests/verdict", "POST bulk", "POST bulk/set", "PUT bulk/{ident}", "POST bulk/{ident}/keep", "POST library/cards", "POST library/use", "POST library/inbox", "POST library/inbox/file", "POST library/inbox/{item}/answer", "PATCH library/inbox/{item}", "POST experiments/{key}/answers/{rid}", "POST refresh"],
+ "remove": ["DELETE experiments/{key}/designs/{ident}", "DELETE experiments/{key}/files/{rid}", "DELETE experiments/{key}/scripts/{name}", "DELETE runs/{run}", "DELETE experiments/{key}/stages/{ident}", "DELETE experiments/{key}/notes/{ident}", "DELETE experiments/{key}/capabilities/{ident}", "DELETE jobs/{job}", "DELETE experiments/{key}/configs/{pipeline}/{name}", "DELETE bulk/{ident}", "DELETE bulk/{ident}/run", "DELETE library/cards/{kind}/{ident}", "DELETE chats/{ident}", "POST reset"],
+ "start": ["POST experiments/{key}/stages/{ident}/start/{action}", "POST jobs", "POST jobs/{job}/again", "POST tests/{run}/again", "POST bulk/{ident}/run", "POST viewer", "LIVE /api/ws"],
+ "send": ["GET hub/search", "GET hub/details", "POST experiments/{key}/draft", "POST models/{model}/checks/ask", "POST tests/{run}/judge/{rubric}", "POST library/inbox/{item}/draft", "POST library/import", "POST assistant/ask", "POST cloud/check"],
+ "code": ["PUT experiments/{key}/scripts/{name}", "POST experiments/{key}/scripts/{name}/run", "POST experiments/{key}/designs/{ident}/starter"],
+ "owner": ["GET keys", "POST keys", "PATCH keys/{ident}", "DELETE keys/{ident}", "POST assistant", "POST assistant/models", "DELETE assistant", "GET cloud", "PUT cloud", "GET folders/browse", "POST folders", "DELETE folders", "PUT folders/downloads", "PUT experiments/{key}/capabilities/{ident}/shared", "DELETE pool/{ident}", "POST experiments/{key}/designs/{ident}/share", "DELETE shared/{ident}", "POST experiments/restore", "POST experiments/{key}/stages/{ident}/finish", "POST experiments/{key}/stages/{ident}/reopen", "DELETE experiments/{key}/stages/{ident}/tried/{attempt}", "PUT tests/{run}/grade", "PUT bulk/{ident}/mark", "POST tests/{run}/judge/{rubric}/marks", "PUT models/{model}/checks/{row}"],
+ "owner_fields": {
+  "PATCH experiments/{key}": ["local_only"],
+  "POST experiments": ["local_only, unless it is switched on"],
+  "POST experiments/from": ["local_only, unless it is switched on"],
+  "PATCH experiments/{key}/files/{rid}": ["reviewed_by"],
+  "POST experiments/{key}/uploads/{token}": ["vouched: the name of the person who vouches for the answers"],
+  "POST jobs": ["a run on a rented computer"]
+ }
+}

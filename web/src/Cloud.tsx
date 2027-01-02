@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Check, Cloud as CloudIcon, CloudUpload, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Pick } from "./Pick"
 import { CopyButton, Label, Problem, useDraft } from "./parts"
@@ -39,8 +40,8 @@ function CloudForm({ c }: { c: CloudSettings }) {
     {c.on && <><div className="fields">
       <Label text="Region" tip="Where the computer stands. Prices differ. Your data is stored there too."><Pick value={d.region} onChange={e => set({ region: e.target.value })}>{c.regions.map(r => <option key={r}>{r}</option>)}</Pick></Label>
       <Label wide text="Computer" tip="All have one graphics card, because the lab trains on one. Your own computer is enough as long as training fits on its card."><Pick value={d.computer} onChange={e => set({ computer: e.target.value })}>{c.computers.map(x => <option key={x.id} value={x.id}>{x.card}, {x.memory} GB{d.region !== c.region ? "" : x.price ? `, ${dollars(x.price)} an hour` : ", not offered in this region"}</option>)}</Pick></Label>
-      <Label text="Hours at most" tip="AWS ends the run after this time, finished or not. That is what limits the price. Savepoints are kept, so a run that was cut off goes on where it was when you press Start again."><input type="number" min={1} max={72} value={d.hours} onChange={e => set({ hours: +e.target.value })} /></Label>
-      <Label text="Dollars at most for one run" tip="A run that could cost more is refused before anything is sent."><input type="number" min={1} max={1000} value={d.most} onChange={e => set({ most: +e.target.value })} /></Label></div>
+      <Label text="Hours at most" tip="AWS ends the run after this time, finished or not. That is what limits the price. Savepoints are kept, so a run that was cut off goes on where it was when you press Start again."><Input type="number" min={1} max={72} value={d.hours} onChange={e => set({ hours: +e.target.value })} /></Label>
+      <Label text="Dollars at most for one run" tip="A run that could cost more is refused before anything is sent."><Input type="number" min={1} max={1000} value={d.most} onChange={e => set({ most: +e.target.value })} /></Label></div>
       <label className="row"><Switch aria-label="Use spare computers" checked={d.spot} onCheckedChange={spot => set({ spot })} />Use spare computers when AWS has some. They cost less, but the run may wait or be interrupted. It goes on from its last savepoint.</label>
       {picked?.price && d.region === c.region && <p>One run costs at most {dollars(picked.price * d.hours)} for the computer. AWS adds a little for storage.</p>}
       <div className="row wrap"><Button size="sm" disabled={!changed || !!busy} onClick={() => save(d)}><Check />Save</Button>{changed && <Button size="sm" variant="secondary" onClick={undo}>Undo</Button>}<Button size="sm" variant="secondary" disabled={changed || !!busy} onClick={() => act("check", async () => setFound(await send<CloudCheck>("POST", "cloud/check")))}>{busy === "check" ? "Asking AWS…" : "Check the connection"}</Button></div>

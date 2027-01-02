@@ -86,7 +86,7 @@ No technical knowledge is needed for the first path. Everything technical sits b
 
 ## 3. One capability, several places
 
-This is the most important change. Today almost everything is text added to a prompt. **The goal is to add capabilities to the model itself (R3).** So a capability keeps its knowledge in one form, such as a graph, rules or a calculation, and you choose where it acts. The same knowledge can act in several places, and the lab compares them.
+This is the most important change. Today almost everything is text added to a prompt. **The goal is to add capabilities to the model itself (requirement 1.3).** So a capability keeps its knowledge in one form, such as a graph, rules or a calculation, and you choose where it acts. The same knowledge can act in several places, and the lab compares them.
 
 | Place | What happens to the model | Example with the same set of safety rules |
 |---|---|---|
@@ -138,9 +138,9 @@ A template fixes only how a part connects. What happens inside is free. The idea
 | **Runtime** | A model | A running model | `load()`, `generate()`, `limits()` | how it runs |
 | **Packager** | A model and parts | A release for one target | `pack()`, `prove()` | leaving the lab |
 
-- **Optimizations use the same system** (R12). Pruning, quantization, merging and adapters are *model operations* and *trainers*. Speed settings are *runtimes*. They are packages too, with the same documentation, permissions and tests.
+- **Optimizations use the same system** (requirement 3.4). Pruning, quantization, merging and adapters are *model operations* and *trainers*. Speed settings are *runtimes*. They are packages too, with the same documentation, permissions and tests.
 - **Scoring uses it too.** A use case with its own way of scoring gets its own *measure*, in its own folder.
-- **Universal methods** (R11) are ordinary parts marked `kind: universal`: retrieval, worked examples, instructions, voting, matched pairs. They take parameters and are never listed as neuro-symbolic.
+- **Universal methods** (requirement 3.3) are ordinary parts marked `kind: universal`: retrieval, worked examples, instructions, voting, matched pairs. They take parameters and are never listed as neuro-symbolic.
 - **A new template** can be added as a package as well. The core reads the list, it does not contain it.
 
 ## 5. What a part is
@@ -306,7 +306,7 @@ flowchart TB
 
 ## 9. Every method is weighed
 
-**No part is accepted without its cost card (R17).** The card has the theory and a measurement:
+**No part is accepted without its cost card (requirement 5.3).** The card has the theory and a measurement:
 
 | Field | Example |
 |---|---|
@@ -360,7 +360,7 @@ Knowledge about a family, such as "this one shares information between layers", 
 
 ## 11. Leaving the lab
 
-**Today only weights leave the lab.** Rules, graphs, checks and prompts stay behind, so a tested result cannot be repeated outside. That breaks R4.
+**Today only weights leave the lab.** Rules, graphs, checks and prompts stay behind, so a tested result cannot be repeated outside. That breaks requirement 1.4.
 
 A **release** is one folder or container with everything:
 

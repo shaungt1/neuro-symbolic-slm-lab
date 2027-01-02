@@ -5,7 +5,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowRight, Check, ChevronDown, FlaskConical, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Pick } from "./Pick"
 import { About } from "./About"
 import { Entry } from "./Explain"
@@ -64,9 +67,9 @@ export function Book({ openCard }: { openCard: (id: string) => void }) {
         { name: "Neuro-symbolic or not", text: counts ? `${counts.neuro_symbolic} entries are neuro-symbolic: they join the model with something exact, such as rules, a graph or a solver. ${counts.universal} are general methods that help any model, and ${counts.optimizations} make a model smaller or faster.` : "Each entry says which kind it is." }]} /></div>
     <p>{counts ? `${counts.total} methods are explained here: ${counts.neuro_symbolic} neuro-symbolic, ${counts.universal} general and ${counts.optimizations} that make a model smaller or faster. ${counts.on_the_model} of the neuro-symbolic ones change the model itself.` : reading ? "Opening the reference book…" : ""}</p>
     <p className="notice">This is text to read, not a list of things that are switched on. It was researched by AI and has not been reviewed by a person in this field. The examples are invented.</p>
-    <div className="narrow book"><div className="field wide" data-guide="book.find"><label htmlFor="book-find">Search</label><div className="row searchBox"><Search aria-hidden /><input id="book-find" aria-label="Search every method" value={filters.find} onChange={e => change({ find: e.target.value })} placeholder="One or two words, for example: rules, graph, verify, smaller" />{filters.find && <button type="button" className="tip" aria-label="Clear the search" title="Clear the search" onClick={() => change({ find: "" })}><X /></button>}</div></div>
+    <div className="narrow book"><div className="field wide" data-guide="book.find"><label htmlFor="book-find">Search</label><div className="row searchBox"><Search aria-hidden /><Input id="book-find" aria-label="Search every method" value={filters.find} onChange={e => change({ find: e.target.value })} placeholder="One or two words, for example: rules, graph, verify, smaller" />{filters.find && <button type="button" className="tip" aria-label="Clear the search" title="Clear the search" onClick={() => change({ find: "" })}><X /></button>}</div></div>
       {data && AXES.map(a => choice(a.id, a.at, values(a.id), a.name, a.any, a.intro))}</div>
-    <div className="row wrap spread"><label className="row toggle" data-guide="book.here"><input type="checkbox" checked={filters.here} onChange={e => change({ here: e.target.checked })} />Only what already runs in this lab</label>{narrowed && <Button size="sm" variant="ghost" onClick={() => change(EMPTY)}><X />Clear the filters</Button>}</div>
+    <div className="row wrap spread"><label className="row toggle" data-guide="book.here"><Switch checked={filters.here} onCheckedChange={v => change({ here: v })} />Only what already runs in this lab</label>{narrowed && <Button size="sm" variant="ghost" onClick={() => change(EMPTY)}><X />Clear the filters</Button>}</div>
     <Problem text={error} />
     {data && <p className="quiet" role="status">{data.found === 0 ? "Nothing matches. Clear a filter, or search for one word." : `${plural(data.found, "method")} ${data.found === 1 ? "matches" : "match"}${narrowed ? " your choice" : ""}. Press one to read it.`}</p>}
     <ul className="methodList book" data-guide="book.list">{data?.methods.slice(0, most).map(m => { const mine = data.here?.[m.id] ?? [], shown = open === m.id; return <li key={m.id} className={shown ? "open" : ""}>

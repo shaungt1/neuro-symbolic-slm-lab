@@ -20,7 +20,7 @@ Most complaints come from these six points.
 1. **A stage is only a note.** It has no model, data, changes or results, so there is nothing to open.
 2. **The menu follows the lab's parts, not the work.** Changing a model, testing it and reading about methods are mixed.
 3. **The model is chosen again on every page,** and on the Pipelines page twice.
-4. **Several pages show more than the experiment owns.** This breaks requirement R6.
+4. **Several pages show more than the experiment owns.** This breaks requirement 2.2.
 5. **The app uses its own words without explaining them:** trial, card, design, protect, plain model.
 6. **There is no history.** Jobs, tests, chats and changes are stored, but no page shows them together.
 

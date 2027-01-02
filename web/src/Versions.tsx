@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Hammer, Info, Layers3, MessageSquare, Pencil, Puzzle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { ModelDetails } from "./Details"
 import { Label, Problem } from "./parts"
 import { useLab } from "./session"
@@ -14,8 +15,8 @@ function Rename({ model, close }: { model: Model; close: () => void }) {
   const save = async () => { setError(""); try { await send("PUT", `models/${model.id}/notes`, { tags: model.tags ?? [], note, title: name.trim() === model.id ? "" : name.trim() }); refresh(); close() } catch (e) { setError(say(e)) } }
   return <Dialog open onOpenChange={v => !v && close()}><DialogContent><DialogTitle>Rename {model.name}</DialogTitle>
     <DialogDescription>This changes the name that the lab shows. The folder on the drive keeps its name, {model.id}, so that tests and later versions still find it.</DialogDescription>
-    <Label text="Name"><input aria-label="Name" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></Label>
-    <Label text="Note, for example what it is good at"><input aria-label="Note" value={note} maxLength={2000} onChange={e => setNote(e.target.value)} /></Label><Problem text={error} />
+    <Label text="Name"><Input aria-label="Name" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></Label>
+    <Label text="Note, for example what it is good at"><Input aria-label="Note" value={note} maxLength={2000} onChange={e => setNote(e.target.value)} /></Label><Problem text={error} />
     <div className="row spread"><Button variant="secondary" onClick={close}>Cancel</Button><Button disabled={!name.trim()} onClick={save}>Save the name</Button></div></DialogContent></Dialog>
 }
 

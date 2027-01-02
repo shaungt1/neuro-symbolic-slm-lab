@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react"
 import { FileCode2, FileUp, Play, RotateCcw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
 import { enc, get, plural, say, send, when, type View } from "./types"
 
@@ -89,7 +90,7 @@ export function ScriptsTab({ view, done }: { view: View; done: (v: View) => void
       </div>)}
       {list && !list.length && <p className="quiet">None yet. A script is useful when this experiment needs something no other one does: building a file from its own records, converting a format the lab has never seen, or checking something only this use case cares about.</p>}
       <Label text="Anything to pass a script when you run it" tip="Given to the script as its arguments, separated by spaces. For example --check, to make a script report what it would do without doing it.">
-        <input aria-label="Arguments" value={args} placeholder="--check" onChange={e => setArgs(e.target.value)} /></Label>
+        <Input aria-label="Arguments" value={args} placeholder="--check" onChange={e => setArgs(e.target.value)} /></Label>
     </section>
 
     {open !== undefined && text && <section>

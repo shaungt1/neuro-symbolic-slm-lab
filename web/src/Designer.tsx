@@ -48,7 +48,7 @@ export function Editor({ view, design, close, done }: { view: View; design: Desi
           <Label text="How it works"><Textarea aria-label="How" value={d.how} onChange={e => put({ how: e.target.value })} /></Label>
           <div className="fields"><Label text="Why it helps"><Textarea aria-label="Why" value={d.why} onChange={e => put({ why: e.target.value })} /></Label>
             <Label text="Where it fails" tip="Be specific. An engineer reading this later needs to know when not to use it."><Textarea aria-label="Limits" value={d.limits} onChange={e => put({ limits: e.target.value })} /></Label>
-            <Label text="What it costs" tip="Its time, memory and model calls. R17 asks for this to be written down and measured."><Textarea aria-label="Cost" value={d.cost} onChange={e => put({ cost: e.target.value })} /></Label>
+            <Label text="What it costs" tip="Its time, memory and model calls. Every method in this lab has to have these written down and measured against a budget."><Textarea aria-label="Cost" value={d.cost} onChange={e => put({ cost: e.target.value })} /></Label>
             <Label text="What would prove it worked" tip="Decide this before you run anything, so a result cannot be read whichever way suits."><Textarea aria-label="Proof" value={d.proof} onChange={e => put({ proof: e.target.value })} /></Label></div>
           <Label text="A worked example"><Textarea aria-label="Example" value={d.example} onChange={e => put({ example: e.target.value })} /></Label></>}
         {step === 2 && <><p>The choices you want to be able to make about this capability. Every one becomes a field on the capability itself, so the same method can be used differently in two places.</p>

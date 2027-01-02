@@ -63,7 +63,9 @@ it("never confirms answers of an assistant in the owner's name", async () => {
   const held: Held = { token: "t", files: [{ id: "f", path: "q.jsonl", title: "Q", kind: "questions", split: "development", report: { kind: "questions", count: 1, errors: [], notes: [], preview: "" } }] }
   const page = (from?: string) => render(<Context.Provider value={lab}><Review view={viewOf([])} held={held} setHeld={() => undefined} done={() => undefined} from={from} /></Context.Provider>)
   const { unmount } = page("An assistant, not checked")
-  expect((screen.getByRole("radio", { name: /Not yet/ }) as HTMLInputElement).checked).toBe(true)
+  /* The state a screen reader reads, not a property of one element: the choice is the kit's radio
+     group now, so it reports aria-checked rather than carrying a `checked` property. */
+  expect(screen.getByRole("radio", { name: /Not yet/ }).getAttribute("aria-checked")).toBe("true")
   fireEvent.click(screen.getByRole("button", { name: /^Add/ })); await vi.waitFor(() => expect(sent).toHaveLength(1)); expect(sent[0].vouched).toBe(""); unmount()
   page()  // What the owner loads is confirmed by loading it.
   fireEvent.click(screen.getByRole("button", { name: /^Add/ })); await vi.waitFor(() => expect(sent).toHaveLength(2)); expect(sent[1].vouched).toBe("The owner")

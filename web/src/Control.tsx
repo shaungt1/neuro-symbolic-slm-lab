@@ -2,6 +2,9 @@
    small eye, for a page that already shows the explanation below the field. */
 import { FileUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Pick } from "./Pick"
 import { Label, Tip, Toggles } from "./parts"
 import { useLab } from "./session"
@@ -13,13 +16,13 @@ export function Control({ f, values, set, view, upload, bare }: { f: Field; valu
   const { models, catalog, kinds } = useLab()
   const mine = modelsOf(view, models), model = models.find(m => m.id === values.model), value = values[f.name] ?? f.default ?? null
   const text = f.label + (f.required ? " *" : "")
-  if (f.kind === "flag") return <div className="field"><span className="row toggle"><label className="row"><input type="checkbox" checked={!!value} onChange={e => set(e.target.checked)} />{f.label}</label><Tip title={f.label}>{f.help}</Tip></span></div>
+  if (f.kind === "flag") return <div className="field"><span className="row toggle"><label className="row"><Switch checked={!!value} onCheckedChange={v => set(v)} />{f.label}</label><Tip title={f.label}>{f.help}</Tip></span></div>
   if (f.kind === "techniques" || f.kind === "optimizations") {
     const runtime = runtimeOf({ precision: model?.fixed ?? "bf16" } as never)
     const items = f.kind === "techniques" ? view.techniques.filter(t => !t.runtime || t.runtime === runtime) : catalog!.optimizations.filter(o => o.runtime === runtime)
     return <Label text={f.label} tip={bare ? undefined : f.help} wide>{items.length ? <Toggles items={items} value={(value as string[]) ?? []} onChange={set} /> : <p className="small">None for this experiment and model.</p>}</Label>
   }
-  if (f.kind === "number") return <Label text={text} tip={bare && !f.notes ? undefined : <>{f.help}<br /><small>From {f.min} to {f.max}. Normally {String(f.default)}.</small></>}><input aria-label={f.label} type="number" step={f.step ?? "any"} min={f.min} max={f.max} value={String(value ?? "")} onChange={e => set(e.target.value === "" ? null : +e.target.value)} /></Label>
+  if (f.kind === "number") return <Label text={text} tip={bare && !f.notes ? undefined : <>{f.help}<br /><small>From {f.min} to {f.max}. Normally {String(f.default)}.</small></>}><Input aria-label={f.label} type="number" step={f.step ?? "any"} min={f.min} max={f.max} value={String(value ?? "")} onChange={e => set(e.target.value === "" ? null : +e.target.value)} /></Label>
   const need = catalog!.pipelines.find(p => p.fields.includes(f))?.needs
   const options =
     f.kind === "model" ? mine.filter(m => m.ready && (f.name !== "model" || !need || m.can.includes(need))).map(m => ({ id: m.id, name: m.name })) :
@@ -32,5 +35,5 @@ export function Control({ f, values, set, view, upload, bare }: { f: Field; valu
     return <Label text={text} tip={bare && !f.notes ? undefined : <>{f.help}{f.notes && <ul>{Object.entries(f.notes).map(([k, n]) => <li key={k}><b>{k}</b> {n}</li>)}</ul>}</>}><div className="row"><Pick aria-label={f.label} value={String(value ?? "")} onChange={e => set(e.target.value || null)}>{(f.default === undefined || !options.some(o => o.id === String(value ?? ""))) && <option value="">{options.length ? f.required ? "Choose…" : "None" : f.kind === "data" ? `No ${type?.toLowerCase()} yet` : f.kind === "model" ? "No model here can do this" : "None"}</option>}{options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</Pick>
       {f.kind === "data" && <Button type="button" size="icon-sm" variant="secondary" title={"Add " + type?.toLowerCase()} onClick={upload} aria-label={"Add " + type?.toLowerCase()}><FileUp /></Button>}</div>{note && <small className="fieldNote">{note}</small>}</Label>
   }
-  return <Label text={text} tip={bare && !f.notes ? undefined : f.help}><input aria-label={f.label} value={String(value ?? "")} placeholder={f.hint} onChange={e => set(e.target.value)} /></Label>
+  return <Label text={text} tip={bare && !f.notes ? undefined : f.help}><Input aria-label={f.label} value={String(value ?? "")} placeholder={f.hint} onChange={e => set(e.target.value)} /></Label>
 }

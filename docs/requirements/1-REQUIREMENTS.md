@@ -359,4 +359,4 @@ Their complete internal tools are not public. This is what they have published, 
 | 5 | A terminal in the app? | Later. VS Code does this well today |
 | 6 | Which old plans go to the archive once this is approved? | All of `docs/plans` and the checklist and roadmap in `docs/vision` |
 
-**How this fits the rules in [AGENTS.md](../../AGENTS.md).** Its requirements R1 to R17 still hold. This page makes them concrete and adds stages, Docker, choice of hardware and serving program, code from the screen, and a guide.
+**How this fits the rules in [AGENTS.md](../../AGENTS.md).** Its requirements every requirement still hold. This page makes them concrete and adds stages, Docker, choice of hardware and serving program, code from the screen, and a guide.

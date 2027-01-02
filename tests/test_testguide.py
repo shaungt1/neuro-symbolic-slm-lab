@@ -130,7 +130,7 @@ def test_the_steps_of_an_answer_are_kept_without_the_prompt_twice():
 
 
 def test_every_measure_explains_how_it_is_worked_out():
-    """R12 for a measure: a number nobody can recalculate is not evidence.
+    """A number nobody can recalculate is not evidence.
 
     The card model refuses a ready measure that leaves any of the five out, so this would pass on
     the schema alone. What it adds is that the words are really words: a card cannot satisfy the
@@ -154,7 +154,7 @@ def test_every_measure_explains_how_it_is_worked_out():
 
 
 def test_no_measure_card_carries_the_wording_of_one_use_case():
-    """R8: the shared library is public and belongs to no experiment.
+    """The shared library is public and belongs to no experiment.
 
     A worked example needs something concrete to count, so the cards all count the same neutral
     thing. This is here because the first draft of them counted the owner's own use case, which is

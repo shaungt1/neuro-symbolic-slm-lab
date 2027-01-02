@@ -101,7 +101,7 @@ def two_runs(key, monkeypatch, values):
 
 
 def test_the_report_says_which_differences_are_established(key, monkeypatch):
-    """R14: a table of numbers invites any two to be compared. Most comparisons are not differences.
+    """A table of numbers invites any two of them to be compared. Most comparisons are not differences.
 
     The written report is what leaves the lab, so it carries the same judgement the screen shows,
     from the same place in the code. A reader of one is never told something different by the other.

@@ -1,6 +1,6 @@
 """Limits, buffers and what happens when something is asked for too much of.
 
-R16 wants a limit on every queue, and recovery when a thing fails. These are the checks that the
+Every queue in this lab has a limit, and every thing that fails recovers. These are the checks that the
 limits exist and that crossing one is refused cleanly rather than quietly accepted.
 """
 

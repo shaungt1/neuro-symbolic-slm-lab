@@ -2,7 +2,10 @@ import { useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowLeft, ArrowRight, BookOpen, Boxes, Check, CircleDashed, ClipboardList, FileUp, FlaskConical, FolderInput, Gauge, Minimize2, Plus, Puzzle, X, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useLab } from "./session"
 import { Label, Problem, Tip } from "./parts"
@@ -21,9 +24,9 @@ export function Planned({ kind, value, onChange, hint, all }: { kind: string; va
   const enter = (e: { key: string; preventDefault: () => void }) => { if (e.key === "Enter") { e.preventDefault(); add() } }
   return <div className="planned"><h4>Something else<Tip title="Something else">Write down what is missing from the list. It stays on this experiment's to-do list and in the description you hand to other people or agents, until you mark it as done.</Tip></h4>
     {mine.map((w, i) => <div className="fileRow" key={w.kind + w.name + i}><div><strong>{w.name}</strong><small>{all && w.kind !== "other" ? w.kind + (w.note && " · ") : ""}{w.note}</small></div>
-      {all && <label className="row toggle"><input type="checkbox" checked={w.done} onChange={e => onChange(value.map(x => x === w ? { ...w, done: e.target.checked } : x))} />Done</label>}
+      {all && <label className="row toggle"><Checkbox aria-label={`${w.name} is sorted out`} checked={w.done} onCheckedChange={v => onChange(value.map(x => x === w ? { ...w, done: v === true } : x))} />Done</label>}
       <Button size="icon-xs" variant="ghost" title={"Remove " + w.name} onClick={() => onChange(value.filter(x => x !== w))} aria-label={"Remove " + w.name}><X /></Button></div>)}
-    <div className="row wrap"><input aria-label={"Another " + kind} placeholder={hint} value={name} onChange={e => setName(e.target.value)} onKeyDown={enter} /><input aria-label="Note" placeholder="Why, or where to find it" value={note} onChange={e => setNote(e.target.value)} onKeyDown={enter} /><Button variant="secondary" disabled={!name.trim()} onClick={add}><Plus />Add</Button></div></div>
+    <div className="row wrap"><Input aria-label={"Another " + kind} placeholder={hint} value={name} onChange={e => setName(e.target.value)} onKeyDown={enter} /><Input aria-label="Note" placeholder="Why, or where to find it" value={note} onChange={e => setNote(e.target.value)} onKeyDown={enter} /><Button variant="secondary" disabled={!name.trim()} onClick={add}><Plus />Add</Button></div></div>
 }
 
 const steps: [string, LucideIcon, string][] = [
@@ -65,7 +68,7 @@ export function Wizard({ close, made }: { close: () => void; made: (v: View) => 
   return <Dialog open onOpenChange={v => !v && !busy && (!touched || window.confirm("Close without creating it?")) && close()}><DialogContent className="wizard sm:max-w-5xl"><DialogTitle>New experiment</DialogTitle><DialogDescription>{steps[step][2]} Only the name is required.</DialogDescription>
     <div className="wizardBody"><div className="wizardSteps">{steps.map(([name, Icon], i) => <button key={name} aria-label={name} aria-current={i === step} className={(i === step ? "on" : "") + (i < step ? " past" : "")} disabled={!form.name.trim() && i > 0} onClick={() => setStep(i)}><span>{i < step ? <Check /> : <Icon />}</span>{name}</button>)}</div>
       <AnimatePresence mode="wait" initial={false}><motion.div key={step} className="stack wizardPage" initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ duration: .16 }}>
-        {step === 0 && <><Label text="Name"><input autoFocus aria-label="Experiment name" value={form.name} onChange={e => put({ name: e.target.value })} placeholder="What will you call it?" /></Label>
+        {step === 0 && <><Label text="Name"><Input autoFocus aria-label="Experiment name" value={form.name} onChange={e => put({ name: e.target.value })} placeholder="What will you call it?" /></Label>
           <Label text="What is it about?" tip="A short description for you, for other people and for agents. It appears on the start screen and in the description of the data you need."><Textarea aria-label="Description" value={form.description} onChange={e => put({ description: e.target.value })} /></Label>
           <div className="options">{kinds?.goals.map(g => { const [Icon, look] = looks[g.id] ?? looks.open; return <button key={g.id} className={"goal look-" + look + (form.goal === g.id ? " on" : "")} onClick={() => put({ goal: g.id })}><strong><span className="row"><Icon />{g.name}</span></strong><span>{g.text}</span></button> })}</div>
           <Label text="What do you want to find out?" tip="One sentence. It is written into the plan, so later you can tell whether the test answered it."><Textarea aria-label="Question" value={form.question} onChange={e => put({ question: e.target.value })} /></Label>
@@ -86,8 +89,8 @@ export function Wizard({ close, made }: { close: () => void; made: (v: View) => 
           <h4>What your choices need</h4>{needs.map(id => kinds?.resources.find(k => k.id === id)).map(k => k && <div className="need" key={k.id}><CircleDashed /><div><strong>{k.name}</strong><p>{k.what}</p><small>{k.fields.filter(f => f.required).map(f => f.name).join(", ") || k.extensions.join(", ")}</small></div></div>)}{planned("data", "Data you still have to find or make")}</>}
         {step === 5 && <><div className="options">{Object.entries(kinds?.scoring ?? {}).map(([id, text]) => <button key={id} className={form.scoring === id ? "on" : ""} onClick={() => put({ scoring: id })}><strong>{id === "label" ? "One of a few words" : id === "json" ? "JSON fields" : id[0].toUpperCase() + id.slice(1)}</strong><span>When {text}</span></button>)}</div>
           <Label text="Instructions given with every question (optional)"><Textarea aria-label="Instructions" value={form.instructions} placeholder="For example: Answer with yes, no or ask." onChange={e => put({ instructions: e.target.value })} /></Label>
-          <div className="fields"><Label text="Target score in percent (optional)" tip="The share of right answers that would count as success. Decide it before you see results."><input aria-label="Target" type="number" min={0} max={100} value={form.target} onChange={e => put({ target: e.target.value })} /></Label></div>
-          <label className="row toggle"><input type="checkbox" checked={form.local_only} onChange={e => put({ local_only: e.target.checked })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label></>}
+          <div className="fields"><Label text="Target score in percent (optional)" tip="The share of right answers that would count as success. Decide it before you see results."><Input aria-label="Target" type="number" min={0} max={100} value={form.target} onChange={e => put({ target: e.target.value })} /></Label></div>
+          <label className="row toggle"><Switch checked={form.local_only} onCheckedChange={v => put({ local_only: v })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label></>}
         {step === last && <div className="summary">{([["Question", form.question, "Not written yet"], ["Models", form.models.map(id => models.find(m => m.id === id)?.name ?? id).join(", "), "None chosen yet"], ["Capabilities", chosen.map(c => c.name).join(", "), "None. A plain test needs none"], ["Optimizations", form.optimizations.map(id => catalog?.optimizations.find(o => o.id === id)?.name ?? id).join(", "), "None planned"], ["Files", files.length ? plural(files.length, "file") + " to check after this" : "", "None yet. " + needs.map(id => kinds?.resources.find(k => k.id === id)?.name).filter(Boolean).join(", ") + " can follow later"], ["Target", form.target && form.target + "%", "Not set"], ["Still to find", form.wanted.map(w => w.name).join(", "), "Nothing"]] as const).map(([k, v, none]) => <div key={k} className={v ? "has" : ""}>{v ? <Check /> : <CircleDashed />}<strong>{k}</strong><span>{v || none}</span></div>)}</div>}
       </motion.div></AnimatePresence></div>
     {browsing && <MethodBrowser close={() => browse(false)} />}

@@ -31,7 +31,7 @@ def said(text, fallback=NOTHING):
 
 
 def spread(low, high, unit="percent"):
-    """The range a measured value is probably in. R14 asks for uncertainty, not a bare number."""
+    """The range a measured value is probably in. Every number carries one; a bare number is not a result."""
     if low is None or high is None:
         return ""
     return f" (likely {reads(low, unit)} to {reads(high, unit)})"

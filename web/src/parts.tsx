@@ -2,6 +2,8 @@ import { Component, cloneElement, isValidElement, useEffect, useState, type Reac
 import { Check, CircleQuestionMark, Copy, FlaskConical, Info } from "lucide-react"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Lookup } from "./Explain"
 import { useLab } from "./session"
@@ -40,7 +42,7 @@ export function CopyButton({ text, label, size = "sm" }: { text: string | (() =>
 export function Toggles({ items, value, onChange }: { items: (Option & { help?: string })[]; value: string[]; onChange: (v: string[]) => void }) {
   return <div className="toggles">{items.map(t => <div className="row toggle" key={t.id}>
     <label className="row grow">
-      <input type="checkbox" checked={value.includes(t.id)} onChange={e => onChange(e.target.checked ? [...value, t.id] : value.filter(x => x !== t.id))} />
+      <Checkbox checked={value.includes(t.id)} onCheckedChange={v => onChange(v === true ? [...value, t.id] : value.filter(x => x !== t.id))} />
       <span><strong>{t.name}</strong><small>{t.summary}</small></span>
     </label>
     {t.help ? <Tip title={t.name}>{t.help}</Tip> : <Lookup name={t.name} />}
@@ -89,5 +91,5 @@ export const list = (text: string) => text.split(",").map(x => x.trim()).filter(
 export function ListInput({ value, onChange, ...rest }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string; id?: string; "aria-label"?: string }) {
   const [text, set] = useState(value.join(", ")), stamp = value.join("\n")
   useEffect(() => { if (list(text).join("\n") !== stamp) set(value.join(", ")) }, [stamp])
-  return <input {...rest} value={text} onChange={e => { set(e.target.value); onChange(list(e.target.value)) }} />
+  return <Input {...rest} value={text} onChange={e => { set(e.target.value); onChange(list(e.target.value)) }} />
 }

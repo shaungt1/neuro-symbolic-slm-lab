@@ -1,4 +1,5 @@
 /* Drawings for the Tests pages: what a goal does, how sure a score is, and every answer as one square. */
+import { Slider } from "@/components/ui/slider"
 import { useState, type ReactNode } from "react"
 import { Check, CircleDashed, X } from "lucide-react"
 import { percent, type Test } from "./types"
@@ -43,6 +44,6 @@ export function Squares({ rows, open }: { rows: Row[]; open: (id: string) => voi
 export function Certainty() {
   const [n, setN] = useState(40), [share, setShare] = useState(70), hits = Math.round(n * share / 100), range = wilson(hits, n)
   return <figure className="tsTry"><figcaption><b>Try it: how sure is a score?</b> Move the two sliders and watch the light bar.</figcaption>
-    <div className="fields"><label><span>Number of questions: <b>{n}</b></span><input type="range" min={10} max={1000} step={10} value={n} onChange={e => setN(+e.target.value)} /></label><label><span>Right answers: <b>{hits} of {n}</b></span><input type="range" min={0} max={100} value={share} onChange={e => setShare(+e.target.value)} /></label></div>
+    <div className="fields"><label><span>Number of questions: <b>{n}</b></span><Slider aria-label="Number of questions" min={10} max={1000} step={10} value={[n]} onValueChange={([v]) => setN(v)} /></label><label><span>Right answers: <b>{hits} of {n}</b></span><Slider aria-label="Share of the answers that are right, in percent" min={0} max={100} value={[share]} onValueChange={([v]) => setShare(v)} /></label></div>
     <Gauge value={hits / n} range={range} /><p aria-live="polite">{percent(hits / n)} right. With endlessly many questions of this kind, the share would probably be between <b>{percent(range[0])}</b> and <b>{percent(range[1])}</b>.</p></figure>
 }

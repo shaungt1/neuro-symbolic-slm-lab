@@ -30,7 +30,7 @@ and the data behind both is [docs/reference/capabilities.yaml](../../../docs/ref
 
 1. **Write down the use case in one sentence**, with the thing that must never happen. "Never call an unsafe
    beam safe." Without that sentence nothing below can be judged.
-2. **Test the plain model first** and keep the result. Every candidate is measured against it (AGENTS.md R6).
+2. **Test the plain model first** and keep the result. Every candidate is measured against it (AGENTS.md, requirement 2.2).
 3. **Name the weakness**, not the method. Wrong facts, wrong form, wrong arithmetic, broken rules, no
    explanation, too slow, too big, unstable across rephrasings. One weakness at a time.
 4. **Pick the places** the fix may touch: training data, training goal, weights, layers, hidden states,
@@ -56,8 +56,8 @@ and the data behind both is [docs/reference/capabilities.yaml](../../../docs/ref
 - **Nothing becomes shared or universal on its own.** A part belongs to one experiment until the owner says
   otherwise.
 - **Never use test or demo questions for training**, and never open a final test to tune a capability
-  (AGENTS.md R5).
-- **Ask before you train, prune, compress, convert or download** (AGENTS.md R3).
+  (AGENTS.md, requirement 2.1).
+- **Ask before you train, prune, compress, convert or download** (AGENTS.md, working rules).
 - **Do not touch `.admin-local/`.**
 
 ## When nothing fits

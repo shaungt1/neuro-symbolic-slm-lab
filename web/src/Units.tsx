@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Scissors } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Slider } from "@/components/ui/slider"
 import { Label, Tip } from "./parts"
 import { plural, type Units } from "./types"
 
@@ -40,9 +42,9 @@ function Channels({ units, focus, pick, cut }: { units: NonNullable<Units["chann
     <div className="row spread wrap"><p className="small">Each square is one channel. Brighter means stronger. 1× is the average of this layer.</p><div className="segmented" role="group" aria-label="Order of the channels"><button className={sorted ? "on" : ""} aria-pressed={sorted} onClick={() => setSorted(true)}>Strongest first</button><button className={sorted ? "" : "on"} aria-pressed={!sorted} onClick={() => setSorted(false)}>By number</button></div></div>
     <canvas ref={box} className="channelMap" role="img" aria-label={`Map of ${count} channels. The strongest is channel ${order[0]}, the weakest is channel ${order.at(-1)}.`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(), n = Math.floor((e.clientY - r.top) / r.height * high) * wide + Math.floor((e.clientX - r.left) / r.width * wide); if (n < count) pick(at(n)) }} />
     <div className="keys flat"><span><i className="swatch" style={{ background: ramp[0] }} />weak</span><span><i className="swatch" style={{ background: ramp[5] }} />strong</span>{going.out.size > 0 && <span><i className="swatch" style={{ background: "#c4574f" }} />would be cut</span>}{quiet.size > 0 && <span><i className="swatch" style={{ background: "#59616d" }} />silenced by a rehearsal</span>}</div>
-    <form className="row" onSubmit={e => { e.preventDefault(); if (find !== "" && +find < count) pick(+find) }}><input className="tiny" type="number" min={0} max={count - 1} aria-label="Channel number to find" placeholder="Number" value={find} onChange={e => setFind(e.target.value)} /><Button size="sm" variant="secondary" type="submit" disabled={find === ""}>Find channel</Button></form>
+    <form className="row" onSubmit={e => { e.preventDefault(); if (find !== "" && +find < count) pick(+find) }}><Input className="tiny" type="number" min={0} max={count - 1} aria-label="Channel number to find" placeholder="Number" value={find} onChange={e => setFind(e.target.value)} /><Button size="sm" variant="secondary" type="submit" disabled={find === ""}>Find channel</Button></form>
     {chosen !== undefined && <div className="effect" role="status"><strong>Channel {chosen.toLocaleString()}</strong><p>{times(scores[chosen])} the average. Number {(order.indexOf(chosen) + 1).toLocaleString()} of {count.toLocaleString()} by strength.{quiet.has(chosen) ? " A rehearsal silenced it, so it does nothing in this model." : going.out.has(chosen) ? ` A cut of ${share}% would remove it.` : ` A cut of ${share}% would keep it.`}</p></div>}
-    <Label text={`Try a cut: the weakest ${share}%`}><input type="range" aria-label="Share of the channels to cut, in percent" min={0} max={60} value={share} onChange={e => setShare(+e.target.value)} /></Label>
+    <Label text={`Try a cut: the weakest ${share}%`}><Slider aria-label="Share of the channels to cut, in percent" min={0} max={60} value={[share]} onValueChange={([v]) => setShare(v)} /></Label>
     <p className="small">{share ? `${plural(going.out.size, "channel")} of this layer would go. Together they hold ${(going.holds * 100).toFixed(1)}% of its strength.` : "Nothing would be cut."}</p>
     {cut && share > 0 && <div><Button size="sm" variant="secondary" onClick={() => cut(share / 100)}><Scissors />Plan this cut for the whole model</Button></div>}
     <p className="notice">This order comes from the size of the numbers alone. It does not know your questions. A weak channel can still matter for your work, so rank by your own prompts and rehearse the cut before you make it. The Build tab offers both.</p>

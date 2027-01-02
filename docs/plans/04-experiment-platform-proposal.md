@@ -118,9 +118,9 @@ question: >
   neuro-symbolic capabilities, or adding those capabilities to an existing small one?
 
 hypotheses:
-  H1: Capabilities raise the full 12B's accuracy above its plain baseline.
-  H2: A compressed 12B keeps that accuracy within the allowed loss.
-  H3: One of the two small models is measurably more accurate than the other.
+  Hypothesis 1: Capabilities raise the full 12B's accuracy above its plain baseline.
+  Hypothesis 2: A compressed 12B keeps that accuracy within the allowed loss.
+  Hypothesis 3: One of the two small models is measurably more accurate than the other.
 
 models:
   large: gemma-4-12b         # original, locked

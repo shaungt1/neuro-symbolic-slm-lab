@@ -165,7 +165,7 @@ def test_a_line_that_was_measured_carries_no_reason(key, monkeypatch):
 
 
 def test_each_run_carries_enough_to_be_made_again(key, monkeypatch):
-    """R14: exact versions and settings beside every number, or it is an anecdote."""
+    """Exact versions and settings beside every number, or it is an anecdote."""
     scored(key, [dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False)])
     listed = [dict(
         id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S", split="development",
@@ -201,7 +201,7 @@ def test_a_run_that_wrote_nothing_down_claims_nothing(key, monkeypatch):
 
 
 def test_a_line_is_grouped_by_its_own_card_and_never_by_its_name(key, monkeypatch):
-    """R8: shared code must not know the name of a measure, a capability or a use case."""
+    """Shared code must not know the name of a measure, a capability or a use case."""
     from lab import library
 
     cards = library.cards("measures")[0]
@@ -265,7 +265,7 @@ def test_every_rate_gets_its_uncertainty_even_a_part_or_a_topic(key, monkeypatch
     """Nine lines of EXP-002 compared 11 of 20 with 6 of 20 as if the difference were certain.
 
     A line that measures one part of an answer, or one topic of a question set, is a rate over a
-    total like any other, so it gets the same 95% range. R14 asks for uncertainty on every number.
+    total like any other, so it gets the same 95% range. Every number carries its uncertainty.
     """
     scored(key, [dict(id="p", name="Part: decision", what="", metric="field:decision", role="info", target=None, lower=False)])
     listed = [dict(id="t1", status="complete", created="2027-01-01T00:00:00+00:00", model="m", set_name="S",

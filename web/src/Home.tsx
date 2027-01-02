@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowRight, Boxes, CircleHelp, FlaskConical, FolderInput, Gauge, GitCompareArrows, GraduationCap, ArchiveRestore, HardDriveDownload, Layers3, MessageSquare, Minimize2, Plus, Puzzle, Search, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { useLab } from "./session"
 import { ModelPicker } from "./Picker"
 import { Wave } from "./Wave"
@@ -56,7 +57,7 @@ export function Home() {
     </motion.div>
     <motion.div className="divide" initial={{ scaleX: .2, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ duration: .7, ease: "easeOut" }} />
     <div className="row spread wrap homeHead"><h2>Experiments<small>{experiments.length}</small></h2>
-      {experiments.length > 0 && <label className="search row"><Search /><input aria-label="Find an experiment" placeholder="Find by name, question or notes" value={find} onChange={e => setFind(e.target.value)} /></label>}
+      {experiments.length > 0 && <label className="search row"><Search /><Input aria-label="Find an experiment" placeholder="Find by name, question or notes" value={find} onChange={e => setFind(e.target.value)} /></label>}
       <Button size="sm" variant="secondary" data-guide="home.restore" disabled={!online} title="The zip from Export on an experiment page. It never replaces an experiment that is here." onClick={() => zip.current?.click()}><ArchiveRestore />Bring back a saved one</Button>
       <input ref={zip} type="file" accept=".zip" hidden aria-label="Choose the zip of an experiment" onChange={e => { restore(e.target.files?.[0]); e.target.value = "" }} /></div>
     {back && <p className="small" role="status">{back}</p>}<Problem text={problem} />

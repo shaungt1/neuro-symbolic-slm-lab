@@ -42,7 +42,7 @@ requirements; this file is only the short form.
 You are not finished when it renders. Run a gap analysis over what you changed:
 
 1. Correctness — does it do what it claims, proven how?
-2. Requirements — which of R1–R17 it serves, which it still does not meet.
+2. Requirements — which of the requirements in AGENTS.md it serves, which it still does not meet.
 3. Faults — empty, slow, failing, server down.
 4. Usability — can a first-time viewer use it with no explanation?
 5. Accessibility — labels, roles, focus order, keyboard, contrast, screen reader.

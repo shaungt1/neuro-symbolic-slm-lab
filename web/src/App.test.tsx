@@ -73,7 +73,11 @@ it("loads one experiment at a time and shows nothing of the others", async () =>
   const names = async () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Choose a model/ }))
     fireEvent.click(await screen.findByRole("button", { name: /Precision, adapter/ }))
-    const found = [...(await screen.findByLabelText("Model model") as HTMLSelectElement).options].map(o => o.text)
+    /* The kit's select keeps its choices in a layer it opens, so they are read by opening it.
+       That is what a person does, and it is the only way to see them. */
+    fireEvent.click(await screen.findByRole("combobox", { name: "Model model" }))
+    const found = (await screen.findAllByRole("option")).map(o => o.textContent ?? "")
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" })
     fireEvent.click(screen.getByText("Done"))
     return found
   }

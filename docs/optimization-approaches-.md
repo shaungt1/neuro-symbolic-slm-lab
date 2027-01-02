@@ -48,9 +48,9 @@ import { Engine } from 'https://cdn.jsdelivr.net/npm/@litert-lm/core@0.21.0/+esm
 
 // Symbolic part: plain, testable rules
 function checkRefund({ days_since_purchase, opened }) {
-  if (days_since_purchase > 30) return { allowed: false, rule: 'R1: over 30 days' };
-  if (opened) return { allowed: false, rule: 'R2: item opened' };
-  return { allowed: true, rule: 'R3: within policy' };
+  if (days_since_purchase > 30) return { allowed: false, rule: 'requirement 1.1: over 30 days' };
+  if (opened) return { allowed: false, rule: 'requirement 1.2: item opened' };
+  return { allowed: true, rule: 'requirement 1.3: within policy' };
 }
 
 const engine = await Engine.create({ model: './model.litertlm', maxNumTokens: 4096 });

@@ -41,6 +41,10 @@ Read the code, then answer.
   not an accessibility feature.
 - **No vague subheaders.** "Still to find or make", "Get the data prepared", "The plan",
   "Things still missing" are all failures. Write a sentence that says what it is.
+- **Never label anything with a letter joined to a digit.** No requirement, phase, rule, finding
+  or field is ever called by a code of that shape, anywhere in this application or in anything
+  written about it. Plain nested numbers, or say what the thing is. A code is unreadable to anybody
+  who has not memorised the list, which is everybody the first time.
 - **No invented vocabulary.** No "brief", no "collection", no "spine". If a word is not
   already in the user's own vocabulary for this domain, do not introduce it. When a technical
   term is unavoidable, explain it on the spot.
@@ -121,7 +125,7 @@ A component is installed because something needs it, not to tick a list. But a h
 A change is not done when it renders. It is done after a gap analysis that answers:
 
 1. **Correctness** — does it do what it claims? Proven how?
-2. **Requirements** — which of R1–R17 does it serve, and which does it still not meet?
+2. **Requirements** — which requirement in AGENTS.md does it serve, and which does it still not meet?
 3. **Faults** — what happens when it fails, is empty, is slow, or the server is down?
 4. **Usability** — can a first-time viewer use it without being told anything?
 5. **Accessibility** — labels, roles, focus order, keyboard, contrast, screen reader.

@@ -3,7 +3,9 @@ import { AlertTriangle, BookOpen, CheckCircle2, ClipboardCheck, Download, FileUp
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
 import { useKept, useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip, useDraft } from "./parts"
@@ -65,7 +67,7 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
   return <section className="review"><h3><ClipboardCheck />Check before adding<Tip title="Check before adding">
     <p>The lab reads each file and guesses what it is. Nothing joins this experiment until you press Add, so this is the moment to correct it.</p>
     <p>Get the type right: it decides how the file is checked, what can use it, and how its answers are marked. A question set also needs to say what it is for, because a set used for practice must never be the one used for the final score.</p></Tip></h3><p>The lab guessed what each file is. Correct it here. Nothing joins {key} until you press Add.</p>
-    {held.files.map(f => <div className="held" key={f.id}><div className="row wrap"><input aria-label="Name" value={f.title} disabled={!!f.refused} onChange={e => change(f.id, { title: e.target.value })} />
+    {held.files.map(f => <div className="held" key={f.id}><div className="row wrap"><Input aria-label="Name" value={f.title} disabled={!!f.refused} onChange={e => change(f.id, { title: e.target.value })} />
       <Pick aria-label="Type" value={f.kind} disabled={!!f.refused} onChange={e => kindOf(f.id, e.target.value)}>{kinds?.resources.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</Pick>
       {f.kind === "questions" && <Pick aria-label="Purpose" title={kinds?.splits[f.split]} value={f.split} onChange={e => change(f.id, { split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{s}</option>)}</Pick>}
       <Button size="icon-sm" variant="ghost" title="Leave this file out" onClick={() => setSkip(s => s.includes(f.id) ? s.filter(x => x !== f.id) : [...s, f.id])} aria-label="Leave this file out">{skip.includes(f.id) ? <Upload /> : <Trash2 />}</Button></div>
@@ -75,13 +77,14 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
       {f.marking && <p className="small">Its answers are marked in their own way: {kinds?.scoring[f.marking.scoring ?? "exact"]} You can change that later under the three dots.</p>}
       {!f.refused && !f.marking && /\.(csv|tsv|xlsx|jsonl?)$/i.test(f.path) && (f.kind === "table" || f.kind === "other" || f.kind === "document" || !!f.report?.errors.length) && <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => setMatch(f.id)}><TableProperties />Match the columns</Button><small>Turns a table with other column names into questions or training examples.</small></div>}
       {f.report?.preview && <details><summary>Preview</summary><pre>{f.report.preview}</pre></details>}</div>)}
-    <div className="fields"><Label text="Where the facts come from" tip="Shown beside the files for ever, so nobody has to wonder what they are."><input value={source} placeholder="For example our 2026 member handbook" onChange={e => setSource(e.target.value)} /></Label><Label text="Who or what made them" tip="A person, or the AI that drafted them."><input value={maker} onChange={e => setMaker(e.target.value)} /></Label></div>
+    <div className="fields"><Label text="Where the facts come from" tip="Shown beside the files for ever, so nobody has to wonder what they are."><Input value={source} placeholder="For example our 2026 member handbook" onChange={e => setSource(e.target.value)} /></Label><Label text="Who or what made them" tip="A person, or the AI that drafted them."><Input value={maker} onChange={e => setMaker(e.target.value)} /></Label></div>
     {asks && (from
       ? <fieldset className="stPicks two"><legend>An assistant wrote these answers. Are they right?</legend>
         <p>You loaded these from an assistant rather than writing them yourself, so the lab will not put your name to them until you say so.</p>
-        <label className={"stPick" + (mine ? " on" : "")}><input type="radio" name="vouch" checked={mine} onChange={() => vouch(true)} /><span><strong>Yes, I have read them and they are right</strong><small>They are recorded as confirmed by you, and scores from them count.</small></span></label>
-        <label className={"stPick" + (!mine ? " on" : "")}><input type="radio" name="vouch" checked={!mine} onChange={() => vouch(false)} /><span><strong>Not yet</strong><small>They join the experiment, and every score from them is marked a draft until somebody confirms them.</small></span></label>
-        {mine && <Label text="Confirmed by"><input value={who} maxLength={120} onChange={e => setWho(e.target.value)} /></Label>}</fieldset>
+        <RadioGroup className="stPicks two" aria-label="Are the answers an assistant wrote right?" value={mine ? "read-and-right" : "not-yet"} onValueChange={v => vouch(v === "read-and-right")}>
+        <label className={"stPick" + (mine ? " on" : "")}><RadioGroupItem value="read-and-right" /><span><strong>Yes, I have read them and they are right</strong><small>They are recorded as confirmed by you, and scores from them count.</small></span></label>
+        <label className={"stPick" + (!mine ? " on" : "")}><RadioGroupItem value="not-yet" /><span><strong>Not yet</strong><small>They join the experiment, and every score from them is marked a draft until somebody confirms them.</small></span></label></RadioGroup>
+        {mine && <Label text="Confirmed by"><Input value={who} maxLength={120} onChange={e => setWho(e.target.value)} /></Label>}</fieldset>
       : <p className="note">You are loading these yourself, so their answers are recorded as confirmed by {who}. Nobody is asked to confirm data they supplied.</p>)}
     {!!held.left && <p className="note">{plural(held.left, "row")} could not be used. {held.left_out?.slice(0, 3).join(". ")}.</p>}{match && <Match view={view} source={{ token: held.token, file: match }} close={() => setMatch(undefined)} done={setHeld} />}
     <Problem text={error} /><div className="row"><Button disabled={!good.length || (asks && mine && !who.trim())} onClick={add}>Add {plural(good.length, "file")}</Button><Button variant="secondary" onClick={() => setHeld(undefined)}>Cancel</Button></div></section>
@@ -110,7 +113,7 @@ export function Write({ view, done, close, start = "questions", only }: { view: 
   async function save() { try { done(await send<View>("POST", `experiments/${view.experiment.id}/files`, { name, kind, text, split: spec?.split ? split : null })); close() } catch (e) { setError(say(e)) } }
   return <Dialog open onOpenChange={v => !v && (!text || window.confirm("Close without saving?")) && close()}><DialogContent className="reader sm:max-w-4xl"><DialogTitle>Write a file</DialogTitle><DialogDescription>It is checked, then saved in {view.folder}</DialogDescription>
     <div className="fields"><Label text="Type"><Pick aria-label="Type" value={kind} onChange={e => setKind(e.target.value)}>{offered?.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</Pick></Label>
-      <Label text="Name"><input aria-label="Name" value={name} onChange={e => setName(e.target.value)} placeholder={kind === "document" ? "notes.md" : "A short name"} /></Label>
+      <Label text="Name"><Input aria-label="Name" value={name} onChange={e => setName(e.target.value)} placeholder={kind === "document" ? "notes.md" : "A short name"} /></Label>
       {spec?.split && <Label text="Purpose" tip={kinds?.splits[split]}><Pick value={split} onChange={e => setSplit(e.target.value)}>{Object.keys(kinds!.splits).map(s => <option key={s}>{s}</option>)}</Pick></Label>}</div>
     <Textarea className="code" aria-label="Contents" value={text} onChange={e => setText(e.target.value)} />
     <div className="row wrap"><Button disabled={!name.trim() || !text.trim()} onClick={save}>Save</Button>{spec?.example && <Button variant="secondary" onClick={() => setText(spec.example)}>Start from the example</Button>}</div><Problem text={error} />
@@ -137,7 +140,7 @@ export function Build({ view, done }: { view: View; done: (v: View) => void }) {
   const [form, set] = useState({ things: "", links: "", ontology: "", name: "" }), [error, setError] = useState("")
   const pick = (k: "things" | "links" | "ontology", rows: Resource[], none: string) => <Pick aria-label={k} value={form[k]} onChange={e => set({ ...form, [k]: e.target.value })}><option value="">{none}</option>{rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</Pick>
   return <section><div className="stack">{tables.length < 2 && <p className="note">This needs two files of the type Table. This experiment has {tables.length}. Add them on the Data tab first.</p>}<p>One table lists the things (id, label, kind, and a description if you have one). The other lists the links (source, relation, target).</p>
-    <div className="fields"><Label text="Things">{pick("things", tables, "Choose…")}</Label><Label text="Links">{pick("links", tables, "Choose…")}</Label><Label text="Check against" tip="An ontology says which kinds of things exist and what each link may join. The graph is refused if it breaks these rules.">{pick("ontology", meaning, "Nothing")}</Label><Label text="Name of the graph"><input value={form.name} onChange={e => set({ ...form, name: e.target.value })} /></Label></div>
+    <div className="fields"><Label text="Things">{pick("things", tables, "Choose…")}</Label><Label text="Links">{pick("links", tables, "Choose…")}</Label><Label text="Check against" tip="An ontology says which kinds of things exist and what each link may join. The graph is refused if it breaks these rules.">{pick("ontology", meaning, "Nothing")}</Label><Label text="Name of the graph"><Input value={form.name} onChange={e => set({ ...form, name: e.target.value })} /></Label></div>
     <Problem text={error} /><Button size="sm" disabled={!form.things || !form.links || !form.name} onClick={async () => { setError(""); try { done(await send<View>("POST", `experiments/${view.experiment.id}/graphs`, { ...form, ontology: form.ontology || null })) } catch (e) { setError(say(e)) } }}><Network />Build the graph</Button></div></section>
 }
 
@@ -149,7 +152,7 @@ function Checking({ file, view, done, close }: { file: Resource; view: View; don
   async function back(f?: File) { if (!f) return; setError(""); try { setFound(await upload<SheetResult>(url + "/sheet", f)); done(await get<View>("experiments/" + view.experiment.id)) } catch (e) { setError(say(e)) } }
   async function mark(by: string) { try { if (by) sign(by); done(await send<View>("PATCH", url, { reviewed_by: by })); close() } catch (e) { setError(say(e)) } }
   return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="sm:max-w-3xl"><DialogTitle>Are the answers right?</DialogTitle><DialogDescription>A score is only as good as its answers. {file.reviewed_by ? `Confirmed by ${file.reviewed_by} on ${when(file.reviewed_at)}.` : `Nobody has confirmed the answers in ${file.name} yet, so its scores are marked as a draft.`}</DialogDescription>
-    <div className="selection"><strong>You provided them, or you know that they are right</strong><p>Your word is enough. The name and the date are kept with the file.</p><div className="row wrap"><input aria-label="Your name" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} /><Button size="sm" disabled={!name.trim()} onClick={() => mark(name.trim())}><UserCheck />The answers are right</Button>{file.reviewed_by && <Button size="sm" variant="secondary" onClick={() => mark("")}>Take this back</Button>}</div></div>
+    <div className="selection"><strong>You provided them, or you know that they are right</strong><p>Your word is enough. The name and the date are kept with the file.</p><div className="row wrap"><Input aria-label="Your name" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} /><Button size="sm" disabled={!name.trim()} onClick={() => mark(name.trim())}><UserCheck />The answers are right</Button>{file.reviewed_by && <Button size="sm" variant="secondary" onClick={() => mark("")}>Take this back</Button>}</div></div>
     <div className="selection"><strong>Optional: let someone else answer them too</strong><p>This is stronger evidence for a publication. Download a sheet with the questions in mixed order and no answers. Someone who knows the subject fills it in. Bring it back and the lab compares the two.</p>
       <div className="row wrap"><Button size="sm" variant="secondary" asChild><a href={"/api/" + url + "/sheet"} download><Download />Download the sheet</a></Button><Button size="sm" variant="secondary" onClick={() => sheet.current?.click()}><Upload />Bring it back</Button>
       <input ref={sheet} type="file" accept=".csv" hidden aria-label="Choose the filled-in sheet" onChange={e => { back(e.target.files?.[0]); e.target.value = "" }} /></div>
@@ -163,10 +166,10 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
   const url = `experiments/${view.experiment.id}/files/${enc(file.id)}`
   const act = async (work: () => Promise<View>) => { setError(""); try { done(await work()) } catch (e) { setError(say(e)) } }
   return <><Popover><PopoverTrigger asChild><Button size="icon-sm" variant="ghost" title={"More for " + file.name} aria-label={"More for " + file.name}><MoreHorizontal /></Button></PopoverTrigger><PopoverContent align="end" className="stack flMenu">
-    <Label text="Name"><input aria-label="File name" defaultValue={file.name} onBlur={e => e.target.value.trim() && e.target.value !== file.name && act(() => send("PATCH", url, { name: e.target.value }))} /></Label>
-    <Label text="Note"><input aria-label="Note" defaultValue={file.note} onBlur={e => e.target.value !== file.note && act(() => send("PATCH", url, { note: e.target.value }))} /></Label>
+    <Label text="Name"><Input aria-label="File name" defaultValue={file.name} onBlur={e => e.target.value.trim() && e.target.value !== file.name && act(() => send("PATCH", url, { name: e.target.value }))} /></Label>
+    <Label text="Note"><Input aria-label="Note" defaultValue={file.note} onBlur={e => e.target.value !== file.note && act(() => send("PATCH", url, { note: e.target.value }))} /></Label>
     <Label text="Group" tip="Your own name for files that belong together. Type a new name to start a group, or leave it empty to belong to none.">
-      <input aria-label="Group" list="collectionsHere" placeholder="None"
+      <Input aria-label="Group" list="collectionsHere" placeholder="None"
         defaultValue={file.collection ?? ""}
         onBlur={e => e.target.value.trim() !== (file.collection ?? "") && act(() => send("PATCH", url, { collection: e.target.value.trim() }))} />
     </Label>
@@ -196,7 +199,7 @@ function Records({ file, view, save }: { file: Resource; view: View; save: (r: {
       </Pick>
       {!tables.length && <small className="note">This experiment holds no table or other data file yet, so there is nothing to point at.</small>}
       {now && <Label text="The part of a row that may be used" tip="Leave it empty to hand the whole row over. Name a field when only part of a row belongs to the question, so that nothing else leaks into the answer.">
-        <input aria-label="The part of a row that may be used" defaultValue={now.field}
+        <Input aria-label="The part of a row that may be used" defaultValue={now.field}
           onBlur={e => e.target.value !== now.field && save({ file: now.file, field: e.target.value.trim() })} /></Label>}
     </div></Label>
 }
@@ -303,7 +306,7 @@ function AboutFile({ file, view, done, close, read, confirm, open }: { file: Res
     <dl className="stFacts"><div><dt>How much</dt><dd>{a?.facts.map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ") || size(file.bytes)}</dd></div><div><dt>Added</dt><dd>{when(file.added)}</dd></div><div><dt>Made by</dt><dd>{file.made_by || "Not written down"}</dd></div>
       {file.kind === "questions" && <div><dt>Answers</dt><dd>{file.reviewed_by ? `Confirmed by ${file.reviewed_by} on ${when(file.reviewed_at)}` : "Not confirmed yet"} <Button size="xs" variant="secondary" onClick={confirm}>{file.reviewed_by ? "Change" : "Confirm"}</Button></dd></div>}
       <div><dt>Since it was added</dt><dd>{a ? a.unchanged ? "Unchanged" : "Changed outside the lab. Check it in before you use it" : "…"}</dd></div><div><dt>Used by</dt><dd>{a?.uses.length ? a.uses.map((u, i) => <button key={i} className="linkish" onClick={() => open(u.tab)}>{u.where}: {u.name}</button>) : a ? "Nothing yet" : "…"}</dd></div></dl>
-    <div className="fields"><Label text="Name"><input value={d.name} onChange={e => put({ name: e.target.value })} /></Label>{file.kind === "questions" && <Label text="Purpose" tip={kinds?.splits[d.split ?? ""]}><Pick value={d.split ?? ""} onChange={e => put({ split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{PURPOSE[s] ?? s}</option>)}</Pick></Label>}<Label text="Where the facts come from"><input value={d.source} onChange={e => put({ source: e.target.value })} /></Label></div>
+    <div className="fields"><Label text="Name"><Input value={d.name} onChange={e => put({ name: e.target.value })} /></Label>{file.kind === "questions" && <Label text="Purpose" tip={kinds?.splits[d.split ?? ""]}><Pick value={d.split ?? ""} onChange={e => put({ split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{PURPOSE[s] ?? s}</option>)}</Pick></Label>}<Label text="Where the facts come from"><Input value={d.source} onChange={e => put({ source: e.target.value })} /></Label></div>
     <Label text="What this file is, in your own words"><Textarea value={d.note} placeholder="For example: cases we wrote ourselves, two versions of each, to see whether one changed fact changes the decision." onChange={e => put({ note: e.target.value })} /></Label>
     <div className="row wrap">{dirty && <Button size="sm" onClick={save}>Save the description</Button>}<Button size="sm" variant="secondary" onClick={read}><BookOpen />Read the file</Button></div>
     {a?.problem && <p className="failed">Its contents could not be described: {a.problem}</p>}{a?.closed && <p className="notice">This is the final test, and it has not been used yet. Its contents are not shown here, because looking at them would spoil it.</p>}

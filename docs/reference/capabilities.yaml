@@ -2779,8 +2779,8 @@
   gives: Relevant past episodes with dates, and insights linked to their episodes.
   why: A model has no record of its own past actions. Without one it repeats failed attempts and cannot
     explain what was done and when.
-  example: 'Network operations. Episode 2026-02-11 03:20: "Restarted router R4, fault returned after 40
-    min." New alarm on R4. Output: the episode is retrieved, the agent does not restart again but checks
+  example: 'Network operations. Episode 2026-02-11 03:20: "Restarted router requirement 1.4, fault returned after 40
+    min." New alarm on requirement 1.4. Output: the episode is retrieved, the agent does not restart again but checks
     the power supply, and it cites the earlier attempt.'
   customize:
   - 'episode size: message, task, or session'
@@ -6724,7 +6724,7 @@
   sources:
   - title: 'Tulu 3: Pushing Frontiers in Open Language Model Post-Training'
     url: https://arxiv.org/abs/2411.15124
-  - title: 'DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning'
+  - title: 'DeepSeek-requirement 1.1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning'
     url: https://arxiv.org/abs/2501.12948
   - title: GRPO Trainer, TRL documentation
     url: https://huggingface.co/docs/trl/main/en/grpo_trainer
@@ -7922,7 +7922,7 @@
   why: Writing a graph as text is long and hides its shape. A few vectors can carry structure, while selected
     facts stay as text.
   example: 'A telecom network has 400 nodes around a fault. The subgraph search keeps 18. The encoder
-    turns them into one vector, and their names go into the prompt. Answer: "Router R7 is the only link
+    turns them into one vector, and their names go into the prompt. Answer: "Router requirement 2.3 is the only link
     between ring A and ring B."'
   customize:
   - 'retrieval: nearest nodes, paths, connected subgraph'
@@ -13828,8 +13828,8 @@
   gives: A proof tree with facts, rules and intermediate conclusions, in formal and readable form.
   why: An explanation written afterwards by a model may be invented. A trace is a record of the computation
     itself.
-  example: 'Why is permit 77 refused? Refused because rule Z-4: a building above 12 m in zone R2 needs
-    a variance. Facts: height 13.5 m (drawing A3), zone R2 (map 2024), no variance on file.'
+  example: 'Why is permit 77 refused? Refused because rule Z-4: a building above 12 m in zone requirement 1.2 needs
+    a variance. Facts: height 13.5 m (drawing A3), zone requirement 1.2 (map 2024), no variance on file.'
   customize:
   - 'depth: only top rules, or down to source facts'
   - 'audience text: expert, applicant, auditor'

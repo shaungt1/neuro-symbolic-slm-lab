@@ -22,48 +22,48 @@ there is no path through the app that matches how an experiment is actually run.
 
 These are not page problems. They are the same problem repeated on every page.
 
-### C1. There is no experiment spine
+### 1. There is no experiment spine
 An experiment is a flat bag: models, files, capabilities, test runs. There are no **stages**,
 so there is no ordering, no per-stage objective, no "compared against", and nowhere to record
 **what was tried and failed**. Every other complaint hangs off this one.
 
-### C2. Information is attached to categories, not to things
+### 2. Information is attached to categories, not to things
 A tooltip explains what a *data table* is in general. It never explains **this** table — where
 it came from, what its columns mean, how many rows, what it is used by. Every item in the app
 needs its own information panel, built from the item itself.
 
-### C3. Controls are named for the mechanism, not the outcome
+### 3. Controls are named for the mechanism, not the outcome
 Verified offenders: `Benchmarks`, `Library`, `Methods`, `Jobs`, `Build and design`, `Brief`,
 `Check the data`, `Count tokens`, `Not checked`, `Take questions from a public test set`,
 `About these models`, `What to switch on`, `Model that does not run here`, `Prune channels`.
 
-### C4. Dead ends — the app asks for something and gives no way to supply it
+### 4. Dead ends — the app asks for something and gives no way to supply it
 The clearest case is **"Not checked"**. The lab demands a human review, never says what to
 review, shows nothing to review, and offers no button to record that it was done. It then
 **disables the Start button on the Tests page** because of it. A user cannot get out of this
 state through the interface.
 
-### C5. Silent omission instead of an error
+### 5. Silent omission instead of an error
 `Experiments.tsx` renders a capability with `k && <section>`. When a capability's kind is not
 in `offers`, it renders **nothing at all** — the count says 7, the page shows fewer, and no
 message explains it.
 
-### C6. Experiment isolation is enforced on the server but leaked in the UI
+### 6. Experiment isolation is enforced on the server but leaked in the UI
 The Tests page defaults to **Show every experiment**, so one experiment's results appear under
 another's. The server is correct; the default is wrong.
 
-### C7. Bug: duplicate React keys built from question text
+### 7. Bug: duplicate React keys built from question text
 Reproduced live in the browser:
 `Encountered two children with the same key … "Is Omar Quinn a candidate for an ongoing men…"`
 Two questions sharing an opening phrase collide. React then **duplicates or silently drops**
 list items. This is why unfamiliar questions appear in the chat list.
 
-### C8. Upload accepts anything and categorises last
+### 8. Upload accepts anything and categorises last
 A bare drop zone takes any file, then the categorisation controls sit at the bottom of a long
 page. It must be: drop → **modal** → kind, category, purpose, split → the lab reads the fields
 and builds the information panel.
 
-### C9. No accessibility pass
+### 9. No accessibility pass
 No audit against WCAG 2.2 has been done. Checkbox groups without fieldset/legend, icon buttons
 whose only label is a `title`, and colour-only state are present throughout.
 
@@ -87,7 +87,7 @@ whose only label is a `title`, and colour-only state are present throughout.
 Tabs: Overview · Models · Data · Documents · Capabilities · Tests · Chats · Notes
 
 ### Overview
-- "One thing still missing — have a person check the answers" with **no way to do it** (C4).
+- "One thing still missing — have a person check the answers" with **no way to do it** (finding 4).
 - `Draft with an assistant`, `Download the brief`, `Copy the data brief` — three controls, no
   explanation of what a brief is. **A brief is a document the lab generates describing the data
   it wants, to hand to whoever prepares it.** Nothing in the UI says so.
@@ -106,7 +106,7 @@ Tabs: Overview · Models · Data · Documents · Capabilities · Tests · Chats 
   per-dataset act and belongs in each row's menu.
 - `What is in the data` renders every dataset as one wall of progress bars. It should be per
   dataset, inside that dataset's own view.
-- Every dataset shows `Not checked` with no instructions and no sign-off (C4).
+- Every dataset shows `Not checked` with no instructions and no sign-off (finding 4).
 - No per-dataset: description, provenance, field list, row count, rename, category, or schema.
 - The field table shown on the eye icon describes the **kind** (`questions`), not the file.
 
@@ -119,10 +119,10 @@ Tabs: Overview · Models · Data · Documents · Capabilities · Tests · Chats 
 - Renders correctly on a current server; the reported black screen does **not** reproduce.
 - Capability file pickers exist but are **unset** — capabilities are added and wired to nothing,
   with no warning that they will do nothing when run.
-- Silent omission (C5).
+- Silent omission (finding 5).
 
 ### Tests
-- Defaults to **Show every experiment** (C6).
+- Defaults to **Show every experiment** (finding 6).
 - See Page 7 — it is the same component as the Benchmarks page.
 
 ### Chats
@@ -196,7 +196,7 @@ navigation, no statement anywhere that they are the same thing.
 | **One question set only** | `Question set` is a single `<select>`. Several sets cannot be run together. |
 | **"What to switch on"** | A vague heading over the genuinely good `PLANS` control (plain / each alone / ladder / all / all-except-one), whose help text is never visible until hovered. |
 | **Capabilities buried** | Hidden behind a collapsed `<details>` labelled "Capabilities to include (N)". |
-| **Start is disabled** | All three of the owner's sets are `reviewed: false`, so the run is blocked behind the unresolvable "Not checked" state (C4). |
+| **Start is disabled** | All three of the owner's sets are `reviewed: false`, so the run is blocked behind the unresolvable "Not checked" state (finding 4). |
 | No test management | No rename, no delete, no re-run with changes, no duplicate-and-edit. |
 | Results are not explained | "Every measure (30)" dumps 30 metrics with no grouping and no definition of each. |
 
@@ -243,7 +243,7 @@ Organised into four bands, all scoped to the open experiment:
 | Gap today | Detail |
 |---|---|
 | Not the first tab | It is seventh. |
-| Not scoped | Shows material the user does not recognise as theirs (worsened by C7). |
+| Not scoped | Shows material the user does not recognise as theirs (worsened by finding 7). |
 | No bands | One undifferentiated stream. |
 | No handoff | A conversation cannot become a test, a question set, or a pipeline run. |
 

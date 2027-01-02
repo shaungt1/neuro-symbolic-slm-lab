@@ -19,7 +19,7 @@ Every claim below names what backs it. "Not built" means not built, not "planned
 | It runs without writing Python | **Partly** | Two of the fifteen shapes run from the definition alone. The rest get a starter file. See the gap below |
 | Share a capability with every experiment, by choice | **Done** | `templates/<id>.yaml`, written only by `hand_over`. `test_a_capability_is_shared_only_when_its_owner_hands_it_over` |
 | Take a shared capability back | **Done** | Deleting the file removes it from the shared set without a restart |
-| Documentation and an information icon for every method | **Partly** | The form asks for all nine fields R12 names, and the 555 described methods each have them. The icon shows a *described* method; it does not yet show a *defined* one |
+| Documentation and an information icon for every method | **Partly** | The form asks for all nine fields requirement 3.4 names, and the 555 described methods each have them. The icon shows a *described* method; it does not yet show a *defined* one |
 | The base categories laid out | **Partly** | 13 families, 10 places, 15 shapes, all from the catalogue, and the Methods page browses them. There is no screen that walks a camp down into the methods inside it |
 | The owner's use case, four stages | **Partly** | EXP-002 exists with all 22 of the owner's files, 7 capabilities and a written plan. No model has been run |
 
@@ -39,13 +39,13 @@ Every claim below names what backs it. "Not built" means not built, not "planned
    because it loads a 23 GB model.
 
 3. **A defined capability has no information icon yet.** Its documentation is collected and stored;
-   the dialog that shows a described method does not yet read a defined one. R12 asks for one click.
+   the dialog that shows a described method does not yet read a defined one. requirement 3.4 asks for one click.
 
-4. **R4, leaving the lab, is still half built.** Export to GGUF and ONNX works and a compressed copy
+4. **requirement 1.4, leaving the lab, is still half built.** Export to GGUF and ONNX works and a compressed copy
    can be compared with its original. Packaging a model *with* its graph, its rules, its checker and
    their code, re-tested after packaging, does not exist.
 
-5. **R9, versioned packages with an SDK, is not built,** and was never approved. A design is data in
+5. **requirement 3.1, versioned packages with an SDK, is not built,** and was never approved. A design is data in
    one experiment's file, not a package with a version.
 
 6. **The lab's eight built-in techniques are shaped around one use case.** `lab/techniques/core.py`
@@ -64,7 +64,7 @@ Every claim below names what backs it. "Not built" means not built, not "planned
 
 ## The gate, answered
 
-1. **Goal.** R5, R6, R7, R10 and R13. An experiment now defines its own capabilities, is handed
+1. **Goal.** requirement 2.1, requirement 2.2, requirement 2.3, requirement 3.2 and requirement 3.5. An experiment now defines its own capabilities, is handed
    shared ones only on the record, and starts from nothing.
 2. **Drift.** The eight gaps above, with nothing left out.
 3. **Modular.** A design is data, not a change to the app. Adding a method to the catalogue makes it

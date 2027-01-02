@@ -63,7 +63,7 @@ def needs():
     return {**ELSEWHERE, **said}
 
 
-# What a reader is owed about a number before it counts as evidence (R12). The words themselves are
+# What a reader is owed about a number before it counts as evidence. The words themselves are
 # on the card in library/measures/, never here, so the screen, the exported table and the written
 # report cannot end up explaining the same measure three different ways.
 EXPLAINS = ("name", "group", "answers", "by", "shape", "better", "unit", "needs", "formula", "example", "why", "cost", "caution")

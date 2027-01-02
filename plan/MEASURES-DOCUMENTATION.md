@@ -1,11 +1,11 @@
 # Every measure must explain itself
 
-Requirement **R12** says every capability and optimization explains what it is, how it works,
+**Every capability and optimization explains** what it is, how it works,
 how to use it, what it needs, what it produces, why it helps, what it costs, where it fails,
 and gives an example — one click on an info icon, plus a documentation area holding all of
 them.
 
-**R12 does not currently cover measures.** That is the gap. There are 43 measures in
+**That standard did not cover measures.** That was the gap. There are 43 measures in
 `library/measures/` and not one of them explains how it is calculated or why it matters.
 
 ---
@@ -97,5 +97,5 @@ cannot disagree.
 - Every stage step
 - Every property on every form
 
-R12 already requires it for capabilities and optimizations. Check each against the standard
+It is already required of capabilities and optimizations. Check each against the standard
 above rather than assuming it is met because a `summary` field is filled in.

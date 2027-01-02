@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { ArrowUp, Check, Copy, Folder, FolderPlus, HardDrive, Lock, LockOpen, RefreshCw, ShieldAlert, ShieldCheck, Unplug } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Pick } from "./Pick"
 import { useLab, usePoll } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
@@ -25,8 +26,8 @@ export function Folders() {
       <div className="row"><code>{f.path}</code><CopyButton size="xs" text={f.path} /></div><p>{plural(f.models, "model")}{f.free != null && ` · ${size(f.free)} free of ${size(f.total)}`}</p>
       <div className="row wrap">{!f.downloads && f.connected && <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(async () => { await send("PUT", "folders/downloads", { path: f.main ? "" : f.path }); return "New downloads go there now." })}><Check />Put new downloads here</Button>}{!f.main && <Button size="sm" variant="ghost" disabled={busy} onClick={() => forget(f)}>Remove from the lab</Button>}</div></div>)}
     <Problem text={error} />{note && <p className="complete">{note}</p>}</section>
-    <section><h3><FolderPlus />Add a folder</h3>{data?.suggestions.map(s => <div className="fileRow" key={s.path}><div><strong>{s.name}</strong><small>{s.path}</small></div><Button size="sm" variant="secondary" disabled={busy} onClick={() => add(s.path)}>Add</Button></div>)}
-      <form className="plainForm" onSubmit={e => { e.preventDefault(); if (path.trim()) add(path) }}><Label text="Full path" tip="The lab looks in this folder and the folders inside it for GGUF files, for model folders with safetensors weights, and for Ollama, LM Studio and Hugging Face folders."><div className="row"><input aria-label="Full path" value={path} placeholder="D:\AI models" onChange={e => setPath(e.target.value)} /><Button type="button" variant="secondary" onClick={() => pick(true)}>Browse</Button><Button type="submit" disabled={busy || !path.trim()}>Add</Button></div></Label></form></section>
+    <section><h3><FolderPlus />Add a folder</h3><p>Places on this computer where the lab should also look for models. Adding one reads what is already there; it moves nothing and changes nothing inside it.</p>{data?.suggestions.map(s => <div className="fileRow" key={s.path}><div><strong>{s.name}</strong><small>{s.path}</small></div><Button size="sm" variant="secondary" disabled={busy} onClick={() => add(s.path)}>Add</Button></div>)}
+      <form className="plainForm" onSubmit={e => { e.preventDefault(); if (path.trim()) add(path) }}><Label text="Full path" tip="The lab looks in this folder and the folders inside it for GGUF files, for model folders with safetensors weights, and for Ollama, LM Studio and Hugging Face folders."><div className="row"><Input aria-label="Full path" value={path} placeholder="D:\AI models" onChange={e => setPath(e.target.value)} /><Button type="button" variant="secondary" onClick={() => pick(true)}>Browse</Button><Button type="submit" disabled={busy || !path.trim()}>Add</Button></div></Label></form></section>
     {picking && <Picker start={path} close={() => pick(false)} choose={p => { setPath(p); pick(false) }} />}
     {gone && <Confirm title="Stop using this folder?" text={`${gone.path} and every file in it stay as they are. Its models leave the list, and experiments that use them will say that they are missing.`} action="Remove from the lab" onClose={() => forget(undefined)} onDone={() => act(async () => { await send("DELETE", "folders", { path: gone.path }); return "Removed from the lab. The files are still there." })} />}</>
 }

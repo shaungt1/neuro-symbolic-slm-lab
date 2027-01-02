@@ -57,8 +57,8 @@ flowchart LR
 | [Verification](#9-check-repair-explain-and-govern) | 41 | Whether an answer or action is allowed, right and explainable. |
 | [Learning symbols](#10-learn-rules-graphs-and-programs-from-data) | 35 | The other direction: symbols come out of data or out of a trained model. |
 | [The real world](#11-images-drawings-time-science-and-machines) | 32 | Symbols that come from pictures, sensors, simulations and physical systems. |
-| [Universal methods](#12-universal-methods-not-neuro-symbolic) | 35 | General methods with parameters, usable with every model and every use case. They are listed apart on purpose (R11). |
-| [Optimizations](#13-optimizations-adapt-cut-combine-shrink-speed-up-package) | 78 | Work on the model itself. The same package system and the same documentation as capabilities (R12). |
+| [Universal methods](#12-universal-methods-not-neuro-symbolic) | 35 | General methods with parameters, usable with every model and every use case. They are listed apart on purpose (requirement 3.3). |
+| [Optimizations](#13-optimizations-adapt-cut-combine-shrink-speed-up-package) | 78 | Work on the model itself. The same package system and the same documentation as capabilities (requirement 3.4). |
 
 **Where the methods act.** The number of methods for each place. One method can act in several.
 
@@ -1143,7 +1143,7 @@ The knowledge becomes training data, a goal, a reward or a constraint. The resul
 - **Cost:** For P prompts, S samples and T tokens, generation of O(P*S*T) tokens per step dominates. A slow checker blocks the step. PPO also needs a value model.
 - **To production:** An adapter or changed weights. The checker stays useful as a release test and run-time guard.
 - **When not to use it:** The model exploits gaps in the checker. A right answer can come from wrong reasoning. If the base model never succeeds, there is no signal.
-- **Sources:** [Tulu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124) · [DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948) · [GRPO Trainer, TRL documentation](https://huggingface.co/docs/trl/main/en/grpo_trainer)
+- **Sources:** [Tulu 3: Pushing Frontiers in Open Language Model Post-Training](https://arxiv.org/abs/2411.15124) · [DeepSeek-requirement 1.1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning](https://arxiv.org/abs/2501.12948) · [GRPO Trainer, TRL documentation](https://huggingface.co/docs/trl/main/en/grpo_trainer)
 
 ### Token-level symbolic feedback (RLSF)
 
@@ -1855,7 +1855,7 @@ The network gets a new part, or its inner signals are read and shifted while it 
 - **What it needs:** Graphs with text on nodes or edges, question-answer pairs, and an LLM that accepts input embeddings and gives gradients.
 - **What it produces:** An encoder and projector file. The LLM keeps its weights, though LoRA can be added.
 - **Why it helps:** Writing a graph as text is long and hides its shape. A few vectors can carry structure, while selected facts stay as text.
-- **Example:** A telecom network has 400 nodes around a fault. The subgraph search keeps 18. The encoder turns them into one vector, and their names go into the prompt. Answer: "Router R7 is the only link between ring A and ring B."
+- **Example:** A telecom network has 400 nodes around a fault. The subgraph search keeps 18. The encoder turns them into one vector, and their names go into the prompt. Answer: "Router requirement 2.3 is the only link between ring A and ring B."
 - **How to customize it:**
   - retrieval: nearest nodes, paths, connected subgraph
   - encoder type, layers, width
@@ -5357,7 +5357,7 @@ What is known, in a form that can be checked, dated, connected and changed witho
 - **What it needs:** An event log with timestamps, embeddings, an LLM for scoring and reflection, and a storage limit.
 - **What it produces:** Relevant past episodes with dates, and insights linked to their episodes.
 - **Why it helps:** A model has no record of its own past actions. Without one it repeats failed attempts and cannot explain what was done and when.
-- **Example:** Network operations. Episode 2026-02-11 03:20: "Restarted router R4, fault returned after 40 min." New alarm on R4. Output: the episode is retrieved, the agent does not restart again but checks the power supply, and it cites the earlier attempt.
+- **Example:** Network operations. Episode 2026-02-11 03:20: "Restarted router requirement 1.4, fault returned after 40 min." New alarm on requirement 1.4. Output: the episode is retrieved, the agent does not restart again but checks the power supply, and it cites the earlier attempt.
 - **How to customize it:**
   - episode size: message, task, or session
   - ranking weights: similarity, recency, importance
@@ -9027,7 +9027,7 @@ Whether an answer or action is allowed, right and explainable.
 - **What it needs:** An answer derived by rules, or a dataset of entailment trees to train a generator. Readable labels for rules.
 - **What it produces:** A proof tree with facts, rules and intermediate conclusions, in formal and readable form.
 - **Why it helps:** An explanation written afterwards by a model may be invented. A trace is a record of the computation itself.
-- **Example:** Why is permit 77 refused? Refused because rule Z-4: a building above 12 m in zone R2 needs a variance. Facts: height 13.5 m (drawing A3), zone R2 (map 2024), no variance on file.
+- **Example:** Why is permit 77 refused? Refused because rule Z-4: a building above 12 m in zone requirement 1.2 needs a variance. Facts: height 13.5 m (drawing A3), zone requirement 1.2 (map 2024), no variance on file.
 - **How to customize it:**
   - depth: only top rules, or down to source facts
   - audience text: expert, applicant, auditor
@@ -10735,7 +10735,7 @@ Symbols that come from pictures, sensors, simulations and physical systems.
 
 ## 12. Universal methods (not neuro-symbolic)
 
-General methods with parameters, usable with every model and every use case. They are listed apart on purpose (R11).
+General methods with parameters, usable with every model and every use case. They are listed apart on purpose (requirement 3.3).
 
 ### System instructions and prompt templates
 
@@ -11531,7 +11531,7 @@ General methods with parameters, usable with every model and every use case. The
 
 ## 13. Optimizations: adapt, cut, combine, shrink, speed up, package
 
-Work on the model itself. The same package system and the same documentation as capabilities (R12).
+Work on the model itself. The same package system and the same documentation as capabilities (requirement 3.4).
 
 ### Low-Rank Adaptation (LoRA)
 

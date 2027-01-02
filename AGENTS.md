@@ -24,7 +24,7 @@ confirmed, say "I do not know yet, I need to research this", then research it.
 
 ## Stop: what may be done now
 
-The owner approved the separation step on 30 December 2026 and it is built. **R6, R7 and R8 are now enforced by the code and by a test.** Read [6. What is reusable](docs/plans/modular/6-WHAT-IS-REUSABLE.md) before you add anything.
+The owner approved the separation step on 30 December 2026 and it is built. **2.2, 2.3 and 2.4 are now enforced by the code and by a test.** Read [6. What is reusable](docs/plans/modular/6-WHAT-IS-REUSABLE.md) before you add anything.
 
 **Where a new thing goes, before you write a line:**
 
@@ -36,45 +36,47 @@ The owner approved the separation step on 30 December 2026 and it is built. **R6
 | A test for either | `experiments/<id>/tests/`. `./start.sh check` runs it |
 | Something two or more experiments already need | Offer it with the switch on its card, which writes `templates/capabilities/<id>.yaml`. Code goes in `lab/extensions/` or `lab/`, and only then |
 
-**Still not approved, and still not built:** removing the shared capability kinds, the plug-in SDK and versioned packages of R9, and the generic data pipeline. Those plans are in [docs/plans/modular](docs/plans/modular/README.md).
+**Still not approved, and still not built:** removing the shared capability kinds, the plug-in SDK and versioned packages of 3.1, and the generic data pipeline. Those plans are in [docs/plans/modular](docs/plans/modular/README.md).
 
 ## Scope: the requirements
 
-Use these numbers in plans, commits and reviews.
+Use these numbers in plans, commits and reviews. They are plain numbers, nested. **Never write a
+requirement as a letter joined to a digit.** The owner banned that on 1 January 2027: it is not to
+appear in the application, in a document, in a code comment, or in anything written to them.
 
-### The model
-- **R1. Any model.** Any architecture, size and format whose weights the owner has. A closed model that exists only behind an API can be tested and wrapped, but not opened. Say so instead of pretending.
-- **R2. Any part.** Curate, prune, add, remove, adjust, replace and customize any layer, head, channel, expert, tensor or adapter. Originals are never changed.
-- **R3. Capabilities go into or onto the model.** Through its training data, training objective, weights, new layers, hidden states, choice of tokens, context, tools or answer checks. Text added to a prompt is one of these places, never the only one.
-- **R4. It leaves the lab.** The changed model and everything it needs, such as rules, graphs, solvers and code, are packaged together, tested again after packaging, and run in a production pipeline without this app.
+### 1. The model
+- **1.1 Any model.** Any architecture, size and format whose weights the owner has. A closed model that exists only behind an API can be tested and wrapped, but not opened. Say so instead of pretending.
+- **1.2 Any part.** Curate, prune, add, remove, adjust, replace and customize any layer, head, channel, expert, tensor or adapter. Originals are never changed.
+- **1.3 Capabilities go into or onto the model.** Through its training data, training objective, weights, new layers, hidden states, choice of tokens, context, tools or answer checks. Text added to a prompt is one of these places, never the only one.
+- **1.4 It leaves the lab.** The changed model and everything it needs, such as rules, graphs, solvers and code, are packaged together, tested again after packaging, and run in a production pipeline without this app.
 
-### Experiments
-- **R5. Each experiment defines its use case first,** then defines or selects its capabilities, starting from a clean slate: purpose, data, properties, and how success is measured.
-- **R6. An experiment shows only what was assigned to it or made in it.** That holds for capabilities, optimizations, data, models and results. The server enforces it, not only the page.
-- **R7. Private first, shared by choice.** Whatever is made in an experiment is private to it. The owner has a switch to share it with chosen experiments and models, or to make it universal. No agent flips that switch.
-- **R8. No use case in the app.** No code, name, data or wording of one use case in the shared app. Custom code of an experiment lives in that experiment's folder. The lab asks the task what it offers; it never asks which use case it is. `tests/test_isolation.py` fails if shared code compares `experiment.plugin` to a name or imports an experiment's plug-in.
+### 2. Experiments
+- **2.1 Each experiment defines its use case first,** then defines or selects its capabilities, starting from a clean slate: purpose, data, properties, and how success is measured.
+- **2.2 An experiment shows only what was assigned to it or made in it.** That holds for capabilities, optimizations, data, models and results. The server enforces it, not only the page.
+- **2.3 Private first, shared by choice.** Whatever is made in an experiment is private to it. The owner has a switch to share it with chosen experiments and models, or to make it universal. No agent flips that switch.
+- **2.4 No use case in the app.** No code, name, data or wording of one use case in the shared app. Custom code of an experiment lives in that experiment's folder. The lab asks the task what it offers; it never asks which use case it is. `tests/test_isolation.py` fails if shared code compares `experiment.plugin` to a name or imports an experiment's plug-in.
 
-### Capabilities and optimizations
-- **R9. Fully modular.** Every method is a separate, versioned package. Adding, changing or removing one never needs a change to the app. There is a library, an API and an SDK for it.
-- **R10. Any neuro-symbolic method, any use case.** Built from reusable templates. Any data set can be connected, any property can be added, and any part can be replaced by custom code.
-- **R11. Universal methods are separate.** Retrieval, worked examples, instructions, voting, matched pairs and similar are general methods with parameters. Never call them neuro-symbolic.
-- **R12. Fully documented.** Every capability and optimization explains what it is, how it works, how to use it, what it needs, what it produces, why it helps, what it costs, where it fails, and gives an example. One click on an info icon opens it, and a documentation section holds all of them.
-- **R13. Simple to use.** Understandable without technical knowledge wherever possible, with the full technical detail one click deeper.
+### 3. Capabilities and optimizations
+- **3.1 Fully modular.** Every method is a separate, versioned package. Adding, changing or removing one never needs a change to the app. There is a library, an API and an SDK for it.
+- **3.2 Any neuro-symbolic method, any use case.** Built from reusable templates. Any data set can be connected, any property can be added, and any part can be replaced by custom code.
+- **3.3 Universal methods are separate.** Retrieval, worked examples, instructions, voting, matched pairs and similar are general methods with parameters. Never call them neuro-symbolic.
+- **3.4 Fully documented.** Every capability and optimization explains what it is, how it works, how to use it, what it needs, what it produces, why it helps, what it costs, where it fails, and gives an example. One click on an info icon opens it, and a documentation section holds all of them.
+- **3.5 Simple to use.** Understandable without technical knowledge wherever possible, with the full technical detail one click deeper.
 
-### Proof
-- **R14. Research quality.** Every change is compared with the unchanged model on the same questions, with uncertainty, exact versions and settings. Reports are good enough for academic and enterprise use. Nothing is invented.
+### 4. Proof
+- **4.1 Research quality.** Every change is compared with the unchanged model on the same questions, with uncertainty, exact versions and settings. Reports are good enough for academic and enterprise use. Nothing is invented.
 
-### Engineering
-- **R15. Expert structure.** Small core, clear contracts, separate responsibilities, tested boundaries. Object-oriented where it helps. No long chains of special cases.
-- **R16. Fast by design.** Asynchronous, concurrent, streaming and two-way from end to end, with limits on every queue, cancellation and recovery.
-- **R17. Every method is weighed.** Its time, memory, model calls and blocking steps are written down, measured, and kept within a budget.
+### 5. Engineering
+- **5.1 Expert structure.** Small core, clear contracts, separate responsibilities, tested boundaries. Object-oriented where it helps. No long chains of special cases.
+- **5.2 Fast by design.** Asynchronous, concurrent, streaming and two-way from end to end, with limits on every queue, cancellation and recovery.
+- **5.3 Every method is weighed.** Its time, memory, model calls and blocking steps are written down, measured, and kept within a budget.
 
 ## The gate: every change must pass it
 
 A change is not done until its commit or pull request answers all of these. "Not applicable" needs a reason.
 
 1. **Goal:** which requirement does it serve, and how does it move the lab toward the main goal?
-2. **Drift:** compare the result with R1 to R17. What does it still not meet? List every gap, also the ones nobody asked about.
+2. **Drift:** compare the result with every requirement above, 1.1 to 5.3. What does it still not meet? List every gap, also the ones nobody asked about.
 3. **Modular:** could it be a package instead of a change to the app? Does it add a fixed list, a special case, or the name of a use case?
 4. **Scope:** can an experiment see or use anything that was not assigned to it?
 5. **Cost:** time and memory in terms of the input size, number of model calls, and what blocks. Was it measured against its budget?
@@ -96,6 +98,11 @@ If a gap means the design is wrong, **stop and tell the owner first, in plain wo
 8. **Do not write keys or personal information** into files, logs or commits. An experiment marked local only stays on this computer.
 9. **Do not touch `.admin-local/`.** Read it only when the owner asks, take structure and never content, and put nothing from it in a commit. This repository is public.
 10. **Keep the look of the app,** above all the Chat page.
+11. **Never label anything with a letter joined to a digit.** Not a requirement, not a phase, not a
+    rule, not a finding, not a hypothesis — and nowhere: not in the application, not in a document,
+    not in a code comment, not in a commit, and not in anything written to the owner. Number things
+    plainly and nest them: 1, then 1.1, 1.2. Where a reference is made, say what the thing is.
+    `tests/test_screens.py` fails on the banned shape.
 
 ## Commands
 

@@ -764,3 +764,43 @@ input[type=search]{width:200px}.page .row>select[aria-label^="Which"]{width:auto
 .flAttach{gap:9px;align-items:flex-start;cursor:pointer;padding:4px 2px}
 .flAttach strong{display:block;font-weight:520;font-size:12.5px;line-height:1.4}
 .flAttach small{display:block;font-size:11px;color:var(--soft);font-family:inherit;line-height:1.45}
+
+/* --- Stages: what a stage card says about itself without being opened.
+   The scores are the measures the experiment is judged by, as its newest run measured them, and
+   the bar is how many of the six steps are filled in. Both are derived from the lab; neither is
+   a box anybody ticks. */
+.stScores{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.stScores:empty{display:none}
+.stScores [data-slot=badge]{font-size:11px;font-weight:500;padding:1px 7px}
+.stScores [data-slot=badge].met{border-color:#2f6a5c;color:var(--mint)}
+.stScores [data-slot=badge].missed{border-color:#7a3f39;color:#ff998f}
+.stWhere{display:grid;gap:6px;justify-items:end;flex:none;width:118px}
+.stWhere [data-slot=progress]{height:4px;width:100%}
+@media(max-width:820px){.stWhere{width:100%;justify-items:start}}
+
+/* --- The component kit, wearing this application's clothes.
+   Every field in the lab is being moved from a hand-written <input> to the kit's, which brings the
+   focus ring, the disabled state, the invalid state and the theme with it instead of each screen
+   having to remember all four. The kit's own sizing and colours are Tailwind's defaults, so these
+   few lines put them back to what this application already looked like — which is why a converted
+   field looks no different from the one it replaced, and why the conversion is safe to do in bulk.
+   Anything a screen sets itself still wins: these match the element rule they replace. */
+input[data-slot=input]{background:#191f28;border:1px solid #333b48;border-radius:7px;height:auto;padding:9px;font-size:14px;box-shadow:none}
+input[data-slot=input]::placeholder{color:#6b748a}
+input[data-slot=input]:focus-visible{border-color:#333b48;box-shadow:none;outline:2px solid var(--mint);outline-offset:2px}
+input[data-slot=input][type=search]{width:200px}
+input[data-slot=input][type=number]{min-width:85px}
+/* A group of choice cards is the kit's radio group now, so the kit's own grid has to give way to
+   the layout these cards already had. Same rule, said twice, because a class beats an element. */
+[data-slot=radio-group].stPicks{display:grid;gap:8px}
+[data-slot=radio-group].stPicks.two{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+[data-slot=radio-group-item]{width:16px;min-width:16px;height:16px;margin-top:2px;border-color:#566274;background:#10151c;box-shadow:none}
+[data-slot=radio-group-item][data-state=checked]{border-color:var(--mint)}
+[data-slot=radio-group-item]:focus-visible{box-shadow:none;outline:2px solid var(--mint);outline-offset:2px}
+[data-slot=radio-group].scoreCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:12px}
+/* A slider, wearing the colours the hand-written one had: a thin mint track with a small handle. */
+[data-slot=slider]{min-height:20px}
+[data-slot=slider-track]{background:#252d39;height:5px}
+[data-slot=slider-range]{background:var(--mint)}
+[data-slot=slider-thumb]{width:15px;height:15px;background:#0f141b;border-color:var(--mint);box-shadow:none}
+[data-slot=slider-thumb]:focus-visible{outline:2px solid var(--mint);outline-offset:2px}

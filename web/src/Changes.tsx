@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, GitCompareArrows, Layers3, Play, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import { Pick } from "./Pick"
 import { useLab } from "./session"
 import { Label, Problem, Tip } from "./parts"
@@ -59,7 +61,7 @@ export function Changes({ model, moved, setMoved, adapter, setAdapter, close, op
         <dl className="stFacts">{fact("Layers", data.before.layers, data.after.layers, String)}{fact("Numbers in the model", data.before.parameters, data.after.parameters, million)}{fact("Size on disk", data.before.bytes, data.after.bytes, size)}</dl>
         {data.measurable ? <p className="notice">{data.measurable}. The structure and the size of every layer are compared below. How far the numbers moved cannot be read from this file, so test both models on the same questions to see what compressing did to the answers.</p> :
           <div className="row wrap" role="status">{running ? <><Button size="sm" variant="outline" onClick={() => { stop.current = true; setRunning(false) }}><Square />Stop</Button><span className="small">Reading both models from disk: {done} of {data.rows.length} layers</span></> : done < data.rows.length ? <Button size="sm" onClick={() => read(data)}><Play />{done ? "Continue" : "Measure how far the numbers moved"}</Button> : <span className="small">All {data.rows.length} layers were compared.</span>}</div>}
-        <label className="row toggle"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /><span>Show only the layers that changed</span></label>
+        <label className="row toggle"><Switch checked={only} onCheckedChange={v => setOnly(v)} /><span>Show only the layers that changed</span></label>
         <div className="table stTable"><table><thead><tr><th scope="col">Layer</th><th scope="col">What happened</th><th scope="col">Attention<Tip title="How far it moved">The size of the change, compared with the size of the numbers before. 0% means exactly the same. A large change is not good or bad by itself: only a test on your questions shows that.</Tip></th><th scope="col">Feed-forward</th><th scope="col">Size</th></tr></thead><tbody>
           {rows.filter(x => !only || !same(x.row)).map(({ at, row: r, ...x }) => r ? <tr key={"r" + r.after.index}><th scope="row"><button className="link" onClick={() => open(r.after.index)}>Layer {at}</button></th><td>{happened(r, moved[r.after.index], !!adapter).join(". ") || (data.measurable ? "The same structure" : "Not compared yet")}</td><td>{bar(moved[r.after.index]?.attention, "Attention")}</td><td>{bar(moved[r.after.index]?.mlp, "Feed-forward")}</td><td>{r.before.bytes === r.after.bytes ? size(r.after.bytes) : `${size(r.before.bytes)} → ${size(r.after.bytes)}`}</td></tr> :
             <tr key={"g" + at} className="goneRow"><th scope="row">Layer {at}</th><td>Removed</td><td /><td /><td>{size("gone" in x ? x.gone!.bytes : 0)} → 0</td></tr>)}</tbody></table></div></>}

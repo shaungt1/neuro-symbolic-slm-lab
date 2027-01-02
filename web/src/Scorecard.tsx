@@ -6,7 +6,7 @@
    another tab to change it is the thing the owner asked us to stop doing.
 
    `Explains` is the information icon for one measure, and every word it shows comes from that
-   measure's card in library/measures/. Nothing is written for the screen: R12 asks a method to say
+   measure's card in library/measures/. Nothing is written for the screen. Every method here has to say
    what it is, how it works, what it needs, what it produces, why it helps, what it costs and where
    it fails, and a measure is held to that too, because a number nobody can recalculate is not
    evidence. The screen, the exported table and the written report all read the one card. */
@@ -15,6 +15,8 @@ import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Pick } from "./Pick"
 import { Label, Problem, Tip } from "./parts"
 import { get, reads, say, send, type Line, type Measurable, type MeasureCard, type View } from "./types"
 
@@ -63,11 +65,11 @@ export function Scorecard({ view, lines, close, done }: { view: View; lines: Lin
   return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="reader sm:max-w-4xl"><DialogTitle>Scorecard</DialogTitle><DialogDescription>What you measure in every stage and what would be good enough. Decide this before you open the final test.</DialogDescription>
     {view.experiment.plan_lock && <p className="notice">The final test was already opened. You can still change the scorecard, and the report will say that you did.</p>}
     {!rows.length && <div className="stEmpty"><strong>Nothing is measured yet</strong><p>The lab can propose a list from the way your answers are marked and the topics in your questions. You can change every line.</p><div><Button disabled={!found} onClick={() => set(found!.proposal)}>Propose a scorecard</Button></div></div>}
-    {rows.map((r, i) => { const u = unit(r), share = u === "percent"; return <fieldset className="lineEdit" key={r.id}><legend>{r.name || "Without a name"}<Explains card={card(r)} name={r.name || "this measure"} /></legend><div className="fields"><Label text="Name"><input value={r.name} maxLength={120} onChange={e => change(i, { name: e.target.value })} /></Label>
-        <Label text="What it is for" tip={<ul>{Object.values(ROLES).map(([n, t]) => <li key={n}><b>{n}:</b> {t}</li>)}</ul>}><select value={r.role} onChange={e => change(i, { role: e.target.value as Line["role"] })}>{Object.entries(ROLES).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select></Label>
-        <Label text={`Good enough: ${r.lower ? "at most" : "at least"} (${u})`}><input type="number" step="any" min={0} max={share ? 100 : undefined} value={r.target == null ? "" : share ? +(r.target * 100).toFixed(4) : r.target} placeholder="No limit" onChange={e => change(i, { target: e.target.value === "" ? null : share ? +e.target.value / 100 : +e.target.value })} /></Label></div>
-      <Label text="In plain words"><input value={r.what} maxLength={600} onChange={e => change(i, { what: e.target.value })} /></Label><div><Button size="sm" variant="ghost" onClick={() => set(rows.filter((_, n) => n !== i))}><Trash2 />Remove {r.name}</Button></div></fieldset> })}
-    <div className="row wrap"><select aria-label="Another measurement" value={pick} onChange={e => setPick(e.target.value)}><option value="">Another measurement…</option>{groups.map(g => <optgroup key={g} label={g}>{choices.filter(c => c.group === g).map(c => <option key={c.metric} value={c.metric}>{c.name}: {c.what}</option>)}</optgroup>)}</select><Button size="sm" variant="secondary" disabled={!pick} onClick={add}><Plus />Add it</Button>{chosen && <Explains card={chosen.card} name={chosen.name} />}</div>
+    {rows.map((r, i) => { const u = unit(r), share = u === "percent"; return <fieldset className="lineEdit" key={r.id}><legend>{r.name || "Without a name"}<Explains card={card(r)} name={r.name || "this measure"} /></legend><div className="fields"><Label text="Name"><Input value={r.name} maxLength={120} onChange={e => change(i, { name: e.target.value })} /></Label>
+        <Label text="What it is for" tip={<ul>{Object.values(ROLES).map(([n, t]) => <li key={n}><b>{n}:</b> {t}</li>)}</ul>}><Pick value={r.role} onChange={e => change(i, { role: e.target.value as Line["role"] })}>{Object.entries(ROLES).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</Pick></Label>
+        <Label text={`Good enough: ${r.lower ? "at most" : "at least"} (${u})`}><Input type="number" step="any" min={0} max={share ? 100 : undefined} value={r.target == null ? "" : share ? +(r.target * 100).toFixed(4) : r.target} placeholder="No limit" onChange={e => change(i, { target: e.target.value === "" ? null : share ? +e.target.value / 100 : +e.target.value })} /></Label></div>
+      <Label text="In plain words"><Input value={r.what} maxLength={600} onChange={e => change(i, { what: e.target.value })} /></Label><div><Button size="sm" variant="ghost" onClick={() => set(rows.filter((_, n) => n !== i))}><Trash2 />Remove {r.name}</Button></div></fieldset> })}
+    <div className="row wrap"><Pick aria-label="Another measurement" value={pick} onChange={e => setPick(e.target.value)}><option value="">Another measurement…</option>{groups.map(g => <optgroup key={g} label={g}>{choices.filter(c => c.group === g).map(c => <option key={c.metric} value={c.metric}>{c.name}: {c.what}</option>)}</optgroup>)}</Pick><Button size="sm" variant="secondary" disabled={!pick} onClick={add}><Plus />Add it</Button>{chosen && <Explains card={chosen.card} name={chosen.name} />}</div>
     {/* Read it before it goes on, not after a run has been spent on it. */}
     {chosen?.card && <p className="quiet">{chosen.name}: {chosen.card.formula}</p>}
     <Problem text={error} /><div className="row"><Button disabled={rows.some(r => !r.name.trim())} onClick={save}>Save the scorecard</Button><Button variant="secondary" onClick={close}>Cancel</Button></div></DialogContent></Dialog>

@@ -105,7 +105,7 @@ class Design(Part):
     place: str = Field(default="context", description="Where on the model it acts. `places` of the shapes lists them.")
     stage: str = Field(default="prompt", description="When it runs. `stages` of the shapes lists them.")
     source: str = Field(default="", max_length=120, description="The described method it started from.")
-    # What it is, for the information icon. R12 asks for all of this, so the form asks for all of it.
+    # What it is, for the information icon. A method explains all of this, so the form asks it all.
     simple: str = Field(default="", max_length=2000, description="What it is, for somebody without technical knowledge.")
     what: str = Field(default="", max_length=4000, description="What it is, exactly.")
     how: str = Field(default="", max_length=4000, description="How it works, step by step.")

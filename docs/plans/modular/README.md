@@ -17,4 +17,4 @@ Document 2 is generated from [docs/reference/capabilities.yaml](../../reference/
 app and the [choose-capabilities](../../../.agents/skills/choose-capabilities/SKILL.md) skill read. The owner
 decided on 30 December 2026 to keep it as internal reference whichever plan is chosen.
 
-The main goal and the requirements R1 to R17 are in [AGENTS.md](../../../AGENTS.md).
+The main goal and the requirements every requirement are in [AGENTS.md](../../../AGENTS.md).

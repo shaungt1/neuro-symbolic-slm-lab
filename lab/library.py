@@ -162,7 +162,7 @@ class Method(Card):
 class Measure(Card):
     """One number a test can report, and everything a reader needs in order to trust it.
 
-    R12 asks every method to say what it is, how it works, what it needs, what it produces, why it
+    Every method in this lab says what it is, how it works, what it needs, what it produces, why it
     helps, what it costs, where it fails, and to give an example. A measure is held to the same
     standard, because a number nobody can recalculate is not evidence. `formula`, `example`, `why`,
     `cost` and `caution` below are that standard, and a measure the lab says is ready cannot leave
@@ -193,7 +193,7 @@ class Measure(Card):
 
     @model_validator(mode="after")
     def explains_itself(self):
-        """A measure that cannot explain itself is planned, not ready (R12)."""
+        """A measure that cannot explain itself is planned, not ready."""
         if self.status == "ready" and (gaps := [n for n in ("formula", "example", "why", "cost", "caution") if not getattr(self, n)]):
             raise ValueError(f"a ready measure also needs {', '.join(gaps)}. Without them a reader cannot check the number")
         return self

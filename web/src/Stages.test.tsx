@@ -83,7 +83,7 @@ it("keeps every go at a stage, and the dropped ones most of all", async () => {
   expect(await screen.findByText("Adapter rank 32")).toBeTruthy()
   // The one that failed is marked as such, and is still on the page.
   expect(screen.getByTitle("It did not work, or it was not worth what it cost.").textContent).toBe("Dropped")
-  expect((screen.getByLabelText("How Adapter rank 32 ended") as HTMLSelectElement).value).toBe("dropped")
+  expect(screen.getByRole("combobox", { name: "How Adapter rank 32 ended" }).textContent).toBe("Dropped")
   expect((screen.getByLabelText("What Adapter rank 32 found") as HTMLInputElement).value).toBe("No better, twice as slow.")
   expect(screen.getByText("Adapter rank 8")).toBeTruthy()
 })
@@ -139,8 +139,10 @@ it("asks a stage what it works inside and what rules it keeps, beside its object
 it("does not flood a stage that uses no capability with every capability there is", async () => {
   sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "change")
   show()
-  const toggle = await screen.findByLabelText(/Put capabilities around the model in this stage/)
-  expect((toggle as HTMLInputElement).checked).toBe(false)
+  /* Read the state a screen reader would read, not the property of one particular element. The
+     switch is the kit's, so it is a button that reports aria-checked rather than an input. */
+  const toggle = await screen.findByRole("switch", { name: /Put capabilities around the model in this stage/ })
+  expect(toggle.getAttribute("aria-checked")).toBe("false")
   expect(screen.getByText(/the model is asked exactly as it is/)).toBeTruthy()
 })
 

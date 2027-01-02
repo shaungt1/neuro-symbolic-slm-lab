@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Info, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Pick } from "./Pick"
 import { Where } from "./About"
 import { Problem } from "./parts"
@@ -110,7 +111,7 @@ export function MethodBrowser({ close, start = "", onPick }: { close: () => void
         : "Reading the catalogue..."}</DialogDescription>
       <div className="row wrap findRow">
         <label className="row find"><Search aria-hidden="true" />
-          <input value={words} onChange={e => write(e.target.value)} aria-label="Search the methods"
+          <Input value={words} onChange={e => write(e.target.value)} aria-label="Search the methods"
             placeholder="Search, for example: rules, graph, proof, quantize" />
         </label>
         <Pick value={family} onChange={e => setFamily(e.target.value)} aria-label="Family">

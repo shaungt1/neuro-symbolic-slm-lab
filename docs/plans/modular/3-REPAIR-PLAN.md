@@ -12,23 +12,23 @@ Contents: [today against the requirements](#1-today-against-your-requirements) Â
 
 | Requirement | Today | Why |
 |---|---|---|
-| **R1** Any model | **No** | Tools expect layers named like Llama's. GPT-2 and Mamba type models can only be used, quantized and converted. T5 type models cannot even chat |
-| **R2** Any part | **Partly** | Layers can be moved, copied, removed and borrowed. A new kind of layer cannot be added |
-| **R3** Capabilities in the model | **No** | Almost everything is text in the prompt or a check afterwards. No graph, rule or solver can reach the weights, layers, training goal or hidden states |
-| **R4** Leaves the lab | **No** | Only weights are exported. The rules, graphs and checks that were tested stay behind |
-| **R5** Use case first, clean slate | **Partly** | There is a question and a goal, but no use case, and capabilities come from a fixed list |
-| **R6** Only what was assigned | **No** | Methods, pipelines, optimizations, library cards and originals of the whole lab are shown in every experiment |
-| **R7** Private or shared, with a switch | **No** | It does not exist |
-| **R8** No use case in the app | **No** | The mentor demo is in server and page code |
-| **R9** Fully modular | **No** | A new method means editing up to six shared files |
-| **R10** Any method, any data | **No** | 14 methods, 15 file types, 7 ways to score, all fixed |
-| **R11** Universal methods separate | **No** | 5 of the 14 are general methods, listed as neuro-symbolic |
-| **R12** Documentation with one click | **Partly** | The library has cards, but not for every method, not from every icon, and not in full depth |
-| **R13** Simple to use | **Partly** | Plain words, but the shapes of files must be learned |
-| **R14** Research quality | **Partly** | Same questions, uncertainty and origin of files work. Results with capabilities cannot be repeated outside |
-| **R15** Expert structure | **No** | 12 files above 500 lines with several jobs each, long chains of special cases, at least 19 circular dependencies hidden inside functions |
-| **R16** Asynchronous, concurrent, streaming | **No** | One lock for the whole lab |
-| **R17** Every method weighed | **No** | No costs are written down, and some grow badly |
+| **requirement 1.1** Any model | **No** | Tools expect layers named like Llama's. GPT-2 and Mamba type models can only be used, quantized and converted. T5 type models cannot even chat |
+| **requirement 1.2** Any part | **Partly** | Layers can be moved, copied, removed and borrowed. A new kind of layer cannot be added |
+| **requirement 1.3** Capabilities in the model | **No** | Almost everything is text in the prompt or a check afterwards. No graph, rule or solver can reach the weights, layers, training goal or hidden states |
+| **requirement 1.4** Leaves the lab | **No** | Only weights are exported. The rules, graphs and checks that were tested stay behind |
+| **requirement 2.1** Use case first, clean slate | **Partly** | There is a question and a goal, but no use case, and capabilities come from a fixed list |
+| **requirement 2.2** Only what was assigned | **No** | Methods, pipelines, optimizations, library cards and originals of the whole lab are shown in every experiment |
+| **requirement 2.3** Private or shared, with a switch | **No** | It does not exist |
+| **requirement 2.4** No use case in the app | **No** | The mentor demo is in server and page code |
+| **requirement 3.1** Fully modular | **No** | A new method means editing up to six shared files |
+| **requirement 3.2** Any method, any data | **No** | 14 methods, 15 file types, 7 ways to score, all fixed |
+| **requirement 3.3** Universal methods separate | **No** | 5 of the 14 are general methods, listed as neuro-symbolic |
+| **requirement 3.4** Documentation with one click | **Partly** | The library has cards, but not for every method, not from every icon, and not in full depth |
+| **requirement 3.5** Simple to use | **Partly** | Plain words, but the shapes of files must be learned |
+| **requirement 4.1** Research quality | **Partly** | Same questions, uncertainty and origin of files work. Results with capabilities cannot be repeated outside |
+| **requirement 5.1** Expert structure | **No** | 12 files above 500 lines with several jobs each, long chains of special cases, at least 19 circular dependencies hidden inside functions |
+| **requirement 5.2** Asynchronous, concurrent, streaming | **No** | One lock for the whole lab |
+| **requirement 5.3** Every method weighed | **No** | No costs are written down, and some grow badly |
 
 **0 of 17 fully met, 5 partly, 12 not.** My earlier checklist said "Done" for much of this. It measured whether code runs, not whether it does what you asked for.
 
@@ -173,7 +173,7 @@ Each step ends with the gate in AGENTS.md, a list of remaining gaps, and **your 
 | **6. Any model** | Layers found by structure, general selection, new layers, training goals from knowledge, all operations as packages | The same operations pass on at least six differently built models |
 | **7. Release** | Model, parts and knowledge in one package, with a small runner and the proof test | A release runs without the lab and gives the same answers |
 | **8. Filling the library** | The five universal methods, then the recipes you choose from plan 2 | Each has its documentation, contract test, cost and a trial |
-| **9. Final comparison** | R1 to R17 again, with evidence for each, and a search for what nobody asked about | You accept it |
+| **9. Final comparison** | every requirement again, with evidence for each, and a search for what nobody asked about | You accept it |
 
 **Why the contract comes before the pages:** if the contract is wrong, everything built on it is wrong again. Step 2 is the cheapest place to find out.
 
@@ -183,7 +183,7 @@ Each step ends with the gate in AGENTS.md, a list of remaining gaps, and **your 
 
 | Guard | How it works |
 |---|---|
-| **The goal comes first** | AGENTS.md holds the main goal and R1 to R17. Claude Code reads it through CLAUDE.md, and `.agents/README.md` sends other agents to it |
+| **The goal comes first** | AGENTS.md holds the main goal and every requirement. Claude Code reads it through CLAUDE.md, and `.agents/README.md` sends other agents to it |
 | **The gate** | Every change answers eight questions, with its remaining gaps |
 | **Automatic boundary test** | Fails if the core imports a method, or shared code contains words from an experiment |
 | **The stranger test** | For every step, a use case that nobody planned for, with data in another shape. If the app has to be changed for it, the design has failed |

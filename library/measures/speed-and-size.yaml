@@ -199,8 +199,8 @@
     12e9 x 2 / 1e9 = 24.0 GB. In 8-bit it is 12.0 GB, and in 4-bit about 6.8 GB rather than 6.0,
     because the scaling factor for each block of weights is kept at full precision and those add up.
   why: >-
-    It sets what it costs to store, to move and to ship inside a container, and R4 is about a model
-    leaving this lab, so it is part of whether that is practical at all.
+    It sets what it costs to store, to move and to ship inside a container. A model that cannot
+    leave this lab for a production pipeline has not finished, so this is part of whether it can.
   cost: Nothing. It is read from the files.
   caution: >-
     Small on disk does not mean small in memory: working memory grows with how much context is being

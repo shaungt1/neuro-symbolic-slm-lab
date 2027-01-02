@@ -3,7 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowRight, Blocks, ChartNoAxesColumn, Combine, FlaskConical, GraduationCap, Layers3, ListChecks, LoaderCircle, MessageSquare, Minimize2, Search, Trash2, Workflow } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { About } from "./About"
 import { Confirm, Label, Problem } from "./parts"
@@ -95,7 +97,7 @@ export function Earlier({ experiment, current, open, close, removed }: { experim
     <DialogDescription>{experiment ? `Every chat of ${experiment}, newest first. Chats of other experiments are not shown.` : "Every chat that was held without an experiment, newest first."} Open one to read it or to go on with it. Each answer keeps the settings and the steps that made it.</DialogDescription>
     <Problem text={error} />{error && !rows && <div><Button size="sm" variant="secondary" onClick={read}>Try again</Button></div>}
     {!rows ? !error && <p role="status"><LoaderCircle className="spin stInline" /> Reading your chats…</p> : !rows.length ? <p>There is no saved chat here yet. As soon as you ask a question, the chat is saved by itself.</p> : <>
-      <div className="row searchBox"><Search aria-hidden /><input aria-label="Find a chat" placeholder="A word from the first question" value={find} onChange={e => setFind(e.target.value)} /></div>
+      <div className="row searchBox"><Search aria-hidden /><Input aria-label="Find a chat" placeholder="A word from the first question" value={find} onChange={e => setFind(e.target.value)} /></div>
       <p className="quiet" role="status">{plural(shown.length, "chat")}</p>
       <ul className="chatList">{shown.slice(0, most).map(r => <li key={r.id} className={r.id === current ? "on" : ""}><button disabled={busy} onClick={() => open(r.id)}><strong>{r.title}</strong><small>{when(r.updated)} · {plural(r.questions, "question")} · {r.models.map(name).join(", ")}{r.id === current && " · open now"}</small></button>
         <Button size="icon-sm" variant="ghost" disabled={busy} aria-label={`Remove the chat ${r.title.slice(0, 60)}`} title="Move this chat to the trash" onClick={() => ask(r)}><Trash2 /></Button></li>)}</ul>
@@ -133,9 +135,9 @@ export function Collect({ chat, close, listed }: { chat: Conversation[]; close: 
     <div className="twoWays" role="radiogroup" aria-label="What are they for?">{([["list", ListChecks, "A list of questions", "Asks all of them to one model or several, and marks the answers. You can then keep the list as a question set for scored tests."], ["training", GraduationCap, "Examples for training", "Saves them as training examples in this experiment. After that, you can start a training in Pipelines."]] as const).map(([id, Icon, title, what]) =>
       <button key={id} type="button" role="radio" aria-checked={use === id} className={use === id ? "on" : ""} disabled={id === "training" && !key} onClick={() => setUse(id)}><Icon aria-hidden /><span><strong>{title}</strong><small>{id === "training" && !key ? "Open an experiment first. Training examples belong to one." : what}</small></span></button>)}</div>
     <p className="notice">{training ? "Use a question for training or for testing, never for both. A model that has seen the question in training gets it right from memory, and the test then says nothing. The lab refuses questions that are already in a question set of this experiment." : "Each question is asked alone, without the rest of the chat. Rewrite a question that only makes sense after the one before it, such as “And in France?”."}</p>
-    <Label text="Name"><input aria-label="Name" value={name} maxLength={60} onChange={e => setName(e.target.value)} /></Label>
+    <Label text="Name"><Input aria-label="Name" value={name} maxLength={60} onChange={e => setName(e.target.value)} /></Label>
     <ol className="collect">{rows.map((r, i) => <li key={i} className={r.on ? "" : "off"}>
-      <label className="row toggle"><input type="checkbox" checked={r.on} onChange={e => put(i, { on: e.target.checked })} />Question {i + 1}</label>
+      <label className="row toggle"><Checkbox checked={r.on} onCheckedChange={v => put(i, { on: (v === true) })} />Question {i + 1}</label>
       {r.on && <><Textarea aria-label={`Question ${i + 1}`} value={r.prompt} onChange={e => put(i, { prompt: e.target.value })} />
         <label className="collectAnswer"><span>The right answer{!training && ", if there is one"}</span><Textarea value={r.answer} placeholder={training ? "Exactly what the model should reply" : "Leave it empty to read and judge the replies yourself"} onChange={e => put(i, { answer: e.target.value })} /></label>
         {r.reply && r.reply !== r.answer.trim() && <details><summary>What the model replied</summary><p>{r.reply.slice(0, 1500)}</p><Button type="button" size="xs" variant="secondary" onClick={() => put(i, { answer: r.reply })}>I have checked this reply, and it is right</Button></details>}</>}</li>)}</ol>

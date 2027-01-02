@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
+import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -275,7 +276,7 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
           <Textarea value={d.expectation} onChange={x => set({ expectation: x.target.value })} /></Label>
         <Label text="The objective in full" tip="Markdown: headings, lists, tables, links and code all work. Write what is being done to the model, why, by which methods, and what would count as having answered the question. This is the part somebody actually reads." wide>
           <Textarea aria-label="The objective in full" className="tall" value={d.objective ?? ""} placeholder={"## What this experiment does\n\nWe take … and …\n\n## Why it is worth doing\n\n## How we will know it worked"} onChange={x => set({ objective: x.target.value })} /></Label>
-        <label className="row toggle"><input type="checkbox" checked={d.local_only} onChange={x => set({ local_only: x.target.checked })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label>
+        <label className="row toggle"><Switch checked={d.local_only} onCheckedChange={v => set({ local_only: v })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label>
         <div className="row"><Button onClick={save}>Save the objective</Button><Button variant="secondary" onClick={() => { undo(); setEdit(false); setError("") }}>Cancel</Button></div>
       </> : <>
         <div className="row wrap ovChips">
@@ -413,9 +414,9 @@ export function PromptsAndMarking({ view, done, help }: { view: View; done: (v: 
         <p>Changing it changes what every score in this experiment means, including scores already recorded. Decide it before you run anything.</p></>}>
       <div className="fields"><Label text="An answer counts as right when" tip={kinds?.scoring[d.task.scoring]}><Pick value={d.task.scoring} onChange={x => task({ scoring: x.target.value })}>{Object.entries(kinds?.scoring ?? {}).map(([k, t]) => <option key={k} value={k}>{t.replace(/\.$/, "")}</option>)}</Pick></Label>
         {d.task.scoring === "label" && <Label text="Allowed answers" tip="Separate them with commas. Precision, recall and F1 are worked out for each one."><ListInput value={d.task.labels} onChange={labels => task({ labels })} /></Label>}
-        {d.task.scoring === "json" && <><Label text="Fields that must match" tip="Leave this empty to compare every field of the right answer."><ListInput value={d.task.fields} onChange={fields => task({ fields })} /></Label><Label text="Field that names the decision" tip="Precision, recall and F1 are worked out for its values."><input value={d.task.label_field} onChange={x => task({ label_field: x.target.value })} /></Label></>}
-        {["label", "json"].includes(d.task.scoring) && <Label text="The answer that matters most" tip="For example yes. Its precision and recall are shown on their own."><input value={d.task.positive} onChange={x => task({ positive: x.target.value })} /></Label>}
-        {d.task.scoring === "number" && <Label text="Allowed difference" tip="A number answer counts as right when it is this close to the confirmed one."><input type="number" min={0} step="any" value={d.task.tolerance} onChange={x => task({ tolerance: +x.target.value })} /></Label>}</div>
+        {d.task.scoring === "json" && <><Label text="Fields that must match" tip="Leave this empty to compare every field of the right answer."><ListInput value={d.task.fields} onChange={fields => task({ fields })} /></Label><Label text="Field that names the decision" tip="Precision, recall and F1 are worked out for its values."><Input value={d.task.label_field} onChange={x => task({ label_field: x.target.value })} /></Label></>}
+        {["label", "json"].includes(d.task.scoring) && <Label text="The answer that matters most" tip="For example yes. Its precision and recall are shown on their own."><Input value={d.task.positive} onChange={x => task({ positive: x.target.value })} /></Label>}
+        {d.task.scoring === "number" && <Label text="Allowed difference" tip="A number answer counts as right when it is this close to the confirmed one."><Input type="number" min={0} step="any" value={d.task.tolerance} onChange={x => task({ tolerance: +x.target.value })} /></Label>}</div>
     </Panel>
     <Panel icon={<Bot />} title="Ask the assistant to draft data" lead="Hand an assistant a full description of the data this experiment needs, and check whatever it writes before any of it joins."
       info={<><p>The lab can write out everything this experiment needs — its objective, the exact file formats, and the rules a good file has to follow — as one document. Give that document to any assistant or any person, and bring the files back on this tab.</p>
@@ -443,7 +444,7 @@ function Helper({ view, done, close }: { view: View; done: (v: View) => void; cl
     {!assistant?.connected ? <Button onClick={() => { close(); openSettings("Assistant") }}>Connect an assistant</Button> : <>
       <div className="helper">{!turns.length && <p>It already knows what data this experiment needs. Tell it what the experiment is about, or ask it to interview you. What it writes is a draft: you check every file before it joins.</p>}{turns.map((t, i) => <div key={i} className={t.role}>{t.role === "user" ? t.content : <Markdown text={t.content} />}</div>)}{busy && <p>Working…</p>}</div>
       {held && <Review view={view} held={held} setHeld={setHeld} done={done} from={`${assistant.name} ${assistant.model ?? ""}`.trim() + ", not checked"} />}
-      {readable.length > 0 && <details><summary>Files it may read ({attached.length})</summary><div className="checks">{readable.map(r => <label className="row" key={r.id}><input type="checkbox" checked={attached.includes(r.id)} onChange={x => attach(x.target.checked ? [...attached, r.id] : attached.filter(a => a !== r.id))} />{r.name}</label>)}</div></details>}
+      {readable.length > 0 && <details><summary>Files it may read ({attached.length})</summary><div className="checks">{readable.map(r => <label className="row" key={r.id}><Checkbox checked={attached.includes(r.id)} onCheckedChange={v => attach((v === true) ? [...attached, r.id] : attached.filter(a => a !== r.id))} />{r.name}</label>)}</div></details>}
       <Problem text={error} /><div className="row"><Textarea aria-label="Message to the assistant" value={text} onChange={x => write(x.target.value)} /><Button disabled={busy || !text.trim()} onClick={ask}><Send />Send</Button></div></>}</DialogContent></Dialog>
 }
 

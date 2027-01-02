@@ -2,6 +2,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Circle, CircleAlert, CloudUpload, GraduationCap, Info, OctagonX, Play, Save, Trash2, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Pick } from "./Pick"
 import { CloudRun, useCloud } from "./Cloud"
@@ -12,7 +16,7 @@ import { Drop, Review as FileReview } from "./Files"
 import { FormatPicker, useFormats } from "./Formats"
 import { Explained } from "./PipelineManual"
 import { Picture } from "./Pictures"
-import { Confirm, CopyButton, Label, Problem } from "./parts"
+import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
 import { useLab } from "./session"
 import { done, refusal, taskOf, type Manual, type Values } from "./manual"
 import { get, modelsOf, say, send, size, type Field, type Held, type Model, type Report, type View } from "./types"
@@ -26,7 +30,7 @@ const gives: Record<string, string> = { model: "a new model", adapter: "a small 
 
 /* One setting with its explanation in sight. A choice with few answers shows them all, each with what it means. */
 function Setting({ f, children, value, set }: { f: Field; children: ReactNode; value: unknown; set: (v: unknown) => void }) {
-  if (f.kind === "flag") return <label className={"stPick" + (value ? " on" : "")}><input type="checkbox" checked={!!value} onChange={e => set(e.target.checked)} /><span><strong>{f.label}</strong><small>{f.help}</small></span></label>
+  if (f.kind === "flag") return <label className={"stPick" + (value ? " on" : "")}><Switch checked={!!value} onCheckedChange={v => set(v)} /><span><strong>{f.label}</strong><small>{f.help}</small></span></label>
   return <div className="plSetting">{children}<p className="small">{f.help}{f.kind === "number" && ` Allowed: ${f.min} to ${f.max}. Normal: ${String(f.default)}.`}</p></div>
 }
 
@@ -108,7 +112,10 @@ export function Setup({ view, manual, model, draft, put, started }: { view: View
   })}</ul></div>)}
     {model && <details><summary>What does {model.name} already have, and what would suit it?</summary><p className="small">Worked out from the files of this model. Open an entry to read about it. Nothing starts by itself.</p><Optimizations key={model.id} model={model} /></details>}</div> :
     <div className="stack"><p>{task.what}</p><Picture kind={task.picture} />
-      {task.ways.length > 1 && <fieldset className="stPicks two"><legend>How do you want to do it?</legend>{task.ways.map(w => { const no = refuse(w.id); return <label key={w.id} className={"stPick" + (w.id === id ? " on" : "")}><input type="radio" name="way" disabled={!!no} checked={w.id === id} onChange={() => choose(w.id, picks && ["format", "handover"].includes(w.id) ? { format: values.format, variation: values.variation } : {})} /><span><strong>{w.name}</strong><small>{w.note}</small>{no && <small className="note">{no}</small>}</span></label> })}</fieldset>}
+      {task.ways.length > 1 && <fieldset className="stPicks"><legend>How do you want to do it?</legend>
+        <RadioGroup className="stPicks two" aria-label="How do you want to do it?" value={id}
+          onValueChange={v => choose(v, picks && ["format", "handover"].includes(v) ? { format: values.format, variation: values.variation } : {})}>
+        {task.ways.map(w => { const no = refuse(w.id); return <label key={w.id} className={"stPick" + (w.id === id ? " on" : "")}><RadioGroupItem value={w.id} disabled={!!no} /><span><strong>{w.name}</strong><small>{w.note}</small>{no && <small className="note">{no}</small>}</span></label> })}</RadioGroup></fieldset>}
       {manual.about[id] && <dl className="plWords">{["use", "avoid", "helps", "costs"].map(k => <div key={k}><dt>{manual.parts.find(x => x.id === k)!.name}</dt><dd>{manual.about[id][k]}</dd></div>)}</dl>}
       <div>{info(id)}</div></div>
 
@@ -122,19 +129,19 @@ export function Setup({ view, manual, model, draft, put, started }: { view: View
     {more.length > 0 && <details><summary>More settings ({more.length}). The normal values are right for most work.</summary><div className="plSettings">{more.map(control)}</div></details>}
     {p.group === "Train" && names && <details><summary>Try several values of one setting</summary><p className="small">Starts one run for each value and changes nothing else. Each finished run shows its best validation loss, which is how far it is from the right answers. Then test the best ones on your questions, because a low loss is not yet a right answer.</p>
       <div className="fields"><Label text="Setting"><Pick aria-label="Setting to vary" value={vary.field} onChange={e => setVary({ ...vary, field: e.target.value })}><option value="">None</option>{fitting.filter(f => f.kind === "number" || f.kind === "choice").map(f => <option key={f.name} value={f.name}>{f.label}</option>)}</Pick></Label>
-        {vary.field && <Label text="Values, separated by commas"><input aria-label="Values to try" value={vary.text} placeholder={fitting.find(f => f.name === vary.field)?.options?.join(", ") ?? "for example 0.0001, 0.0002"} onChange={e => setVary({ ...vary, text: e.target.value })} /></Label>}</div></details>}
+        {vary.field && <Label text="Values, separated by commas"><Input aria-label="Values to try" value={vary.text} placeholder={fitting.find(f => f.name === vary.field)?.options?.join(", ") ?? "for example 0.0001, 0.0002"} onChange={e => setVary({ ...vary, text: e.target.value })} /></Label>}</div></details>}
     <details onToggle={e => { if ((e.target as HTMLDetailsElement).open) setJson(JSON.stringify(full, null, 2)) }}><summary>All settings as text (JSON), for experts and agents</summary><p className="small">Copy the settings, or paste settings from somewhere else. The form above follows.</p><Textarea className="code tall" aria-label="Settings as JSON" spellCheck={false} value={json ?? ""} onChange={e => paste(e.target.value)} /><div className="row"><CopyButton label="Copy" text={json ?? ""} /></div></details>
-    <details><summary>Save these settings for another time</summary><p className="small">They appear as a starting point of this work, in this experiment.</p><div className="row wrap"><input aria-label="Name for these settings" placeholder="For example: careful training" value={name} onChange={e => setName(e.target.value)} /><Button variant="secondary" disabled={!name.trim()} onClick={keepSettings}><Save />Save settings</Button></div></details>
+    <details><summary>Save these settings for another time</summary><p className="small">They appear as a starting point of this work, in this experiment.</p><div className="row wrap"><Input aria-label="Name for these settings" placeholder="For example: careful training" value={name} onChange={e => setName(e.target.value)} /><Button variant="secondary" disabled={!name.trim()} onClick={keepSettings}><Save />Save settings</Button></div></details>
     {missing.length > 0 && <p className="notice">Still to fill in: {missing.map(f => f.label).join(", ")}.</p>}</div>
 
-  const third = p && <div className="stack"><Label text="Name of the result"><input aria-label="Name of the result" value={String(values.out ?? proposed)} maxLength={64} onChange={e => set("out", e.target.value.replace(/\s+/g, "-"))} /></Label>
+  const third = p && <div className="stack"><Label text="Name of the result"><Input aria-label="Name of the result" value={String(values.out ?? proposed)} maxLength={64} onChange={e => set("out", e.target.value.replace(/\s+/g, "-"))} /></Label>
     <p className="small">The lab proposes a name that says which model it came from and what was done. Use letters, numbers, - and _. {values.out != null && values.out !== proposed && <button className="link" onClick={() => set("out", undefined)}>Use the proposed name again</button>}</p>
     {tries.length > 1 && <p className="notice">{tries.length} runs will start. They are called {tries.slice(0, 3).map(t => String(t.out)).join(", ")}{tries.length > 3 && " and so on"}.</p>}
     <Label text={"Why are you making this?" + (noReason || p.fields.some(f => f.name === "reason" && f.required) ? " (needed)" : " (you can leave this empty)")}><Textarea aria-label="Why are you making this?" value={String(values.reason ?? "")} placeholder="For example: does it still give the right answers when it is half the size?" onChange={e => set("reason", e.target.value)} /></Label>
     <p className="small">The reason is saved with the result and shown in Model versions, so that everyone knows later why this version exists.</p></div>
 
   const fourth = p && <div className="stack"><dl className="stFacts">{[["Work", task!.name + (task!.ways.length > 1 ? ": " + task!.ways.find(w => w.id === id)!.name : "")], ["Starts from", `${model?.name ?? "no model"}${model ? `, ${size(model.bytes)}. It is only read.` : ""}`], ...(names ? [["Makes", jobs.length > 1 ? jobs.length + " results" : String(full.out)]] : []), ["Goes into", view.experiment.name]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-    <div aria-live="polite">{look ? <><h3 className="h4">The check before the start</h3><ul className="plChecks">{look.checks.map(c => { const [word, Icon] = marks[c.state]; return <li key={c.title} className={"is-" + c.state}><Icon /><div><strong><span>{word}: </span>{c.title}</strong><p>{c.text}</p></div></li> })}</ul>
+    <div aria-live="polite">{look ? <><h3 className="h4">The check before the start<Tip title="The check before the start">Everything the lab can tell before the work begins: whether the model fits in memory, whether the files it needs are here, and how long it is likely to take. It is a warning, not a guarantee \u2014 it cannot know what happens once the work is running.</Tip></h3><p>What the lab knows about this run before anything starts.</p><ul className="plChecks">{look.checks.map(c => { const [word, Icon] = marks[c.state]; return <li key={c.title} className={"is-" + c.state}><Icon /><div><strong><span>{word}: </span>{c.title}</strong><p>{c.text}</p></div></li> })}</ul>
       <h3 className="h4">What will happen</h3><ol className="plSteps">{look.steps.map(s => <li key={s}>{s}</li>)}</ol><p>You get {gives[look.kind] ?? "a result"}. {look.makes}</p></> :
       blind ? <p className="notice">The check before the start is not available: {blind}. If you have not restarted the lab since its last update, stop it and start it again. You can still start the work, and the lab then refuses what is not allowed.</p> : <p>Checking the settings, the drive and the memory…</p>}</div>
     {look?.command && <details><summary>The same as a command for the terminal</summary><div className="codeBlock"><div className="row spread"><small>{jobs.length > 1 ? "The first of " + jobs.length + " runs" : "Git Bash"}</small><CopyButton size="xs" text={terminal(look.command)} /></div><pre>{terminal(look.command)}</pre></div></details>}

@@ -46,7 +46,7 @@
 
 | Question | Answer |
 |---|---|
-| **Goal** | Serves all 17 requirements. The strongest changes are R3, capabilities in the model, and R4, leaving the lab |
+| **Goal** | Serves all 17 requirements. The strongest changes are requirement 1.3, capabilities in the model, and requirement 1.4, leaving the lab |
 | **What it does not solve** | Models larger than your memory still need rented computers. Closed models cannot be opened. Whether a method helps is only known after a test |
 | **Modular** | The app contains no method, no use case and no fixed list |
 | **Separate** | The server refuses what is not assigned |

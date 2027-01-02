@@ -22,7 +22,7 @@ export type Tracked = {
   tests: {
     id: string; name: string; model: string; precision: string | null; stage: string | null
     stage_name: string; set: string; split: string | null; created: string; draft: boolean; capabilities: string[]
-    /* Exactly how the run was made, written down by the run itself. R14: a number with no record
+    /* Exactly how the run was made, written down by the run itself. A number with no record
        of its settings and versions cannot be checked, and therefore is not a measurement. */
     adapter: string | null; optimizations: string[]; off: string[]
     seed: number | null; temperature: number | null; limit: number | null; questions: number | null

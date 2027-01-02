@@ -31,6 +31,7 @@ Set up and check
   5, check        Run every check: data, manual, quality, ruff, tests, build
   audit           Ask public databases about known problems in the packages
   parts           Write the parts lists (CycloneDX) used to audit where software comes from
+  screens         Map every screen, section, field and button, and say what is wrong with them
 
 Experiments
   experiment ...  list, create, show, add, capability, design, plugin, reseal, backup, restore
@@ -83,6 +84,7 @@ case "$1" in
   search) action=search ;;
   audit) action=audit ;;
   parts) action=parts ;;
+  screens) action=screens ;;
   data|quality|benchmark|pipeline|download|formats|experiment|folders|library|catalogue|verdict|judge|grade|explore|import|manual|originals|passport|compress|cloud) action=$1 ;;
   0|exit) exit ;;
   *) echo "./start.sh: there is no command called '$1'." >&2; echo >&2; usage >&2; exit 2 ;;
@@ -120,6 +122,7 @@ case "$action" in
   manual) exec "$python_bin" -m lab.manual "$@" ;;
   pipeline) exec "$python_bin" -m lab.operations "$@" ;;
   status) exec "$python_bin" -m lab.launch status ;;
+  screens) exec "$python_bin" -m lab.audit "$@" ;;
   audit)
     # Asks public databases about known security problems. Sends the names and versions of packages, nothing else.
     # Looked at on 2026-12-29 and left out, because the lab never calls these parts:

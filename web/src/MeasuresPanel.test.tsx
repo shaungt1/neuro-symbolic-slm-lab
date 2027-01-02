@@ -141,7 +141,7 @@ it("tells a person the scorecard is ready but nothing has run yet", async () => 
   expect(screen.getAllByText(/1 measurement/).length).toBeGreaterThan(0)
 })
 
-/* R12 for a measure: one press says how the number is worked out, on real arithmetic, and where it
+/* Every measure explains itself: one press says how the number is worked out, on real arithmetic, and where it
    misleads. The words are the measure's own card and none of them is written by this page. */
 it("explains a measure from its own card, with the arithmetic and the trap", async () => {
   answer = {
@@ -266,7 +266,7 @@ it("offers the whole result in a shape a report can use", async () => {
   expect(rows.every(r => r.split(",").length === head.split(",").length)).toBe(true)
 })
 
-/* R16: the table keeps itself current. A run that finishes while this tab is open becomes a new
+/* The table keeps itself current. A run that finishes while this tab is open becomes a new
    column on its own, because the lab announces the change and the panel reads itself again. */
 it("shows a run that finished while the tab was open, without anybody pressing anything", async () => {
   answer = { tests: [], lines: [line("f1", "Late parcels F1")], empty: [{ name: "Late parcels F1", needs: "" }] }

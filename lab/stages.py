@@ -473,7 +473,7 @@ def cell(taken, line):
         # A line that measures one part of an answer or one topic of a question set is a rate of
         # hits over a total, so it gets the same 95% range as every other rate. Without one, nine
         # lines of EXP-002's scorecard invited a reader to compare 11 of 20 with 6 of 20 as if the
-        # difference were certain. R14 asks for uncertainty on every number, not on the easy ones.
+        # difference were certain. Uncertainty belongs on every number, not only on the easy ones.
         got = rate and rate["total"] and dict(value=rate["rate"], hits=rate["hits"], total=rate["total"],
                                               range=metrics.wilson(rate["hits"], rate["total"]))  # fmt: skip
     else:
@@ -530,7 +530,7 @@ def grouped():
 def settled(test):
     """Exactly how one run was made, so that somebody else could make it again.
 
-    R14 asks for exact versions and settings beside every number. A score with no record of the
+    Exact versions and settings belong beside every number. A score with no record of the
     seed, the sampling, the code it ran on or the questions it was asked is an anecdote; the run
     already writes all of it down, so it is carried here rather than left in a file nobody opens.
     """

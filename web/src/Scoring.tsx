@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { BookCheck, Check, CircleDashed, FileDown, FileUp, Gavel, Minus, Play, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Pick } from "./Pick"
 import { useLab } from "./session"
@@ -86,7 +89,7 @@ export function Judge({ test, rubric, choose, changed }: { test: Test; rubric: s
       {left != null ? <div className="row"><div className="progress grow"><b style={{ width: 100 * (1 - left / Math.max(1, s.left + 4)) + "%" }} /></div><span className="small">{left} left</span><Button size="sm" variant="outline" onClick={() => { run.stop = true }}><Square />Stop</Button></div> :
         <div className="row wrap">{name ? <Button size="sm" disabled={!s.left || !!local} onClick={() => assistant?.leaves ? setAsk(true) : work()}><Play />Judge with {name}</Button> : <Button size="sm" variant="secondary" onClick={() => openSettings("Assistant")}>Connect an assistant</Button>}<CopyButton label="Copy for another AI" text={async () => { const r = await fetch("/api/" + path + "/sheet"); if (!r.ok) { setError((await r.json()).detail); throw Error() } return r.text() }} /><Button size="sm" variant="secondary" onClick={() => setPaste(paste ? undefined : { by: "", text: "" })}>Paste its marks</Button></div>}
       {local && <p className="note">This experiment stays on this computer. Connect a model on this computer as the judge.</p>}
-      {paste && <div className="stack"><Label text="Which AI gave these marks?"><input value={paste.by} onChange={e => setPaste({ ...paste, by: e.target.value })} /></Label><Textarea aria-label="Marks" placeholder="Paste the whole answer here" value={paste.text} onChange={e => setPaste({ ...paste, text: e.target.value })} /><div><Button size="sm" disabled={!paste.by.trim() || !paste.text.trim()} onClick={async () => { try { await send("POST", path + "/marks", paste); setPaste(undefined); setError(""); changed() } catch (e) { setError(say(e)) } }}><Check />Save these marks</Button></div></div>}</>}
+      {paste && <div className="stack"><Label text="Which AI gave these marks?"><Input value={paste.by} onChange={e => setPaste({ ...paste, by: e.target.value })} /></Label><Textarea aria-label="Marks" placeholder="Paste the whole answer here" value={paste.text} onChange={e => setPaste({ ...paste, text: e.target.value })} /><div><Button size="sm" disabled={!paste.by.trim() || !paste.text.trim()} onClick={async () => { try { await send("POST", path + "/marks", paste); setPaste(undefined); setError(""); changed() } catch (e) { setError(say(e)) } }}><Check />Save these marks</Button></div></div>}</>}
     <Problem text={error} />{ask && s && <Confirm title={`Send ${plural(s.left, "answer")} to ${assistant!.name}?`} text="The questions, the answers and the right answers leave this computer. This can cost money on your key." action="Send and judge" onClose={() => setAsk(false)} onDone={work} />}</section>
 }
 
@@ -106,8 +109,8 @@ export function BringIn({ view, done }: { view: View; done: () => void }) {
       <div><Button variant="secondary" asChild><a href={"/api/" + path} download={set + ".csv"}><FileDown />Download the questions</a></Button></div></div></li>
     <li className="tsStep"><b aria-hidden>2</b><div><h4>Let the other model answer</h4><p className="small">Give it the text in the column <code>prompt</code>, one row at a time, and write what it says into the column <code>answer</code>. Do not change the column <code>id</code>.</p></div></li>
     <li className="tsStep"><b aria-hidden>3</b><div><h4>Bring the answers back</h4><p className="small">The lab marks them exactly like its own tests, and labels the result as brought in. CSV, TSV, Excel, JSON and JSONL files work.</p>
-      <Label text="Name of the model that answered"><input value={model} onChange={e => setModel(e.target.value)} /></Label>
-      {chosen && !chosen.reviewed && <label className={"stPick" + (draft ? " on" : "")}><input type="checkbox" checked={draft} onChange={e => allow(e.target.checked)} /><span><strong>Mark them although nobody has confirmed the right answers</strong><small>The score will be labelled as a draft. To confirm the answers instead, open the Data tab of the experiment.</small></span></label>}
+      <Label text="Name of the model that answered"><Input value={model} onChange={e => setModel(e.target.value)} /></Label>
+      {chosen && !chosen.reviewed && <label className={"stPick" + (draft ? " on" : "")}><Switch checked={draft} onCheckedChange={v => allow(v)} /><span><strong>Mark them although nobody has confirmed the right answers</strong><small>The score will be labelled as a draft. To confirm the answers instead, open the Data tab of the experiment.</small></span></label>}
       <div className="row wrap"><Button disabled={!model.trim() || (!!chosen && !chosen.reviewed && !draft)} onClick={() => answers.current?.click()}><FileUp />Bring back the answers</Button>{!model.trim() && <span className="small muted">Name the model first.</span>}
         <input ref={answers} type="file" hidden aria-label="Choose the file with the answers" accept=".csv,.tsv,.xlsx,.json,.jsonl" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = "" }} /></div>{note && <p className="complete">{note}</p>}<Problem text={error} /></div></li></ol>
 }

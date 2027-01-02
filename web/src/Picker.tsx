@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { ArrowRight, Boxes, ChevronRight, FlaskConical, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { useLab } from "./session"
 import { modelsOf, plain, precision, size, type Model, type Summary, type Target } from "./types"
 
@@ -17,7 +18,7 @@ export function ModelMenu({ chosen, choose, able }: { chosen?: string; choose: (
     <Search_ value={find} set={setFind} /><div className="choiceList"><Choices list={modelsOf(view, models)} find={find} able={able} on={chosen} choose={choose} empty={view ? "This experiment has no models yet. Add one first." : "No models yet. Load one first."} /></div></div></div>
 }
 
-const Search_ = ({ value, set }: { value: string; set: (v: string) => void }) => <label className="search row"><Search /><input aria-label="Find a model" placeholder="Find a model" value={value} onChange={x => set(x.target.value)} /></label>
+const Search_ = ({ value, set }: { value: string; set: (v: string) => void }) => <label className="search row"><Search /><Input aria-label="Find a model" placeholder="Find a model" value={value} onChange={x => set(x.target.value)} /></label>
 
 function Choices({ list, find, able, on, choose, empty }: { list: Model[]; find: string; able: (m: Model) => boolean; on?: string; choose: (m: Model) => void; empty: string }) {
   const shown = list.filter(m => (m.name + m.id).toLowerCase().includes(find.toLowerCase())).sort((a, b) => +(b.ready && able(b)) - +(a.ready && able(a)))

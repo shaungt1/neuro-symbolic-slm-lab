@@ -234,6 +234,11 @@ __marimo__/
 # Private, by the owner's rule.
 .admin-local/
 
+# The lab's key store. It holds an API key per row in a `secret` column. It was published once,
+# on 2 January 2027, with both of its tables empty and nothing but the schema in its bytes, so
+# nothing leaked - but the owner's rule names keys, and this file is where keys go.
+/runs/keys.db
+
 # Settings that hold secrets. Plain `.env` is already excluded further up this file.
 .env.*
 
@@ -260,6 +265,11 @@ service-account*.json
 
 # Rebuilt by running the code or installing from a lock file. Not content.
 node_modules/
+/runs/lab.db
+/runs/lab.db-wal
+/runs/lab.db-shm
+/runs/logs/
+/runs/jobs/
 !web/src/lib/
 
 # Experiments are in Git: their settings, data, knowledge, scripts, runs and results.

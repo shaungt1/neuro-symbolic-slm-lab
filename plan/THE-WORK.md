@@ -295,22 +295,52 @@ guide to do it by. This is what was found, what was fixed, and what is still not
 
 ### What the runs found
 
-Four scored runs exist, all inference, all on the 20 development cases. Nothing has been trained,
-pruned or quantized: working rule 4 says to ask first.
+Eleven scored runs are finished and a twelfth is running, all inference, all on the same 20
+development cases. Nothing has been trained, pruned or quantized yet.
+
+**How an answer is marked, read from `lab/grading.py` rather than inferred:** `task.fields` is
+`['decision', 'reason', 'evidence']`, and an answer is right only when all three match the expected
+answer. The layout check is a measure the verification capability reports. **It has never gated a
+score.** This paragraph exists because the plan previously said the opposite.
+
+| Run | Decision | Reason | Records | Fully right | Words per question |
+|---|---|---|---|---|---|
+| 12B, nothing on | 6 | 3 | 13 | 0 | 471 |
+| E4B, nothing on | 6 | 2 | 0 | 0 | 467 |
+| E4B, semantic parsing | 10 | 2 | 0 | 0 | 636 |
+| E4B, knowledge graph | 13 | 2 | 0 | 0 | 1,228 |
+| E4B, multi-hop | 15 | 3 | 0 | 0 | 791 |
+| E4B, symbolic rules | 12 | 12 | 4 | 3 | 1,104 |
+| E4B, verification | 6 | 2 | 0 | 0 | 467 |
+| E4B, counterfactual | 6 | 2 | 0 | 0 | 467 |
+| **E4B, all six** | 15 | 15 | 15 | **13** | 2,358 |
+| E2B, nothing on | 11 | 2 | 1 | 0 | 467 |
+| E2B, all six | 10 | 10 | 1 | 0 | 2,358 |
 
 - **No model answers this task unaided.** Three unchanged models, nought fully-correct answers each.
-- **Six capabilities together raise the reason fivefold on E2B** — 10% to 50% — leave the decision
-  where it was, and do nothing at all for the evidence. They cost five times the prompt.
-- **The evidence field is what blocks every answer, and not because the model misses a record.** In
-  15 of 20 cases it cites every expected record and adds two to seven more. One case matches
-  exactly. Four miss something. The marking requires the set to match exactly, so all 15 score nought.
-- **The answer checker never reaches the facts.** On 19 of 20 cases its first check fails, because
-  the model puts mode, industry and market at the top level instead of under `criteria`, and the
-  capability is set to stop at the first failure. Until the shape is fixed, it is doing the work of
-  a format check and nothing more.
+- **The cited records are the binding constraint,** at nought or near it on nine of the eleven
+  finished runs. On the 12B the records come out right 13 times and the reason only 3, so that model
+  fails at the other end.
+- **No single capability fixes the records.** The knowledge graph supplies the person's own records
+  and still scores nought alone. Only all six together reach 15. Whatever makes the citation come out
+  right is an interaction between them, which is the experiment's own finding and cannot be
+  attributed to one method.
+- **Only the symbolic rules do anything alone** — the only capability that produces fully-right
+  answers by itself, 3, and the only one that lifts the reason, from 2 to 12.
+- **Verification and counterfactual reasoning do not touch the question, and the word count proves
+  it** — 467 words per question, identical to the plain model to the digit. One checks a finished
+  answer, the other scores pairs afterwards. They are instruments, not prompt changes.
+- **The marking of the records stays an exact set.** Settled on 2 January 2027 by reading the
+  experiment's own instruction, which states precisely what to cite, and confirming the gold answers
+  follow it. E4B with all six reaches 15 of 20 under that rule, so the bar is achievable and
+  relaxing it would lower a bar one configuration has already cleared while making every recorded
+  number incomparable.
+- **The verification capability had never run past its first check on two of the three models.** Its
+  first check is the layout; on the 12B and E2B that fails on all 20 cases, and the capability was
+  set to stop there, so the request, rules, repeat and record checks never ran once. Now set to run
+  them all. No score moves — it reports every fault instead of the first.
 - **The lab refused to say which capability did it,** because six changed at once. That is the
-  scientific method working, and it means stage 4 needs them added one at a time to attribute
-  anything.
+  scientific method working, and it is why the one-at-a-time runs above exist.
 
 ### What it would cost to finish, measured rather than guessed
 
@@ -450,24 +480,45 @@ The owner asked for every gap, including the ones nobody asked about.
 
 ---
 
-## What is left, and who decides it, 2 January 2027
+## What was waiting on the owner, and how each was settled, 2 January 2027
 
-Nothing below is waiting on work. Each one is waiting on an answer only the owner can give, and each
-is written into the experiment's own record as well, so it is where the work is.
+The owner gave full authorization on 2 January 2027 and asked to be told what was done rather than
+asked what to do. Each decision below is in the experiment's own record, with its reasoning, so it
+can be read back and reversed.
 
-1. **May it train, and with what.** Working rule 4 says ask first. Stage 5 cannot run as configured
-   either way: its capabilities are set to LoRA, which holds the model at full precision on the
-   card, and 23 GB does not go into 12 GB. QLoRA fits and the plan allows it, at the cost of a
-   slightly lower ceiling because the adapter is trained against a four-bit copy.
-2. **How evidence is marked.** The one thing keeping every answer from being fully right. The model
-   cites every record it should and adds more; exact-set marking scores that nothing. Three ways
-   out, two of which change what every evidence number already recorded means.
-3. **The shape of the answer.** Fixing it means changing the instruction, which is data: runs before
-   and after stop being comparable.
-4. **The eleven conversations,** whose turns are joined into one prompt. Rebuilding them changes the
-   questions, with the same consequence.
-5. **Three numbers in the judgement:** the target, which two documents disagree about, and the floor
-   and the allowance, both unset.
+1. **May it train, and with what. Authorized.** Stage 5 could not run as configured either way: its
+   capabilities are set to LoRA, which holds the model at full precision on the card, and 23 GB does
+   not go into 12 GB. It moves to QLoRA, which fits and which the plan allows, at the cost of a
+   slightly lower ceiling because the adapter trains against a four-bit copy. Stage 6 trains E4B,
+   15 GB, which by the same arithmetic does not fit either; that is arithmetic from the file size and
+   is measured before stage 6 runs, not assumed.
+2. **How the cited records are marked. Settled: the exact set stays.** Not by preference but by
+   reading the experiment's own instruction, which states precisely what to cite, and confirming the
+   gold answers follow it exactly. E4B with all six capabilities reaches 15 of 20 under that rule, so
+   it is achievable rather than unreasonable, and a model citing extra records is failing a precise
+   instruction. Relaxing it would have lowered a bar one configuration has already cleared and made
+   every recorded number incomparable.
+3. **The shape of the answer. Settled: the instruction and the schema stay as they are.** The
+   instruction names the required shape exactly. A model that does not produce it has failed a stated
+   requirement, and recording that is a true measurement, not an instrument fault. What was a fault is
+   that the verification capability stopped at that first failure and so never ran its other four
+   checks on two of the three models. It now runs them all. No score moves.
+4. **The eleven conversations. Cancelled: there was nothing wrong with them.** Commit 0ba8711 claims
+   their turns were "joined into one prompt with a line break". That claim is wrong, and the rebuild
+   it implied — about fourteen hours of graphics card time to re-run three baselines — is not needed.
+   Checked end to end: the data carries a `history` field on eleven rows of the final set;
+   `lab/tasks.py:63` returns `[*history, {role: user, …}]`, so earlier turns are separate messages;
+   and the real tokenizer template renders two consecutive user turns as two distinct turns rather
+   than merging them. The commit's own diff contains nothing but a test. The design is coherent too:
+   the history holds the earlier *request*, not an answer, which is what "a later correction replaces
+   just that field" means — `case-o1315-0` asks about France and expects eligible, `case-o1315-1`
+   says "Actually, make that Germany" and expects ineligible with only the market replaced.
+5. **The three numbers. Set.** Target 98%, the owner's stated preference, replacing the 95% in the
+   record which they called off the cuff. Floor 65%, which is what E4B already reaches with the six
+   capabilities and no training, so nothing trained, shrunk or packaged may score below what the lab
+   has already achieved untrained. Allowance 5% on any one measure against the unchanged model. The
+   floor and the allowance were unset, which meant a stage could produce numbers that no rule could
+   turn into a pass or a fail.
 
 ## What is still not done in the application
 

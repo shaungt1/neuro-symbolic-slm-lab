@@ -81,7 +81,8 @@ class Control:
 
 def screens():
     """Every file of the application that draws an interface, by its name on screen."""
-    return sorted(p for p in WEB.glob("*.tsx") if not SKIP.search(p.name))
+    # Without capitals, so that Windows and Linux put the files in the same order.
+    return sorted((p for p in WEB.glob("*.tsx") if not SKIP.search(p.name)), key=lambda p: p.name.lower())
 
 
 def nearest(lines, at, pattern, back=6):

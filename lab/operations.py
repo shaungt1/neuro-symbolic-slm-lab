@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import families, resources, store, surgery
+from . import families, folders, resources, store, surgery
 from .distill import encode, signals, site
 from .models import (
     ADAPTERS,
@@ -587,10 +587,10 @@ def run(opts):
         (staging / "model.json").write_text(
             json.dumps(info, indent=2, default=str), encoding="utf8"
         )
-        staging.rename(dest)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
+    folders.finish(staging, dest)  # Outside the block above: from here on the model is kept, whatever happens.
     print("Saved", dest, flush=True)
     return dest
 

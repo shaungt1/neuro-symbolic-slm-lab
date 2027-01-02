@@ -204,3 +204,28 @@ def test_forms_offer_experts_only_where_they_work(home, fresh, tmp_path):
     both = dict(model="one", data=data, second="moe", out="x", reason="r") | {"second-data": data}
     with pytest.raises(ValueError, match="another structure"):
         pipelines.command("combine", both, fresh)
+
+
+@pytest.mark.parametrize("refusals", [2, 99])
+def test_a_finished_model_survives_a_refused_rename(refusals, home, monkeypatch):
+    from pathlib import Path
+
+    rename, tried = Path.rename, []
+
+    def busy(self, target):
+        if Path(target).name == "mean" and len(tried) < refusals:
+            tried.append(self)
+            raise PermissionError(5, "Access is denied")
+        return rename(self, target)
+
+    for n, name in enumerate(("one", "two")):
+        make(home / name, seed=n)
+    monkeypatch.setattr(Path, "rename", busy)
+    monkeypatch.setattr("lab.folders.time.sleep", lambda s: None)
+    if refusals == 2:
+        made = go("average", "--model", "one", "--second", "two", "--out", "mean")
+    else:
+        with pytest.raises(RuntimeError, match="finished and safe"):
+            go("average", "--model", "one", "--second", "two", "--out", "mean")
+        made = tried[0]
+    assert json.loads((made / "model.json").read_text("utf8"))["method"] == "average" and reply(made).isfinite().all()

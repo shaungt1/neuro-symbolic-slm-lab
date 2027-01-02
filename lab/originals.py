@@ -179,7 +179,7 @@ def duplicate(model, out, experiment, reason=""):
         (temp / "model.json").write_text(json.dumps(dict(
             id=out, method="copy", base=model, experiment=experiment, created=datetime.now(UTC).isoformat(),
             reason=reason, output_bytes=size), indent=2), "utf8")  # fmt: skip
-        temp.rename(dest)
+        folders.into_place(temp, dest)
     except BaseException:
         shutil.rmtree(temp, ignore_errors=True)
         raise

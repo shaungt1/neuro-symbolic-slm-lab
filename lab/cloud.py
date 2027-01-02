@@ -30,7 +30,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from . import pipelines, store
+from . import folders, pipelines, store
 from .models import CATALOG, locate, manifest, registry
 from .paths import ROOT, STATE
 
@@ -476,7 +476,7 @@ def bring(found, job):
         half = target.parent / f".{uuid.uuid4().hex}.{os.getpid()}"
         half.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(Path(temp) / "out" / kind / out), half)
-        half.rename(target)
+        folders.finish(half, target)
     print("Saved", target, flush=True)
 
 

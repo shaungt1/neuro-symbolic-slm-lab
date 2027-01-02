@@ -241,6 +241,8 @@ def make(id, model_folder, out_folder, variation, calibration=None, options=None
         raise ValueError(f"{entry['name']} cannot be made here. {why} Use the hand-over folder instead")
     if now == "installable":
         raise ValueError(f"{entry['name']} is not installed. {why}")
+    from .. import folders
+
     source, dest = places(model_folder, out_folder)
     if (fit := family(entry, source))["supported"] is False:
         raise ValueError(f"{entry['name']} does not support this model. {fit['note'][4:]}")
@@ -278,12 +280,12 @@ def make(id, model_folder, out_folder, variation, calibration=None, options=None
                     output_bytes=sum(p.stat().st_size for p in staging.rglob("*") if p.is_file()))  # fmt: skip
         made.update(info or {})
         (staging / "model.json").write_text(json.dumps(made, indent=2, default=str), encoding="utf8")
-        staging.rename(dest)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
     finally:
         shutil.rmtree(staging.with_name(staging.name + "-work"), ignore_errors=True)  # EXL3's work files.
+    folders.finish(staging, dest)  # Outside the block above: from here on the model is kept, whatever happens.
     return dict(folder=str(dest), info=made)
 
 

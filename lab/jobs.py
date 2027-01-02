@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 
 import psutil
 
-from . import cloud, events, guard, runs, savepoints, store
+from . import cloud, events, folders, guard, runs, savepoints, store
 from .models import ADAPTERS, MODELS, registry
 from .paths import ROOT, STATE
 from .pipelines import command, promise
@@ -71,6 +71,8 @@ def recover():
             # The name ends with the process that was writing it. A process that still runs keeps its folder.
             found = re.fullmatch(r"\.[a-f0-9]{32}\.(\d+)(-work)?", folder.name)
             if found and folder.is_dir() and not psutil.pid_exists(int(found[1])):
+                if folders.waiting(folder):
+                    continue  # A finished model. It gets its name, or keeps waiting for it.
                 shutil.rmtree(folder, ignore_errors=True)
                 removed.append(str(folder))
     savepoints.clean()

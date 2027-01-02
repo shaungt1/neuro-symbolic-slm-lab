@@ -9,7 +9,7 @@ import torch
 from fastapi.testclient import TestClient
 from safetensors.torch import save_file
 
-from lab import families, folders, models, paths, pipelines, store
+from lab import families, folders, jobs, models, paths, pipelines, store
 from lab.api import app
 
 client = TestClient(app)
@@ -189,6 +189,31 @@ def test_a_move_waits_for_a_program_that_reads_the_new_files(drive, monkeypatch)
     folders.add(str(drive))
     folders.move("tiny", str(drive))
     assert len(refused) == 2 and not source.exists() and models.locate("tiny") == drive / "tiny"
+
+
+def test_a_finished_model_is_kept_when_its_name_is_refused(tmp_path, monkeypatch):
+    """Hours of work must survive a virus scanner that holds one of the new files."""
+    rename, hidden, held = Path.rename, tmp_path / f".{'a' * 32}.4194307", [True]
+    store.write(hidden / "model.json", "{}")
+
+    def busy(self, target):
+        if held[0]:
+            raise PermissionError(5, "Access is denied")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", busy)
+    monkeypatch.setattr(folders.time, "sleep", lambda s: None)
+    monkeypatch.setattr(jobs, "MODELS", tmp_path)
+    monkeypatch.setattr(jobs, "JOBS", tmp_path / "jobs")
+    with pytest.raises(RuntimeError, match="finished and safe"):
+        folders.finish(hidden, tmp_path / "mine")
+    jobs.recover()  # Still held: the next start leaves it alone instead of tidying it away.
+    assert (hidden / "model.json").exists() and not (tmp_path / "mine").exists()
+    held[0] = False
+    store.write(tmp_path / "mine" / "model.json", "another model took the name")
+    jobs.recover()
+    assert [f.name for f in (tmp_path / "mine-2").iterdir()] == ["model.json"] and not hidden.exists()
+    assert (tmp_path / "mine" / "model.json").read_text() == "another model took the name"
 
 
 def test_a_bad_copy_never_costs_the_original(drive, monkeypatch):

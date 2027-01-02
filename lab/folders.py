@@ -388,6 +388,40 @@ def into_place(temp, dest, tries=20):
             time.sleep(0.5)
 
 
+NAMED = "finished-as.txt"  # Inside a finished model that still waits for its name.
+
+
+def finish(temp, dest):
+    """Give a model that was just made its name, and never throw it away when Windows refuses. The note inside says
+    which name it waits for, so `waiting` can finish the job at the next start of the lab."""
+    (temp / NAMED).write_text(dest.name, "utf8")
+    try:
+        into_place(temp, dest)
+    except OSError as e:
+        raise RuntimeError(f"The model is finished and safe, but the computer did not let the lab name it {dest.name}, because "
+                           f"another program is using its files. It is in {temp}. Restart the lab and it gets its name") from e  # fmt: skip
+    (dest / NAMED).unlink(missing_ok=True)
+
+
+def waiting(temp):
+    """Name a finished model that was left behind. True when the folder holds one, named by now or not."""
+    try:
+        name = (temp / NAMED).read_text("utf8").strip()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    dest, n = temp.with_name(name), 2
+    while dest.exists():  # The name was given to another model in the meantime.
+        dest, n = temp.with_name(f"{name}-{n}"), n + 1
+    try:
+        into_place(temp, dest, 1)
+        (dest / NAMED).unlink(missing_ok=True)
+    except OSError:
+        pass  # Still in use. The next start tries again.
+    return True
+
+
 def move(model, target):
     """Copy a model to another folder, compare every byte, and only then remove the first copy."""
     from . import models, originals

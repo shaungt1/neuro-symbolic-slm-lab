@@ -15,8 +15,8 @@ a person reading this, not by the generator.
 ## Totals
 
 - 69 screens
-- 899 controls a person can type into, choose from or press
-- 255 sections
+- 901 controls a person can type into, choose from or press
+- 256 sections
 - 41 tabs
 - **0 faults**
 
@@ -165,7 +165,7 @@ a person reading this, not by the generator.
 
 ## Models
 
-`web/src/Models.tsx` · 19 controls · 11 sections · 12 tabs · **0 with a fault**
+`web/src/Models.tsx` · 20 controls · 11 sections · 12 tabs · **0 with a fault**
 
 ## Nodes
 
@@ -237,7 +237,7 @@ a person reading this, not by the generator.
 
 ## Stages
 
-`web/src/Stages.tsx` · 55 controls · 16 sections · 0 tabs · **0 with a fault**
+`web/src/Stages.tsx` · 56 controls · 17 sections · 0 tabs · **0 with a fault**
 
 ## TestCompare
 

@@ -442,9 +442,15 @@ def tests_of(key, ident):
 
 @lru_cache(256)
 def numbers(key, run_id, stamp):
-    """Every measure of one test. The time stamps are part of the key, so a new mark is seen at once."""
+    """Every measure of one test. The time stamps are part of the key, so a new mark is seen at once.
+
+    The third item is the answer to each question, one by one. It is what lets two runs over the
+    same questions be compared as pairs rather than as two separate samples, which is both the
+    right test and a far more sensitive one. It is small — a number per question per measure — and
+    is read from the same file that was opened anyway.
+    """
     test = benchmark.load(run_id, rows=True)
-    return measures.values(test), test.get("summary") or {}
+    return measures.values(test), test.get("summary") or {}, measures.each(test)
 
 
 def taken(key, test):
@@ -458,6 +464,16 @@ def taken(key, test):
     return numbers(key, test["id"], stamp)
 
 
+def one_by_one(taken, line):
+    """What this test answered for each question, for this line, or nothing if it cannot say.
+
+    Only the measures of the lab keep an answer per question. A line measuring one part of an
+    answer or one topic of the questions is summarised in the test's own summary and has no
+    per-question record here, so those are still compared by their ranges.
+    """
+    return taken[2].get(line.metric) if len(taken) > 2 and ":" not in line.metric else None
+
+
 def reading(key, test, line):
     """One line of the scorecard for one test, or nothing when this test cannot say it."""
     return cell(taken(key, test), line)
@@ -465,7 +481,7 @@ def reading(key, test, line):
 
 def cell(taken, line):
     """One line against what one test measured. No files are opened here."""
-    found, summary = taken
+    found, summary = taken[0], taken[1]
     kind, _, name = line.metric.partition(":")
     if name:
         rates = (summary.get("quality") or {}).get("fields") if kind == "field" else summary.get("groups")
@@ -587,7 +603,7 @@ def tracked(key):
     lines, said, bands, cards = [], measures.needs(), grouped(), measures.explained()
     held = {t["id"]: taken(key, t) for t in done}  # Each test's files are looked at once, not once per line.
     for line in e.scorecard:
-        cells, before = {}, None
+        cells, before, earlier = {}, None, None
         for t in done:
             got = cell(held[t["id"]], line)
             if got and got.get("value") is not None:
@@ -597,8 +613,8 @@ def tracked(key):
                 cells[t["id"]] = dict(value=got["value"], range=got.get("range"),
                                       hits=got.get("hits"), total=got.get("total"), ok=got.get("ok"),
                                       was=before and before["value"],
-                                      established=measures.established(got, before))  # fmt: skip
-                before = got
+                                      established=measures.established(got, before, one_by_one(held[t["id"]], line), earlier))  # fmt: skip
+                before, earlier = got, one_by_one(held[t["id"]], line)
         kind, _, part = line.metric.partition(":")
         lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
                           group=PARTS.get(kind) if part else bands.get(kind, OTHER),

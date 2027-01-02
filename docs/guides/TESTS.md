@@ -101,7 +101,7 @@ Several models answer the same questions, one after another, under the same cond
 
 **Be careful.** The more models you compare, the easier it is for one of them to win by luck. Test the winner once more on questions that you did not use for the choice.
 
-**Example.** Three models score 71%, 74% and 75%. Their likely ranges overlap, so the test cannot name a winner. The smallest one may be the sensible choice.
+**Example.** Three models score 71%, 74% and 75%. Because they answered the same questions, the lab compares them question by question rather than score by score: if the one on 75% is right on almost everything the others are, and on a handful more besides, the difference is real even though the scores look close. If the three simply disagree in both directions, it is not, and the smallest model may be the sensible choice.
 
 ### Find out what each capability adds
 

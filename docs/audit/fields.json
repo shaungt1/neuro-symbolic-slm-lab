@@ -7263,33 +7263,33 @@
    {
     "level": 3,
     "says": "The scorecard of this experiment",
-    "line": 146
+    "line": 151
    },
    {
     "level": 3,
     "says": "Every measurement so far",
-    "line": 163
+    "line": 168
    },
    {
     "level": 4,
     "says": "<caption classNam",
-    "line": 187
+    "line": 193
    },
    {
     "level": 4,
     "says": "Exactly how each run was made A scor",
-    "line": 214
+    "line": 220
    },
    {
     "level": 4,
     "says": "with no number yet<Tip title=\"Measures with no numb",
-    "line": 240
+    "line": 246
    }
   ],
   "controls": [
    {
     "screen": "Measures",
-    "line": 154,
+    "line": 159,
     "kind": "Button",
     "says": "edit(true)}>",
     "bound": "",
@@ -7301,7 +7301,7 @@
    },
    {
     "screen": "Measures",
-    "line": 170,
+    "line": 176,
     "kind": "Button",
     "says": "setOnly(!only)}>",
     "bound": "",
@@ -7313,7 +7313,7 @@
    },
    {
     "screen": "Measures",
-    "line": 183,
+    "line": 189,
     "kind": "Button",
     "says": "open(\"stages\")}>Go to Stages",
     "bound": "",
@@ -7560,13 +7560,13 @@
    },
    {
     "level": 3,
-    "says": "Notes Your own tags and remarks about this model. They trave",
+    "says": "Notes What you write here travels with the mod",
     "line": 74
    },
    {
     "level": 3,
     "says": "Graph viewer Opens the file in Netron, a free vie",
-    "line": 82
+    "line": 90
    }
   ],
   "controls": [
@@ -7720,7 +7720,7 @@
     "kind": "Button",
     "says": "All models",
     "bound": "",
-    "reaches": "PUT models/${model.id}/notes",
+    "reaches": "",
     "acts": true,
     "named": true,
     "kit": "",
@@ -7732,7 +7732,7 @@
     "kind": "Button",
     "says": "visualize(model.id)}>",
     "bound": "",
-    "reaches": "PUT models/${model.id}/notes",
+    "reaches": "",
     "acts": true,
     "named": true,
     "kit": "",
@@ -7744,6 +7744,18 @@
     "kind": "Button",
     "says": "setOpen(open === l.index ? -1 : l.index)}>",
     "bound": "",
+    "reaches": "",
+    "acts": true,
+    "named": true,
+    "kit": "",
+    "faults": []
+   },
+   {
+    "screen": "Models",
+    "line": 81,
+    "kind": "Input",
+    "says": "Name",
+    "bound": "notes.title",
     "reaches": "PUT models/${model.id}/notes",
     "acts": true,
     "named": true,
@@ -7752,7 +7764,7 @@
    },
    {
     "screen": "Models",
-    "line": 74,
+    "line": 82,
     "kind": "Input",
     "says": "Tags, separated by commas",
     "bound": "notes.note",
@@ -7764,7 +7776,7 @@
    },
    {
     "screen": "Models",
-    "line": 74,
+    "line": 82,
     "kind": "Button",
     "says": "(from a variable)",
     "bound": "",
@@ -7776,7 +7788,7 @@
    },
    {
     "screen": "Models",
-    "line": 83,
+    "line": 91,
     "kind": "Button",
     "says": "openPipeline(\"onnx\",",
     "bound": "",
@@ -7788,7 +7800,7 @@
    },
    {
     "screen": "Models",
-    "line": 84,
+    "line": 92,
     "kind": "Button",
     "says": "show(f.name)}>",
     "bound": "",
@@ -9779,64 +9791,69 @@
     "line": 121
    },
    {
+    "level": 4,
+    "says": "What came of this stage Everything this stage",
+    "line": 143
+   },
+   {
     "level": 2,
     "says": "{loc",
-    "line": 145
+    "line": 171
    },
    {
     "level": 3,
     "says": ". <fieldset className=\"stB",
-    "line": 149
+    "line": 175
    },
    {
     "level": 4,
     "says": "",
-    "line": 166
+    "line": 193
    },
    {
     "level": 4,
     "says": "What is done, in this order {d",
-    "line": 251
+    "line": 283
    },
    {
     "level": 4,
     "says": "<Button size=\"icon",
-    "line": 255
+    "line": 287
    },
    {
     "level": 4,
     "says": "What is put around the model Capabilities of this experime",
-    "line": 261
+    "line": 293
    },
    {
     "level": 4,
     "says": "<div classN",
-    "line": 272
+    "line": 304
    },
    {
     "level": 4,
     "says": "What is measured {board",
-    "line": 314
+    "line": 346
    },
    {
     "level": 4,
     "says": "Work of this stage job= refresh",
-    "line": 331
+    "line": 363
    },
    {
     "level": 4,
     "says": "steps, one after another`}{p",
-    "line": 334
+    "line": 366
    },
    {
     "level": 4,
     "says": "Before you start this Things worth knowing about this run be",
-    "line": 335
+    "line": 367
    },
    {
     "level": 4,
     "says": "What has been tried here One line",
-    "line": 352
+    "line": 384
    }
   ],
   "controls": [
@@ -9990,7 +10007,7 @@
     "kind": "Input",
     "says": "A note about this stage",
     "bound": "text",
-    "reaches": "GET PATCH",
+    "reaches": "",
     "acts": true,
     "named": true,
     "kit": "",
@@ -10002,6 +10019,18 @@
     "kind": "Button",
     "says": "Add a note",
     "bound": "",
+    "reaches": "",
+    "acts": true,
+    "named": true,
+    "kit": "",
+    "faults": []
+   },
+   {
+    "screen": "Stages",
+    "line": 156,
+    "kind": "Button",
+    "says": "open(\"measures\")}>",
+    "bound": "",
     "reaches": "GET PATCH",
     "acts": true,
     "named": true,
@@ -10010,7 +10039,7 @@
    },
    {
     "screen": "Stages",
-    "line": 144,
+    "line": 170,
     "kind": "Button",
     "says": "away(back)}>",
     "bound": "",
@@ -10022,7 +10051,7 @@
    },
    {
     "screen": "Stages",
-    "line": 144,
+    "line": 170,
     "kind": "Button",
     "says": "away(() => go(board.stages[index - 1].id))}>Previous stage",
     "bound": "",
@@ -10034,7 +10063,7 @@
    },
    {
     "screen": "Stages",
-    "line": 144,
+    "line": 170,
     "kind": "Button",
     "says": "away(() => go(board.stages[index + 1].id))}>Next stage",
     "bound": "",
@@ -10046,7 +10075,7 @@
    },
    {
     "screen": "Stages",
-    "line": 148,
+    "line": 174,
     "kind": "button",
     "says": "move(x.id)}>",
     "bound": "",
@@ -10058,7 +10087,7 @@
    },
    {
     "screen": "Stages",
-    "line": 151,
+    "line": 177,
     "kind": "Button",
     "says": "move(s.steps[at - 1].id)}>",
     "bound": "",
@@ -10070,7 +10099,7 @@
    },
    {
     "screen": "Stages",
-    "line": 151,
+    "line": 177,
     "kind": "Button",
     "says": "Undo",
     "bound": "",
@@ -10082,7 +10111,7 @@
    },
    {
     "screen": "Stages",
-    "line": 152,
+    "line": 178,
     "kind": "Button",
     "says": "leave(undefined)} onDone=",
     "bound": "",
@@ -10094,7 +10123,7 @@
    },
    {
     "screen": "Stages",
-    "line": 167,
+    "line": 194,
     "kind": "Button",
     "says": "onChange([...rows,",
     "bound": "",
@@ -10106,7 +10135,7 @@
    },
    {
     "screen": "Stages",
-    "line": 172,
+    "line": 199,
     "kind": "Input",
     "says": "In a few words",
     "bound": "r.name",
@@ -10118,7 +10147,7 @@
    },
    {
     "screen": "Stages",
-    "line": 173,
+    "line": 200,
     "kind": "Textarea",
     "says": "What it means for this stage",
     "bound": "r.note",
@@ -10130,7 +10159,7 @@
    },
    {
     "screen": "Stages",
-    "line": 174,
+    "line": 201,
     "kind": "Button",
     "says": "Delete",
     "bound": "",
@@ -10142,7 +10171,7 @@
    },
    {
     "screen": "Stages",
-    "line": 187,
+    "line": 214,
     "kind": "Input",
     "says": "Name of this stage",
     "bound": "d.name",
@@ -10154,7 +10183,7 @@
    },
    {
     "screen": "Stages",
-    "line": 195,
+    "line": 222,
     "kind": "Textarea",
     "says": "For example: does training on our own examples raise the share of fully right answers without approving more people who should have been refused?",
     "bound": "d.goal",
@@ -10166,7 +10195,7 @@
    },
    {
     "screen": "Stages",
-    "line": 199,
+    "line": 226,
     "kind": "button",
     "says": "kind(k)}>",
     "bound": "",
@@ -10178,7 +10207,7 @@
    },
    {
     "screen": "Stages",
-    "line": 222,
+    "line": 249,
     "kind": "Checkbox",
     "says": "put( )} /> $ $ ` : \"Read only. Anything done to it makes a c",
     "bound": "d.models.includes(m.id)",
@@ -10190,7 +10219,7 @@
    },
    {
     "screen": "Stages",
-    "line": 229,
+    "line": 256,
     "kind": "Button",
     "says": "open(\"models\")}>Open the models",
     "bound": "",
@@ -10202,7 +10231,7 @@
    },
    {
     "screen": "Stages",
-    "line": 234,
+    "line": 266,
     "kind": "Button",
     "says": "open(\"models\")}>Give this experiment other models",
     "bound": "",
@@ -10214,7 +10243,7 @@
    },
    {
     "screen": "Stages",
-    "line": 247,
+    "line": 279,
     "kind": "RadioGroup",
     "says": "Is the model itself changed?",
     "bound": "d.unchanged ? \"as-it-is\" : \"a-changed-copy\"",
@@ -10226,7 +10255,7 @@
    },
    {
     "screen": "Stages",
-    "line": 255,
+    "line": 287,
     "kind": "Button",
     "says": "Do ${p.name} earlier",
     "bound": "",
@@ -10238,7 +10267,7 @@
    },
    {
     "screen": "Stages",
-    "line": 255,
+    "line": 287,
     "kind": "Button",
     "says": "Do ${p.name} later",
     "bound": "",
@@ -10250,7 +10279,7 @@
    },
    {
     "screen": "Stages",
-    "line": 255,
+    "line": 287,
     "kind": "Button",
     "says": "Remove ${p.name}",
     "bound": "",
@@ -10262,7 +10291,7 @@
    },
    {
     "screen": "Stages",
-    "line": 258,
+    "line": 290,
     "kind": "Input",
     "says": "Why you do this",
     "bound": "c.why",
@@ -10274,7 +10303,7 @@
    },
    {
     "screen": "Stages",
-    "line": 259,
+    "line": 291,
     "kind": "Button",
     "says": "add(true)}>",
     "bound": "",
@@ -10286,7 +10315,7 @@
    },
    {
     "screen": "Stages",
-    "line": 265,
+    "line": 297,
     "kind": "Switch",
     "says": "Put capabilities around the model in this stage",
     "bound": "wanted",
@@ -10298,7 +10327,7 @@
    },
    {
     "screen": "Stages",
-    "line": 272,
+    "line": 304,
     "kind": "button",
     "says": "(from a variable)",
     "bound": "",
@@ -10310,7 +10339,7 @@
    },
    {
     "screen": "Stages",
-    "line": 297,
+    "line": 329,
     "kind": "RadioGroup",
     "says": "(named by title)",
     "bound": "d[field] || NONE",
@@ -10322,7 +10351,7 @@
    },
    {
     "screen": "Stages",
-    "line": 305,
+    "line": 337,
     "kind": "Button",
     "says": "open(\"data\")}>",
     "bound": "",
@@ -10334,7 +10363,7 @@
    },
    {
     "screen": "Stages",
-    "line": 310,
+    "line": 342,
     "kind": "Textarea",
     "says": "Usually empty. Every stage asking the same thing is what makes two stages comparable.",
     "bound": "d.instructions ?? \"\"",
@@ -10346,7 +10375,7 @@
    },
    {
     "screen": "Stages",
-    "line": 314,
+    "line": 346,
     "kind": "Button",
     "says": "The same measurements are taken in every stage of this experi",
     "bound": "",
@@ -10358,7 +10387,7 @@
    },
    {
     "screen": "Stages",
-    "line": 329,
+    "line": 361,
     "kind": "Button",
     "says": "look(id)}>",
     "bound": "",
@@ -10370,7 +10399,7 @@
    },
    {
     "screen": "Stages",
-    "line": 336,
+    "line": 368,
     "kind": "Button",
     "says": "show(undefined)}>",
     "bound": "",
@@ -10382,7 +10411,7 @@
    },
    {
     "screen": "Stages",
-    "line": 357,
+    "line": 389,
     "kind": "Button",
     "says": "setAdding(true)}>",
     "bound": "",
@@ -10394,7 +10423,7 @@
    },
    {
     "screen": "Stages",
-    "line": 360,
+    "line": 392,
     "kind": "Input",
     "says": "What are you trying",
     "bound": "what",
@@ -10406,7 +10435,7 @@
    },
    {
     "screen": "Stages",
-    "line": 362,
+    "line": 394,
     "kind": "Button",
     "says": "send(\"POST\", url,",
     "bound": "",
@@ -10418,7 +10447,7 @@
    },
    {
     "screen": "Stages",
-    "line": 364,
+    "line": 396,
     "kind": "Button",
     "says": "Cancel",
     "bound": "",
@@ -10430,7 +10459,7 @@
    },
    {
     "screen": "Stages",
-    "line": 374,
+    "line": 406,
     "kind": "Input",
     "says": "What",
     "bound": "a.found",
@@ -10442,7 +10471,7 @@
    },
    {
     "screen": "Stages",
-    "line": 379,
+    "line": 411,
     "kind": "Button",
     "says": "Remove",
     "bound": "",
@@ -10454,7 +10483,7 @@
    },
    {
     "screen": "Stages",
-    "line": 391,
+    "line": 423,
     "kind": "Textarea",
     "says": "One or two sentences are enough. Say what the numbers mean for what this stage set out to do.",
     "bound": "text.result",
@@ -10466,7 +10495,7 @@
    },
    {
     "screen": "Stages",
-    "line": 391,
+    "line": 423,
     "kind": "Textarea",
     "says": "What did you learn?",
     "bound": "text.failed",
@@ -10478,7 +10507,7 @@
    },
    {
     "screen": "Stages",
-    "line": 392,
+    "line": 424,
     "kind": "Button",
     "says": "finish(\"reopen\")}>",
     "bound": "",
@@ -10490,7 +10519,7 @@
    },
    {
     "screen": "Stages",
-    "line": 392,
+    "line": 424,
     "kind": "Button",
     "says": "live(j.status))} onClick=",
     "bound": "",

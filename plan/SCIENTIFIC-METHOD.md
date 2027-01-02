@@ -4,17 +4,27 @@ These rules apply to every experiment and every stage, whatever the use case.
 
 ---
 
-## One model per stage
+## One change per stage. One model, unless the stage exists to compare models.
 
-A stage is **one model, one change, one question.** Never two models, never two changes.
+A stage is **one change and one question.** Never two changes: a moved number with two possible
+causes has no cause, and no amount of care afterwards recovers it. That half of the rule is
+absolute.
 
-Two models in one stage means the stage cannot say which model produced which result without
-the reader doing the work the stage was supposed to do. Two changes means a moved number has
-two possible causes and therefore no cause.
+The other half was written as "never two models" and that went too far. Checked on 1 January 2027
+against the experiments that exist: the owner's own has stages running three models over the same
+questions with the same settings, which is a comparison and a fair one. The worry behind the rule
+— that a result could not be attributed to a model — does not apply here, because every test the
+lab records carries its own model.
 
-`Stage.models` currently allows up to eight ([lab/store.py:165](../lab/store.py#L165)) and the
-interface encourages more than one ([Stages.tsx:104](../web/src/Stages.tsx#L104)). Both are
-wrong and both change.
+So the rule as it stands:
+
+- **One model**, when the stage measures what a change did. Its result is then one number and
+  belongs to that model.
+- **Several models**, when the stage exists to compare them. It then has **no single score**: every
+  measurement is taken once per model, and reading one number out of three is the mistake. The
+  stage says this on the page when it holds more than one.
+
+`Stage.models` allows up to eight and is deliberately not narrowed.
 
 ---
 
@@ -73,14 +83,22 @@ citations", which is the only useful form of that sentence.
 [lab/metrics.py:28](../lab/metrics.py#L28), exact and two-sided — and already wired into
 `./start.sh benchmark compare`.
 
-It is **not** wired into the scorecard, the stage results, the Measurements panel or the
-report. Those use a check of whether two 95% ranges overlap, which is the weaker and wrong
-test for paired data, and which has already caused results to be reported to the owner as
-*not established* when they may well be significant. Fixing this is in
-[TODO.md](TODO.md) phase 2 and it corrects the record.
+**Done on 1 January 2027.** It is now what the scorecard, the stage results, the Measurements
+panel and the report all use, through one function —
+[lab/measures.py](../lab/measures.py) `established` — so the three cannot disagree. Where both
+runs answered the same questions, the questions one got right and the other got wrong are counted
+in each direction, and those are the only questions that carry evidence about which model is
+better. Where they cannot be paired — a measure with no answer per question, or two different
+question sets — the two likely ranges are compared instead, which is the cautious reading and
+will stay silent about some real differences.
 
-Report the confidence interval on the **difference** (`metrics.paired`), not two separate
-intervals side by side.
+This corrects the record. It was the overlapping-ranges check before, which is the weaker and
+wrong test for paired answers: 31 of 40 against 39 of 40 have ranges that overlap comfortably,
+while nine questions fixed against one broken could hardly be chance. Results already reported to
+the owner as *not established* may read differently now.
+
+Still open: report the confidence interval on the **difference** (`metrics.paired`), rather than
+two separate intervals side by side.
 
 ---
 

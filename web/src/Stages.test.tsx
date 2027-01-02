@@ -153,3 +153,14 @@ it("says what each set of questions is for, because the name alone does not", as
   // And a stage may say something of its own to the model, which the rest of the lab may not.
   expect(screen.getByRole("textbox", { name: /Anything extra said to the model in this stage only/ })).toBeTruthy()
 })
+
+/* "A stage shows everything created or added in it." It used to take opening step five to see
+   what a stage had run and step six to see what it measured. */
+it("says on every step of a stage what came of it, without opening the step that owns it", async () => {
+  sessionStorage.setItem("lab.at.EXP-009.stage", "one"); sessionStorage.setItem("lab.at.EXP-009.one.step", "goal")
+  show()
+  // On the first step, not the fifth or the sixth.
+  expect(await screen.findByRole("heading", { name: /What came of this stage/ })).toBeTruthy()
+  // A stage that has produced nothing says so, rather than showing an empty panel.
+  expect(screen.getByText(/has not been run, so it has made nothing and measured nothing/)).toBeTruthy()
+})

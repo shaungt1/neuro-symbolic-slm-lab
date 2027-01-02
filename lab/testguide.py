@@ -36,7 +36,7 @@ GOALS = [
         runs="One test for each model and each question set.",
         read="Compare all of them with one reference, for example the model you use today. Look at size and speed as well: the best score is not always worth a model that is three times larger.",
         limits="The more models you compare, the easier it is for one of them to win by luck. Test the winner once more on questions that you did not use for the choice.",
-        example="Three models score 71%, 74% and 75%. Their likely ranges overlap, so the test cannot name a winner. The smallest one may be the sensible choice.",
+        example="Three models score 71%, 74% and 75%. Because they answered the same questions, the lab compares them question by question rather than score by score: if the one on 75% is right on almost everything the others are, and on a handful more besides, the difference is real even though the scores look close. If the three simply disagree in both directions, it is not, and the smallest model may be the sensible choice.",
     ),
     dict(
         id="adds", name="Find out what each capability adds", picture="parts", needs="capabilities",

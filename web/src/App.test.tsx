@@ -443,3 +443,43 @@ it("offers to set up a new experiment the way an existing one is set up", async 
   fireEvent.click(screen.getByRole("button", { name: /Explain What travels and what does not/ }))
   expect(await screen.findByText(/publishing one that was never measured here/)).toBeTruthy()
 })
+
+/* "State survives a browser refresh." Proven by unmounting the whole application and rendering it
+   again, which is what a refresh does to the page: anything not written down is gone. */
+it("brings you back to where you were after a refresh, not to the first tab", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  const first = render(<App />)
+  await openTab(/What it works with/, /^Code/)
+  const chosen = () => screen.getAllByRole("tab").filter(t => t.getAttribute("aria-selected") === "true").map(t => t.textContent?.replace(/\d+$/, ""))
+  expect(chosen()).toEqual(["What it works with", "Code"])
+  first.unmount()
+
+  // The page is thrown away and built again. Only what was written down comes back.
+  render(<App />)
+  await screen.findByRole("heading", { level: 2, name: "What it works with" })
+  expect(chosen()).toEqual(["What it works with", "Code"])
+})
+
+/* Renaming a model was supported by the lab and missing from the page: the address took a title,
+   the list of models applied it, and there was nowhere to type one. */
+it("lets a model be renamed, and says the name is the lab's and not the folder's", async () => {
+  const sent: { url: string; body: Record<string, unknown> }[] = []
+  const real = window.fetch
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT" && String(url).includes("/notes")) {
+      sent.push({ url: String(url), body: JSON.parse(String(init.body)) })
+      return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({}) }
+    }
+    return real(url as string, init)
+  })
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Models" }))
+  render(<App />)
+  // Open a model from the list, then its notes. The rename lives with the model, not with a list.
+  fireEvent.click((await screen.findAllByRole("button", { name: /^Open/ }))[0])
+  fireEvent.click(await screen.findByRole("tab", { name: /^Notes/ }))
+  const name = await screen.findByRole("textbox", { name: "Name" })
+  fireEvent.change(name, { target: { value: "The 12B we actually use" } })
+  fireEvent.click(screen.getByRole("button", { name: /^Save/ }))
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body.title).toBe("The 12B we actually use")
+})

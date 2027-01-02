@@ -131,6 +131,32 @@ function StageNotes({ view, stage }: { view: View; stage: Stage }) {
       <Button size="sm" variant="secondary" disabled={!text.trim() || busy} onClick={add}><Plus />Add a note</Button></div></section>
 }
 
+/* Everything this stage has produced and everything it is waiting for, on every step.
+
+   It used to take opening step five to see what a stage had run and step six to see what it
+   measured, so the one question somebody has about a stage they come back to — what came of it —
+   was the hardest one to answer. All of it is derived from the stage; nothing here is a tick. */
+function WhatCameOfIt({ stage: s, open }: { stage: Stage; open: (tab: string) => void }) {
+  const live = s.runs.filter(j => j.status === "running" || j.status === "queued")
+  const tests = s.results.columns.length, scored = headline(s)
+  const nothing = !s.ready.length && !s.runs.length && !tests && !s.tried.length
+  return <section className="stMade"><div className="row spread wrap"><div><h4>What came of this stage<Tip title="What came of this stage">
+    <p>Everything this stage has produced, worked out from the stage itself: the models it made, the work it has run, the tests it has finished and every go at it that was written down.</p>
+    <p>Nothing here is marked by hand. A stage that has produced nothing says so, which is a fact about the stage and not a gap in the page.</p></Tip></h4>
+    <p>The models it made, the work it ran, and what it measured. All of it read from the stage.</p></div></div>
+    {nothing ? <p className="quiet">Nothing yet. This stage has not been run, so it has made nothing and measured nothing.</p>
+      : <dl className="stFacts">
+        {s.ready.length > 0 && <div><dt>Models it made</dt><dd>{s.ready.map(m => m.adapter ? `${m.model} with ${m.adapter}` : m.model).join(", ")}</dd></div>}
+        {s.runs.length > 0 && <div><dt>Work it has run</dt><dd>{plural(s.runs.length, "job")}{live.length > 0 && `, ${live.length} running now`}</dd></div>}
+        {tests > 0 && <div><dt>Tests it has finished</dt><dd>{plural(tests, "test")}</dd></div>}
+        {scored.length > 0 && <div><dt>What it scored</dt><dd>{scored.map(h => `${h.name} ${h.value}`).join(" · ")}</dd></div>}
+        {s.tried.length > 0 && <div><dt>Goes written down</dt><dd>{plural(s.tried.length, "attempt")}, {s.tried.filter(a => a.outcome === "dropped").length} dropped</dd></div>}
+        {s.waiting.length > 0 && <div><dt>Waiting for</dt><dd>{s.waiting.join(", ")}</dd></div>}
+      </dl>}
+    {tests > 0 && <div className="row"><Button size="sm" variant="ghost" onClick={() => open("measures")}><Ruler />See these numbers beside every other run</Button></div>}
+  </section>
+}
+
 function StagePage({ view, board, stage: s, set, reload, back, go, open, done, edit, children }: { view: View; board: Board; stage: Stage; set: (b: Board) => void; reload: () => void; back: () => void; go: (id: string) => void; open: (tab: string) => void; done: (v: View) => void; edit: () => void; children: ReactNode }) {
   const key = view.experiment.id, url = `experiments/${key}/stages/${s.id}`, index = board.stages.indexOf(s)
   const [d, put, dirty, undo] = useDraft<Draft>(drafted(s)), [step, setStep] = useKept(`${key}.${s.id}.step`, "goal"), [error, setError] = useState(""), [busy, setBusy] = useState(false), [leaving, leave] = useState<() => void>()
@@ -150,6 +176,7 @@ function StagePage({ view, board, stage: s, set, reload, back, go, open, done, e
         <fieldset className="stBare" disabled={locked && settings}>{shown}</fieldset><Problem text={error} />
         <div className="row spread wrap stepFoot"><Button variant="secondary" disabled={at === 0} onClick={() => move(s.steps[at - 1].id)}><ArrowLeft />Back</Button><div className="row">{dirty && <><small className="note">Not saved yet</small><Button variant="ghost" onClick={undo}><Undo2 />Undo</Button></>}
           {at < s.steps.length - 1 && <Button disabled={busy} onClick={async () => { if (await save()) move(s.steps[at + 1].id) }}>{dirty ? "Save and continue" : "Continue"}<ArrowRight /></Button>}</div></div></section></div>
+    <WhatCameOfIt stage={s} open={open} />
     <StageNotes view={view} stage={s} />
     {leaving && <Confirm title="Leave without saving?" text="This stage has changes that are not saved. They are lost when you leave." action="Leave without saving" onClose={() => leave(undefined)} onDone={leaving} />}{children}</>
 }
@@ -230,7 +257,12 @@ function Start({ d, put, view, open }: Part & { view: View; open: (tab: string) 
       : <>{group(core, "Models this experiment started from", "Given to the experiment and never changed by it. Anything done to one of these makes a copy that belongs to this experiment.")}
         {group(made, "Models made in an experiment", "Produced by an earlier stage. Each one carries everything that was done to it, which is what makes it worth testing on its own.")}
         {!made.length && <p className="quiet">No stage has produced a model yet, so there is nothing here but the models this experiment started from.</p>}
-        <div className="row wrap">{d.models.length > 1 && <Badge variant="secondary">{plural(d.models.length, "model")} in this stage</Badge>}
+        {/* Several models in one stage is a comparison, and a fair one as long as everything else
+            about the stage is the same for all of them. What it is not is one result: there is no
+            single number for a stage that ran three models, and reading one out of three is the
+            mistake this says out loud rather than forbids. */}
+        {d.models.length > 1 && <p className="notice">This stage runs {plural(d.models.length, "model")} over the same questions, with the same settings. That is a comparison between them, not one result: every measurement on the scorecard is taken once for each model, and the stage has no single score. To measure what a change did to one model, give that model a stage of its own and hold it against the stage before it.</p>}
+        <div className="row wrap">{d.models.length > 1 && <Badge variant="secondary">{plural(d.models.length, "model")} compared in this stage</Badge>}
           <Button size="sm" variant="secondary" onClick={() => open("models")}>Give this experiment other models</Button></div></>}
   </div>
 }

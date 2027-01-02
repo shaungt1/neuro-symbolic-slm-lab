@@ -215,11 +215,11 @@ const withRanges = {
   empty: [],
 }
 
-it("refuses to call a winner in the table when the two ranges overlap", async () => {
+it("refuses to call a winner in the table when the move could be the run going differently", async () => {
   answer = withRanges
   render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   await screen.findAllByText("Late parcels F1")
-  expect(screen.getByText(/down 32%, but the ranges overlap: not established/)).toBeTruthy()
+  expect(screen.getByText(/down 32%, but it could be the run going differently: not established/)).toBeTruthy()
   expect(screen.queryByText(/down 32% — worse/)).toBeNull()
 })
 

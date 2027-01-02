@@ -118,8 +118,8 @@ def test_the_report_says_which_differences_are_established(key, monkeypatch):
     })  # fmt: skip
     text = reports.write(key)
     assert "of 3 measures on the scorecard" in text
-    assert "**1** show a difference larger than the uncertainty on either side: Valid format." in text
-    assert "**1** moved, but their likely ranges overlap, so the difference is not established: Fully right." in text
+    assert "**1** show a difference unlikely to be the run going differently: Valid format." in text
+    assert "**1** moved, but the move could be the run going differently, so the difference is not established: Fully right." in text
     assert "**1** did not move, or only one of the two runs measured them." in text
     assert "is not evidence of anything, in either direction" in text
 
@@ -147,3 +147,21 @@ def test_a_stage_with_one_finished_test_claims_no_comparison(key, monkeypatch):
     monkeypatch.setattr(stages, "cell", lambda was, line: dict(value=0.5, range=[0.3, 0.7]))
     text = reports.write(key)
     assert "larger than the uncertainty" not in text
+
+
+def test_the_report_says_which_test_decided_the_verdict(key, monkeypatch):
+    """Two verdicts of the same word are not equally strong, so the report says how each was reached.
+
+    The paired test reads the questions the two runs disagreed on. Comparing two ranges is the
+    cautious reading and stays silent about some real differences. A reader who cannot tell which
+    was used cannot weigh what they are being told.
+    """
+    two_runs(key, monkeypatch, {
+        ("t1", "accuracy"): dict(value=0.72, range=[0.4706, 0.8824]),
+        ("t2", "accuracy"): dict(value=0.40, range=[0.0, 0.6957]),
+    })
+    text = reports.write(key)
+    # These two have no answers per question, so the ranges decided and the report says so.
+    assert "two 95% ranges are compared" in text
+    assert "cautious reading" in text
+    assert "McNemar" not in text, "no verdict here came from the paired test, so it should not be claimed"

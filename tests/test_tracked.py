@@ -7,7 +7,7 @@ empty and says so, and the runs stay in the order they happened, so a trend is a
 
 import pytest
 
-from lab import stages, store
+from lab import measures, metrics, stages, store
 
 
 @pytest.fixture
@@ -291,3 +291,55 @@ def test_each_cell_is_compared_with_the_last_run_that_measured_it(key, monkeypat
     assert "t2" not in cells
     assert cells["t1"]["was"] is None and cells["t1"]["established"] is None
     assert cells["t3"]["was"] == 0.2 and cells["t3"]["established"] is True
+
+
+def rate(hits, total):
+    return dict(value=round(hits / total, 4), hits=hits, total=total, range=metrics.wilson(hits, total))
+
+
+def answers(right, total):
+    """Per-question answers with the first `right` of them correct."""
+    return {f"q{i}": 1.0 if i < right else 0.0 for i in range(total)}
+
+
+def test_two_runs_over_the_same_questions_are_judged_as_pairs():
+    """Two models answering the same questions are not two independent samples.
+
+    Most questions they both get right, and all the evidence about which is better is in the ones
+    where they disagree. Comparing the two 95% ranges throws that away and calls a clear
+    improvement unproven: 31 of 40 against 39 of 40 have ranges that overlap comfortably, while
+    the nine questions fixed against the one broken could hardly be chance.
+    """
+    before, after = rate(31, 40), rate(39, 40)
+    # Nine fixed, one broken. The later model is right on everything except question 5.
+    old = answers(31, 40)
+    new = {f"q{i}": 0.0 if i == 5 else 1.0 for i in range(40)}
+    assert sum(1 for k in new if new[k] and not old[k]) == 9
+    assert sum(1 for k in new if old[k] and not new[k]) == 1
+
+    assert measures.established(after, before) is False, "the ranges on their own call this unproven"
+    assert measures.established(after, before, new, old) is True, "the pairs show it plainly"
+
+
+def test_a_difference_that_is_only_noise_is_not_called_real_by_the_paired_test_either():
+    """The paired test is more sensitive, not more generous. Three each way is a coin toss."""
+    old = answers(20, 40)
+    new = dict(old)
+    for i, k in enumerate(("q0", "q1", "q2")):
+        new[k] = 0.0
+    for k in ("q20", "q21", "q22"):
+        new[k] = 1.0
+    assert measures.established(rate(20, 40), rate(20, 40), new, old) is None, "the same score is nothing to judge"
+    new["q23"] = 1.0
+    assert measures.established(rate(21, 40), rate(20, 40), new, old) is False
+
+
+def test_measures_that_cannot_be_paired_still_fall_back_to_their_ranges():
+    """A share per question, or no per-question answers at all, has no fixed-or-broken split."""
+    # A score between nought and one per question: there is no pair to count.
+    shares_old = {"q0": 0.3, "q1": 0.6}
+    shares_new = {"q0": 0.9, "q1": 0.95}
+    assert measures.established(rate(39, 40), rate(31, 40), shares_new, shares_old) is False
+    # And a single number with no range at all is treated as a plain difference, as before.
+    assert measures.established(dict(value=9840), dict(value=12200)) is True
+

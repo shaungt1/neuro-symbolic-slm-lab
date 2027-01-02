@@ -833,3 +833,6 @@ input[data-slot=input][type=number]{min-width:85px}
 .lineWords>p{margin:7px 0 9px;font-size:12.5px}
 .lineWords .field{margin-bottom:8px}
 .lineWords textarea{min-height:56px;font-size:12.5px}
+/* What a stage produced, shown on every step of it rather than on the step that happens to own it. */
+.stMade{border-color:#25303c}
+.stMade .stFacts{margin-top:4px}

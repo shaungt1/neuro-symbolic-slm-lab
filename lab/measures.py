@@ -15,27 +15,65 @@ ELSEWHERE = dict(
     judge_agreement="Comes from the exam of a judge",
 )  # fmt: skip
 
-def established(now, was):
-    """Is the difference between two measured values larger than the uncertainty on either side?
+def established(now, was, mine=None, before=None):
+    """Is the difference between two measured values real, or is it the run going differently?
 
-    Two 95% ranges that overlap are not a difference. Saying which of them is better is reading a
-    result out of noise, and on a small question set that is most of what a reader would be told.
     This is the one place that decides it, so the panel, the exported table and the written report
     cannot give three different answers about the same pair of numbers.
 
-    A measure that reports no range — a single number such as peak memory or load time — has no
-    uncertainty to compare, so nothing is claimed about it either way and it is treated as a plain
-    difference. Returns None when there is nothing to judge: no value on one side, or the same
-    value on both.
+    **Where the same questions were asked of both, the paired test is used.** Two models answering
+    the same forty questions are not two independent samples: most of the questions they both get
+    right, and the only evidence about which model is better lies in the questions where they
+    disagree. McNemar's exact test reads exactly that — how many the later model fixed against how
+    many it broke — and ignores the rest. It is both the correct test for paired answers and a far
+    more sensitive one: a model that fixes nine questions and breaks one has almost certainly
+    improved, on any reading, while the 95% ranges around 31/40 and 39/40 overlap comfortably.
+
+    **Where they cannot be paired, the ranges are compared.** That is the case for a measure with
+    no per-question answers, or when the two runs faced different questions. Comparing ranges is
+    conservative: it calls a difference real only when the two likely ranges do not meet, so it
+    will stay silent about some real differences. Saying nothing is the right failure here.
+
+    **Where there is no uncertainty at all** — a single number such as peak memory or load time —
+    nothing is claimed either way and it is treated as a plain difference.
+
+    Returns None when there is nothing to judge: no value on one side, or the same value on both.
     """
     if not now or not was or now.get("value") is None or was.get("value") is None:
         return None
     if now["value"] == was["value"]:
         return None  # Nothing moved, so there is no difference to establish or to doubt.
+    if (paired := pairing(mine, before)) is not None:
+        return paired
     here, there = now.get("range"), was.get("range")
     if not here or not there:
         return True  # Nothing to overlap, so nothing is hidden by overlapping.
     return not (here[0] <= there[1] and there[0] <= here[1])
+
+
+# How unlikely the split has to be before the difference is called real. The ordinary 5%.
+UNLIKELY = 0.05
+
+
+def pairing(mine, before):
+    """McNemar's test over the questions both runs answered, or None when they cannot be paired.
+
+    Only yes-or-no answers can be paired this way: a question is fixed, broken, or neither. A
+    measure that gives a share per question — how many words two texts have in common, how often
+    repeated answers agree — has no such split, and is left to the ranges.
+    """
+    if not mine or not before:
+        return None
+    shared = mine.keys() & before.keys()
+    if len(shared) < 2:
+        return None
+    if any(mine[k] not in (0.0, 1.0) or before[k] not in (0.0, 1.0) for k in shared):
+        return None  # Not yes or no, so there is nothing to pair.
+    fixed = sum(1 for k in shared if mine[k] and not before[k])
+    broke = sum(1 for k in shared if before[k] and not mine[k])
+    if not fixed and not broke:
+        return None  # Every question went the same way in both. Nothing moved to judge.
+    return metrics.mcnemar(broke, fixed) < UNLIKELY
 
 
 def needs():

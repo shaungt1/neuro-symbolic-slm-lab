@@ -21,7 +21,7 @@ const STEPS = ["What you want to know", "Models", "Questions", "Check and start"
 const signs = { ok: ["Good", CheckCircle2], note: ["Note", CircleAlert], stop: ["Stop", OctagonX] } as const
 const PURPOSES: Record<string, string> = {
   development: "For use while you build. You may run these as often as you like.",
-  test: "Kept back until the end. Starting it fixes the plan of the experiment. Run it once, when you have finished building.",
+  test: "Kept back until the end. Starting it locks what the experiment measures and how it marks answers. Run it once, when you have finished building.",
   demo: "A few questions that show how something works. They prove nothing.",
 }
 const LOADING: Record<string, string> = {

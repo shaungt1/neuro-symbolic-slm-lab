@@ -68,10 +68,10 @@ it("says nothing at all about the first run, which has nothing behind it", () =>
    report from giving three answers about the same pair of numbers. */
 it("refuses to call a winner when the lab says the difference is not established", () => {
   /* The real numbers from EXP-002's first two runs: Eligibility F1 0.72 [0.47, 0.88] then
-     0.40 [0.00, 0.70]. The ranges overlap, so there is no established difference. */
+     0.40 [0.00, 0.70]. These two cannot be paired here, so the ranges decide and they overlap. */
   const l = line({ id: "f1", name: "Eligibility F1" })
   const c: Cell = { value: 0.4, range: [0, 0.6957], was: 0.72, established: false }
-  expect(change(l, c)).toBe("down 32%, but the ranges overlap: not established")
+  expect(change(l, c)).toBe("down 32%, but it could be the run going differently: not established")
   expect(moved(l, c)).toBe("")  // And the colour claims nothing either.
 })
 

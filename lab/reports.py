@@ -38,20 +38,35 @@ def spread(low, high, unit="percent"):
 
 
 def sure(key, experiment, columns, was):
-    """Which of the differences in that table are larger than the uncertainty on either side.
+    """Which of the differences in that table are unlikely to be the run going differently.
 
     A table of numbers invites a reader to compare any two of them. On a small question set most of
     those comparisons are not differences at all, and saying so is the difference between a result
-    and a claim. The judgement is lab/measures.py's, the same one the Measurements panel shows, so
-    a reader of the report and a reader of the screen are never told two different things.
+    and a claim. The judgement is lab/measures.py's, the same one the Measurements panel shows, on
+    the same evidence, so a reader of the report and a reader of the screen are never told two
+    different things.
+
+    Where both runs answered the same questions the questions are paired: the ones the later run
+    fixed are counted against the ones it broke, which is the only part of the two scores that
+    carries any evidence about which model is better. Where they cannot be paired the two likely
+    ranges are compared instead, which is the cautious reading.
     """
     if len(columns) < 2:
         return []
     first, last = columns[0], columns[-1]
-    real, doubtful, same = [], [], 0
+    real, doubtful, same, how = [], [], 0, set()
     for line in experiment.scorecard:
         a, b = stages.cell(was[first["id"]], line), stages.cell(was[last["id"]], line)
-        verdict = measures.established(b, a)
+        # The same judgement the screen makes, on the same evidence: where both runs answered the
+        # same questions, the pairs decide it. A report and a panel that disagree about the same
+        # two numbers are worse than either of them alone.
+        now, then = stages.one_by_one(was[last["id"]], line), stages.one_by_one(was[first["id"]], line)
+        verdict = measures.established(b, a, now, then)
+        # Which test decided it, so a reader can weigh the verdict rather than take it. They are
+        # not equally strong: the paired one reads the questions the two runs disagreed on, and
+        # comparing two ranges is the cautious reading that stays silent about real differences.
+        if verdict is not None:
+            how.add("paired" if measures.pairing(now, then) is not None else "ranges")
         if verdict is None:
             same += 1
         elif verdict:
@@ -62,13 +77,22 @@ def sure(key, experiment, columns, was):
         return []
     out = [f"Comparing **{benchmark.name_of(first)}** with **{benchmark.name_of(last)}**, of "
            f"{len(real) + len(doubtful) + same} measures on the scorecard:"]  # fmt: skip
-    out += [f"- **{len(real)}** show a difference larger than the uncertainty on either side"
+    out += [f"- **{len(real)}** show a difference unlikely to be the run going differently"
             + (f": {', '.join(real)}." if real else ".")]  # fmt: skip
-    out += [f"- **{len(doubtful)}** moved, but their likely ranges overlap, so the difference is not established"
+    out += [f"- **{len(doubtful)}** moved, but the move could be the run going differently, so the difference is not established"
             + (f": {', '.join(doubtful)}." if doubtful else ".")]  # fmt: skip
     if same:
         out += [f"- **{same}** did not move, or only one of the two runs measured them."]
-    out += ["", "A measure in the second group is not evidence of anything, in either direction.", ""]
+    out += ["", "A measure in the second group is not evidence of anything, in either direction."]
+    said = {
+        "paired": "Where both runs answered the same questions, the verdict comes from the questions one got "
+                  "right and the other got wrong, counted in each direction (McNemar's exact test). Those are "
+                  "the only questions that carry evidence about which run is better.",
+        "ranges": "Where the two runs cannot be paired — a measure with no answer per question, or two different "
+                  "question sets — the two 95% ranges are compared. That is the cautious reading and it stays "
+                  "silent about some real differences.",
+    }
+    out += ["", *[said[k] for k in ("paired", "ranges") if k in how], ""]
     return out
 
 

@@ -53,7 +53,7 @@ function Get() {
 
 function ModelPage({ model, close }: { model: Model; close: () => void }) {
   const { visualize, refresh } = useLab()
-  const [data, setData] = useState<LayerReport>(), [error, setError] = useState(""), [open, setOpen] = useState(-1), [notes, setNotes] = useState({ tags: model.tags, note: model.note }), [saved, setSaved] = useState(false)
+  const [data, setData] = useState<LayerReport>(), [error, setError] = useState(""), [open, setOpen] = useState(-1), [notes, setNotes] = useState({ tags: model.tags, note: model.note, title: model.title ?? "" }), [saved, setSaved] = useState(false)
   const torch = model.ready && model.fixed !== "gguf" && !!model.readable
   useEffect(() => {
     if (torch) get<LayerReport>(`models/${model.id}/layers`).then(setData).catch(e => setError(say(e)))
@@ -71,7 +71,15 @@ function ModelPage({ model, close }: { model: Model; close: () => void }) {
       <TabsContent value="fit"><section><h3>What can be done with {model.name}<Tip title="Optimizations">Worked out for this model from its files. Click one to see what it does and to set it up. Nothing starts from this list by itself.</Tip></h3><Optimizations model={model} /></section></TabsContent>
       <TabsContent value="documents"><ModelDocuments model={model.id} name={model.name} /></TabsContent>
       <TabsContent value="place"><Protection model={model} /><MoveModel model={model} /></TabsContent>
-      <TabsContent value="notes"><section><h3>Notes</h3><p>Your own tags and remarks about this model. They travel with it in reports and in the parts list, so write what a reader a month from now would need to know.</p><Label text="Tags, separated by commas"><ListInput value={notes.tags} onChange={tags => { setNotes({ ...notes, tags }); setSaved(false) }} /></Label><Label text="Note"><Input value={notes.note} onChange={e => { setNotes({ ...notes, note: e.target.value }); setSaved(false) }} /></Label>{model.parameters && <details><summary>Settings it was made with</summary><pre>{JSON.stringify(model.parameters, null, 2)}</pre></details>}<div className="row"><Button size="sm" onClick={async () => { setError(""); try { await send("PUT", `models/${model.id}/notes`, notes); setSaved(true); refresh() } catch (e) { setError(say(e)) } }}><Save />{saved ? "Saved" : "Save"}</Button></div></section></TabsContent></Tabs></div>
+      <TabsContent value="notes"><section><h3>Notes<Tip title="Notes about a model">
+        <p>What you write here travels with the model: into every report it appears in, into the parts list that says where it came from, and into every page of the lab that names it.</p>
+        <p>The name is the lab&rsquo;s own, not the folder&rsquo;s. Renaming a model changes what every screen calls it and nothing on disk, so nothing that points at it breaks. The folder keeps its own name for ever.</p></Tip></h3>
+        <p>Your own name, tags and remarks for this model. They travel with it in reports and in the parts list, so write what a reader a month from now would need to know.</p>
+        {/* Renaming was supported by the lab and missing from this page: the address took a title,
+            the list of models applied it, and there was nowhere to type one. */}
+        <Label text="Name" tip="What every screen calls it. Leave it empty to go back to the name it came with. Two models cannot share a name.">
+          <Input value={notes.title} maxLength={80} placeholder={model.name} onChange={e => { setNotes({ ...notes, title: e.target.value }); setSaved(false) }} /></Label>
+        <Label text="Tags, separated by commas"><ListInput value={notes.tags} onChange={tags => { setNotes({ ...notes, tags }); setSaved(false) }} /></Label><Label text="Note"><Input value={notes.note} onChange={e => { setNotes({ ...notes, note: e.target.value }); setSaved(false) }} /></Label>{model.parameters && <details><summary>Settings it was made with</summary><pre>{JSON.stringify(model.parameters, null, 2)}</pre></details>}<div className="row"><Button size="sm" onClick={async () => { setError(""); try { await send("PUT", `models/${model.id}/notes`, notes); setSaved(true); refresh() } catch (e) { setError(say(e)) } }}><Save />{saved ? "Saved" : "Save"}</Button></div></section></TabsContent></Tabs></div>
 }
 
 function Viewer({ model }: { model: Model }) {

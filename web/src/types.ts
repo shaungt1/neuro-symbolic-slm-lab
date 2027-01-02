@@ -1,7 +1,7 @@
 export type Target = { model: string; precision: string; adapter: string | null; optimizations: string[]; off: string[] }
 export type Model = {
   id: string; name: string; kind: string; ready: boolean; bytes: number; revision: string; repo: string
-  context: number; adapters: string[]; fixed?: string; tags: string[]; note: string; guard?: "open" | "locked" | "watched" | "changed" | null; reason?: string | null
+  context: number; adapters: string[]; fixed?: string; tags: string[]; note: string; title?: string; guard?: "open" | "locked" | "watched" | "changed" | null; reason?: string | null
   parent?: string | null; method?: string | null; experiment: string | null; family: string | null
   layers: number | null; can: string[]; original: boolean; quant: string | null; memory_mb?: Record<string, number>
   parameters?: Record<string, unknown> | null

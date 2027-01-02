@@ -134,6 +134,11 @@ Step-by-step instructions for common work are in [.agents/skills](.agents/skills
 It points at [plan/UX-RULES.md](plan/UX-RULES.md), which is the owner's hard requirement for every
 screen in this application.
 
+**Before you plan a stage, start a run, or say that a change helped, use
+[run-it-scientifically](.agents/skills/run-it-scientifically/SKILL.md).** It points at
+[plan/SCIENTIFIC-METHOD.md](plan/SCIENTIFIC-METHOD.md), which is how every experiment in this lab
+is run. A number produced outside those rules is not a result.
+
 **Before adding anything to an experiment, use [choose-capabilities](.agents/skills/choose-capabilities/SKILL.md).**
 It is the way into the catalogue of 555 described methods ([docs/reference](docs/reference/README.md),
 `./start.sh catalogue find WORDS`). The catalogue is reference text only: it says what exists in the world, never

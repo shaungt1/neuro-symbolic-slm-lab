@@ -15,7 +15,7 @@ import { get, plural, reads, say, when, type Line, type MeasureCard, type View }
 export type Cell = {
   value: number; range?: [number, number] | null; hits?: number | null; total?: number | null; ok?: boolean | null
   /* The last value of this measure before this run, and the lab's verdict on the difference:
-     true established, false the ranges overlap, null nothing to judge. */
+     true established, false not established, null nothing to judge. */
   was?: number | null; established?: boolean | null
 }
 export type Tracked = {
@@ -64,15 +64,20 @@ export function share(line: Tracked["lines"][0], cell: Cell) {
    three different answers about the same pair of numbers.
 
    `established` is true when the move is larger than the uncertainty on either side, false when
-   the ranges overlap, and null when there is nothing to judge — no earlier number, or the same
-   number twice. */
+   it could be the run going differently, and null when there is nothing to judge — no earlier
+   number, or the same number twice.
+
+   Which test decided it is the lab's business and not this page's, but it matters to the words:
+   where both runs answered the same questions the lab counts the ones that were fixed against the
+   ones that were broken, and where they cannot be paired it compares the two likely ranges. So
+   the sentence says what was concluded, not how, and the information icon explains both. */
 export function change(line: Tracked["lines"][0], cell: Cell) {
   if (cell.was == null) return ""
   const d = cell.value - cell.was
   if (cell.established == null || Math.abs(d) < (line.unit === "percent" ? 0.0005 : 0.005))
     return "same as the run before"
   const size = `${d > 0 ? "up" : "down"} ${reads(Math.abs(d), line.unit)}`
-  if (!cell.established) return `${size}, but the ranges overlap: not established`
+  if (!cell.established) return `${size}, but it could be the run going differently: not established`
   return `${size} — ${(line.lower ? d < 0 : d > 0) ? "better" : "worse"}`
 }
 
@@ -163,7 +168,8 @@ export function MeasuresTab({ view, open, done }: { view: View; open: (tab: stri
         <div><h3><ChartNoAxesColumn />Every measurement so far<Tip title="Every measurement so far">
           <p>Each line of this experiment's scorecard, against every test that has finished, oldest on the left.</p>
           <p>One score says almost nothing. The same score beside the one before it is how you tell a change that helped from a run that happened to go well.</p>
-          <p><strong>A difference is only called better or worse when it is larger than the uncertainty on either side of it.</strong> Where the two likely ranges overlap, the panel says the difference is not established and leaves the colour neutral, because naming a winner there is reading a result out of noise. On a small question set most differences will say exactly that, and that is the honest answer rather than a fault.</p>
+          <p><strong>A difference is only called better or worse when it is unlikely to be the run going differently.</strong> Otherwise the panel says it is not established and leaves the colour neutral, because naming a winner there is reading a result out of noise.</p>
+          <p>Where both runs answered the same questions, that is decided by counting the questions one got right and the other got wrong, in each direction. Those are the only questions that carry any evidence: if a later run fixes nine and breaks one, it has almost certainly improved, even though the two likely ranges around the scores overlap. Where the runs cannot be paired — a measure with no answer per question, or two different question sets — the likely ranges are compared instead, which is the cautious reading and will stay silent about some real differences.</p>
           <p>A line with no number yet says underneath what would fill it, in the words of its own measure. Nothing here is worked out for this page: every number, and its range, is read back from a finished test.</p></Tip></h3>
           <p>{tests.length ? `${tests.length} finished ${tests.length === 1 ? "test" : "tests"}, ${lines.length} of ${held?.lines.length} measures with a number.` : "Nothing has finished yet."}</p></div>
         <div className="row wrap">

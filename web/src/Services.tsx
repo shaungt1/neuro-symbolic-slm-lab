@@ -80,7 +80,7 @@ export function Services({ choice: c, choose: set, model, design, off, structura
       await send("POST", "jobs", body); setNote(`${plural(work.length, "step")} started. ${last && last.pipeline !== "benchmark" ? last.values.out + " appears" : "The new model appears"} in ${view!.experiment.name} when it is ready.`); read()
     } catch (e) { setError(say(e)) } finally { setWorking(false) }
   }
-  return <div className="stack"><p>This is the plan for a new model. Add the steps you want. They run from top to bottom, and each one starts from the result of the one before. {model.name} itself is never changed.</p>
+  return <div className="stack"><p>These are the steps that make a new model. Add the ones you want. They run from top to bottom, and each one starts from the result of the one before. {model.name} itself is never changed.</p>
     <Card icon={Hammer} title="Apply the changes of the drawing" text={model.can.includes("remove_layers") ? `${items.filter(i => !i.gone).length} layers${off.length ? `, ${plural(off.length, "part")} off` : ""}` : `Save ${plural(off.length, "part")} as switched off`} on={c.build} set={build => put({ build })} off={!structural ? "you have not changed the drawing yet. Select a layer, then remove it, move it or switch it off." : estimate?.blocked} />
     <Card icon={Scissors} title="Prune: remove weak channels" text="Makes every layer narrower. Smaller and faster, and it can lose knowledge" on={c.prune} set={prune => put({ prune })} off={can("prune")}>
       <div className="fields"><Label text="Share to remove, in percent"><Input type="number" min={1} max={90} value={Math.round(c.fraction * 100)} onChange={e => put({ fraction: Math.max(1, Math.min(90, +e.target.value || 1)) / 100 })} /></Label>

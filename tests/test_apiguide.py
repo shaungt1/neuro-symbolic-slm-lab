@@ -37,3 +37,15 @@ def test_a_field_without_words_is_found():
 
 def test_the_documentation_file_is_up_to_date(spec):
     assert apiguide.FILE.read_text("utf8") == apiguide.document(spec), "Run ./start.sh manual"
+
+
+def test_the_guide_to_writing_a_script_is_up_to_date():
+    """It is generated from the code it describes, so it is only worth having if it matches.
+
+    The first draft of it invented a `::result::` line the runner does not look for. Generating
+    the parts that can drift, and checking the file against the generator, is what stops the next
+    one doing the same.
+    """
+    from lab import scriptguide
+
+    assert scriptguide.FILE.read_text("utf8") == scriptguide.document(), "Run ./start.sh manual"

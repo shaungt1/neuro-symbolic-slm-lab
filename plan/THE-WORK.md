@@ -99,13 +99,27 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
       What was done instead is three notes in the experiment's own record, attributed and dated,
       naming the conflict, the missing third model and the four scorecard targets still to set.
 - [~] **3.3 Run it**, and show the outcomes of what was applied to the model. **Started on
-      2 January 2027 on the owner's instruction.** What has been run is inference only, which
-      AGENTS.md does not gate; training, pruning and quantizing are still not started, because
-      working rule 4 says to ask first and nobody has been asked. Four scored runs exist:
-      the three models unchanged on the 20 development cases (stage 3), and E2B and E4B with all
-      six capabilities on over the same cases (stage 4). What they found is in the stages and in
-      the experiment's record. What is left needs either many hours or an answer from the owner,
-      and is set out under *What it would cost to finish* below.
+      2 January 2027 on the owner's instruction.** Inference only; training, pruning and quantizing
+      are not started, because working rule 4 says to ask first and nobody has been asked.
+
+      **Thirteen scored runs, all on the 20 development cases.** The six comparisons the owner named
+      are five done and one running: each of the three models with nothing on, and each with all six
+      capabilities on, the 12B of that pair being the one still going at full precision. Six more
+      runs put one capability at a time on E4B, which is what stage 4's own goal asks for and what
+      the lab refuses to attribute without.
+
+      **What they found.** No model answers this task unaided — nought fully right, all three. All
+      six capabilities together take E4B from nought of twenty to thirteen, fixing thirteen of the
+      same questions and breaking none, which McNemar's test puts at p = 0.0002; they cost five
+      times the prompt and no extra time at all. None of the six does it alone: the best single one
+      gets three of twenty. The rule engine is the only one that reaches the reason and the
+      evidence; multi-hop gives the best decision for the fewest extra words; semantic parsing makes
+      every answer readable and is what makes the rest scoreable. E2B gained nothing.
+
+      **Stages 1, 3 and 4 have results and their attempts written down with the tests linked.**
+      Stage 2 has two questions left. Stages 5 to 9 cannot start until the owner answers five
+      things, which are in the experiment's own record and in *What is left, and who decides it*
+      below.
 
 ---
 
@@ -421,3 +435,42 @@ The owner asked for every gap, including the ones nobody asked about.
   model costs, and the owner's six capabilities make each question five times larger. It is now a
   measure, with a card, and it can go on a scorecard. **Model calls are still not counted, and there
   is no budget anywhere** — no method declares a limit and nothing refuses one for exceeding it.
+
+---
+
+## What is left, and who decides it, 2 January 2027
+
+Nothing below is waiting on work. Each one is waiting on an answer only the owner can give, and each
+is written into the experiment's own record as well, so it is where the work is.
+
+1. **May it train, and with what.** Working rule 4 says ask first. Stage 5 cannot run as configured
+   either way: its capabilities are set to LoRA, which holds the model at full precision on the
+   card, and 23 GB does not go into 12 GB. QLoRA fits and the plan allows it, at the cost of a
+   slightly lower ceiling because the adapter is trained against a four-bit copy.
+2. **How evidence is marked.** The one thing keeping every answer from being fully right. The model
+   cites every record it should and adds more; exact-set marking scores that nothing. Three ways
+   out, two of which change what every evidence number already recorded means.
+3. **The shape of the answer.** Fixing it means changing the instruction, which is data: runs before
+   and after stop being comparable.
+4. **The eleven conversations,** whose turns are joined into one prompt. Rebuilding them changes the
+   questions, with the same consequence.
+5. **Three numbers in the judgement:** the target, which two documents disagree about, and the floor
+   and the allowance, both unset.
+
+## What is still not done in the application
+
+- **Requirement 3.1 — versioned packages and an SDK.** Not built and not approved. The largest open
+  requirement in the lab.
+- **Requirement 1.3 — the training objective, the hidden states and tools.** Three of the nine
+  places a capability can go. Two of them are named in the interface with the state `code`, which
+  means the lab shows them and cannot run them.
+- **Requirement 1.2 — attention heads.** The one part named in the requirement with no operation.
+- **Requirement 5.3 — a budget.** Prompt size, time and memory are measured now. Model calls are
+  not counted, and nothing anywhere declares or enforces a limit.
+- **2.3 — a universal way to add any kind of provision.** A capability can be defined inside an
+  experiment. A tool, a pipeline and a file format cannot.
+- **Sheets for settings and detail.** Dialogs and alert-dialogs are in use; sheets are used only by
+  the page guide.
+- **More than one seed per measurement,** and a sample-size check before a run rather than a note on
+  a card afterwards.
+- **A real screen reader, and colour contrast measured.** Neither has been done.

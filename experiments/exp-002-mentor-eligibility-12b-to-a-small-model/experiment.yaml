@@ -85,7 +85,7 @@ objective: |-
   Nothing else has been run. Stages 2 and 4 to 9 have no measurement, and the 100-case test set has
   never been opened.
 created: '2026-12-31T05:16:53+00:00'
-updated: '2027-01-02T19:29:12+00:00'
+updated: '2027-01-02T20:28:33+00:00'
 models:
 - 12b
 - e4b
@@ -2201,9 +2201,70 @@ stages:
   final: test
   makes: []
   jobs: []
-  result: ''
-  failed: ''
-  tried: []
+  result: |-
+    Part of this stage is measured, on 2 January 2027, and part of it cannot be run as the stage is written. Both halves are below.
+
+    WHAT WAS MEASURED: how much of the 12B's ceiling survives quantization. The same 12B, the same six capabilities, the same 20 development questions as the 18-of-20 baseline, at three precisions. Nothing pruned, no new model file written, so the precision is the only thing that differs between the three runs.
+
+                            Fully right   Median a question   Peak on the card   Main memory
+      bf16, full precision     18 of 20         267.3 s        streamed, not held    22,793 MB
+      int8, 8-bit              18 of 20         116.0 s             13,682 MB         5,272 MB
+      nf4, 4-bit               17 of 20          20.0 s              8,518 MB         1,702 MB
+
+    Paired against the full-precision baseline, question by question, with McNemar's exact two-sided p:
+      8-bit: 18 to 18 of 20. Fixed 0, broke 0. p = 1.0. +0 points out of 100, likely -13 to +13.
+             NOT ONE ANSWER CHANGED. Not one of the twenty. 8-bit is this model, exactly, on this task.
+      4-bit: 18 to 17 of 20. Fixed 1, broke 2. p = 1.0. -5 points, likely -24 to +15. At 20 questions
+             that cannot be told apart from no change at all.
+
+    So the owner's stated hope - that the 12B keeps its performance once shrunk - holds on this evidence. 8-bit loses nothing measurable and 4-bit loses nothing measurable, while 4-bit runs 13.4 times faster.
+
+    WHY THE SPEED MATTERS MORE THAN THE SCORE HERE. At full precision the 12B needs 22,711 MB of weights against a card of 12,282 MB, so it is streamed from main memory a layer at a time and takes 267 seconds a question. At 4-bit it needs 7,268 MB, fits the card whole, and takes 20 seconds. The 100-question final test on this model therefore goes from about 7.4 hours to about 33 minutes. That is the difference between a final test that is a weekend and one that is an afternoon, and it is why this measurement was made before anything was pruned.
+
+    8-bit does not fit, by about 400 MB. Its peak of 13,682 MB is above the card's 12,282 MB, so part of it spilled into shared memory, which is why it is 116 seconds a question rather than the roughly 30 its size would suggest. On this hardware the useful quantization is 4-bit, not 8-bit, and that is a property of this card and not of the method.
+
+    The two questions 4-bit lost are both from one family, case-o3616-0 and case-o3616-1, and it gained case-o7628-1. One family moving is the sort of thing 20 questions cannot resolve; it is written down so it can be looked at again on the 100.
+
+    WHAT CANNOT BE RUN AS THIS STAGE IS WRITTEN. The goal says "prune or distil the ADAPTED large model, recover, then quantize at 8-bit and 4-bit". Asked what it would actually do, the stage plans to prune the ORIGINAL 12B, then quantize once, with no recovery step. Three mismatches, and the first one is a gap in the lab rather than a setting somebody forgot:
+      1. A stage starts from the models named on it. This one names 12b. There is no field anywhere in a stage that says "start from what the previous stage made", so a stage cannot take another stage's output as its input. Stage 5 produced an adapter, not a model, so there is nothing to name even if there were a field.
+      2. The plan has prune then quantize. Nothing recovers in between, though the goal asks for recovery by training again.
+      3. The goal names two precisions and the plan produces one model.
+    None of this was built around. It is reported as it stands, and what could be measured without a new design was measured instead.
+  failed: |-
+    The stage cannot be run as its goal is written, for three reasons, reported rather than worked around.
+
+    A stage starts from the models named on it and has no field meaning "start from what the previous stage made", so pruning the ADAPTED large model - which is what this stage's goal asks for - is not expressible. Stage 5 produced an adapter rather than a whole model, so there is nothing to name even if such a field existed. Making it expressible means either merging stage 5's adapter into a new 23 GB copy first, or giving a stage a way to name a previous stage's output. The second is the real fix and it is a change to the lab, not to this experiment.
+
+    The plan also has no recovery-training step between pruning and quantizing, though the goal asks for one, and it produces one quantized model where the goal names 8-bit and 4-bit.
+
+    Note that the reason for pruning the adapted model rather than the original has weakened since the stage was written: stage 5 measured that adapter at -5 points (likely -20 to +11) against the unadapted model, so it is not a ceiling to protect. The strongest target to shrink is the unadapted 12B with six capabilities at 18 of 20, which is what the quantization runs above used.
+  tried:
+  - id: measured-the-12b-at-8-bit-and-4-bit-agai
+    at: '2027-01-02T20:28:10+00:00'
+    what: Measured the 12B at 8-bit and 4-bit against its full-precision 18 of 20
+    model: 12b
+    pipeline: ''
+    values:
+      precisions: bf16, int8, nf4
+      capabilities: 6
+      questions: 20
+      seed: 42
+      temperature: 0
+    found: '8-bit: 18 of 20, identical to full precision - fixed 0, broke 0, not one of the twenty answers
+      changed, +0 points (likely -13 to +13). 4-bit: 17 of 20 - fixed 1, broke 2, p = 1.0, -5 points (likely
+      -24 to +15), indistinguishable from no change at this sample size. Speed and memory are where the
+      difference is: full precision 267.3 seconds a question with 22,793 MB streamed from main memory
+      because 22,711 MB of weights does not fit a 12,282 MB card; 8-bit 116.0 s at a peak of 13,682 MB,
+      which is still about 400 MB over the card and spills into shared memory; 4-bit 20.0 s at 8,518 MB,
+      which fits whole. 4-bit is 13.4 times faster than full precision, so the 100-question final test
+      on this model goes from about 7.4 hours to about 33 minutes. The two questions 4-bit lost are both
+      from one family, case-o3616-0 and case-o3616-1, and it gained case-o7628-1. Kept: 4-bit is the usable
+      shrink on this hardware and it holds the ceiling.'
+    outcome: kept
+    tests:
+    - 3b923e7d92014b539dcb85f41f2a8037
+    - 9184c5f87b1f4c8da813834a1d0f88ed
+    - a7881a46bbd5439c98085f362f076871
   done: null
 - id: stage-7-the-final-test-run-once
   name: Stage 8 — The final test, run once
@@ -3405,6 +3466,41 @@ entries:
   about:
   - stage-5-adapt-the-small-models-d
   - stage-3-capabilities-around-the
+- id: note-32
+  at: '2027-01-02T20:28:33+00:00'
+  text: |-
+    2 January 2027. The shrunk 12B keeps its score, and that is the owner's question answered.
+
+    The owner's stated aim for this experiment was to get the 12B quantized, pruned or edited and still have the performance the capabilities gave it. On the 20 development questions that holds.
+
+    The same 12B, the same six capabilities, the same 20 questions, at three precisions. Nothing pruned and no new model file written, so precision is the only thing that differs:
+
+                              Fully right   Median a question   Peak on the card
+      Full precision (bf16)      18 of 20        267.3 s        does not fit - streamed from main memory
+      8-bit (int8)               18 of 20        116.0 s        13,682 MB - about 400 MB over the card
+      4-bit (nf4)                17 of 20         20.0 s         8,518 MB - fits whole
+
+    Paired against full precision, question by question:
+      8-bit: fixed 0, broke 0, p = 1.0, +0 points out of 100 (likely -13 to +13). NOT ONE of the twenty answers changed.
+      4-bit: fixed 1, broke 2, p = 1.0, -5 points (likely -24 to +15). Indistinguishable from no change at 20 questions.
+
+    THE SPEED IS THE FINDING, MORE THAN THE SCORE. At full precision the 12B needs 22,711 MB of weights against a 12,282 MB card, so it is streamed from main memory a layer at a time: 267 seconds a question. At 4-bit it needs 7,268 MB, fits the card whole, and takes 20 seconds. That is 13.4 times faster at no measurable cost in correctness.
+
+    What that unlocks: the 100-question final test on the 12B was going to take about 7.4 hours at full precision. At 4-bit it is about 33 minutes. Stage 8 was, in practice, gated on this measurement and nobody had written that down.
+
+    8-BIT IS THE ODD ONE, AND IT IS THE CARD'S FAULT, NOT THE METHOD'S. 8-bit scores identically to full precision and is still slow - 116 seconds a question - because its peak of 13,682 MB is about 400 MB above the card and spills into shared memory. On different hardware 8-bit would be the obvious choice: same score, half the memory. On this card the useful shrink is 4-bit. That distinction belongs in any report, because "8-bit was slow" read without the card's size is a false statement about 8-bit.
+
+    THE TWO QUESTIONS 4-BIT LOST are both from one family, case-o3616-0 and case-o3616-1, and it gained case-o7628-1. One family moving is exactly what 20 questions cannot resolve. Written down to be looked at again on the 100.
+
+    AND A DESIGN GAP IN THE LAB, which is the owner's to decide and was not worked around. Stage 7's goal says "prune or distil the ADAPTED large model, recover, then quantize at 8-bit and 4-bit". Asked what it would really do, the stage plans to prune the ORIGINAL 12B, quantize once, and never recover. The root cause is that a stage starts from the models named on it and there is no field anywhere meaning "start from what the previous stage made". Stage 5 produced an adapter rather than a whole model, so there is nothing to name even if that field existed.
+
+    Two ways out. Merge stage 5's adapter into a new 23 GB copy so it becomes a nameable model - which works today, costs 23 GB of disk, and leaves the gap in place for every future experiment. Or give a stage a way to name a previous stage's output, which is a change to the lab and fixes it for everyone. The second is the real fix.
+
+    It is also worth saying that the reason for pruning the adapted model rather than the original has weakened since the stage was written. Stage 5 measured that adapter at -5 points (likely -20 to +11) against the unadapted model. It is not a ceiling worth protecting. The strongest thing to shrink is the unadapted 12B with six capabilities at 18 of 20, which is exactly what the runs above used.
+  by: Claude Opus 5 (agent in the editor)
+  about:
+  - stage-6-shrink-the-adapted-large
+  - stage-7-the-final-test-run-once
 conclusion: ''
 local_only: false
 plan_lock: null

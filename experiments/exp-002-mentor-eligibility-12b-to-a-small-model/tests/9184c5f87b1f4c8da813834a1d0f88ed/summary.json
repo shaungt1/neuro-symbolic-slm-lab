@@ -1,0 +1,189 @@
+{
+  "cases": 20,
+  "answered": 20,
+  "correct": 18,
+  "ungraded": 0,
+  "graded": 20,
+  "accuracy": 0.9,
+  "range": [
+    0.699,
+    0.9721
+  ],
+  "failed": 0,
+  "truncated": 0,
+  "performance": {
+    "latency_ms_median": 115995,
+    "latency_ms_p95": 131846,
+    "first_text_ms_median": 48300,
+    "tokens_s_median": 1.13,
+    "peak_gpu_mb": 13682,
+    "rss_mb": 5272,
+    "input_tokens": 47234,
+    "output_tokens": 2648
+  },
+  "quality": {
+    "wrong_blocked": {
+      "hits": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "correct_blocked": {
+      "hits": 0,
+      "total": 18,
+      "rate": 0.0
+    },
+    "pairs_change": {
+      "hits": 6,
+      "total": 8,
+      "rate": 0.75
+    },
+    "pairs_stable": {
+      "hits": 2,
+      "total": 2,
+      "rate": 1.0
+    },
+    "content": {
+      "hits": 18,
+      "total": 20,
+      "rate": 0.9
+    },
+    "valid": {
+      "hits": 20,
+      "total": 20,
+      "rate": 1.0
+    },
+    "fields": {
+      "decision": {
+        "hits": 18,
+        "total": 20,
+        "rate": 0.9
+      },
+      "reason": {
+        "hits": 18,
+        "total": 20,
+        "rate": 0.9
+      },
+      "evidence": {
+        "hits": 19,
+        "total": 20,
+        "rate": 0.95
+      }
+    },
+    "assisted_decision": {
+      "hits": 19,
+      "total": 20,
+      "rate": 0.95
+    }
+  },
+  "classes": {
+    "labels": [
+      {
+        "label": "clarify",
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1,
+        "predicted": 0,
+        "right": 0
+      },
+      {
+        "label": "eligible",
+        "precision": 0.9,
+        "recall": 1.0,
+        "f1": 0.9473684210526315,
+        "support": 9,
+        "predicted": 10,
+        "right": 9
+      },
+      {
+        "label": "ineligible",
+        "precision": 0.875,
+        "recall": 1.0,
+        "f1": 0.9333333333333333,
+        "support": 7,
+        "predicted": 8,
+        "right": 7
+      },
+      {
+        "label": "insufficient",
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "support": 3,
+        "predicted": 2,
+        "right": 2
+      }
+    ],
+    "macro_precision": 0.6937,
+    "macro_recall": 0.6667,
+    "macro_f1": 0.6702,
+    "positive": {
+      "label": "eligible",
+      "precision": 0.9,
+      "recall": 1.0,
+      "f1": 0.9473684210526315,
+      "support": 9,
+      "predicted": 10,
+      "right": 9
+    },
+    "columns": [
+      "clarify",
+      "eligible",
+      "ineligible",
+      "insufficient"
+    ],
+    "confusion": [
+      [
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        9,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        7,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        2
+      ]
+    ]
+  },
+  "groups": {
+    "context": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "links": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "policy": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "stability": {
+      "hits": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "uncertainty": {
+      "hits": 2,
+      "total": 4,
+      "rate": 0.5
+    }
+  }
+}

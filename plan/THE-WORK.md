@@ -488,6 +488,70 @@ it would turn "the capabilities break the smallest model" into "this much capabi
 smallest model can carry". It is a new question rather than part of stage 6, so it is written down
 and not smuggled into a finished stage.
 
+### Stage 7: the shrunk 12B keeps its score, and runs thirteen times faster
+
+Measured 2 January 2027. The same 12B, the same six capabilities, the same 20 development questions
+as the 18-of-20 baseline, at three precisions. **Nothing pruned and no new model file written**, so
+precision is the only thing that differs between the three runs.
+
+| 12B, six capabilities | Fully right | Median a question | Peak on the card | Main memory |
+|---|---|---|---|---|
+| Full precision (bf16) | **18 of 20** | 267.3 s | does not fit — streamed | 22,793 MB |
+| 8-bit (int8) | **18 of 20** | 116.0 s | 13,682 MB — ~400 MB over | 5,272 MB |
+| 4-bit (nf4) | 17 of 20 | **20.0 s** | 8,518 MB — fits whole | 1,702 MB |
+
+Paired against full precision, question by question:
+
+| | Fixed | Broken | Chance of a fluke | Difference, 95% range |
+|---|---|---|---|---|
+| **8-bit** | 0 | 0 | 1.0 | **+0 points** (−13 to +13) |
+| **4-bit** | 1 | 2 | 1.0 | −5 points (−24 to +15) |
+
+**8-bit changed not one of the twenty answers.** 4-bit's −5 points cannot be told apart from no change
+at this sample size. **The owner's stated aim — that the 12B keeps its performance once shrunk — holds
+on this evidence.**
+
+**The speed is the bigger finding.** At full precision the 12B needs 22,711 MB of weights against a
+12,282 MB card, so it is streamed from main memory a layer at a time: 267 seconds a question. At
+4-bit it needs 7,268 MB, fits whole, and takes 20 seconds — **13.4× faster at no measurable cost in
+correctness.** What that unlocks: **the 100-question final test on the 12B goes from about 7.4 hours
+to about 33 minutes.** Stage 8 was in practice gated on this measurement and nobody had written that
+down.
+
+**8-bit is the odd one, and it is the card's fault rather than the method's.** It scores identically
+to full precision and is still slow, because its peak of 13,682 MB sits about 400 MB above the card
+and spills into shared memory. On a larger card 8-bit would be the obvious choice — same score, half
+the memory. On this one the useful shrink is 4-bit. Any report must say which, because "8-bit was
+slow" read without the card's size is a false statement about 8-bit.
+
+The two questions 4-bit lost are both from one family, `case-o3616-0` and `case-o3616-1`, and it
+gained `case-o7628-1`. One family moving is what 20 questions cannot resolve; written down to be
+looked at again on the 100.
+
+### Stage 7 cannot be run as its goal is written — this one is the owner's
+
+Its goal reads *"prune or distil the **adapted** large model, recover, then quantize at 8-bit and
+4-bit."* Asked what it would really do, the stage plans to prune the **original** 12B, quantize once,
+and never recover. Three mismatches, and the first is a gap in the lab rather than a forgotten
+setting:
+
+1. **A stage starts from the models named on it**, and this one names `12b`. There is no field
+   anywhere in a stage meaning "start from what the previous stage made", so *"the adapted large
+   model"* is not expressible. Stage 5 produced an adapter rather than a whole model, so there is
+   nothing to name even if that field existed.
+2. **No recovery-training step** between pruning and quantizing, though the goal asks for one.
+3. **One quantized model**, where the goal names two precisions.
+
+Nothing was built around this. Two ways out: merge stage 5's adapter into a new 23 GB copy so it
+becomes a nameable model — works today, costs 23 GB of disk, leaves the gap in place for every future
+experiment — or give a stage a way to name a previous stage's output, which is a change to the lab
+and fixes it for everyone. **The second is the real fix.**
+
+It is also worth saying the reason for pruning the *adapted* model has weakened since the stage was
+written: stage 5 measured that adapter at −5 points (likely −20 to +11) against the unadapted model.
+It is not a ceiling worth protecting. The strongest thing to shrink is the unadapted 12B with six
+capabilities at 18 of 20, which is exactly what the runs above used.
+
 
 ### Still not done
 

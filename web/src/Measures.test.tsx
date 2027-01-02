@@ -5,7 +5,7 @@ import { change, moved, share, type Cell, type Tracked } from "./Measures"
 type Row = Tracked["lines"][0]
 const line = (over: Partial<Row> = {}): Row => ({
   id: "accuracy", name: "Fully right", what: "", metric: "accuracy", role: "goal", target: 0.95,
-  lower: false, unit: "percent", cells: {}, measured: 0, needs: "", group: "Labels", ...over,
+  lower: false, unit: "percent", cells: {}, measured: 0, needs: "", group: "Labels", card: null, ...over,
 })
 const test = (id: string): Tracked["tests"][0] => ({
   id, name: id, model: "m", precision: "bf16", stage: null, stage_name: "", set: "Practice",

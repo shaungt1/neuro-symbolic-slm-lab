@@ -160,6 +160,16 @@ class Method(Card):
 
 
 class Measure(Card):
+    """One number a test can report, and everything a reader needs in order to trust it.
+
+    R12 asks every method to say what it is, how it works, what it needs, what it produces, why it
+    helps, what it costs, where it fails, and to give an example. A measure is held to the same
+    standard, because a number nobody can recalculate is not evidence. `formula`, `example`, `why`,
+    `cost` and `caution` below are that standard, and a measure the lab says is ready cannot leave
+    any of them out. They are written once, on this card, and the screen, the exported table and
+    the written report all read them from here, so the three can never disagree.
+    """
+
     type: Literal["measure"] = "measure"
     format: Literal[1] = 1
     id: str = Field(pattern=ID)
@@ -171,8 +181,22 @@ class Measure(Card):
     better: Literal["higher", "lower"]
     unit: str = ""
     needs: str = ""
-    caution: str = ""
+    # How it is worked out: first in plain words, then the arithmetic, matching what lab/measures.py
+    # actually does. If the code changes, this changes with it.
+    formula: str = ""
+    # The same arithmetic on small real numbers, so a reader can check the formula by following it.
+    example: str = ""
+    why: str = ""  # Why this number is worth taking in an experiment.
+    cost: str = ""  # What taking it costs: extra model calls, extra time, or nothing.
+    caution: str = ""  # Where it misleads. Every ready measure has one, because every measure has one.
     status: Literal["ready", "planned"] = "ready"
+
+    @model_validator(mode="after")
+    def explains_itself(self):
+        """A measure that cannot explain itself is planned, not ready (R12)."""
+        if self.status == "ready" and (gaps := [n for n in ("formula", "example", "why", "cost", "caution") if not getattr(self, n)]):
+            raise ValueError(f"a ready measure also needs {', '.join(gaps)}. Without them a reader cannot check the number")
+        return self
 
 
 class Rubric(Card):

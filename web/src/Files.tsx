@@ -13,7 +13,7 @@ import { Pick } from "./Pick"
 import { FileEditor, editable } from "./DataEdit"
 import { GraphEditor, GraphFromRecords } from "./GraphEdit"
 
-export const LOOSE = "Not in a collection"
+export const LOOSE = "Not in a group"
 
 /* Files under the names their owner gave them. A collection with nothing in it is left out, and
    anything in no collection is gathered at the end rather than hidden. */
@@ -66,8 +66,8 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
     <p>The lab reads each file and guesses what it is. Nothing joins this experiment until you press Add, so this is the moment to correct it.</p>
     <p>Get the type right: it decides how the file is checked, what can use it, and how its answers are marked. A question set also needs to say what it is for, because a set used for practice must never be the one used for the final score.</p></Tip></h3><p>The lab guessed what each file is. Correct it here. Nothing joins {key} until you press Add.</p>
     {held.files.map(f => <div className="held" key={f.id}><div className="row wrap"><input aria-label="Name" value={f.title} disabled={!!f.refused} onChange={e => change(f.id, { title: e.target.value })} />
-      <select aria-label="Type" value={f.kind} disabled={!!f.refused} onChange={e => kindOf(f.id, e.target.value)}>{kinds?.resources.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
-      {f.kind === "questions" && <select aria-label="Purpose" title={kinds?.splits[f.split]} value={f.split} onChange={e => change(f.id, { split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{s}</option>)}</select>}
+      <Pick aria-label="Type" value={f.kind} disabled={!!f.refused} onChange={e => kindOf(f.id, e.target.value)}>{kinds?.resources.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</Pick>
+      {f.kind === "questions" && <Pick aria-label="Purpose" title={kinds?.splits[f.split]} value={f.split} onChange={e => change(f.id, { split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{s}</option>)}</Pick>}
       <Button size="icon-sm" variant="ghost" title="Leave this file out" onClick={() => setSkip(s => s.includes(f.id) ? s.filter(x => x !== f.id) : [...s, f.id])} aria-label="Leave this file out">{skip.includes(f.id) ? <Upload /> : <Trash2 />}</Button></div>
       <small>{f.path}{f.report?.count != null && ` · ${plural(f.report.count, "item")}`}{skip.includes(f.id) && " · left out"}</small>
       {(f.refused || failed[f.id]) && <p className="failed">{f.refused || failed[f.id]}</p>}
@@ -109,9 +109,9 @@ export function Write({ view, done, close, start = "questions", only }: { view: 
   const spec = kinds?.resources.find(k => k.id === kind), offered = kinds?.resources.filter(k => !only || only.includes(k.id))
   async function save() { try { done(await send<View>("POST", `experiments/${view.experiment.id}/files`, { name, kind, text, split: spec?.split ? split : null })); close() } catch (e) { setError(say(e)) } }
   return <Dialog open onOpenChange={v => !v && (!text || window.confirm("Close without saving?")) && close()}><DialogContent className="reader sm:max-w-4xl"><DialogTitle>Write a file</DialogTitle><DialogDescription>It is checked, then saved in {view.folder}</DialogDescription>
-    <div className="fields"><Label text="Type"><select aria-label="Type" value={kind} onChange={e => setKind(e.target.value)}>{offered?.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select></Label>
+    <div className="fields"><Label text="Type"><Pick aria-label="Type" value={kind} onChange={e => setKind(e.target.value)}>{offered?.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</Pick></Label>
       <Label text="Name"><input aria-label="Name" value={name} onChange={e => setName(e.target.value)} placeholder={kind === "document" ? "notes.md" : "A short name"} /></Label>
-      {spec?.split && <Label text="Purpose" tip={kinds?.splits[split]}><select value={split} onChange={e => setSplit(e.target.value)}>{Object.keys(kinds!.splits).map(s => <option key={s}>{s}</option>)}</select></Label>}</div>
+      {spec?.split && <Label text="Purpose" tip={kinds?.splits[split]}><Pick value={split} onChange={e => setSplit(e.target.value)}>{Object.keys(kinds!.splits).map(s => <option key={s}>{s}</option>)}</Pick></Label>}</div>
     <Textarea className="code" aria-label="Contents" value={text} onChange={e => setText(e.target.value)} />
     <div className="row wrap"><Button disabled={!name.trim() || !text.trim()} onClick={save}>Save</Button>{spec?.example && <Button variant="secondary" onClick={() => setText(spec.example)}>Start from the example</Button>}</div><Problem text={error} />
     {spec && <details><summary>What this file must look like</summary><Shape kind={spec} /></details>}</DialogContent></Dialog>
@@ -135,7 +135,7 @@ export function Quality({ view }: { view: View }) {
 export function Build({ view, done }: { view: View; done: (v: View) => void }) {
   const tables = view.experiment.resources.filter(r => r.kind === "table"), meaning = view.experiment.resources.filter(r => r.kind === "ontology")
   const [form, set] = useState({ things: "", links: "", ontology: "", name: "" }), [error, setError] = useState("")
-  const pick = (k: "things" | "links" | "ontology", rows: Resource[], none: string) => <select aria-label={k} value={form[k]} onChange={e => set({ ...form, [k]: e.target.value })}><option value="">{none}</option>{rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+  const pick = (k: "things" | "links" | "ontology", rows: Resource[], none: string) => <Pick aria-label={k} value={form[k]} onChange={e => set({ ...form, [k]: e.target.value })}><option value="">{none}</option>{rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</Pick>
   return <section><div className="stack">{tables.length < 2 && <p className="note">This needs two files of the type Table. This experiment has {tables.length}. Add them on the Data tab first.</p>}<p>One table lists the things (id, label, kind, and a description if you have one). The other lists the links (source, relation, target).</p>
     <div className="fields"><Label text="Things">{pick("things", tables, "Choose…")}</Label><Label text="Links">{pick("links", tables, "Choose…")}</Label><Label text="Check against" tip="An ontology says which kinds of things exist and what each link may join. The graph is refused if it breaks these rules.">{pick("ontology", meaning, "Nothing")}</Label><Label text="Name of the graph"><input value={form.name} onChange={e => set({ ...form, name: e.target.value })} /></Label></div>
     <Problem text={error} /><Button size="sm" disabled={!form.things || !form.links || !form.name} onClick={async () => { setError(""); try { done(await send<View>("POST", `experiments/${view.experiment.id}/graphs`, { ...form, ontology: form.ontology || null })) } catch (e) { setError(say(e)) } }}><Network />Build the graph</Button></div></section>
@@ -165,8 +165,8 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
   return <><Popover><PopoverTrigger asChild><Button size="icon-sm" variant="ghost" title={"More for " + file.name} aria-label={"More for " + file.name}><MoreHorizontal /></Button></PopoverTrigger><PopoverContent align="end" className="stack flMenu">
     <Label text="Name"><input aria-label="File name" defaultValue={file.name} onBlur={e => e.target.value.trim() && e.target.value !== file.name && act(() => send("PATCH", url, { name: e.target.value }))} /></Label>
     <Label text="Note"><input aria-label="Note" defaultValue={file.note} onBlur={e => e.target.value !== file.note && act(() => send("PATCH", url, { note: e.target.value }))} /></Label>
-    <Label text="Collection" tip="Your own name for a group of files, so that twenty of them read as one thing. Type a new name to start a group, or leave it empty to belong to none.">
-      <input aria-label="Collection" list="collectionsHere" placeholder="None"
+    <Label text="Group" tip="Your own name for files that belong together. Type a new name to start a group, or leave it empty to belong to none.">
+      <input aria-label="Group" list="collectionsHere" placeholder="None"
         defaultValue={file.collection ?? ""}
         onBlur={e => e.target.value.trim() !== (file.collection ?? "") && act(() => send("PATCH", url, { collection: e.target.value.trim() }))} />
     </Label>
@@ -236,15 +236,15 @@ function Attaches({ file, view, save }: { file: Resource; view: View; save: (abo
 
 /* One file, wherever it is listed. The same row under a collection and under a type, so that
    changing how they are grouped never changes what you can do to one. */
-function Row({ f, view, done, kinds, setAbout, setOpen, setCheck, setEdit }: {
+function Row({ f, view, done, kinds, setAbout, setOpen, setCheck, setEdit, byType }: {
   f: Resource; view: View; done: (v: View) => void; kinds?: Kinds
-  setAbout: (id: string) => void; setOpen: (id: string) => void; setCheck: (id: string) => void; setEdit: (id: string) => void
+  setAbout: (id: string) => void; setOpen: (id: string) => void; setCheck: (id: string) => void; setEdit: (id: string) => void; byType?: boolean
 }) {
   return <div className="fileRow">
     <button onClick={() => setAbout(f.id)}><strong>{f.name}</strong>
       <small>{[f.count != null ? plural(f.count, "item") : size(f.bytes), f.made_by && "made by " + f.made_by].filter(Boolean).join(" · ")}</small>
       {(f.note || f.source) && <small>{f.note || f.source}</small>}</button>
-    {f.collection && <span className="tag">{f.collection}</span>}
+    {byType && f.collection && <span className="tag" title="The group you put it in">{f.collection}</span>}
     {f.split && <span className="tag" title={kinds?.splits[f.split]}>{PURPOSE[f.split] ?? f.split}</span>}
     {f.kind === "questions" && (f.reviewed_by
       ? <span className="tag f-ready"><CheckCircle2 aria-hidden />Answers confirmed</span>
@@ -269,18 +269,16 @@ export function DataTab({ view, done, open: tab }: { view: View; done: (v: View)
   const groups = useMemo(() => grouped(files, view.collections), [files, view.collections])
   return <><section><div className="row spread wrap"><div><h3>Data of this experiment<Tip title="Data of this experiment">
     <p>Every file this experiment holds, and no other experiment's. Click one to see where it came from, what is in it, and which capabilities and tests use it.</p>
-    <p>The dots beside a file rename it, describe it, put it in a collection, confirm its answers, or take it away. Group by collection to see them under your own names, or by type to see them under what the lab does with each.</p></Tip></h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => makeGraph("new")}><Network />Draw a knowledge graph</Button><Button variant="secondary" onClick={() => makeGraph("records")}><Network />Make a graph for each question</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
+    <p>The dots beside a file rename it, describe it, put it in a group, confirm its answers, or take it away. Show them by your own groups, or by type to see them under what the lab does with each.</p></Tip></h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => makeGraph("new")}><Network />Draw a knowledge graph</Button><Button variant="secondary" onClick={() => makeGraph("records")}><Network />Make a graph for each question</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
 
-    {(view.collections ?? []).length > 0 && <fieldset className="stPicks"><legend>How to group these files</legend>
-      <p>By collection shows them under the names you gave. By type shows them under what the lab does with each.</p>
-      <div className="row wrap">{([["collection", "By collection"], ["kind", "By type"]] as const).map(([id, name]) =>
-        <Button key={id} size="sm" variant={by === id ? "default" : "secondary"} aria-pressed={by === id} onClick={() => setBy(id)}>{name}</Button>)}</div></fieldset>}
-    {by === "collection" && groups.map(([name, mine]) => <div key={name}><h4>{name} <small>{mine.length}</small></h4>
-      <p className="quiet">{name === LOOSE ? "Not in any collection yet. Use the dots beside a file to put it in one." : `${plural(mine.length, "file")} you grouped under this name.`}</p>
+    {(view.collections ?? []).length > 0 && <div className="row wrap flShow"><span>Show the {plural(files.length, "file")}</span><div className="segmented" role="group" aria-label="How the files are grouped">{([["collection", "By your groups", "Under the names you gave them"], ["kind", "By type", "Under what the lab does with each"]] as const).map(([id, name, what]) =>
+      <button key={id} className={by === id ? "on" : ""} aria-pressed={by === id} title={what} onClick={() => setBy(id)}>{name}</button>)}</div></div>}
+    {by === "collection" && groups.map(([name, mine]) => <div key={name} className="flGroup"><h4>{name} <small>{mine.length}</small></h4>
+      {name === LOOSE && <p className="quiet">Use the dots beside a file to put it in a group.</p>}
       {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} setEdit={setEdit} />)}</div>)}
-    {by === "kind" && kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name} <small>{mine.length}</small></h4><p className="quiet">{k.what}</p>
-      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} setEdit={setEdit} />)}</div> })}
-    {!files.length && <div className="stEmpty"><strong>There is no data yet</strong><p>Add questions with the right answers first. Every score comes from them. You can also hand the data brief from the Tools tab to another person or AI, and bring back what they make.</p><div><Button onClick={() => add(true)}><FileUp />Add data</Button></div></div>}</section>
+    {by === "kind" && kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id} className="flGroup"><h4>{k.name} <small>{mine.length}</small></h4><p className="quiet">{k.what}</p>
+      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} setEdit={setEdit} byType />)}</div> })}
+    {!files.length && <div className="stEmpty"><strong>There is no data yet</strong><p>Add questions with the right answers first. Every score comes from them. You can also hand a description of what is needed, from the Tools tab, to another person or AI, and bring back what they make.</p><div><Button onClick={() => add(true)}><FileUp />Add data</Button></div></div>}</section>
     {sets.length > 0 && <section><h3>Which questions are used for what<Tip title="Why more than one set">A model that has seen a question while it was trained or tuned can answer it from memory. So the questions are kept apart: some to work with, and some that stay closed until the end.</Tip></h3>
       <div className="table stTable"><table><thead><tr><th scope="col">Purpose</th><th scope="col">What it is for</th><th scope="col">In this experiment</th></tr></thead><tbody>{Object.entries(kinds?.splits ?? {}).map(([id, text]) => { const mine = sets.filter(f => f.split === id); return <tr key={id}><th scope="row">{PURPOSE[id] ?? id}</th><td>{text}</td><td>{mine.length ? mine.map(f => `${f.name} (${plural(f.count ?? 0, "question")})`).join(", ") : "None"}</td></tr> })}</tbody></table></div></section>}
     {adding && <Dialog open onOpenChange={v => { if (!v) { add(false); setHeld(undefined) } }}><DialogContent className="reader sm:max-w-3xl"><DialogTitle>Add data to {view.experiment.name}</DialogTitle><DialogDescription>{held ? "Step 2 of 2. Say what each file is. Nothing is added until you press the button at the bottom." : "Step 1 of 2. Bring your files as JSON, JSONL, CSV, Excel, YAML or one zip. They stay on this computer and are only added to this experiment."}</DialogDescription>
@@ -305,7 +303,7 @@ function AboutFile({ file, view, done, close, read, confirm, open }: { file: Res
     <dl className="stFacts"><div><dt>How much</dt><dd>{a?.facts.map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ") || size(file.bytes)}</dd></div><div><dt>Added</dt><dd>{when(file.added)}</dd></div><div><dt>Made by</dt><dd>{file.made_by || "Not written down"}</dd></div>
       {file.kind === "questions" && <div><dt>Answers</dt><dd>{file.reviewed_by ? `Confirmed by ${file.reviewed_by} on ${when(file.reviewed_at)}` : "Not confirmed yet"} <Button size="xs" variant="secondary" onClick={confirm}>{file.reviewed_by ? "Change" : "Confirm"}</Button></dd></div>}
       <div><dt>Since it was added</dt><dd>{a ? a.unchanged ? "Unchanged" : "Changed outside the lab. Check it in before you use it" : "…"}</dd></div><div><dt>Used by</dt><dd>{a?.uses.length ? a.uses.map((u, i) => <button key={i} className="linkish" onClick={() => open(u.tab)}>{u.where}: {u.name}</button>) : a ? "Nothing yet" : "…"}</dd></div></dl>
-    <div className="fields"><Label text="Name"><input value={d.name} onChange={e => put({ name: e.target.value })} /></Label>{file.kind === "questions" && <Label text="Purpose" tip={kinds?.splits[d.split ?? ""]}><select value={d.split ?? ""} onChange={e => put({ split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{PURPOSE[s] ?? s}</option>)}</select></Label>}<Label text="Where the facts come from"><input value={d.source} onChange={e => put({ source: e.target.value })} /></Label></div>
+    <div className="fields"><Label text="Name"><input value={d.name} onChange={e => put({ name: e.target.value })} /></Label>{file.kind === "questions" && <Label text="Purpose" tip={kinds?.splits[d.split ?? ""]}><Pick value={d.split ?? ""} onChange={e => put({ split: e.target.value })}>{Object.keys(kinds?.splits ?? {}).map(s => <option key={s} value={s}>{PURPOSE[s] ?? s}</option>)}</Pick></Label>}<Label text="Where the facts come from"><input value={d.source} onChange={e => put({ source: e.target.value })} /></Label></div>
     <Label text="What this file is, in your own words"><Textarea value={d.note} placeholder="For example: cases we wrote ourselves, two versions of each, to see whether one changed fact changes the decision." onChange={e => put({ note: e.target.value })} /></Label>
     <div className="row wrap">{dirty && <Button size="sm" onClick={save}>Save the description</Button>}<Button size="sm" variant="secondary" onClick={read}><BookOpen />Read the file</Button></div>
     {a?.problem && <p className="failed">Its contents could not be described: {a.problem}</p>}{a?.closed && <p className="notice">This is the final test, and it has not been used yet. Its contents are not shown here, because looking at them would spoil it.</p>}
@@ -318,7 +316,7 @@ export function DocumentsTab({ view, done }: { view: View; done: (v: View) => vo
   const { models } = useLab()
   const [held, setHeld] = useState<Held>(), [write, setWrite] = useState(false)
   const key = view.experiment.id, files = view.experiment.resources.filter(r => r.kind === "document").map(r => ({ ...r, experiment: key }))
-  return <><section><div className="row spread wrap"><h3>Supporting documents<Tip title="Supporting documents">Papers, briefs, notes and pictures that explain this experiment. They never enter a prompt unless you connect one to the Document lookup capability. Use the dots under a document to say which models it is about.</Tip></h3><Button size="sm" variant="secondary" onClick={() => setWrite(true)}><PenLine />Write a note</Button></div>
+  return <><section><div className="row spread wrap"><h3>Supporting documents<Tip title="Supporting documents">Papers, notes and pictures that explain this experiment. They never enter a prompt unless you connect one to the Document lookup capability. Use the dots under a document to say which models it is about.</Tip></h3><Button size="sm" variant="secondary" onClick={() => setWrite(true)}><PenLine />Write a note</Button></div>
     <DocumentGrid files={files} names={Object.fromEntries(models.map(m => [m.id, m.name]))} saved={done} tools={f => <Actions file={f} view={view} done={done} />} />
     {!held && <Drop view={view} onHeld={h => setHeld({ ...h, files: h.files.map(f => ({ ...f, kind: "document", report: { kind: "document", count: null, errors: [], notes: [], preview: f.report?.preview ?? "" } })) })} text={files.length ? "Add more documents" : "Drop documents here, or choose them"} />}</section>
     {held && <Review view={view} held={held} setHeld={setHeld} done={done} />}

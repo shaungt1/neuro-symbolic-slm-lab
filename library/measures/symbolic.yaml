@@ -8,6 +8,25 @@
   shape: rate
   better: higher
   needs: An experiment whose marking scores this part of the answer on its own
+  formula: >-
+    Only the part of the answer that restates what was asked is marked: the values the model pulled
+    out of the question, against the values the question really contains. Every field has to match.
+    The value is the share of questions where they all did, with a 95% Wilson interval.
+  example: >-
+    A question gives a parcel's weight, the depot it last passed through, and the date it was
+    promised for. The model reports the weight and the date correctly but names the wrong depot, so
+    that question scores nought here even though its final answer happened to be right. Over 40
+    questions, 35 read every field correctly: 35 / 40 = 0.875, likely between 0.739 and 0.945.
+  why: >-
+    It divides the two failures that look identical from the outside. A model that reads the
+    question wrongly and then reasons perfectly needs better reading; a model that reads it
+    correctly and answers wrongly needs better rules. Without this number the same wrong answer
+    sends you to work on the wrong half of the system.
+  cost: Nothing beyond marking that already scores the parts separately.
+  caution: >-
+    It only exists when the experiment's marking scores this part on its own; otherwise the cell
+    stays a dash, which is not a nought. A high score here beside a low decision score is not a
+    failed run — it is the most useful result the measure can give you.
 - type: measure
   format: 1
   id: decision
@@ -18,6 +37,26 @@
   shape: rate
   better: higher
   needs: An experiment whose marking scores the decision on its own
+  formula: >-
+    The decision part of the answer is marked on its own, against the expected decision and the
+    reason the expected answer gives for it. Both have to match: the right outcome reached through
+    the wrong rule does not count. The value is the share of questions where both matched, with a
+    95% Wilson interval.
+  example: >-
+    Of 40 questions the model says "late" or "on time" correctly on 36. On 4 of those it names a
+    rule that does not in fact apply — it calls a parcel late for missing a depot cut-off when the
+    promised date had not yet passed. This measure reads 32 / 40 = 0.800, likely between 0.652 and
+    0.895, while an outcome-only count would read 0.900. The gap of 4 is the answers that were right
+    by accident.
+  why: >-
+    A right outcome for a wrong reason will not survive the first question that differs slightly,
+    and in a regulated use case it cannot be defended at all. This is the measure that refuses to
+    give credit for luck.
+  cost: Nothing beyond marking that already scores the parts separately.
+  caution: >-
+    It is stricter than accuracy and will always read lower, so the two are never compared with one
+    another as though they were the same scale. It also depends entirely on the expected answers
+    naming the right reason; if those were written loosely, this measures the looseness.
 - type: measure
   format: 1
   id: evidence
@@ -28,6 +67,24 @@
   shape: rate
   better: higher
   needs: An experiment whose marking scores the evidence on its own
+  formula: >-
+    The facts the answer cites are compared with the facts the expected answer depends on. The
+    question counts only when the set matches: a missing fact fails, and so does an extra one that
+    the outcome does not rest on. The value is the share of questions where it matched, with a 95%
+    Wilson interval.
+  example: >-
+    The expected answer rests on two scan records. The model cites those two and a third that is
+    true but has no bearing on the outcome: that question scores nought. Over 40 questions, 29 cite
+    exactly the right set: 29 / 40 = 0.725, likely between 0.572 and 0.839.
+  why: >-
+    It is what makes an answer checkable by somebody who was not there. An outcome with no evidence
+    cannot be audited, and an outcome with padded evidence cannot be trusted either, because the
+    citation no longer tells you what the answer actually used.
+  cost: Nothing beyond marking that already scores the parts separately.
+  caution: >-
+    Counting an extra correct fact as a failure is deliberate but harsh, and a model that lists
+    everything it was given will score near nought here while being right throughout. Read a few
+    answers before deciding whether the low score is padding or a genuine fault.
 - type: measure
   format: 1
   id: assisted_decision
@@ -38,6 +95,28 @@
   shape: rate
   better: higher
   needs: The capability Rule engine decides
+  formula: >-
+    The model reads the question into fields, code applies the rules to those fields, and the
+    outcome the code reaches is marked against the expected one. The model's own stated decision is
+    not used. The value is the share of questions where the code's outcome was right, with a 95%
+    Wilson interval.
+  example: >-
+    The model's own answers are right on 32 of 40 questions. Handing its field values to the rule
+    engine instead gives the right outcome on 37 of 40, so this reads 0.925 against 0.800. The 5
+    recovered questions are ones the model read correctly and then reasoned about badly. On the
+    3 still wrong it read a field wrongly — the wrong depot, the wrong promised date — and no amount
+    of correct rule-following can fix that.
+  why: >-
+    It measures the whole point of putting a rule engine behind a model: the model does the reading,
+    which it is good at, and code does the deciding, which it does without exception. The difference
+    between this and the plain decision score is exactly what the rule engine bought.
+  cost: >-
+    One run of the rule engine per question, on values the model already produced. Milliseconds,
+    no extra model call.
+  caution: >-
+    It is capped by Request understood. A field read wrongly produces a confident, exactly
+    rule-following, wrong answer, and those are harder to spot than a model that hedges. This number
+    is read with that one beside it, never alone.
 - type: measure
   format: 1
   id: wrong_blocked
@@ -48,6 +127,26 @@
   shape: rate
   better: higher
   needs: The capability Answer checking
+  formula: >-
+    Count only the answers that were in fact wrong. Of those, the share where at least one automatic
+    check failed, so the answer would have been stopped rather than returned. Answers with no checks
+    recorded are left out. The likely range is a 95% Wilson interval over the wrong answers.
+  example: >-
+    8 of 40 answers are wrong. The checks fail on 6 of them. The measure is 6 / 8 = 0.750, likely
+    between 0.409 and 0.929 — eight answers cannot support more precision than that. The 2 that
+    slipped through are the ones worth reading.
+  why: >-
+    A model that is wrong one time in five can still be safe to deploy if it knows when it is wrong.
+    This is the measure that says whether the safety net is real, and it is the number a reviewer
+    asks for before a model is allowed near a decision.
+  cost: >-
+    One run of each check per answer, after the answer exists. No extra model call unless a check
+    is itself a model.
+  caution: >-
+    It is a share of the wrong answers, so it rests on however many of those there were — often a
+    handful, with a range wide enough to be nearly useless. And it cannot be read without Right
+    answers blocked beside it: a check that rejects everything scores 1.000 here and stops the model
+    working.
 - type: measure
   format: 1
   id: correct_blocked
@@ -58,6 +157,24 @@
   shape: rate
   better: lower
   needs: The capability Answer checking
+  formula: >-
+    Count only the answers that were in fact right. Of those, the share where at least one automatic
+    check failed anyway, so a correct answer would have been thrown away. The likely range is a 95%
+    Wilson interval over the right answers.
+  example: >-
+    32 of 40 answers are right and the checks fail on 3 of them. The measure is 3 / 32 = 0.094,
+    likely between 0.032 and 0.242. Together with catching 6 of the 8 wrong answers, the checks
+    trade 3 good answers for 6 bad ones stopped — which is a good trade in most use cases and a bad
+    one where a refusal costs more than a mistake.
+  why: >-
+    It is the cost of the safety net, and the pair of numbers is the only honest way to describe a
+    check. Either one on its own can be made perfect by a check that does nothing or one that refuses
+    everything.
+  cost: The same run of the checks. Both numbers come from one pass.
+  caution: >-
+    A check that rejects the known-right answer on most questions is not cautious, it is broken, and
+    this measure is where that shows up. If it is high, read the failing checks before changing
+    anything about the model: the fault is usually in the check.
 - type: measure
   format: 1
   id: pairs_change
@@ -68,6 +185,30 @@
   shape: rate
   better: higher
   needs: Questions with pair and pair_expects
+  formula: >-
+    Questions are grouped by the pair they belong to. A pair counts as passed only when both of its
+    two questions were answered correctly; one right and one wrong scores nought for the pair, and so
+    does a pair with an answer missing. The value is the share of pairs that passed, with a 95%
+    Wilson interval over the pairs — not over the questions, of which there are twice as many.
+  example: >-
+    20 pairs, each two questions differing in one fact that flips the outcome — the same parcel,
+    promised for a date before and after it actually arrived. The model answers 34 of the 40
+    questions correctly, which alone reads 0.850. But the 6 wrong answers fall in 6 different pairs,
+    so only 14 pairs passed: 14 / 20 = 0.700, likely between 0.481 and 0.855. The model is right
+    most of the time and notices the difference that matters in seven cases out of ten.
+  why: >-
+    It is the only measure in this lab that can tell reasoning from a good guess. A model that has
+    learned which answer is usually right will score well on accuracy and badly here, because
+    guessing the same way twice fails a pair every time.
+  cost: >-
+    Twice the model calls of a single question, because both versions have to be asked. Writing the
+    pairs is the real cost, and it is a person's work, not the machine's.
+  caution: >-
+    It reads lower than accuracy on the same answers, and this is not pessimism: a pair is a harder
+    question than either half of it. It also rests on half as many observations as the question
+    count suggests, so the likely range is correspondingly wide. And it depends entirely on the
+    pairs being genuinely minimal — if the two questions differ in two things, the measure no longer
+    says what it claims.
 - type: measure
   format: 1
   id: pairs_stable
@@ -78,3 +219,26 @@
   shape: rate
   better: higher
   needs: Questions with pair and pair_expects
+  formula: >-
+    The same counting as Pairs that should change, over the pairs whose two questions differ in
+    something that must not alter the answer. A pair passes only when both questions were answered
+    correctly. The value is the share of such pairs that passed, with a 95% Wilson interval over the
+    pairs.
+  example: >-
+    12 pairs differ only in the customer's name, the order of the sentences or the way the date is
+    written, and the expected answer is the same in both. The model answers 9 of the 12 pairs
+    consistently and correctly. The measure is 9 / 12 = 0.750, likely between 0.468 and 0.911. The 3
+    that failed are cases where rewording the question changed the answer, which no rule of the task
+    permits.
+  why: >-
+    It catches the model keying on something it was never supposed to look at. Where its partner
+    measure finds guessing, this one finds sensitivity to wording, ordering and irrelevant detail —
+    the faults that survive every ordinary test and then appear in production as answers that change
+    for no reason.
+  cost: >-
+    Twice the model calls of a single question, and the pairs have to be written by somebody who
+    knows which differences are supposed not to matter.
+  caution: >-
+    Both halves must really be equivalent. A pair that changes a detail the rules do turn on is a
+    wrong pair, and this measure will blame the model for getting it right. Check the pairs before
+    you believe a low score.

@@ -10,7 +10,7 @@ flow:
 - {name: Capabilities, icon: change, what: "You define or choose what is added to the model."}
 - {name: Result, icon: test, what: "Tests, history and notes show what happened and why."}
 parts:
-- {name: Overview, at: "tab:Overview", what: "The question, the kind of work and a list of what is still missing.", how: "Work through the list from top to bottom. Steps that are marked optional do not block anything. You can also export the whole experiment as a zip file here."}
+- {name: Overview, at: "tab:Overview", what: "What the experiment is for, what counts as success, its stages, and how far the work has got.", how: "Press Edit the objective to change it. Nothing has to be ticked off. You can also export the whole experiment as a zip file here."}
 - {name: Stages, at: "tab:Stages", what: "The steps of the work, one after another.", how: "Open a stage to plan it, run it and write down what came out. Each attempt is kept, whether you use it or not."}
 - {name: Models, at: "tab:Models", what: "The models this experiment uses, and the ones it made.", how: "Add an original here before you use it. An original is shared, and it is never changed."}
 - {name: Data, at: "tab:Data", what: "The questions, training examples, rules and graphs of this experiment.", how: "Drop in files or a zip. The lab guesses the type, checks the content, and adds nothing until you confirm."}
@@ -20,10 +20,11 @@ parts:
 - {name: Code, at: "tab:Code", what: "The experiment's own scripts.", how: "Read, change and run a script here. The files of the experiment are read again afterwards."}
 - {name: Tests, at: "tab:Tests", what: "The results of every test of this experiment.", how: "Read and compare results here. To set up a new test, use the page Tests in the menu."}
 - {name: History, at: "tab:History", what: "What was done, and when.", how: "Use it to find out how a result came about."}
-- {name: Notes, at: "tab:Notes", what: "Your own conclusions, and the written report.", how: "Write down what you found. The report is put together from the saved records, and it also says what it cannot show."}
+- {name: Notes, at: "tab:Notes", what: "Your own notes, and the conclusion.", how: "Press Edit and write down what you found. Both texts are printed in the report."}
+- {name: Report, at: "tab:Report", what: "The whole experiment as one document.", how: "Press Build the report. It is put together from the saved records, and it also says what it cannot show. Download it, or build it again after a change."}
 tasks:
 - {name: Set up an experiment from nothing, steps: ["Open Overview and write down your question and what you expect.", "Open Models and add at least one original.", "Open Data and add a set of questions with the right answers.", "Go to the page Tests and test the plain model first.", "Open Capabilities and add one thing.", "Test again and compare the two results."]}
-- {name: Get data from somebody else, steps: ["Open Overview and press Download the brief.", "Give the brief to a person or to another AI. It explains exactly what is needed.", "Upload the zip that comes back on the tab Data.", "Read what the check found, and then confirm."]}
+- {name: Get data from somebody else, steps: ["Open Data and press Download it as a file, under Ask the assistant to draft data.", "Give that file to a person or to another AI. It explains exactly what is needed.", "Upload the zip that comes back on the tab Data.", "Read what the check found, and then confirm."]}
 rules:
 - What you make in an experiment is private to it. Only you can share it, with a switch.
 - Test questions and demo questions are never used for training.

@@ -127,3 +127,42 @@ def test_running_again_uses_the_same_settings(fresh, monkeypatch):
 def test_the_steps_of_an_answer_are_kept_without_the_prompt_twice():
     kept = benchmark.steps_of([dict(label="Exact prompt", detail="x", ms=0), dict(label="Model ready", detail="y" * 9000, ms=5)])
     assert [t["label"] for t in kept] == ["Model ready"] and len(kept[0]["detail"]) == 4000
+
+
+def test_every_measure_explains_how_it_is_worked_out():
+    """R12 for a measure: a number nobody can recalculate is not evidence.
+
+    The card model refuses a ready measure that leaves any of the five out, so this would pass on
+    the schema alone. What it adds is that the words are really words: a card cannot satisfy the
+    standard with "see above" in five fields, and the worked example has to contain arithmetic, which
+    is the part somebody can check the formula against.
+    """
+    for key, card in library.cards("measures")[0].items():
+        if card.status != "ready":
+            continue
+        for name, least in (("formula", 12), ("example", 12), ("why", 10), ("cost", 4), ("caution", 10)):
+            # `cost` is allowed to be short, because for most measures the honest answer is that
+            # they cost nothing; it still has to say what it is that costs nothing.
+            text = getattr(card, name)
+            assert len(text.split()) >= least, f"{key}: {name} is too short to explain anything"
+        assert any(c.isdigit() for c in card.example), f"{key}: the example has no numbers to follow"
+        # A share or a score is worked out from other numbers, so its example has to show the
+        # working. A plain reading — a median time, a peak in memory — has nothing to divide, and
+        # inventing arithmetic for it would be worse than leaving it out.
+        if card.shape in ("rate", "score"):
+            assert any(s in card.example for s in ("/", "=", "x ")), f"{key}: the example shows no arithmetic"
+
+
+def test_no_measure_card_carries_the_wording_of_one_use_case():
+    """R8: the shared library is public and belongs to no experiment.
+
+    A worked example needs something concrete to count, so the cards all count the same neutral
+    thing. This is here because the first draft of them counted the owner's own use case, which is
+    local only, and nothing in the schema would have noticed.
+    """
+    from lab import paths
+
+    for path in sorted((paths.ROOT / "library" / "measures").glob("*.yaml")):
+        words = path.read_text("utf8").lower()
+        for word in ("eligib", "applicant", "claimant", "mentor"):
+            assert word not in words, f"{path.name} names one use case: {word}"

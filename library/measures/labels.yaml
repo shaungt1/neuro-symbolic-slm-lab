@@ -8,6 +8,25 @@
   shape: rate
   better: higher
   needs: A label chosen as the positive one on the Overview page
+  formula: >-
+    Count every answer where the model gave the positive label. Of those, count how many really were
+    that label. Precision is the second number divided by the first. The likely range comes from
+    drawing the same questions again 1,000 times with replacement and taking the middle 95% of the
+    results, because a ratio of two counts has no simple interval.
+  example: >-
+    The model says "late" 16 times. 9 of those parcels really were late and 7 were not. Precision is
+    9 / 16 = 0.563, and its likely range is about 0.33 to 0.78, because 16 answers is not many. Had
+    it said "late" only twice and been right both times, precision would read 1.000 on two
+    answers.
+  why: >-
+    It is the price of a wrong yes. Where acting on the answer costs something — approving a claim,
+    recommending a treatment, flagging a person — precision is what says how often that cost is paid
+    for nothing.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    Precision can be bought by saying yes less often, and the worked example above shows how far
+    that goes: two answers, both right, a perfect score, and a useless model. It is never read
+    without Recall beside it.
 - type: measure
   format: 1
   id: recall
@@ -18,6 +37,22 @@
   shape: rate
   better: higher
   needs: A label chosen as the positive one on the Overview page
+  formula: >-
+    Count every question whose right answer is the positive label. Of those, count how many the
+    model also labelled positive. Recall is the second number divided by the first, and its likely
+    range is a 95% Wilson interval over those questions only.
+  example: >-
+    24 of the 40 parcels really were late. The model finds 9 of them. Recall is 9 / 24 = 0.375,
+    likely between 0.212 and 0.573. The 15 it missed are the late parcels it reported as having
+    arrived on time.
+  why: >-
+    It is the price of a missed yes, which in most real use cases is the mistake nobody sees. A
+    wrong approval gets noticed and reversed; a wrong refusal usually does not come back.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    Recall can be bought by saying yes to everything, which is the mirror of the trap in Precision.
+    A model that calls all 40 parcels late scores 1.000 here. The two are read as a pair, or
+    through F1, which combines them.
 - type: measure
   format: 1
   id: f1
@@ -28,7 +63,25 @@
   shape: rate
   better: higher
   needs: A label chosen as the positive one on the Overview page
-  caution: Can hide which of the two is bad. Read both.
+  formula: >-
+    Twice the number of correct positive answers, divided by the number of times the model said
+    positive plus the number of questions that really are positive. That is the harmonic mean of
+    Precision and Recall: it sits nearer whichever of the two is worse, instead of averaging them
+    out. The likely range is taken by resampling the same questions 1,000 times.
+  example: >-
+    With 9 correct out of 16 claimed and 24 really late, F1 is 2 x 9 / (16 + 24) = 18 / 40 = 0.450.
+    A plain average of precision 0.563 and recall 0.375 would give 0.469, slightly kinder. A model
+    with precision 1.000 and recall 0.100 averages to 0.550 but has an F1 of
+    2 x 0.100 / (1.000 + 0.100) = 0.182, which is the honest figure.
+  why: >-
+    It is the single number to optimize when a wrong yes and a missed yes cost roughly the same,
+    and it cannot be gamed by either of the two tricks that Precision and Recall fall for on their
+    own.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    It hides which of the two is bad, and those need different fixes: poor precision is usually an
+    over-eager rule or threshold, poor recall is usually missing knowledge. An F1 in a report
+    always has precision and recall printed beside it.
 - type: measure
   format: 1
   id: false_positives
@@ -39,6 +92,22 @@
   shape: rate
   better: lower
   needs: A label chosen as the positive one on the Overview page
+  formula: >-
+    Count only the questions whose right answer is not the positive label. Of those, the share the
+    model labelled positive anyway. The likely range is a 95% Wilson interval over those questions.
+  example: >-
+    16 of the 40 parcels arrived on time. The model calls 7 of them late. The measure is
+    7 / 16 = 0.438, likely between 0.231 and 0.668. The same 7 answers are what pulled Precision
+    down to 0.563.
+  why: >-
+    Stated as a share of the cases that were really negative, it does not move when the mix of the
+    question set changes, which Precision does. That makes it the right number to hold steady as a
+    guard while something else is being improved.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    Do not read it as a share of all questions. A set with few negative cases in it will swing this
+    number wildly on one or two answers, and the likely range is the only honest guide to how much
+    weight it can carry.
 - type: measure
   format: 1
   id: false_negatives
@@ -49,6 +118,23 @@
   shape: rate
   better: lower
   needs: A label chosen as the positive one on the Overview page
+  formula: >-
+    Count only the questions whose right answer is the positive label. Of those, the share the model
+    did not label positive. It is exactly one minus Recall, over the same questions, with a 95%
+    Wilson interval.
+  example: >-
+    24 parcels really were late and the model finds 9, so 15 are missed. The measure is
+    15 / 24 = 0.625, likely between 0.427 and 0.788. Recall on the same answers is 0.375, and
+    0.625 + 0.375 = 1.
+  why: >-
+    It states the same fact as Recall in the direction a person usually cares about, and it can be
+    given a ceiling on a scorecard — at most this many missed — where Recall would need a floor.
+    Some use cases are easier to write down one way round than the other.
+  cost: Nothing. It is the complement of a number already counted.
+  caution: >-
+    Because it is one minus Recall, putting both on a scorecard gives the same fact two lines and
+    makes a change look twice as large as it was. Choose whichever reads better for the use case and
+    leave the other off.
 - type: measure
   format: 1
   id: macro_precision
@@ -59,6 +145,23 @@
   shape: rate
   better: higher
   needs: Questions with one label each
+  formula: >-
+    Precision is worked out separately for every label that really occurs in the question set, and
+    the measure is the plain average of those, each label counting once whatever its size. Labels the
+    model never used contribute nought rather than being skipped.
+  example: >-
+    Three labels. "Late" occurs 30 times with precision 0.90, "on time" 8 times with precision 0.75,
+    and "never arrived" twice with precision 0.00 because the model never chose it. The average is
+    (0.90 + 0.75 + 0.00) / 3 = 0.550, while precision on the common label alone reads 0.90.
+  why: >-
+    It stops the common label from carrying the score. Where a rare label is the interesting one —
+    the exception, the refusal, the case a person has to look at — this is the measure that notices
+    it is being ignored.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    A label with three examples in the set gets the same weight as one with three hundred, so a
+    single answer can move the whole measure. Check how many questions each label has before reading
+    it, and never use it with labels that occur once or twice.
 - type: measure
   format: 1
   id: macro_recall
@@ -69,6 +172,22 @@
   shape: rate
   better: higher
   needs: Questions with one label each
+  formula: >-
+    Recall is worked out separately for every label that really occurs in the question set, and the
+    measure is the plain average of those, each label counting once whatever its size.
+  example: >-
+    "Late" occurs 30 times and 27 are found, recall 0.90. "On time" occurs 8 times and 6 are found,
+    recall 0.75. "Never arrived" occurs twice and neither is found, recall 0.00. The average is
+    (0.90 + 0.75 + 0.00) / 3 = 0.550. Overall accuracy across the 40 questions is 33 / 40 = 0.825,
+    which says nothing about the two parcels that were never found.
+  why: >-
+    It is the measure that answers "does this model ever notice the rare case", which is usually the
+    case the whole use case exists for. An overall score cannot answer it.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    As with its precision counterpart, a rare label swings it hard. It is also blind to what the
+    wrong answers were: a model that calls every unclear case "late" and one that calls them all
+    "on time" can score the same here and behave very differently in use.
 - type: measure
   format: 1
   id: macro_f1
@@ -79,6 +198,23 @@
   shape: rate
   better: higher
   needs: Questions with one label each
+  formula: >-
+    F1 is worked out separately for every label that really occurs, and the measure is the plain
+    average of those, each label counting once whatever its size. The likely range comes from
+    resampling the same questions 1,000 times.
+  example: >-
+    With per-label F1 of 0.90, 0.75 and 0.00 the measure is (0.90 + 0.75 + 0.00) / 3 = 0.550. Add
+    200 more "late" questions
+    that the model gets right and it barely moves, because the rare labels still count a third each.
+    Plain accuracy over the same set would climb from 0.825 towards 0.97.
+  why: >-
+    It is the fairest single number for a task with several labels, and the one to report when the
+    labels are not equally common — which they almost never are in a real use case.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    It averages away which label is failing, and the per-label table is what says that. A macro F1
+    of 0.55 can mean every label is mediocre or two are perfect and one is dead; those are not the
+    same model.
 - type: measure
   format: 1
   id: mcc
@@ -89,7 +225,29 @@
   shape: score
   better: higher
   needs: Questions with one label each
-  caution: 0 is guessing, 1 is perfect, below 0 is worse than guessing.
+  formula: >-
+    Built from the whole table of right labels against said labels. The number of correct answers
+    times the number of questions, less the sum over labels of how often the model said that label
+    times how often it really occurred, divided by the square root of two balance terms: the number
+    of questions squared less the sum of the squared said-counts, times the same with the real
+    counts. This is the Matthews correlation coefficient generalised to several labels
+    (Gorodkin 2004).
+  example: >-
+    38 of 40 parcels were late and the model answers "late" every time. Accuracy is
+    38 / 40 = 0.950 and looks excellent. MCC has no value at all and the cell shows a dash: the
+    model used one label for everything, so there is no variation in its answers to correlate with
+    the truth, and the arithmetic divides by nought. A second model that answers 34 of 40 correctly
+    while finding both of the on-time parcels scores 0.850 on accuracy and 0.327 here. It is the
+    worse model by accuracy and the only one of the two whose answers carry any information.
+  why: >-
+    It is the one measure on this card that a lopsided question set cannot fool. When one label
+    holds most of the questions, accuracy and F1 both reward a model for never using the other
+    labels, and this does not.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    It is a correlation, not a share, and reads on a different scale from everything around it:
+    0 is guessing, 1 is perfect, and below 0 is worse than guessing. It cannot be compared with a
+    percentage, and a target written for it has to be set on its own scale.
 - type: measure
   format: 1
   id: intent
@@ -100,3 +258,20 @@
   shape: rate
   better: higher
   needs: Questions labelled with the intent, and scoring by label
+  formula: >-
+    The label the model gave is compared with the labelled intent of the question, across every
+    question that has one. The value is the share that match exactly, with a 95% Wilson interval.
+    No label is treated as the positive one: every intent counts the same.
+  example: >-
+    Of 40 questions, 34 are given the right intent. The value is 34 / 40 = 0.850, likely between
+    0.709 and 0.929. Of the 6 wrong ones, 5 are "where is my parcel" read as "cancel my delivery",
+    which is one confusion and not six separate faults.
+  why: >-
+    Most wrong answers in a real pipeline are right answers to the wrong question. This separates
+    the two, and it is the measure to look at first when a model is confidently giving well-formed
+    answers that nobody asked for.
+  cost: Nothing. It is counted from answers already marked.
+  caution: >-
+    It treats every mistake as equal, and intents are not. Confusing two requests that lead to the
+    same action costs nothing; confusing a question with an instruction to act can cost a great
+    deal. Read the table of which intent was mistaken for which, not only the share.

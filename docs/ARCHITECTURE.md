@@ -485,7 +485,7 @@ flowchart LR
 | Background work | [pipelines.py](../lab/pipelines.py) forms and checks · [manual.py](../lab/manual.py) what each one does, in words · [testguide.py](../lab/testguide.py) the same for tests · [pageguide.py](../lab/pageguide.py) the same for every page, from [guides/](../lab/guides/) · [apiguide.py](../lab/apiguide.py) the same for the addresses agents use, from the routes themselves · [review.py](../lab/review.py) the check before a start, for pipelines and for tests · [jobs.py](../lab/jobs.py) queues, logs, stopping, tidying up · [savepoints.py](../lab/savepoints.py) going on after an interruption · [events.py](../lab/events.py) news for the pages · [cloud.py](../lab/cloud.py) one training run on a rented computer, with [aws/](../lab/aws/) for the setup and the start script. Guide: [CLOUD.md](vision/CLOUD.md) |
 | Measuring | [bulk.py](../lab/bulk.py) question lists from Chat · [benchmark.py](../lab/benchmark.py) tests, comparison, report · [grading.py](../lab/grading.py) is one answer right · [metrics.py](../lab/metrics.py) scores and uncertainty · [measures.py](../lab/measures.py) every library measure of a test · [verdicts.py](../lab/verdicts.py) did a change work · [judges.py](../lab/judges.py) marks by an AI and its exam |
 | Keeping it safe | [backup.py](../lab/backup.py) experiments as zip files and back |
-| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
+| Getting models | [hub.py](../lab/hub.py) search and download from Hugging Face · [download.py](../lab/download.py) the three pinned Gemma models · [folders.py](../lab/folders.py) model folders on any drive, moving models, and giving a finished model its name: when Windows refuses the name, `finish` keeps the model and `waiting` names it at the next start · [originals.py](../lab/originals.py) lock, compare and copy originals · [passport.py](../lab/passport.py) a model card and a parts list (CycloneDX 1.7) from what was recorded |
 | Help and machine | [assistant.py](../lab/assistant.py) optional AI help · [keys.py](../lab/keys.py) encrypted keys · [guard.py](../lab/guard.py) memory limit and clean-up · [machine.py](../lab/machine.py) computer profile · [data.py](../lab/data.py) data commands for any experiment, through the task's own hooks |
 
 ### How the server files depend on each other
@@ -524,7 +524,7 @@ flowchart TB
 | [Help.tsx](../web/src/Help.tsx), [Explain.tsx](../web/src/Explain.tsx) | First steps, the pages (from the guides) and the rules of the lab, and the information icon: one method of the catalogue in full, or the whole catalogue searched |
 | [session.tsx](../web/src/session.tsx), [news.ts](../web/src/news.ts) | What every page shares, and the connection for news |
 | [Home.tsx](../web/src/Home.tsx), [Picker.tsx](../web/src/Picker.tsx), [Wave.tsx](../web/src/Wave.tsx) | Start screen, and choosing a model: first the source, then the model |
-| [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs |
+| [Wizard.tsx](../web/src/Wizard.tsx), [Experiments.tsx](../web/src/Experiments.tsx) | Setup of a new experiment, and the experiment page with its tabs, the Report tab included |
 | [Import.tsx](../web/src/Import.tsx) | Matching columns, public question sets, marking of a set, what is in the data |
 | [Capabilities.tsx](../web/src/Capabilities.tsx), [CapabilityForm.tsx](../web/src/CapabilityForm.tsx) | Capabilities tab: the cards, one card in full, adding one, and the one form that every capability uses |
 | [StageCapabilities.tsx](../web/src/StageCapabilities.tsx) | The cards that one stage uses, to drop in or press |
@@ -561,7 +561,7 @@ flowchart TB
 | [Cloud.tsx](../web/src/Cloud.tsx) | Settings for rented computers, and the question before money is spent |
 | [Guide.tsx](../web/src/Guide.tsx), [Tour.tsx](../web/src/Tour.tsx), [guides.ts](../web/src/guides.ts) | The guide of the open page, the walkthrough that points at its parts, and reading the guides |
 | [access.ts](../web/src/access.ts) | Used by the page tests only: finds controls without a name, skipped headings and similar faults |
-| [parts.tsx](../web/src/parts.tsx), [Pick.tsx](../web/src/Pick.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, data shapes, look |
+| [parts.tsx](../web/src/parts.tsx), [Pick.tsx](../web/src/Pick.tsx), [types.ts](../web/src/types.ts), [style.css](../web/src/style.css) | Shared pieces, the one drop-down list every page uses, data shapes, look. [choosing.ts](../web/src/choosing.ts) chooses from such a list in the page tests |
 
 ## 13. Web addresses the pages call
 

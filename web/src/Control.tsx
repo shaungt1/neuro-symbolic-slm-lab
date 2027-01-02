@@ -2,6 +2,7 @@
    small eye, for a page that already shows the explanation below the field. */
 import { FileUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Pick } from "./Pick"
 import { Label, Tip, Toggles } from "./parts"
 import { useLab } from "./session"
 import { modelsOf, precision, runtimeOf, type Field, type View } from "./types"
@@ -28,7 +29,7 @@ export function Control({ f, values, set, view, upload, bare }: { f: Field; valu
             f.kind === "choice" ? f.options!.filter(o => !(f.name === "precision" && f.options!.includes("gguf") && (model?.fixed ? o !== model.fixed : o === "gguf"))).map(id => ({ id, name: id === "" ? "None" : ["bf16", "nf4", "int8", "gguf"].includes(id) ? precision(id) : f.notes?.[id] ? `${f.notes[id].split(/\.\s/)[0]} (${id})` : id })) : undefined
   if (options) {
     const note = f.notes?.[String(value ?? "")], type = kinds?.resources.find(k => k.id === f.accepts?.[0])?.name
-    return <Label text={text} tip={bare && !f.notes ? undefined : <>{f.help}{f.notes && <ul>{Object.entries(f.notes).map(([k, n]) => <li key={k}><b>{k}</b> {n}</li>)}</ul>}</>}><div className="row"><select aria-label={f.label} value={String(value ?? "")} onChange={e => set(e.target.value || null)}>{(f.default === undefined || !options.some(o => o.id === String(value ?? ""))) && <option value="">{options.length ? f.required ? "Choose…" : "None" : f.kind === "data" ? `No ${type?.toLowerCase()} yet` : f.kind === "model" ? "No model here can do this" : "None"}</option>}{options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+    return <Label text={text} tip={bare && !f.notes ? undefined : <>{f.help}{f.notes && <ul>{Object.entries(f.notes).map(([k, n]) => <li key={k}><b>{k}</b> {n}</li>)}</ul>}</>}><div className="row"><Pick aria-label={f.label} value={String(value ?? "")} onChange={e => set(e.target.value || null)}>{(f.default === undefined || !options.some(o => o.id === String(value ?? ""))) && <option value="">{options.length ? f.required ? "Choose…" : "None" : f.kind === "data" ? `No ${type?.toLowerCase()} yet` : f.kind === "model" ? "No model here can do this" : "None"}</option>}{options.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</Pick>
       {f.kind === "data" && <Button type="button" size="icon-sm" variant="secondary" title={"Add " + type?.toLowerCase()} onClick={upload} aria-label={"Add " + type?.toLowerCase()}><FileUp /></Button>}</div>{note && <small className="fieldNote">{note}</small>}</Label>
   }
   return <Label text={text} tip={bare && !f.notes ? undefined : f.help}><input aria-label={f.label} value={String(value ?? "")} placeholder={f.hint} onChange={e => set(e.target.value)} /></Label>

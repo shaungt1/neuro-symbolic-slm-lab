@@ -12,12 +12,12 @@ import { useKept, useLab, usePoll } from "./session"
 import { Confirm, Label, Problem, Tip, useDraft } from "./parts"
 import { Pick } from "./Pick"
 import { StageCapabilities } from "./StageCapabilities"
+import { Explains, ROLES, Scorecard, ScorecardList, limit } from "./Scorecard"
 import { Control } from "./Pipelines"
 import { JobRow } from "./Tests"
 import { get, live, modelsOf, plural, reads, say, send, size, when, type Board, type Change, type Item, type Line, type Measurable, type Stage, type StagePlan, type View } from "./types"
 
 const STATES = { planned: "Planned", started: "Started", running: "Running now", tested: "Tested", done: "Finished" }
-const ROLES = { goal: ["Goal", "What you want to reach."], guard: ["Must not get worse", "A limit that has to hold, whatever else improves."], info: ["For information", "Shown, but it decides nothing."] } as const
 const MINE = ["model", "adapter", "out", "reason", "stage", "label"]
 const flip = (l: string[], x: string) => l.includes(x) ? l.filter(y => y !== x) : [...l, x]
 
@@ -66,7 +66,6 @@ export function StagesTab({ view, done, open }: { view: View; done: (v: View) =>
     {card && <Scorecard view={view} lines={board.scorecard} close={() => edit(false)} done={v => { done(v); read() }} />}
     {asking && <Confirm title={`Remove the stage ${asking.name}?`} text="Its settings and notes are removed. Models, adapters and tests that it made stay in the experiment." action="Remove the stage" onClose={() => ask(undefined)} onDone={() => act(() => send("DELETE", `experiments/${key}/stages/${asking.id}`))} />}</>
 }
-const limit = (l: Line) => l.target == null ? "No limit set" : `${reads(l.target, l.unit)} ${l.lower ? "or less" : "or more"}`
 
 
 /* --- One stage, step by step */
@@ -248,7 +247,7 @@ function Questions({ d, put, view, board, open, edit }: Part & { view: View; boa
     <div><div className="row spread wrap"><h4>What is measured</h4><Button size="sm" variant="secondary" onClick={edit}><Pencil />{board.scorecard.length ? "Change what is measured" : "Choose what is measured"}</Button></div>
       <p className="quiet">The same measurements are taken in every stage of this experiment, which is what lets one stage be held against another. Change them here and they change everywhere.</p>
       {board.scorecard.length
-        ? <ul className="plain sgMeasures">{board.scorecard.map(l => <li key={l.id}><b>{l.name}</b> <Badge variant="outline">{limit(l)}</Badge><small>{l.what}</small></li>)}</ul>
+        ? <ScorecardList lines={board.scorecard} />
         : <p className="note">Nothing is measured yet, and the final test cannot be opened until something is. Press the button above: the lab can propose a list that fits the kind of answers this experiment asks for.</p>}</div></div>
 }
 
@@ -320,28 +319,9 @@ function Result({ view, stage: s, act, done }: { view: View; stage: Stage; act: 
   const [text, put] = useDraft({ result: s.result, failed: s.failed }), { columns, rows } = s.results, url = `experiments/${view.experiment.id}/stages/${s.id}`
   const finish = async (path: string, body?: unknown) => { if (await act(() => send("POST", `${url}/${path}`, body))) done(await get<View>("experiments/" + view.experiment.id)) }
   return <div className="stack">{columns.length ? rows.length ? <div className="table stTable"><table><caption>Scorecard. A dash means that this test cannot say it.</caption><thead><tr><th scope="col">Measurement</th>{columns.map(c => <th scope="col" key={c.id}>{c.before ? "Compared with: " : ""}{c.name}<small>{c.split === "test" ? "Final test" : "Practice"}: {c.set}. {c.help.length ? "With " + c.help.join(", ") : "The model alone"}. {when(c.created)}{c.draft && ". Draft, the answers are not confirmed"}</small></th>)}<th scope="col">Good enough</th></tr></thead>
-      <tbody>{rows.map(r => <tr key={r.id}><th scope="row">{r.name}<small>{ROLES[r.role][0]}. {r.what}</small></th>{r.cells.map((c, i) => <td key={i}>{reads(c?.value, r.unit)}{c?.total != null && c.hits != null && <small>{c.hits} of {c.total}</small>}{c?.ok != null && <small className={c.ok ? "complete" : "failed"}>{c.ok ? "Good enough" : "Not good enough"}</small>}</td>)}<td>{limit(r)}</td></tr>)}</tbody></table></div> : <p className="note">There are tests, but the scorecard is empty. Set it up on step 4.</p> : <p>No finished test yet. Results appear here by themselves.</p>}
+      <tbody>{rows.map(r => <tr key={r.id}><th scope="row">{r.name}<Explains card={r.card} name={r.name} /><small>{ROLES[r.role][0]}. {r.what}</small></th>{r.cells.map((c, i) => <td key={i}>{reads(c?.value, r.unit)}{c?.total != null && c.hits != null && <small>{c.hits} of {c.total}</small>}{c?.ok != null && <small className={c.ok ? "complete" : "failed"}>{c.ok ? "Good enough" : "Not good enough"}</small>}</td>)}<td>{limit(r)}</td></tr>)}</tbody></table></div> : <p className="note">There are tests, but the scorecard is empty. Set it up on step 4.</p> : <p>No finished test yet. Results appear here by themselves.</p>}
     <Tries view={view} stage={s} act={act} />
     <fieldset className="stBare" disabled={!!s.done}><Label text="What did you learn?"><Textarea value={text.result} placeholder="One or two sentences are enough. Say what the numbers mean for your goal." onChange={e => put({ result: e.target.value })} /></Label><Label text="What did not work?" tip="Write it down, so that nobody tries it a second time."><Textarea value={text.failed} onChange={e => put({ failed: e.target.value })} /></Label></fieldset>
     <div className="row wrap">{s.done ? <><Button variant="secondary" onClick={() => finish("reopen")}><Undo2 />Reopen this stage</Button><small>Finished {when(s.done.at)}</small></> : <><Button disabled={!text.result.trim() || s.runs.some(j => live(j.status))} onClick={() => finish("finish", text)}><Check />Finish this stage</Button><small>Locks the settings and keeps a fingerprint of the data and models used.</small></>}</div></div>
 }
 
-/* --- The scorecard */
-
-function Scorecard({ view, lines, close, done }: { view: View; lines: Line[]; close: () => void; done: (v: View) => void }) {
-  const key = view.experiment.id, [rows, set] = useState<Line[]>(lines), [found, setFound] = useState<{ choices: Measurable[]; proposal: Line[] }>(), [error, setError] = useState(""), [pick, setPick] = useState("")
-  useEffect(() => { get<{ choices: Measurable[]; proposal: Line[] }>(`experiments/${key}/scorecard`).then(setFound).catch(e => setError(say(e))) }, [key])
-  const change = (i: number, part: Partial<Line>) => set(rows.map((r, n) => n === i ? { ...r, ...part } : r)), unit = (l: Line) => found?.choices.find(c => c.metric === l.metric)?.unit ?? l.unit ?? "percent"
-  const groups = [...new Set(found?.choices.map(c => c.group))]
-  const add = () => { const c = found?.choices.find(x => x.metric === pick); if (!c) return; let id = c.metric.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40), n = 2; const base = id; while (rows.some(r => r.id === id)) id = `${base}-${n++}`; set([...rows, { id, name: c.name, what: c.what, metric: c.metric, role: "goal", target: null, lower: c.lower }]); setPick("") }
-  const save = async () => { setError(""); try { done(await send<View>("PATCH", "experiments/" + key, { scorecard: rows.map(({ unit: _, ...r }) => r) })); close() } catch (e) { setError(say(e)) } }
-  return <Dialog open onOpenChange={v => !v && close()}><DialogContent className="reader sm:max-w-4xl"><DialogTitle>Scorecard</DialogTitle><DialogDescription>What you measure in every stage and what would be good enough. Decide this before you open the final test.</DialogDescription>
-    {view.experiment.plan_lock && <p className="notice">The final test was already opened. You can still change the scorecard, and the report will say that you did.</p>}
-    {!rows.length && <div className="stEmpty"><strong>Nothing is measured yet</strong><p>The lab can propose a list from the way your answers are marked and the topics in your questions. You can change every line.</p><div><Button disabled={!found} onClick={() => set(found!.proposal)}>Propose a scorecard</Button></div></div>}
-    {rows.map((r, i) => { const u = unit(r), share = u === "percent"; return <fieldset className="lineEdit" key={r.id}><legend>{r.name || "Without a name"}</legend><div className="fields"><Label text="Name"><input value={r.name} maxLength={120} onChange={e => change(i, { name: e.target.value })} /></Label>
-        <Label text="What it is for" tip={<ul>{Object.values(ROLES).map(([n, t]) => <li key={n}><b>{n}:</b> {t}</li>)}</ul>}><select value={r.role} onChange={e => change(i, { role: e.target.value as Line["role"] })}>{Object.entries(ROLES).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select></Label>
-        <Label text={`Good enough: ${r.lower ? "at most" : "at least"} (${u})`}><input type="number" step="any" min={0} max={share ? 100 : undefined} value={r.target == null ? "" : share ? +(r.target * 100).toFixed(4) : r.target} placeholder="No limit" onChange={e => change(i, { target: e.target.value === "" ? null : share ? +e.target.value / 100 : +e.target.value })} /></Label></div>
-      <Label text="In plain words"><input value={r.what} maxLength={600} onChange={e => change(i, { what: e.target.value })} /></Label><div><Button size="sm" variant="ghost" onClick={() => set(rows.filter((_, n) => n !== i))}><Trash2 />Remove {r.name}</Button></div></fieldset> })}
-    <div className="row wrap"><select aria-label="Another measurement" value={pick} onChange={e => setPick(e.target.value)}><option value="">Another measurement…</option>{groups.map(g => <optgroup key={g} label={g}>{found!.choices.filter(c => c.group === g).map(c => <option key={c.metric} value={c.metric}>{c.name}: {c.what}</option>)}</optgroup>)}</select><Button size="sm" variant="secondary" disabled={!pick} onClick={add}><Plus />Add it</Button></div>
-    <Problem text={error} /><div className="row"><Button disabled={rows.some(r => !r.name.trim())} onClick={save}>Save the scorecard</Button><Button variant="secondary" onClick={close}>Cancel</Button></div></DialogContent></Dialog>
-}

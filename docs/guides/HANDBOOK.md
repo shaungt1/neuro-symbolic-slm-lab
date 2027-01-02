@@ -103,7 +103,7 @@ Use it to set up the work, to add files and capabilities, and to see what is sti
 
 | Part | What it is | How to use it |
 |---|---|---|
-| Overview | The question, the kind of work and a list of what is still missing. | Work through the list from top to bottom. Steps that are marked optional do not block anything. You can also export the whole experiment as a zip file here. |
+| Overview | What the experiment is for, what counts as success, its stages, and how far the work has got. | Press Edit the objective to change it. Nothing has to be ticked off. You can also export the whole experiment as a zip file here. |
 | Stages | The steps of the work, one after another. | Open a stage to plan it, run it and write down what came out. Each attempt is kept, whether you use it or not. |
 | Models | The models this experiment uses, and the ones it made. | Add an original here before you use it. An original is shared, and it is never changed. |
 | Data | The questions, training examples, rules and graphs of this experiment. | Drop in files or a zip. The lab guesses the type, checks the content, and adds nothing until you confirm. |
@@ -113,7 +113,8 @@ Use it to set up the work, to add files and capabilities, and to see what is sti
 | Code | The experiment's own scripts. | Read, change and run a script here. The files of the experiment are read again afterwards. |
 | Tests | The results of every test of this experiment. | Read and compare results here. To set up a new test, use the page Tests in the menu. |
 | History | What was done, and when. | Use it to find out how a result came about. |
-| Notes | Your own conclusions, and the written report. | Write down what you found. The report is put together from the saved records, and it also says what it cannot show. |
+| Notes | Your own notes, and the conclusion. | Press Edit and write down what you found. Both texts are printed in the report. |
+| Report | The whole experiment as one document. | Press Build the report. It is put together from the saved records, and it also says what it cannot show. Download it, or build it again after a change. |
 
 ### Step by step
 
@@ -128,8 +129,8 @@ Use it to set up the work, to add files and capabilities, and to see what is sti
 
 **Get data from somebody else**
 
-1. Open Overview and press Download the brief.
-2. Give the brief to a person or to another AI. It explains exactly what is needed.
+1. Open Data and press Download it as a file, under Ask the assistant to draft data.
+2. Give that file to a person or to another AI. It explains exactly what is needed.
 3. Upload the zip that comes back on the tab Data.
 4. Read what the check found, and then confirm.
 

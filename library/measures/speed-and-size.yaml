@@ -8,6 +8,25 @@
   shape: number
   better: higher
   unit: tokens per second
+  formula: >-
+    Each answer records how many word pieces it produced and how long the producing took. The speed
+    of one answer is the first divided by the second. The measure is the middle value across all the
+    questions — the median, not the average — so one stalled answer cannot decide it.
+  example: >-
+    Forty answers have speeds between 11 and 34 word pieces a second. Sorted, the twentieth and
+    twenty-first are 22.4 and 22.6, so the measure is 22.5. One answer that took 40 seconds because
+    the card was busy sits in the list as a low number and changes nothing; as an average it would
+    have pulled the figure down by several points.
+  why: >-
+    It is the number that decides whether a model can be used where a person is waiting. It also
+    converts directly into cost on rented hardware, which is usually how a choice between two models
+    gets settled.
+  cost: Nothing. The run times itself.
+  caution: >-
+    It depends on the machine, the batch size and what else was running, not only on the model. Two
+    numbers are comparable only when both runs say the same graphics card and the same settings, and
+    the table of how each run was made is there to check that. It also says nothing about how much
+    the model writes: a fast model that writes four times as much is slower to an answer.
 - type: measure
   format: 1
   id: response_ms
@@ -18,6 +37,22 @@
   shape: number
   better: lower
   unit: ms
+  formula: >-
+    The time from sending one question to having the whole answer, in milliseconds, for every
+    question. The measure is the middle value of those, so it describes a typical question rather
+    than an average pulled about by the extremes.
+  example: >-
+    Forty questions take between 900 and 7,400 ms. The middle value is 2,100 ms, so that is the
+    measure. The average is 2,680 ms because four long answers drag it up. Neither is wrong; the
+    middle is the one that answers "what does a question usually cost".
+  why: >-
+    Together with the slow-case figure it is what a service level is written from. A median on its
+    own is what most requests will feel.
+  cost: Nothing. The run times itself.
+  caution: >-
+    Half of all questions take longer than this by definition, and on some question sets the longer
+    half is much longer. Never quote it as a worst case, and never compare it between runs on
+    different hardware or with a different length limit.
 - type: measure
   format: 1
   id: response_ms_p95
@@ -28,6 +63,21 @@
   shape: number
   better: lower
   unit: ms
+  formula: >-
+    Every question's time to a full answer is sorted, and the value 95% of the way up the list is
+    taken. Five answers in a hundred take at least this long.
+  example: >-
+    Over 40 questions, sorted, the value 95% of the way up is 6,800 ms, while the middle value is
+    2,100 ms. So a typical question takes two seconds and one in twenty takes nearly seven. With
+    only 40 questions this figure rests on the two slowest answers and should be read as rough.
+  why: >-
+    It is the number users actually complain about. A median of two seconds with a slow case of
+    thirty is a service that feels broken, and no average would show it.
+  cost: Nothing. The run times itself.
+  caution: >-
+    It needs a lot of questions to mean anything: at 40 questions it is the second-slowest answer,
+    which could be one unlucky run. Treat it as a warning sign on a small set and as a figure only
+    on a large one.
 - type: measure
   format: 1
   id: first_text_ms
@@ -38,6 +88,22 @@
   shape: number
   better: lower
   unit: ms
+  formula: >-
+    The time from sending the question to the first word piece coming back, in milliseconds, for
+    every question. The measure is the middle value of those.
+  example: >-
+    The middle first word arrives after 340 ms and the middle full answer after 2,100 ms. So a
+    person sees something in a third of a second and waits about two seconds for the rest. A model
+    that thinks before it writes can have the same full-answer time with a first word at 1,800 ms,
+    which feels much worse while being no slower.
+  why: >-
+    It is what makes an interface feel alive rather than stuck, and it is the only speed measure
+    that an answer streamed to the screen can improve without the model being any faster.
+  cost: Nothing. The run times itself.
+  caution: >-
+    With a model that thinks first, the first word piece is the start of the thinking and not of
+    the answer, so a good number here can hide a long wait for anything useful. It also has nothing
+    to say about the total, which is the figure a pipeline that waits for the whole answer pays.
 - type: measure
   format: 1
   id: load_s
@@ -48,6 +114,22 @@
   shape: number
   better: lower
   unit: s
+  formula: >-
+    The time the run spent loading the model before the first question, in seconds. It is recorded
+    once per run, not per question, so it has no middle value and no range.
+  example: >-
+    A 12 billion parameter model in bf16 takes 41 s to load from a local disk. The same model in
+    4-bit takes 16 s, because a quarter of the bytes have to be read. Neither figure includes
+    downloading it.
+  why: >-
+    It decides whether a model can be started on demand or has to be kept loaded, which is the
+    difference between paying for hardware by the request and paying for it by the hour.
+  cost: Nothing. The run times itself.
+  caution: >-
+    Measured once per run, so it is a single observation with no uncertainty attached, and it
+    depends heavily on whether the file was already in the operating system's cache. A second run
+    straight after the first is often twice as fast for reasons that have nothing to do with the
+    model.
 - type: measure
   format: 1
   id: gpu_mb
@@ -58,6 +140,22 @@
   shape: number
   better: lower
   unit: MiB
+  formula: >-
+    The highest amount of graphics memory in use at any moment during the run, in mebibytes, as the
+    graphics driver reports it. It is a peak, recorded once, not an average over the run.
+  example: >-
+    A run reports 9,840 MiB peak on a card with 12,288 MiB. That leaves about 2.4 GiB, which sounds
+    comfortable until a question arrives with twice the context, since the working memory grows with
+    the length of the prompt and not with the model.
+  why: >-
+    It is the hard limit that decides what hardware the model can run on at all. Of every number in
+    this group it is the one most likely to turn a working experiment into one that cannot be
+    deployed.
+  cost: Nothing. The run reads it from the driver.
+  caution: >-
+    It is the peak of this run, on these questions, at this batch size and this length limit. A
+    longer question or a second request at the same time can exceed it, so it is a floor for
+    planning and not a ceiling. Report the length limit beside it or the figure cannot be used.
 - type: measure
   format: 1
   id: memory_mb
@@ -68,6 +166,21 @@
   shape: number
   better: lower
   unit: MiB
+  formula: >-
+    The resident memory of the process running the model, in mebibytes, at its highest point during
+    the run. Recorded once per run.
+  example: >-
+    A run on the graphics card still reports 4,200 MiB of ordinary memory, because the weights are
+    read through it on the way to the card and the tokenizer and the question set live there. Run
+    entirely on the processor, the same model reports 24,600 MiB.
+  why: >-
+    It is what says whether the model can share a machine with anything else, and it is the measure
+    that catches a run which quietly fell back from the graphics card to the processor.
+  cost: Nothing. The run reads it from the operating system.
+  caution: >-
+    Resident memory counts pages shared with other processes and memory-mapped weight files, so it
+    can read higher than the model really needs and is not a number to buy hardware from on its own.
+    It is read beside GPU memory, never instead of it.
 - type: measure
   format: 1
   id: size_gb
@@ -78,6 +191,22 @@
   shape: number
   better: lower
   unit: GB
+  formula: >-
+    The total bytes of the model's weight files, divided by a thousand million. It is the size of
+    what would be copied to another machine, not what it occupies once loaded.
+  example: >-
+    A model of 12 thousand million parameters held in bf16 takes two bytes for each of them:
+    12e9 x 2 / 1e9 = 24.0 GB. In 8-bit it is 12.0 GB, and in 4-bit about 6.8 GB rather than 6.0,
+    because the scaling factor for each block of weights is kept at full precision and those add up.
+  why: >-
+    It sets what it costs to store, to move and to ship inside a container, and R4 is about a model
+    leaving this lab, so it is part of whether that is practical at all.
+  cost: Nothing. It is read from the files.
+  caution: >-
+    Small on disk does not mean small in memory: working memory grows with how much context is being
+    held and can exceed the weights themselves on a long prompt. Nor does it mean fast — a 4-bit
+    model can be slower than an 8-bit one, because the weights have to be unpacked before they are
+    used.
 - type: measure
   format: 1
   id: answer_tokens
@@ -88,4 +217,19 @@
   shape: number
   better: lower
   unit: tokens
-  caution: Shorter is faster, not better. Read some answers.
+  formula: >-
+    The number of word pieces the model produced for each question. The measure is the middle value
+    across the questions.
+  example: >-
+    The middle answer is 180 word pieces. After a change to the instruction it is 61, and the time
+    to a full answer falls from 2,100 ms to 760 ms while accuracy does not move. Nothing about the
+    model changed; it was asked to stop explaining itself.
+  why: >-
+    On a paid service it is the half of the bill that the prompt does not cover, and in this lab it
+    is usually the explanation for a change in speed. It is also how you see that a model has started
+    repeating itself.
+  cost: Nothing. The run counts it.
+  caution: >-
+    Shorter is faster, not better. A model that thinks through a hard question needs the room, and
+    cutting the length to improve this number will cost accuracy. Read some of the answers before
+    treating a drop here as a win.

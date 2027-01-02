@@ -63,6 +63,28 @@ def needs():
     return {**ELSEWHERE, **said}
 
 
+# What a reader is owed about a number before it counts as evidence (R12). The words themselves are
+# on the card in library/measures/, never here, so the screen, the exported table and the written
+# report cannot end up explaining the same measure three different ways.
+EXPLAINS = ("name", "group", "answers", "by", "shape", "better", "unit", "needs", "formula", "example", "why", "cost", "caution")
+
+
+def explained():
+    """{measure: how it is worked out, a worked example, why it is taken, what it costs, where it misleads}.
+
+    A line of a scorecard that measures one part of an answer or one topic of the questions has no
+    card of its own, because the lab invents neither. Those get nothing here, and the page says so
+    in words rather than showing an empty dialog.
+    """
+    from . import library
+
+    try:
+        found = library.cards("measures")[0]
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {k: {n: getattr(card, n) for n in EXPLAINS} for k, card in found.items()}
+
+
 def total(row):
     return (row.get("score") or {}).get("total")
 

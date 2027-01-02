@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* The Library: three shelves for three questions, cards that say what their button does before it is pressed, and an
    information dialog that explains the page itself. */
+import { choose } from "./choosing"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { faults } from "./access"
@@ -39,7 +40,7 @@ it("offers three shelves, and the first one holds only what runs", async () => {
   expect(screen.getByText("Fact lookup")).toBeTruthy()
   expect(screen.queryByText("Not built")).toBeNull()
   expect(screen.getByText(/1 idea that is not built yet is left out/)).toBeTruthy()
-  fireEvent.change(screen.getByLabelText("Show"), { target: { value: "all" } })
+  await choose(screen.getByLabelText("Show"), "Also ideas that are not built")
   expect(screen.getByText("Not built")).toBeTruthy()
   expect(faults(document.body)).toEqual([])
 })

@@ -22,7 +22,7 @@ export type Family = { id: string; name: string; layout: string; chat: string; w
 export type Shelf = { methods: Method[]; tools: Tool[]; measures: Measure[]; rubrics: Rubric[]; families: Family[]; problems: { file: string; problem: string }[]; kinds: Record<string, string>; status: Record<string, string> }
 
 export const results = { works: "worked", mixed: "unclear", fails: "failed" }
-export const look = (s: string) => "tag" + (s === "proven" || s === "used" || s === "works" ? "" : s === "fails" || s === "avoid" || s === "retired" ? " s-no" : " s-planned")
+export const look = (s: string) => "tag" + (s === "proven" || s === "used" || s === "works" ? "" : s === "fails" || s === "avoid" || s === "retired" ? " s-no" : s === "trial" ? " s-runs" : " s-planned")
 export const web = (x: string) => x.startsWith("https://")
 export const text = (path: string) => fetch("/api/" + path).then(async r => { if (!r.ok) throw Error((await r.json().catch(() => null))?.detail ?? "Not found"); return r.text() })
 

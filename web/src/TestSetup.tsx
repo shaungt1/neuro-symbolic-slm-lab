@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Circle, CircleAlert, Eye, Info, OctagonX, Play, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Pick } from "./Pick"
 import { Markdown } from "./Markdown"
 import { terminal } from "./design"
 import { CopyButton, Label, Problem } from "./parts"
 import { BringIn } from "./Scoring"
 import { useLab } from "./session"
 import { GoalPicture } from "./TestPictures"
-import { blank, differs, pair, pick, planned, testable, fits, type Draft, type Goal, type Guide, type Pick, type Questions, type Values } from "./testing"
+import { blank, differs, pair, pick, planned, testable, fits, type Draft, type Goal, type Guide, type Pick as Choice, type Questions, type Values } from "./testing"
 import { enc, get, modelsOf, plural, precision, purposeOf, say, send, size, type Model, type View } from "./types"
 
 type Look = { stop: string | null; checks: { state: "ok" | "note" | "stop"; title: string; text: string }[]; commands: string[][] }
@@ -27,14 +28,14 @@ const LOADING: Record<string, string> = {
 }
 
 /* One model and how it is used. Every choice says what it does. */
-function Choose({ name, view, models, value, set, drop }: { name: string; view: View; models: Model[]; value: Pick; set: (p: Pick) => void; drop?: () => void }) {
+function Choose({ name, view, models, value, set, drop }: { name: string; view: View; models: Model[]; value: Choice; set: (p: Choice) => void; drop?: () => void }) {
   const m = models.find(x => x.id === value.model), adapters = (m?.adapters ?? []).filter(a => view.adapters.includes(a))
   return <div className="tsPick"><div className="row spread"><h3 className="h4">{name}</h3>{drop && <Button size="icon-xs" variant="ghost" title={"Remove " + name} aria-label={"Remove " + name} onClick={drop}><Trash2 /></Button>}</div>
-    <div className="plSettings"><div className="plSetting"><Label text="Model"><select aria-label={name + ": model"} value={value.model} onChange={e => set(pick(models.find(x => x.id === e.target.value)))}><option value="">Choose…</option>{models.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Label>
+    <div className="plSettings"><div className="plSetting"><Label text="Model"><Pick aria-label={name + ": model"} value={value.model} onChange={e => set(pick(models.find(x => x.id === e.target.value)))}><option value="">Choose…</option>{models.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</Pick></Label>
       {m && <p className="small">{m.original ? "An original model" : "Made here" + (m.parent ? ` from ${models.find(x => x.id === m.parent)?.name ?? m.parent}` : "")}, {size(m.bytes)}.</p>}</div>
-      {m && !m.fixed && <div className="plSetting"><Label text="How it is loaded"><select aria-label={name + ": how it is loaded"} value={value.precision} onChange={e => set({ ...value, precision: e.target.value })}><option value="bf16">Full size (16 bits)</option><option value="int8">Rounded to 8 bits</option><option value="nf4">Rounded to 4 bits (NF4)</option></select></Label><p className="small">{LOADING[value.precision]}</p></div>}
+      {m && !m.fixed && <div className="plSetting"><Label text="How it is loaded"><Pick aria-label={name + ": how it is loaded"} value={value.precision} onChange={e => set({ ...value, precision: e.target.value })}><option value="bf16">Full size (16 bits)</option><option value="int8">Rounded to 8 bits</option><option value="nf4">Rounded to 4 bits (NF4)</option></Pick></Label><p className="small">{LOADING[value.precision]}</p></div>}
       {m?.fixed && <div className="plSetting"><p className="small">This model is already stored as {m.quant ?? precision(m.fixed)}, so there is nothing to choose about loading.</p></div>}
-      {adapters.length > 0 && <div className="plSetting"><Label text="Add-on"><select aria-label={name + ": add-on"} value={value.adapter ?? ""} onChange={e => set({ ...value, adapter: e.target.value || null })}><option value="">None, the model alone</option>{adapters.map(a => <option key={a}>{a}</option>)}</select></Label><p className="small">An add-on is a small file with trained changes that is used together with the model.</p></div>}</div></div>
+      {adapters.length > 0 && <div className="plSetting"><Label text="Add-on"><Pick aria-label={name + ": add-on"} value={value.adapter ?? ""} onChange={e => set({ ...value, adapter: e.target.value || null })}><option value="">None, the model alone</option>{adapters.map(a => <option key={a}>{a}</option>)}</Pick></Label><p className="small">An add-on is a small file with trained changes that is used together with the model.</p></div>}</div></div>
 }
 
 /* What exactly will be asked. A final test keeps its questions closed. */
@@ -79,7 +80,7 @@ export function TestSetup({ view, guide, draft, put, started, brought }: { view:
     put({ ...blank, goal: g.id, step: g.id === "outside" ? 0 : 1, sets: draft.sets.length ? draft.sets : set0 ? [set0.id] : [], limit: draft.limit, plans: g.id === "adds" ? ["plain", "all"] : ["plain"], controls: g.id === "need" ? view.controls.map(c => c.id) : [],
       models: g.id === "change" ? pair(view, models) : g.id === "best" ? usable.slice(0, 2).map(pick) : [own[0] ?? pick(usable[0])] })
   }
-  const put1 = (i: number, p: Pick) => set({ models: draft.models.map((x, n) => n === i ? p : x) })
+  const put1 = (i: number, p: Choice) => set({ models: draft.models.map((x, n) => n === i ? p : x) })
   const names = (ids: string[]) => ids.map(t => view.techniques.find(x => x.id === t)?.name ?? t)
   const called = (v: Values) => { const m = models.find(x => x.id === v.model); return [m?.name ?? view.controls.find(c => c.id === v.model)?.name ?? v.model, m && !m.fixed && v.precision !== "bf16" && "rounded to " + (v.precision === "nf4" ? "4" : "8") + " bits", v.adapter && "with the add-on " + v.adapter].filter(Boolean).join(", ") }
   const left = draft.models.flatMap(p => view.techniques.filter(t => caps.includes(t.id) && !fits(t, p)).map(t => `${t.name} (needs a ${t.runtime === "gguf" ? "GGUF" : "PyTorch"} model)`))

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowRight, Check, ChevronDown, FlaskConical, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Pick } from "./Pick"
 import { About } from "./About"
 import { Entry } from "./Explain"
 import { Problem } from "./parts"
@@ -54,7 +55,7 @@ export function Book({ openCard }: { openCard: (id: string) => void }) {
     try { setView(await send<View>("POST", `experiments/${key}/designs`, { source: m.id })); build(undefined); go("Experiment", "capabilities") } catch (e) { setWrong(say(e)) } finally { setBusy(false) }
   }
   const choice = (id: Axis, at: string, values_: [string, string, string, number | undefined][], name: string, any: string, intro: string): ReactNode => <div key={id} className="field" data-guide={at}><span className="row"><label htmlFor={"book-" + id}>{name}</label><About title={name} intro={intro} parts={values_.map(([, n, text, c]) => ({ name: n + (c === undefined ? "" : ` (${c})`), text }))} /></span>
-    <select id={"book-" + id} value={filters[id]} onChange={e => change({ [id]: e.target.value })}><option value="">{any}</option>{values_.map(([k, n, , c]) => <option key={k} value={k}>{n}{c === undefined ? "" : ` (${c})`}</option>)}</select></div>
+    <Pick id={"book-" + id} value={filters[id]} onChange={e => change({ [id]: e.target.value })}><option value="">{any}</option>{values_.map(([k, n, , c]) => <option key={k} value={k}>{n}{c === undefined ? "" : ` (${c})`}</option>)}</Pick></div>
 
   return <><div className="row"><h2>Look up a method</h2><About title="The reference book" intro="A book about methods that can be added to a language model, collected from papers and documentation."
       parts={[{ name: "What you find in an entry", text: "What the method is, how it works, what it needs and produces, an example, what it costs, how it gets into real use, and when you should not use it." },

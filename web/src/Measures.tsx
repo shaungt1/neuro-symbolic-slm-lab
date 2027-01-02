@@ -4,11 +4,13 @@
    number moved across everything run so far. A single score says almost nothing; the same score
    beside the one before it is the whole of whether a change helped. */
 import { useState } from "react"
-import { ChartNoAxesColumn } from "lucide-react"
+import { ChartNoAxesColumn, Pencil, Ruler } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Explains, Scorecard, ScorecardList } from "./Scorecard"
 import { usePoll } from "./session"
 import { CopyButton, Problem, Tip } from "./parts"
-import { get, plural, reads, say, when, type Line, type View } from "./types"
+import { get, plural, reads, say, when, type Line, type MeasureCard, type View } from "./types"
 
 export type Cell = {
   value: number; range?: [number, number] | null; hits?: number | null; total?: number | null; ok?: boolean | null
@@ -28,7 +30,7 @@ export type Tracked = {
     packages: Record<string, string>; where: Record<string, number>
     prompt_hash: string | null; case_hash: string | null; lock_hash: string | null
   }[]
-  lines: (Line & { unit: string; cells: Record<string, Cell>; measured: number; needs: string; group: string })[]
+  lines: (Line & { unit: string; cells: Record<string, Cell>; measured: number; needs: string; group: string; card: MeasureCard | null })[]
   empty: { name: string; needs: string }[]
 }
 
@@ -80,10 +82,10 @@ export const moved = (line: Tracked["lines"][0], cell: Cell) =>
   cell.was == null || !cell.established || cell.value === cell.was ? ""
     : (line.lower ? cell.value < cell.was : cell.value > cell.was) ? "complete" : "failed"
 
-export function MeasuresTab({ view, open }: { view: View; open: (tab: string) => void }) {
+export function MeasuresTab({ view, open, done }: { view: View; open: (tab: string) => void; done: (v: View) => void }) {
   const key = view.experiment.id
   const [held, setHeld] = useState<Tracked>(), [error, setError] = useState("")
-  const [only, setOnly] = useState(true)
+  const [only, setOnly] = useState(true), [card, edit] = useState(false)
   /* Reads itself again when the lab says a test of this experiment finished, and slowly anyway, so
      a run that ends while this tab is open appears as a new column without anybody pressing
      anything, and a lost message can never leave the table a run behind. */
@@ -136,6 +138,26 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
   }
 
   return <>
+    {/* What this page is, before any number appears on it. A person who opens this tab with nothing
+        run yet used to see an empty table and a button pointing at another tab, which told them
+        neither what a measurement is here nor where it comes from. */}
+    <section>
+      <div className="row spread wrap">
+        <div><h3><Ruler />The scorecard of this experiment<Tip title="The scorecard of this experiment">
+          <p>One list of measurements, used by every stage. That is what makes two stages comparable: they are not judged by whatever each one happened to report, but by the same numbers.</p>
+          <p>Each line says what is measured, whether the experiment is judged by it, and what would count as good enough. Deciding that <strong>before</strong> a result exists is the whole point — it is far too easy to be satisfied with whatever a run produces.</p>
+          <p>Press the information icon on any line to read how that number is worked out, a worked example with real arithmetic, why it is worth taking, what it costs and where it misleads you. Those words come from the measure's own card, not from this page, so the screen, the exported table and the written report can never explain the same number three different ways.</p></Tip></h3>
+          <p>{held ? held.lines.length
+            ? `${plural(held.lines.length, "measurement")}, taken in every stage. ${held.lines.filter(l => l.role === "goal").length} of them decide whether this experiment worked.`
+            : "Nothing is measured yet. Until something is, a stage can be run but its result cannot be judged, and the final test stays shut."
+            : "Reading the scorecard…"}</p></div>
+        <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => edit(true)}><Pencil />{held?.lines.length ? "Change what is measured" : "Choose what is measured"}</Button></div>
+      </div>
+      {held && held.lines.length > 0 && <ScorecardList lines={held.lines} />}
+      {card && <Scorecard view={view} lines={(held?.lines ?? []).map(({ cells: _c, measured: _m, needs: _n, group: _g, ...l }) => l)}
+        close={() => edit(false)} done={v => { done(v); edit(false) }} />}
+    </section>
+
     <section>
       <div className="row spread wrap">
         <div><h3><ChartNoAxesColumn />Every measurement so far<Tip title="Every measurement so far">
@@ -153,9 +175,9 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
       </div>
       <Problem text={error} />
       {held && !held.lines.length && <div className="stEmpty"><strong>The scorecard is empty</strong>
-        <p>There is nothing to track until this experiment says what it measures. The scorecard is one list of
-          measurements used by every stage, so the stages can be compared with each other.</p>
-        <p><Button size="sm" variant="secondary" onClick={() => open("stages")}>Set up the scorecard in Stages</Button></p></div>}
+        <p>There is nothing to track until this experiment says what it measures. Choose what is measured above: the
+          lab can propose a list that fits the way this experiment marks its answers, and every line can then be
+          changed, removed or given a different limit.</p></div>}
       {held && held.lines.length > 0 && !tests.length && <div className="stEmpty"><strong>No finished test yet</strong>
         <p>The scorecard has {plural(held.lines.length, "measurement")}. Run a stage and its numbers appear here, beside every earlier one.</p>
         <p><Button size="sm" variant="secondary" onClick={() => open("stages")}>Go to Stages</Button></p></div>}
@@ -172,7 +194,7 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
               {t.draft && " · draft"}<br />{when(t.created)}</small></th>)}
           <th scope="col">Good enough</th></tr></thead>
         <tbody>{rows.map(l => <tr key={l.id}>
-          <th scope="row">{l.name}{l.what && <small>{l.what}</small>}</th>
+          <th scope="row">{l.name}<Explains card={l.card} name={l.name} />{l.what && <small>{l.what}</small>}</th>
           {tests.map(t => { const c = l.cells[t.id]; return <td key={t.id}>
             {c ? <>
               <b>{reads(c.value, l.unit)}</b>
@@ -218,8 +240,11 @@ export function MeasuresTab({ view, open }: { view: View; open: (tab: string) =>
       <h4>{plural(held.empty.length, "measure")} with no number yet<Tip title="Measures with no number yet">
         <p>A measure can come back empty after a run that finished perfectly well. Each line below says what would fill it.</p>
         <p>An empty cell is shown as a dash and never as a nought, because a nought is a result and a dash is the absence of one. Reading one as the other is the most common way a scorecard misleads.</p></Tip></h4>
-      <dl className="msNeeds">{held.empty.map(x => <div key={x.name}>
-        <dt>{x.name}</dt><dd>{x.needs || "Nothing that has run so far produces this number."}</dd></div>)}</dl>
+      {/* Read from the lines themselves rather than the shorter list, so an empty measure still
+          opens its own card: what it would have said is usually why you want to fill it. */}
+      <dl className="msNeeds">{held.lines.filter(l => !l.measured).map(l => <div key={l.id}>
+        <dt>{l.name}<Explains card={l.card} name={l.name} /> <Badge variant="outline">{l.role === "goal" ? "Decides whether this worked" : l.role === "guard" ? "Must not get worse" : "Worth knowing"}</Badge></dt>
+        <dd>{l.needs || "Nothing that has run so far produces this number."}</dd></div>)}</dl>
     </section>}
   </>
 }

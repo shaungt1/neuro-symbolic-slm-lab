@@ -35,15 +35,20 @@ const line = (id: string, name: string, over: object = {}) => ({
 let answer: object
 beforeEach(() => {
   vi.clearAllMocks(); heard.length = 0
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => answer })))
+  /* The panel reads the measurements; the scorecard dialog it can open reads what may be measured.
+     Two addresses, so the mock answers each with its own shape rather than one with both. */
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({
+    ok: true, status: 200, headers: { get: () => "application/json" },
+    json: async () => String(url).endsWith("/scorecard") ? { choices: [], proposal: [] } : answer,
+  })))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const two = {
   tests: [test_("t1", "e2b", "2027-01-01T04:49:00Z"), test_("t2", "e4b", "2027-01-01T05:10:00Z", { draft: true })],
   lines: [
-    line("f1", "Eligibility F1", { cells: { t1: { value: 0.72, hits: 9, total: 20 }, t2: { value: 0.4, was: 0.72, established: true } }, measured: 2 }),
-    line("false_positives", "Approved when it should not", { lower: true, target: 0, cells: { t1: { value: 0.636 }, t2: { value: 0.273, was: 0.636, established: true } }, measured: 2 }),
+    line("f1", "Late parcels F1", { cells: { t1: { value: 0.72, hits: 9, total: 20 }, t2: { value: 0.4, was: 0.72, established: true } }, measured: 2 }),
+    line("false_positives", "Called late when it was not", { lower: true, target: 0, cells: { t1: { value: 0.636 }, t2: { value: 0.273, was: 0.636, established: true } }, measured: 2 }),
     // Measured in the first run and not the second: this is where a dash appears inside the table.
     line("mcc", "Better than guessing", { target: null, cells: { t1: { value: 0.263 } }, measured: 1 }),
     line("repeat_agreement", "Same answer when asked again", { target: null, needs: "A test with the majority vote switched on" }),
@@ -58,8 +63,8 @@ const band = async (name: string) => within((await screen.findAllByRole("table")
 
 it("puts every run in its own column, oldest first", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
-  const one = await band("Eligibility F1")
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  const one = await band("Late parcels F1")
   const names = one.getAllByRole("columnheader").map(h => h.textContent ?? "")
   expect(names[0]).toContain("Measure")
   expect(names.findIndex(n => n.includes("e2b"))).toBeLessThan(names.findIndex(n => n.includes("e4b")))
@@ -68,8 +73,8 @@ it("puts every run in its own column, oldest first", async () => {
 
 it("says in words whether the number moved the right way, not only which way", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
-  await screen.findAllByText(/Eligibility F1/)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  await screen.findAllByText(/Late parcels F1/)
   // F1 fell from 0.72 to 0.40, and higher is better: worse.
   expect(screen.getByText(/down 32% — worse/)).toBeTruthy()
   // Wrongly approved fell from 0.636 to 0.273, and lower is better: better. Same direction, other verdict.
@@ -78,15 +83,15 @@ it("says in words whether the number moved the right way, not only which way", a
 
 it("marks a run whose answers nobody has confirmed", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
-  const one = await band("Eligibility F1")
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  const one = await band("Late parcels F1")
   expect(one.getByRole("columnheader", { name: /e4b/ }).textContent).toContain("draft")
   expect(one.getByRole("columnheader", { name: /e2b/ }).textContent).not.toContain("draft")
 })
 
 it("shows a run that did not measure a line as a dash, not a nought", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   const one = await band("Better than guessing")
   const row = one.getAllByRole("row").find(r => within(r).queryByText("Better than guessing"))!
   const cells = within(row).getAllByRole("cell")
@@ -96,8 +101,9 @@ it("shows a run that did not measure a line as a dash, not a nought", async () =
 
 it("lists a measure nothing has produced, with what would fill it", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
-  expect(await screen.findByText("Same answer when asked again")).toBeTruthy()
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  // Once on the scorecard at the top of the page, once in the list of measures with no number yet.
+  expect((await screen.findAllByText("Same answer when asked again")).length).toBe(2)
   expect(screen.getByText(/majority vote switched on/)).toBeTruthy()
   // And it is kept out of the table, where an unfillable row would be noise on every run.
   const tables = await screen.findAllByRole("table")
@@ -106,7 +112,7 @@ it("lists a measure nothing has produced, with what would fill it", async () => 
 
 it("shows every measure, blanks included, when a person asks for them", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   const toggle = await screen.findByRole("button", { name: /only what has a number/ })
   toggle.click()
   await waitFor(() => expect(screen.getByRole("button", { name: /Showing every measure/ })).toBeTruthy())
@@ -115,31 +121,74 @@ it("shows every measure, blanks included, when a person asks for them", async ()
   expect(within(row).getAllByText("—").length).toBe(2)  // One dash for each run, and no noughts.
 })
 
-it("sends a person to the Stages tab when the scorecard is empty", async () => {
+/* The owner opened this tab and could not tell what it was for. The cause was that with nothing run
+   yet it showed an empty table and a button pointing at another tab: it never said what a
+   measurement is here, and it would not let them set one up. Both are fixed on this page now. */
+it("lets a person choose what is measured without leaving this tab", async () => {
   answer = { tests: [], lines: [], empty: [] }
-  render(<MeasuresTab view={view} open={open} />)
-  const button = await screen.findByRole("button", { name: /Set up the scorecard/ })
-  button.click()
-  expect(open).toHaveBeenCalledWith("stages")
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  expect(await screen.findByText(/The scorecard is empty/)).toBeTruthy()
+  ;(await screen.findByRole("button", { name: /Choose what is measured/ })).click()
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+  expect(screen.getByText(/What you measure in every stage/)).toBeTruthy()
+  expect(open).not.toHaveBeenCalled()  // Nothing sends a person somewhere else to do this.
 })
 
 it("tells a person the scorecard is ready but nothing has run yet", async () => {
-  answer = { tests: [], lines: [line("f1", "Eligibility F1")], empty: [{ name: "Eligibility F1", needs: "" }] }
-  render(<MeasuresTab view={view} open={open} />)
+  answer = { tests: [], lines: [line("f1", "Late parcels F1")], empty: [{ name: "Late parcels F1", needs: "" }] }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   expect(await screen.findByText(/No finished test yet/)).toBeTruthy()
-  expect(screen.getByText(/1 measurement/)).toBeTruthy()
+  expect(screen.getAllByText(/1 measurement/).length).toBeGreaterThan(0)
+})
+
+/* R12 for a measure: one press says how the number is worked out, on real arithmetic, and where it
+   misleads. The words are the measure's own card and none of them is written by this page. */
+it("explains a measure from its own card, with the arithmetic and the trap", async () => {
+  answer = {
+    tests: [], empty: [],
+    lines: [{
+      ...line("precision", "Precision"),
+      card: {
+        name: "Precision", group: "Labels", answers: "When the model says yes, how often is that right?",
+        by: "code", shape: "rate", better: "higher", unit: "", needs: "A positive label",
+        formula: "Right positives divided by all the positives the model claimed.",
+        example: "9 right out of 16 claimed is 0.563.",
+        why: "It is the price of a wrong yes.",
+        cost: "Nothing. It is counted from answers already marked.",
+        caution: "Precision can be bought by saying yes less often.",
+      },
+    }],
+  }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  const icon = (await screen.findAllByRole("button", { name: "Explain Precision" }))[0]
+  icon.click()
+  expect(await screen.findByText(/Right positives divided by all the positives/)).toBeTruthy()
+  expect(screen.getByText(/9 right out of 16 claimed/)).toBeTruthy()
+  expect(screen.getByText(/bought by saying yes less often/)).toBeTruthy()
+  expect(screen.getByText(/Worked out by code/)).toBeTruthy()
+})
+
+/* A line that measures one part of an answer or one topic of the questions has no card, because the
+   part and the topic are the experiment's and the lab invents neither. It says so rather than
+   opening an empty dialog. */
+it("says plainly when a line has no card of its own", async () => {
+  answer = { tests: [], empty: [], lines: [{ ...line("field:decision", "Part: decision"), card: null }] }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  const icon = (await screen.findAllByRole("button", { name: "Explain Part: decision" }))[0]
+  icon.click()
+  expect(await screen.findByText(/nothing is invented for this dialog/)).toBeTruthy()
 })
 
 it("says what went wrong instead of showing an empty table", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, headers: { get: () => "application/json" }, json: async () => ({ detail: "The test folder is unreadable" }) })))
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   expect(await screen.findByText(/The test folder is unreadable/)).toBeTruthy()
 })
 
 it("is readable by somebody who cannot see the colours or the bars", async () => {
   answer = two
-  const { container } = render(<MeasuresTab view={view} open={open} />)
-  await screen.findAllByText(/Eligibility F1/)
+  const { container } = render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  await screen.findAllByText(/Late parcels F1/)
   expect(faults(container)).toEqual([])
 })
 
@@ -149,7 +198,7 @@ it("is readable by somebody who cannot see the colours or the bars", async () =>
 const withRanges = {
   ...two,
   lines: [
-    line("f1", "Eligibility F1", {
+    line("f1", "Late parcels F1", {
       cells: {
         t1: { value: 0.72, range: [0.4706, 0.8824], hits: 9, total: 20 },
         t2: { value: 0.4, range: [0, 0.6957], was: 0.72, established: false },
@@ -168,22 +217,22 @@ const withRanges = {
 
 it("refuses to call a winner in the table when the two ranges overlap", async () => {
   answer = withRanges
-  render(<MeasuresTab view={view} open={open} />)
-  await screen.findAllByText("Eligibility F1")
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  await screen.findAllByText("Late parcels F1")
   expect(screen.getByText(/down 32%, but the ranges overlap: not established/)).toBeTruthy()
   expect(screen.queryByText(/down 32% — worse/)).toBeNull()
 })
 
 it("still calls a winner when the ranges are clear of each other", async () => {
   answer = withRanges
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   await screen.findAllByText("Fully right")
   expect(screen.getByText(/up 60% — better/)).toBeTruthy()
 })
 
 it("shows exactly how each run was made, without working any of it out", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   const heading = await screen.findByText(/Exactly how each run was made/)
   const table = heading.closest("section")!.querySelector("table")!
   const body = table.textContent ?? ""
@@ -194,7 +243,7 @@ it("shows exactly how each run was made, without working any of it out", async (
 
 it("groups lines under the heading their own measure card gives", async () => {
   answer = { ...two, lines: two.lines.map((l, i) => ({ ...l, group: i === 0 ? "Labels" : "Reliability" })) }
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   expect(await screen.findByRole("heading", { name: "Labels" })).toBeTruthy()
   expect(screen.getByRole("heading", { name: "Reliability" })).toBeTruthy()
 })
@@ -203,7 +252,7 @@ it("offers the whole result in a shape a report can use", async () => {
   answer = withRanges
   const written: string[] = []
   Object.assign(navigator, { clipboard: { writeText: async (t: string) => { written.push(t) } } })
-  render(<MeasuresTab view={view} open={open} />)
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   const button = await screen.findByRole("button", { name: /Copy for a report/ })
   button.click()
   await waitFor(() => expect(written.length).toBe(1))
@@ -220,19 +269,19 @@ it("offers the whole result in a shape a report can use", async () => {
 /* R16: the table keeps itself current. A run that finishes while this tab is open becomes a new
    column on its own, because the lab announces the change and the panel reads itself again. */
 it("shows a run that finished while the tab was open, without anybody pressing anything", async () => {
-  answer = { tests: [], lines: [line("f1", "Eligibility F1")], empty: [{ name: "Eligibility F1", needs: "" }] }
-  render(<MeasuresTab view={view} open={open} />)
+  answer = { tests: [], lines: [line("f1", "Late parcels F1")], empty: [{ name: "Late parcels F1", needs: "" }] }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
   expect(await screen.findByText(/No finished test yet/)).toBeTruthy()
   answer = two
   heard.forEach(f => f({ type: "experiments", key: "EXP-009" }))  // The lab: a test of this experiment changed.
   await waitFor(() => expect(screen.queryByText(/No finished test yet/)).toBeNull())
-  expect(screen.getAllByText("Eligibility F1").length).toBeGreaterThan(0)
+  expect(screen.getAllByText("Late parcels F1").length).toBeGreaterThan(0)
 })
 
 it("ignores news that has nothing to do with a measurement", async () => {
   answer = two
-  render(<MeasuresTab view={view} open={open} />)
-  await screen.findAllByText("Eligibility F1")
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  await screen.findAllByText("Late parcels F1")
   const before = (globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length
   heard.forEach(f => f({ type: "chats", key: "EXP-009" }))
   await new Promise(r => setTimeout(r, 300))

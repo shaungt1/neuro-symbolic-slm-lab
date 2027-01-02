@@ -3,6 +3,7 @@ import { Check, Cloud as CloudIcon, CloudUpload, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
+import { Pick } from "./Pick"
 import { CopyButton, Label, Problem, useDraft } from "./parts"
 import { get, plural, say, send, size, type CloudCheck, type CloudPlan, type CloudSettings } from "./types"
 
@@ -36,8 +37,8 @@ function CloudForm({ c }: { c: CloudSettings }) {
       <label className="row"><Switch aria-label="Allow training in the cloud" checked={c.on} disabled={!!busy} onCheckedChange={on => save({ on })} />{c.on ? "On" : "Off. Everything stays on this computer"}</label></div>
     <Problem text={error || c.problem || undefined} />
     {c.on && <><div className="fields">
-      <Label text="Region" tip="Where the computer stands. Prices differ. Your data is stored there too."><select value={d.region} onChange={e => set({ region: e.target.value })}>{c.regions.map(r => <option key={r}>{r}</option>)}</select></Label>
-      <Label wide text="Computer" tip="All have one graphics card, because the lab trains on one. Your own computer is enough as long as training fits on its card."><select value={d.computer} onChange={e => set({ computer: e.target.value })}>{c.computers.map(x => <option key={x.id} value={x.id}>{x.card}, {x.memory} GB{d.region !== c.region ? "" : x.price ? `, ${dollars(x.price)} an hour` : ", not offered in this region"}</option>)}</select></Label>
+      <Label text="Region" tip="Where the computer stands. Prices differ. Your data is stored there too."><Pick value={d.region} onChange={e => set({ region: e.target.value })}>{c.regions.map(r => <option key={r}>{r}</option>)}</Pick></Label>
+      <Label wide text="Computer" tip="All have one graphics card, because the lab trains on one. Your own computer is enough as long as training fits on its card."><Pick value={d.computer} onChange={e => set({ computer: e.target.value })}>{c.computers.map(x => <option key={x.id} value={x.id}>{x.card}, {x.memory} GB{d.region !== c.region ? "" : x.price ? `, ${dollars(x.price)} an hour` : ", not offered in this region"}</option>)}</Pick></Label>
       <Label text="Hours at most" tip="AWS ends the run after this time, finished or not. That is what limits the price. Savepoints are kept, so a run that was cut off goes on where it was when you press Start again."><input type="number" min={1} max={72} value={d.hours} onChange={e => set({ hours: +e.target.value })} /></Label>
       <Label text="Dollars at most for one run" tip="A run that could cost more is refused before anything is sent."><input type="number" min={1} max={1000} value={d.most} onChange={e => set({ most: +e.target.value })} /></Label></div>
       <label className="row"><Switch aria-label="Use spare computers" checked={d.spot} onCheckedChange={spot => set({ spot })} />Use spare computers when AWS has some. They cost less, but the run may wait or be interrupted. It goes on from its last savepoint.</label>

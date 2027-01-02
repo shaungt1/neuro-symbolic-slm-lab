@@ -490,11 +490,13 @@ def results(key, experiment, stage, compared=None):
     held = [t for t in tests_of(key, compared.id) if t["status"] == "complete" and t.get("split") == "test"][:1] if compared else []
     columns = [*held, *mine[:6]]
     was = {t["id"]: taken(key, t) for t in columns}  # Once for each test, not once for every line.
+    cards = measures.explained()  # Read once for the whole table, not once for each line.
     return dict(
         columns=[dict(id=t["id"], name=benchmark.name_of(t), model=t["model"], split=t.get("split"), set=t.get("set_name"),
                       help=t.get("technique_names") or [], created=t["created"], draft=bool(t["draft_keys"]), before=t in held) for t in columns],
         rows=[dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"),
-                   cells=[cell(was[t["id"]], line) for t in columns])
+                   cells=[cell(was[t["id"]], line) for t in columns],
+                   card=None if ":" in line.metric else cards.get(line.metric))
               for line in experiment.scorecard],
     )  # fmt: skip
 
@@ -566,7 +568,7 @@ def tracked(key):
         split=t.get("split"), created=t["created"], draft=bool(t["draft_keys"]),
         capabilities=t.get("technique_names") or [],
     ) for t in done]  # fmt: skip
-    lines, said, bands = [], measures.needs(), grouped()
+    lines, said, bands, cards = [], measures.needs(), grouped(), measures.explained()
     held = {t["id"]: taken(key, t) for t in done}  # Each test's files are looked at once, not once per line.
     for line in e.scorecard:
         cells, before = {}, None
@@ -584,7 +586,8 @@ def tracked(key):
         kind, _, part = line.metric.partition(":")
         lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
                           group=PARTS.get(kind) if part else bands.get(kind, OTHER),
-                          measured=len(cells), needs="" if cells else said.get(kind, "")))  # fmt: skip
+                          measured=len(cells), needs="" if cells else said.get(kind, ""),
+                          card=None if part else cards.get(kind)))  # fmt: skip
     return dict(tests=tests, lines=lines,
                 empty=[dict(name=x["name"], needs=x["needs"]) for x in lines if not x["measured"]])  # fmt: skip
 
@@ -626,8 +629,10 @@ def board(key):
             training=framework.shared_training(e, s.capabilities),
             moved=[k for k, v in old.items() if marks(e, s).get(k) != v],
         ))  # fmt: skip
+    cards = measures.explained()
     return dict(stages=out, changes=CHANGES, starts=[dict(id=x["id"], name=x["name"], text=x["text"], goal=x["goal"]) for x in STARTS],
-                scorecard=[dict(x.model_dump(), unit=UNITS.get(x.metric, "percent")) for x in e.scorecard])  # fmt: skip
+                scorecard=[dict(x.model_dump(), unit=UNITS.get(x.metric, "percent"),
+                                card=None if ":" in x.metric else cards.get(x.metric)) for x in e.scorecard])  # fmt: skip
 
 
 # --- The scorecard
@@ -668,10 +673,14 @@ def choices(key):
     """Everything a line can measure here: the measures of the lab, and the parts and topics of this experiment."""
     from . import library
 
-    e = store.load(key)
-    out = [dict(metric=m["id"], name=m["name"], what=m["answers"], group=m["group"], lower=m["better"] == "lower") for m in library.listing()["measures"]]
-    out += [dict(metric=f"field:{f}", name=f, what="One part of the answer", group="Parts of the answer", lower=False) for f in e.task.fields]
+    e, cards = store.load(key), measures.explained()
+    # Each choice carries its own card, so the person choosing a measure can read how it is worked
+    # out, a worked example and where it misleads before they put it on a scorecard, rather than
+    # after a run has been spent on it. A part of an answer or a topic of the questions has no card.
+    out = [dict(metric=m["id"], name=m["name"], what=m["answers"], group=m["group"], lower=m["better"] == "lower", card=cards.get(m["id"]))
+           for m in library.listing()["measures"]]  # fmt: skip
+    out += [dict(metric=f"field:{f}", name=f, what="One part of the answer", group="Parts of the answer", lower=False, card=None) for f in e.task.fields]
     found = {str(row["group"]) for r in e.of("questions") for row in task_for(key).read(r.id) if row.get("group")}
     if len(found) <= 40:
-        out += [dict(metric=f"group:{g}"[:86], name=g, what="Only the questions of this topic", group="Topics", lower=False) for g in sorted(found)]
+        out += [dict(metric=f"group:{g}"[:86], name=g, what="Only the questions of this topic", group="Topics", lower=False, card=None) for g in sorted(found)]
     return [dict(c, unit=UNITS.get(c["metric"], "percent")) for c in out]

@@ -8,7 +8,27 @@
   shape: rate
   better: higher
   needs: A finished test of the model this one is held against, over the same questions
-  caution: Read the list of lost questions. An average can hide them.
+  formula: >-
+    Only the questions the earlier model answered correctly are counted; everything it already got
+    wrong is left out. Of those, the share the later model still answers correctly is the value, and
+    it is reported as the change from keeping everything: 1.00 kept is written as no change, and
+    0.92 kept is written as a loss of 8 points. The likely range is a 95% Wilson interval over the
+    same questions.
+  example: >-
+    The original answered 31 of 40 questions correctly. After the change, 28 of those same 31 are
+    still correct. The share kept is 28 / 31 = 0.903, so the measure reports a loss of 9.7 points,
+    likely between 3.4 and 24.9 points — the 95% range on 28 of 31 is 0.751 to 0.967, and the
+    measure reports each end as a change from 1. The changed model may well have gained answers
+    elsewhere; this measure does not look at those.
+  why: >-
+    Making a model smaller or adding a capability usually trades something away, and an average
+    score hides the trade: a model can lose 5 right answers, gain 5 different ones, and show no
+    change at all. This is the measure that asks what was broken rather than what the total did.
+  cost: Nothing beyond having two finished tests over the same question set.
+  caution: >-
+    Read the list of lost questions, not only the number. Losing four easy questions and losing
+    four that the whole use case depends on are the same number here and nothing alike in practice.
+    The measure also says nothing about what was gained, so it is never reported on its own.
 - type: measure
   format: 1
   id: drift
@@ -19,7 +39,28 @@
   shape: number
   better: lower
   needs: Measured in the Visualizer
-  caution: Shows how much changed, not whether it got worse. 0 is identical.
+  formula: >-
+    The two models are given the same text. At every position, the original's probability for each
+    possible next word piece is weighted against how much less likely the changed model thinks that
+    word piece is, and those are added up across the whole vocabulary. That is the Kullback-Leibler
+    divergence from the original to the changed model, in nats. The total is divided by the number
+    of positions, so the number is per word piece and does not grow with the length of the text.
+  example: >-
+    On one position the original gives "yes" a probability of 0.70 and "no" 0.30, and the changed
+    model gives 0.60 and 0.40. The contribution is 0.70 x ln(0.70 / 0.60) + 0.30 x ln(0.30 / 0.40)
+    = 0.108 - 0.086 = 0.022 nats. Averaged over 2,000 positions a typical value after removing one
+    layer is around 0.05; above about 0.5 the model is usually visibly damaged.
+  why: >-
+    It sees damage that a question set is too small to catch. Forty questions cannot tell you that
+    a model became slightly worse at everything, but thousands of next-word predictions can, and
+    they can do it in seconds instead of a full test run.
+  cost: >-
+    One forward pass of each model over the sample text, with no answers generated. Seconds to a
+    minute on a graphics card, and it needs both models loaded at once or in turn.
+  caution: >-
+    It shows how much changed, not whether it got worse. Zero means identical. A model that was
+    deliberately taught something new should drift, and a fine-tune that drifts by nothing probably
+    did not learn. Never treat a low number as a good result on its own.
 - type: measure
   format: 1
   id: same_next_word
@@ -30,3 +71,21 @@
   shape: rate
   better: higher
   needs: Measured in the Visualizer
+  formula: >-
+    The two models are given the same text. At every position, the single word piece each model
+    thinks most likely is compared. The value is the number of positions where those agree, divided
+    by the number of positions.
+  example: >-
+    Over 2,000 positions the two models pick the same next word piece 1,960 times. The value is
+    1,960 / 2,000 = 0.980. The lab calls 0.98 and above barely changed, 0.90 and above a small
+    change, 0.70 and above a large change, and anything below that likely broken. Those four
+    cut-offs are this lab's own rough guide and not a published standard.
+  why: >-
+    It is the quickest honest check after cutting something out of a model. It costs one pass, it
+    needs no questions and no expected answers, and it catches the case where a change did not merely
+    shift the odds but started producing different text.
+  cost: The same single forward pass as Drift. Both are read from one comparison.
+  caution: >-
+    Agreement on the most likely word piece can stay high while the model's confidence collapses,
+    which Drift would show and this would not. The two are read together. And as with Drift, a
+    model that was taught something new is supposed to disagree with its original.

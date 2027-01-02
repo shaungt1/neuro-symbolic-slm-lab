@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Info, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Pick } from "./Pick"
 import { Where } from "./About"
 import { Problem } from "./parts"
 import { get, type Method, type MethodEntry, type Methods } from "./types"
@@ -112,10 +113,10 @@ export function MethodBrowser({ close, start = "", onPick }: { close: () => void
           <input value={words} onChange={e => write(e.target.value)} aria-label="Search the methods"
             placeholder="Search, for example: rules, graph, proof, quantize" />
         </label>
-        <select value={family} onChange={e => setFamily(e.target.value)} aria-label="Family">
+        <Pick value={family} onChange={e => setFamily(e.target.value)} aria-label="Family">
           <option value="">Every family</option>
           {data && Object.entries(data.families).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
+        </Pick>
       </div>
       <Problem text={error} />
       {data && <p className="quiet">{data.found === 0 ? "Nothing matches. Try one word, or another family."

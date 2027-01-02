@@ -8,6 +8,26 @@
   shape: rate
   better: higher
   needs: At least 20 answers marked by a person
+  formula: >-
+    Take only the answers a person marked right. Of those, the share the AI judge also marked right,
+    having never seen the person's mark. The lab requires at least 0.80 before it will let a judge's
+    marks be used, and at least 5 right answers in the exam.
+  example: >-
+    A person marks 24 answers, 14 right and 10 wrong. On the 14 they called right, the judge agrees
+    with 12. Sensitivity is 12 / 14 = 0.857, likely between 0.601 and 0.960, which is above the 0.80
+    the exam asks for. Had it agreed with only 10, it would read 0.714 and the judge would be
+    refused.
+  why: >-
+    A judge that rejects correct answers will make every model look worse than it is, and it will do
+    so unevenly — usually on the answers that are right in an unexpected way, which are exactly the
+    ones a new method produces. Without this number an AI judge is an unmeasured instrument.
+  cost: >-
+    One judging call per answer in the exam, plus the person's time marking 20 or more answers. The
+    person's time is the expensive part and there is no way around it.
+  caution: >-
+    It is measured against one person's marks, on one rubric, on one experiment's answers, and it
+    does not carry to another rubric or another question set. A judge that passed its exam here has
+    not been shown to work anywhere else.
 - type: measure
   format: 1
   id: judge_specificity
@@ -18,6 +38,23 @@
   shape: rate
   better: higher
   needs: At least 20 answers marked by a person
+  formula: >-
+    Take only the answers a person marked wrong. Of those, the share the AI judge also marked wrong.
+    The lab requires at least 0.80, and at least 5 wrong answers in the exam.
+  example: >-
+    Of the 10 answers the person called wrong, the judge rejects 9. Specificity is
+    9 / 10 = 0.900, likely between 0.596 and 0.982. A judge that accepted 5 of them would read
+    0.500: it would be marking half the wrong answers as right, and every score it produced would be
+    too kind.
+  why: >-
+    A lenient judge is the more dangerous of the two failures, because it makes every change look
+    like an improvement and nothing in the results will contradict it. This is the measure that
+    catches it.
+  cost: The same judging calls as its partner measure. Both come out of one exam.
+  caution: >-
+    It needs wrong answers to measure, and a model that is doing well does not produce many, so this
+    is usually the half of the exam that is short of data. Five wrong answers is the minimum the lab
+    accepts and it is a thin basis; twenty is better.
 - type: measure
   format: 1
   id: judge_agreement
@@ -28,6 +65,26 @@
   shape: score
   better: higher
   needs: At least 20 answers marked by a person
+  formula: >-
+    How often the judge and the person gave the same mark, less how often two markers with those
+    same habits would agree by chance, divided by how much room there was above chance. Chance
+    agreement is worked out from how often each of them used each mark. This is Cohen's kappa
+    (1960). The lab requires at least 0.60.
+  example: >-
+    Person and judge agree on 21 of 24 answers, so raw agreement is 21 / 24 = 0.875. But the person
+    marked 14 right and the judge marked 15 right, so two markers with those habits would agree
+    (14 x 15 + 10 x 9) / 24 x 24 = 0.521 of the time by luck alone. Kappa is
+    (0.875 - 0.521) / (1 - 0.521) = 0.739, which passes. Raw agreement of 0.875 would have looked
+    convincing on its own and overstated the case.
+  why: >-
+    Raw agreement is inflated whenever one mark is much more common than the other, which it almost
+    always is. A judge that simply says "right" every time can agree with a person 90% of the time
+    and know nothing. Kappa is the number that refuses to be impressed by that.
+  cost: The same judging calls as the other two exam measures.
+  caution: >-
+    It is a correlation, not a share: 0 is chance, 1 is perfect, and below 0 is worse than chance.
+    It cannot be read as a percentage and a target for it has to be set on its own scale. It is also
+    unstable under 20 marks, which is why the exam demands at least that many.
 - type: measure
   format: 1
   id: repeat_agreement
@@ -38,7 +95,26 @@
   shape: rate
   better: higher
   needs: A test with the majority vote switched on, and answers that code can compare
-  caution: A model can repeat the same mistake every time
+  formula: >-
+    Each question is asked several times. For one question, the share of those answers that match
+    the most common one is its agreement. The measure is the average of that share across the
+    questions. It is not a yes-or-no count, so it is reported without a likely range.
+  example: >-
+    Each question is asked 5 times. On one parcel 5 answers out of 5 say the same thing, on another
+    3 out of 5, and on a third 2 out of 5. Their agreements are 1.00, 0.60 and 0.40, and the measure
+    over those three is (1.00 + 0.60 + 0.40) / 3 = 0.667. The third is a question the model is
+    effectively guessing at.
+  why: >-
+    An answer that changes when nothing changed cannot be relied on, whatever its score, and in a
+    pipeline that reruns a failed request it is a source of results that cannot be reproduced. This
+    measure finds the questions where the model has no settled view.
+  cost: >-
+    One model call per repeat per question: at 5 repeats, five times the cost and five times the
+    time of an ordinary run. This is the most expensive measure in the lab to take.
+  caution: >-
+    A model can repeat the same mistake every time and score 1.000 here. It measures steadiness, not
+    correctness, and the two are read together: steady and wrong is a different problem from
+    unsteady, and has a different fix.
 - type: measure
   format: 1
   id: calibration_error
@@ -49,7 +125,30 @@
   shape: score
   better: lower
   needs: A test with the majority vote switched on. How many of its answers agree counts as how sure it is
-  caution: With few questions this looks worse than it is. Use at least 100
+  formula: >-
+    How sure the model was on a question is taken as the share of its repeated answers that agreed
+    with the one it gave. Questions are grouped by that share. In each group, the number that were
+    actually right is compared with the number its confidence implies, and the differences are added
+    up across all groups and divided by the number of questions. The likely range comes from
+    resampling the questions 1,000 times.
+  example: >-
+    30 questions where 4 of 5 answers agreed, so confidence 0.80: 19 were right, and 0.80 x 30 = 24
+    were implied, a difference of 5. 10 questions at confidence 1.00: 9 right against 10 implied, a
+    difference of 1. The measure is (5 + 1) / 40 = 0.150. The model is about 15 points more
+    confident than it has any right to be, and the questions it was surest about are the ones where
+    that gap matters.
+  why: >-
+    It is what allows a pipeline to hand hard cases to a person. A model whose confidence means
+    nothing cannot be given a threshold, so every answer has to be checked or none of them do, and
+    neither is affordable.
+  cost: >-
+    The same repeated calls as Same answer when asked again. Both are read from one run with the
+    majority vote switched on.
+  caution: >-
+    With few questions this looks worse than it is: small groups cannot match their implied share
+    closely, so the error floor is high. Use at least 100 questions. Agreement between repeats is
+    also only a stand-in for confidence, not a probability the model reported, so the measure says
+    how steady-and-right it is rather than what it believes.
 - type: measure
   format: 1
   id: general_skill
@@ -60,4 +159,27 @@
   shape: rate
   better: higher
   needs: A test on questions from a public set, which you can take on the Data tab
-  caution: Models may have seen public questions in training. Use it to compare before and after a change
+  formula: >-
+    Exactly the same counting as Fully correct, over a question set that came from a public
+    collection rather than from this experiment. The lab reports it under this name instead when it
+    can see that the set was downloaded from a public source, so that a general score is never
+    mistaken for a score on the task.
+  example: >-
+    Before shrinking the model, a public set of 200 general questions scores 148 / 200 = 0.740,
+    likely between 0.675 and 0.796. Afterwards it scores 121 / 200 = 0.605, likely between 0.536 and
+    0.670. The two ranges do not overlap, so something was lost and the loss is established. The
+    score on the experiment's own questions went up over the same change. Both are true, and a report
+    that gave only one of them would be misleading.
+  why: >-
+    Shrinking a model, pruning it or training it hard on one task all tend to cost it everything
+    else, and a question set about the task cannot see that. This is the measure that notices a
+    model has been narrowed rather than improved — which matters whenever it will be used for
+    anything beyond the one case it was tuned for.
+  cost: >-
+    A full run over the public question set, in addition to the task's own run. On 200 questions that
+    is usually minutes.
+  caution: >-
+    Models may well have seen public questions during their training, so the absolute number says
+    little about real ability. Use it only to compare the same set before and after a change, never
+    as a claim about how good the model is, and never as a result in a report without saying which
+    public set it came from.

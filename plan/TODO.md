@@ -27,7 +27,8 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 - [ ] Install the missing primitives: table, select, input, label, form, card, checkbox,
       radio-group, progress, badge, tooltip, alert, alert-dialog, sonner, skeleton,
       separator, scroll-area, breadcrumb, dropdown-menu, command
-- [ ] Convert hand-written tables, selects and inputs to them
+- [ ] Convert hand-written tables, selects and inputs to them (drop-down lists are converted
+      everywhere except Chat and the stage forms; tables and inputs are not)
 - [ ] Match them to this project's existing colours and theme; introduce no new ones
 - [ ] Use sheets for settings/detail, dialogs for forms, alert-dialogs for blocking decisions
 
@@ -49,7 +50,7 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 - [ ] Remove the "About these models" checkbox list
 
 ### 1.7 Reporting
-- [ ] Reporting becomes its own tab, out of "Notes"
+- [x] Reporting becomes its own tab, out of "Notes" (built, the owner has not seen it yet)
 - [ ] A tools area that explains what the tools are for
 
 ### 1.8 State

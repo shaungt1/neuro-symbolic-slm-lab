@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { Pick } from "./Pick"
 import { About } from "./About"
 import { Editor, Results, look, text, type Shelf, type Tool } from "./cards"
 import { MethodPage, Ready } from "./LibraryUse"
@@ -73,8 +74,8 @@ function Tools({ tools }: { tools: Tool[] }) {
   const [find, setFind] = useState(""), [use, setUse] = useState(""), [status, setStatus] = useState("")
   const uses = useMemo(() => [...new Set(tools.flatMap(t => t.use_for))].sort(), [tools]), q = find.trim().toLowerCase()
   const rows = tools.filter(t => (!use || t.use_for.includes(use)) && (!status || t.status === status) && (!q || [t.name, t.what, t.why, ...t.use_for].join(" ").toLowerCase().includes(q)))
-  return <section><div className="fields"><Label text="Find"><input aria-label="Find a tool" value={find} onChange={e => setFind(e.target.value)} /></Label><Label text="For"><select aria-label="For" value={use} onChange={e => setUse(e.target.value)}><option value="">Everything</option>{uses.map(u => <option key={u}>{u}</option>)}</select></Label>
-      <Label text="Status" tip="Used: part of the lab. Optional: installed when needed. Candidate: worth trying, not part of the lab. Avoid: looked at, and there is a reason against it."><select aria-label="Tool status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{["used", "optional", "candidate", "avoid"].map(s => <option key={s}>{s}</option>)}</select></Label></div>
+  return <section><div className="fields"><Label text="Find"><input aria-label="Find a tool" value={find} onChange={e => setFind(e.target.value)} /></Label><Label text="For"><Pick aria-label="For" value={use} onChange={e => setUse(e.target.value)}><option value="">Everything</option>{uses.map(u => <option key={u}>{u}</option>)}</Pick></Label>
+      <Label text="Status" tip="Used: part of the lab. Optional: installed when needed. Candidate: worth trying, not part of the lab. Avoid: looked at, and there is a reason against it."><Pick aria-label="Tool status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{["used", "optional", "candidate", "avoid"].map(s => <option key={s}>{s}</option>)}</Pick></Label></div>
     <p className="small">{plural(rows.length, "entry").replace("entrys", "entries")}. Nothing here is installed or downloaded by itself.</p>
     <div className="table"><table><thead><tr><th>Name</th><th>What it does</th><th>Licence</th><th>Last release</th><th /></tr></thead><tbody>{rows.map(t => <tr key={t.id}><td><a href={t.link} target="_blank" rel="noreferrer">{t.name}</a><small>{t.kind}</small></td><td>{t.what}<small>{t.why}</small></td><td>{t.licence}</td><td>{t.released || "—"}</td><td><span className={look(t.status)}>{t.status}</span></td></tr>)}</tbody></table></div></section>
 }

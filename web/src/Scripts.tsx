@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from "react"
 import { FileCode2, FileUp, Play, RotateCcw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Confirm, Label, Problem, Tip } from "./parts"
+import { Confirm, CopyButton, Label, Problem, Tip } from "./parts"
 import { enc, get, plural, say, send, when, type View } from "./types"
 
 type Script = { name: string; says: string; bytes: number; changed: string; lines: number }
@@ -72,17 +72,18 @@ export function ScriptsTab({ view, done }: { view: View; done: (v: View) => void
           <p>Scripts that belong to this experiment and to nothing else. No other experiment can see them, name them or run them.</p>
           <p>Write them in your own editor, in the folder below, or drop them here. A script runs with this experiment's folder as its working directory, so it writes into its own experiment. When it finishes the lab reads the files again and anything it produced is ready to use.</p>
           <p>For code the lab calls rather than you, use <code>extensions/</code> for a capability and <code>plugins/</code> for how this experiment asks and grades. Both are on the Capabilities tab.</p></Tip></h3>
-          <p className="quiet">{folder}</p></div>
+          <p>Python files in the <code>scripts</code> folder of this experiment. Press Run it to start one; what it prints appears below.</p></div>
+        {folder && <CopyButton label="Copy the folder" text={folder} />}
       </div>
       <DropCode take={take} some={!!list?.length} />
       {added.length > 0 && <p className="mint">Added: {added.join(", ")}.</p>}
       <Problem text={error} />
       {list?.map(s => <div className="fileRow" key={s.name}>
-        <button onClick={() => read(s.name)}><strong><FileCode2 aria-hidden /> {s.name}</strong>
+        <button onClick={() => read(s.name)}><strong className="scName"><FileCode2 aria-hidden />{s.name}</strong>
           <small>{s.says || "No sentence at the top of this file saying what it is for."}</small>
           <small>{plural(s.lines, "line")} · changed {when(s.changed)}</small></button>
-        <Button size="sm" disabled={busy} onClick={() => run(s.name)}><Play />{busy && open === s.name ? "Running…" : "Run it"}</Button>
-        <Button size="sm" variant="secondary" onClick={() => read(s.name)}>Look at it</Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(s.name)}><Play />{busy && open === s.name ? "Running…" : "Run it"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => read(s.name)}>Look at it</Button>
         <Button size="icon-sm" variant="ghost" title={"Remove " + s.name} aria-label={"Remove " + s.name}
           onClick={() => setAsk(s.name)}><Trash2 /></Button>
       </div>)}

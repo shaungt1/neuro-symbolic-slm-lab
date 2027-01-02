@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* The reference book on the Library page: it can be searched and narrowed down, every filter explains itself, it never
    looks like a list of things that run, and what does run leads to its card. */
+import { choose } from "./choosing"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { faults } from "./access"
@@ -55,15 +56,15 @@ it("says how many methods are explained and that this is text to read", async ()
 })
 it("asks the lab for the words and the filters, and can clear them again", async () => {
   show()
-  const logic = await screen.findByLabelText("What idea is behind it?") as HTMLSelectElement
-  expect(screen.getByRole("option", { name: "Logic and solvers (45)" })).toBeTruthy()
-  fireEvent.change(logic, { target: { value: "logic" } })
+  const logic = await screen.findByLabelText("What idea is behind it?"), before = logic.textContent
+  await choose(logic, "Logic and solvers (45)")
+  expect(logic.textContent).toBe("Logic and solvers (45)")
   fireEvent.change(screen.getByLabelText("Search every method"), { target: { value: "abductive" } })
   await waitFor(() => expect(asked.some(u => u.includes("find=abductive") && u.includes("family=logic"))).toBe(true))
   fireEvent.click(screen.getByLabelText("Only what already runs in this lab"))
   await waitFor(() => expect(asked.some(u => u.includes("here=true"))).toBe(true))
   fireEvent.click(screen.getByRole("button", { name: /Clear the filters/ }))
-  expect(logic.value).toBe("")
+  expect(logic.textContent).toBe(before)
 })
 it("explains every value of a filter", async () => {
   show()

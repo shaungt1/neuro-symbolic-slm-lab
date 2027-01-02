@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { choose, offered } from "./choosing"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import App from "./App"
@@ -209,11 +210,13 @@ it("uses the one model at the top of Pipelines for every pipeline", async () => 
   })
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Pipelines", key: "EXP-001" }))
   render(<App />)
-  const top = await screen.findByLabelText("Model you are working on") as HTMLSelectElement
-  expect([...top.options].map(o => o.text)).toEqual(["Gemma 4 12B", "Made in one"])
+  const top = () => screen.getByLabelText("Model you are working on")
+  await screen.findByLabelText("Model you are working on")
+  expect((await offered(top())).map(o => o.textContent)).toEqual(["Gemma 4 12B", "Made in one"])
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" })
   // Nowhere else on the page can a model be chosen.
   expect(screen.queryByLabelText("Model")).toBeNull()
-  fireEvent.change(top, { target: { value: "made" } })
+  await choose(top(), "Made in one")
   // What this model cannot do stays visible, says why, and cannot be chosen.
   expect(screen.getByText("Not possible with Made in one. This model does not support it.")).toBeTruthy()
   expect((screen.getByRole("button", { name: "Choose: Cut" }) as HTMLButtonElement).disabled).toBe(true)
@@ -228,7 +231,7 @@ it("uses the one model at the top of Pipelines for every pipeline", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Start" }))
   await waitFor(() => expect(posted[0].jobs[0]).toMatchObject({ pipeline: "qlora", values: { model: "made", out: "made-trained" } }))
   // The same model is still chosen for the next piece of work.
-  expect((screen.getByLabelText("Model you are working on") as HTMLSelectElement).value).toBe("made")
+  expect(top().textContent).toBe("Made in one")
 })
 
 it("says on the page what every tab is for, instead of hiding it from sighted readers", async () => {

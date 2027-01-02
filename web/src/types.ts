@@ -359,7 +359,15 @@ export const mayOpen = (view: View | undefined, models: Model[], m: Model) => !m
 
 /* The stages of an experiment. The server works out what is missing, what runs and what came of it. */
 export type Change = { pipeline: string; values: Record<string, unknown>; why: string }
-export type Line = { id: string; name: string; what: string; metric: string; role: "goal" | "guard" | "info"; target: number | null; lower: boolean; unit?: string }
+/* Everything a reader is owed about one number before it counts as evidence. It is the measure's own
+   card in library/measures/, sent with the line that uses it, so the page never writes its own
+   version of how a number is worked out. A line that measures one part of an answer or one topic of
+   the questions has no card: the lab invents neither. */
+export type MeasureCard = {
+  name: string; group: string; answers: string; by: string; shape: string; better: string; unit: string
+  needs: string; formula: string; example: string; why: string; cost: string; caution: string
+}
+export type Line = { id: string; name: string; what: string; metric: string; role: "goal" | "guard" | "info"; target: number | null; lower: boolean; unit?: string; card?: MeasureCard | null }
 export type Cell = { value: number; hits?: number | null; total?: number | null; ok: boolean | null } | null
 /* One go at a stage, kept or not. The ones that were dropped are the point: they are how
    somebody later sees that the ground was already covered, and what it cost. */
@@ -389,7 +397,7 @@ export type StagePlan = {
   action: string; stops: string[]; notes: string[]; questions: number
   items: { title: string; does: string; gives: string; pipeline: string; values: Record<string, unknown> }[]
 }
-export type Measurable = { metric: string; name: string; what: string; group: string; lower: boolean; unit: string }
+export type Measurable = { metric: string; name: string; what: string; group: string; lower: boolean; unit: string; card?: MeasureCard | null }
 export type About = {
   kind: string; what: string; facts: [string, number][]; problem: string | null; closed: boolean; path: string; fingerprint: string; unchanged: boolean
   sample: unknown; uses: { where: string; name: string; tab: string }[]

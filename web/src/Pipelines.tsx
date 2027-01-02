@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { GitBranch, Hammer, ListChecks, BookOpen, Layers3, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Pick } from "./Pick"
 import { useManual, type Values } from "./manual"
 import { HowItWorks } from "./PipelineManual"
 import { Setup, type Draft } from "./PipelineSetup"
@@ -41,7 +42,7 @@ export function Pipelines() {
   const from = model && models.find(m => m.id === model.parent)
   return <div className="page wide"><h1>Pipelines</h1><p>Change a model of {view.experiment.name}: make it smaller, teach it something, combine it with another, or check it. You choose what to do and press Start. The result is always a new model in this experiment, and the one you started from stays as it is.</p>
     {!ready.length ? <section className="panelTop"><h2>This experiment has no model on this computer yet</h2><p>A pipeline needs a model to work on. Download one, or add a folder you already have.</p><div><Button onClick={() => go("Models", "get")}>Get a model</Button></div></section> :
-      <section className="panelTop plModel"><Label text="Model you are working on"><select aria-label="Model you are working on" value={model?.id ?? ""} onChange={e => workOn(e.target.value)}>{!model && <option value="">Choose…</option>}{ready.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label>
+      <section className="panelTop plModel"><Label text="Model you are working on"><Pick aria-label="Model you are working on" value={model?.id ?? ""} onChange={e => workOn(e.target.value)}>{!model && <option value="">Choose…</option>}{ready.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</Pick></Label>
         {model ? <p className="small"><b>{model.original ? "Original, never changed" : "Made here" + (from ? " from " + from.name : "")}</b>. {size(model.bytes)}, {model.fixed ? "stored as " + (model.quant ?? precision(model.fixed)) : "stored with 16 bits"}{model.layers != null && `, ${model.layers} layers`}. Everything you set up on this page uses this model.</p> : <Problem text={`${place.model} is not a model of this experiment. Choose one.`} />}
         {model && <div className="row wrap">{model.readable && <Button size="sm" variant="secondary" onClick={() => visualize(model.id)}><Layers3 />Look inside it</Button>}{model.can.includes("chat") && <Button size="sm" variant="secondary" onClick={() => { update({ targets: [plain(model)] }); go("Chat") }}><MessageSquare />Ask it something</Button>}</div>}</section>}
     {said && <p className="complete" role="status">{said}</p>}<Problem text={trouble} />

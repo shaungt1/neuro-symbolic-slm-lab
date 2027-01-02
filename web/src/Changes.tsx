@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, GitCompareArrows, Layers3, Play, Square, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Pick } from "./Pick"
 import { useLab } from "./session"
 import { Label, Problem, Tip } from "./parts"
 import { enc, get, million, modelsOf, plural, say, size, when, type Difference, type DiffRow, type Model, type Moved } from "./types"
@@ -51,7 +52,7 @@ export function Changes({ model, moved, setMoved, adapter, setAdapter, close, op
   const same = (r?: DiffRow) => !!r && happened(r, moved[r.after.index], !!adapter).every(x => /^Exactly|^The adapter leaves/.test(x))
   const fact = (title: string, a: number, b: number, show: (n: number) => string) => <div key={title}><dt>{title}</dt><dd>{show(a)} {a !== b ? <><ArrowRight className="stInline" /> <strong>{show(b)}</strong> <small>({b > a ? "+" : "−"}{Math.abs(100 * (b - a) / (a || 1)).toFixed(1)}%)</small></> : <small>the same</small>}</dd></div>
   return <div className="changes" role="region" aria-label="What changed"><div className="row spread"><h2><GitCompareArrows />What changed</h2><Button size="sm" variant="ghost" onClick={close}><X />Back to the drawing</Button></div>
-    {adapters.length > 0 && <Label text="Compare"><select value={adapter} onChange={e => setAdapter(e.target.value)}><option value="">{model.original ? "Choose an adapter…" : `${model.name} with the model it was made from`}</option>{adapters.map(a => <option key={a} value={a}>{model.name} without and with the adapter {a}</option>)}</select></Label>}
+    {adapters.length > 0 && <Label text="Compare"><Pick value={adapter} onChange={e => setAdapter(e.target.value)}><option value="">{model.original ? "Choose an adapter…" : `${model.name} with the model it was made from`}</option>{adapters.map(a => <option key={a} value={a}>{model.name} without and with the adapter {a}</option>)}</Pick></Label>}
     {!possible ? <div className="stEmpty"><strong>{model.name} is an original</strong><p>Nothing was changed in it. Open a model that was made from it, and you see here which layers were removed, how far their numbers moved, and what it saved.</p>{children.length ? <div className="row wrap">{children.map(m => <Button key={m.id} size="sm" variant="secondary" onClick={() => visualize(m.id)}><Layers3 />{m.name}</Button>)}</div> : <p>No model was made from it here yet. Plan one on the Build tab.</p>}</div> :
       !data ? !error && <p>Comparing the two models…</p> : <>
         <p>{adapter ? <><b>{adapter}</b> is an adapter: a small add-on{data.method && made[data.method] ? `, made by ${made[data.method]}` : ""}{data.detail && ` (${data.detail})`}. This shows what it does to {name(data.base)} while it is attached.</> : <><b>{model.name}</b> was made from <b>{name(data.base)}</b>{data.method && ` by ${made[data.method] ?? data.method}`}{data.created && `, ${when(data.created)}`}.</>}{data.reason && ` Reason: ${data.reason}`}</p>

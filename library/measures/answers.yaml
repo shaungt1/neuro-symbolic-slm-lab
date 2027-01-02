@@ -8,6 +8,28 @@
   shape: rate
   better: higher
   needs: A question set with expected answers
+  formula: >-
+    Each answer is marked right or wrong by the way this experiment marks answers, which is set on
+    its Data tab. Every required part has to be right; one wrong part makes the whole answer wrong.
+    The measure is the number of right answers divided by the number of questions asked. The likely
+    range beside it is a 95% Wilson interval on that share, which is wider the fewer questions were
+    asked.
+  example: >-
+    The model is asked about 40 parcels and says whether each arrived late. 31 of its answers are
+    completely right. Accuracy is 31 / 40 = 0.775, and its likely range is 0.625 to 0.877. With 400
+    parcels and the same share the value would still be 0.775, but the range would narrow to 0.732
+    to 0.813. The score did not become more certain because the model improved; it became more
+    certain because more was asked.
+  why: >-
+    It is the one number that asks the question the user of a model actually asks: did it give me
+    the right answer. Every other measure on this card explains a part of it or guards against a way
+    of reaching it badly.
+  cost: Nothing beyond the run itself. It is read off answers that are already graded.
+  caution: >-
+    A high accuracy on questions the model was tuned on says nothing. Only the final test, on
+    questions that were never opened during tuning, can support a claim. Accuracy also hides which
+    questions were missed: two models on 0.775 can fail on completely different things, and for a
+    real use case that difference is usually what matters.
 - type: measure
   format: 1
   id: content_right
@@ -18,6 +40,24 @@
   shape: rate
   better: higher
   needs: Scoring by JSON
+  formula: >-
+    The same marking as Fully correct, but only the content part of it: the values the answer gives
+    are compared with the expected ones, and whether the answer was wrapped in readable JSON is
+    ignored. Right contents divided by the questions where the content could be read at all.
+  example: >-
+    Of 40 answers, 31 are fully correct and 5 more say correctly that the parcel was late but put it
+    in prose instead of the agreed JSON. Fully correct is 31 / 40 = 0.775 and Correct, ignoring
+    format is 36 / 40 = 0.900, likely between 0.770 and 0.960. The gap of 5 answers is a formatting
+    problem, not a reasoning problem.
+  why: >-
+    It separates a model that does not know the answer from a model that knows it and cannot
+    present it. The two need completely different work: the first needs better data or a better
+    method, the second usually needs one line in the instruction or a format check.
+  cost: Nothing. It is a second reading of answers already graded.
+  caution: >-
+    Do not report this instead of Fully correct. A production pipeline that cannot read the answer
+    has not been given one, whatever the content was. This measure explains a failure; it does not
+    excuse it.
 - type: measure
   format: 1
   id: valid_format
@@ -28,7 +68,21 @@
   shape: rate
   better: higher
   needs: Scoring by JSON or label
-  caution: A perfect format can hold a wrong answer.
+  formula: >-
+    An answer counts when it parses as the agreed shape: valid JSON with the expected fields, or one
+    of the allowed labels. Readable answers divided by the questions asked. Nothing about the
+    content is considered.
+  example: >-
+    Of 40 answers, 37 parse and 3 come back as a sentence that begins "Looking at the delivery
+    records...". Valid format is 37 / 40 = 0.925, likely between 0.801 and 0.974.
+  why: >-
+    It is the measure that decides whether a model can be put behind an interface at all. A
+    pipeline that has to guess where the answer is in a paragraph has no contract, and the first
+    unusual question breaks it.
+  cost: Nothing. The parse already happened during marking.
+  caution: >-
+    A perfect format can hold a completely wrong answer. This number going up is not progress on
+    the task, and on its own it is the easiest measure in the lab to make look good.
 - type: measure
   format: 1
   id: word_overlap
@@ -39,8 +93,25 @@
   shape: score
   better: higher
   needs: A question set with expected answers
-  caution: Counts words, not meaning. A right answer in other words scores low, and a wrong one with the same words
-    scores high.
+  formula: >-
+    Both texts are lowercased and split into words. The words they have in common are counted with
+    repeats, as in the SQuAD reading test. The score is two times the shared count, divided by the
+    total number of words in the two texts added together. It is averaged over every question that
+    has an expected answer.
+  example: >-
+    Expected "the parcel was late by two days" (7 words). The model writes "the parcel was late"
+    (4 words). They share 4 words, so the score is 2 x 4 / (7 + 4) = 8 / 11 = 0.727. An answer of
+    "the parcel was not late by two days" is 8 words sharing 7 of them, and scores
+    2 x 7 / (7 + 8) = 14 / 15 = 0.933 while meaning the opposite.
+  why: >-
+    It is the only measure here that gives partial credit, which makes it useful while a model is
+    being developed: a run that moves from 0.2 to 0.6 is getting closer to the wording even though
+    Fully correct has not moved at all.
+  cost: Nothing. It is arithmetic over text already saved.
+  caution: >-
+    It counts words, not meaning. The worked example above shows the trap exactly: adding "not"
+    raises the score and reverses the answer. Never report it as a result on its own, and never use
+    it to mark a decision.
 - type: measure
   format: 1
   id: failed_answers
@@ -50,6 +121,21 @@
   by: code
   shape: rate
   better: lower
+  formula: >-
+    Runs where the model returned an error or nothing at all, rather than an answer that could be
+    marked, divided by the questions asked. An answer that came back and was wrong is not a failure.
+  example: >-
+    Of 40 questions, 2 end with the model out of memory and 38 return text. Failed is
+    2 / 40 = 0.050. Those 2 are also counted as wrong, and accuracy is worked out over all 40, so a
+    failure costs twice: once here and once there.
+  why: >-
+    It tells you whether a low accuracy is a reasoning problem or a running problem. A model that
+    crashes on one question in twenty does not need better data, it needs more memory or a shorter
+    prompt.
+  cost: Nothing. The run records it.
+  caution: >-
+    Failures cluster. Two in forty is rarely "five percent of the time": it is usually every
+    question over a certain length. Read which questions failed before you treat this as a rate.
 - type: measure
   format: 1
   id: cut_off
@@ -59,7 +145,24 @@
   by: code
   shape: rate
   better: lower
-  caution: Raise the limit before you compare models. A cut-off answer is marked wrong.
+  formula: >-
+    Answers that stopped because they reached the limit on word pieces, rather than because the
+    model had finished, divided by the questions asked. The limit is a setting of the run and is
+    recorded with it.
+  example: >-
+    With the limit at 256 word pieces, 6 of 40 answers stop mid-sentence. Cut off is
+    6 / 40 = 0.150. Raising the limit to 1024 and asking the same 40 questions again brings it to
+    0 / 40, and accuracy rises from 0.600 to 0.775 without anything about the model having
+    changed.
+  why: >-
+    A cut-off answer is marked wrong, so this measure says how much of a bad score was caused by a
+    setting rather than by the model. It is the first thing to look at when a score is surprisingly
+    low.
+  cost: Nothing. The run records where it stopped.
+  caution: >-
+    Raise the limit before you compare two models. A model that writes out its reasoning needs more
+    room than one that answers in a word, and comparing them at the same low limit measures
+    verbosity rather than skill.
 - type: measure
   format: 1
   id: missing_answer
@@ -69,4 +172,18 @@
   by: code
   shape: rate
   better: lower
-  caution: Happens with models that think first. Raise the length limit.
+  formula: >-
+    Answers where the model produced its reasoning but never reached the answer itself, divided by
+    the questions asked. The run marks a reply as unfinished when the thinking section was never
+    closed.
+  example: >-
+    Of 40 questions, 4 come back as several paragraphs of working out that stop before the model
+    says whether the parcel was late. The measure is 4 / 40 = 0.100, and all four are marked wrong
+    by Fully correct although the visible reasoning in three of them was sound.
+  why: >-
+    With a model that thinks before it answers, this separates "it does not know" from "it was not
+    given room to finish". Those look identical in the accuracy column and need opposite responses.
+  cost: Nothing. The run records it.
+  caution: >-
+    It happens mostly with models that think first, and the usual cause is the length limit rather
+    than the model. Raise the limit and measure again before concluding anything about the model.

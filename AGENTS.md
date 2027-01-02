@@ -71,12 +71,21 @@ appear in the application, in a document, in a code comment, or in anything writ
 - **5.2 Fast by design.** Asynchronous, concurrent, streaming and two-way from end to end, with limits on every queue, cancellation and recovery.
 - **5.3 Every method is weighed.** Its time, memory, model calls and blocking steps are written down, measured, and kept within a budget.
 
+### 6. How the lab is worked
+The owner works this lab three ways, and a capability that is only reachable one of them is not finished.
+- **6.1 An agent in the editor.** An agent with the repository open, changing code directly. This is one way, not the main one.
+- **6.2 The onboard agent.** The application's own agent, reached through the API, working with the owner inside the app.
+- **6.3 By hand, with help.** The owner doing it themselves on screen, step by step, with the app explaining each step. `./start.sh byhand` writes that guide from the code, and `./start.sh byhand --rebuild KEY` proves an experiment can be built again through the forms alone.
+
 ## The gate: every change must pass it
 
-A change is not done until its commit or pull request answers all of these. "Not applicable" needs a reason.
+Answer these **before** the work, against what is there now, and **again after**, against what you built.
+The owner requires both halves: the first says what the change is for and what is already missing, the
+second says what it actually changed and what it still does not meet. A change is not done until its
+commit or pull request answers all of these. "Not applicable" needs a reason.
 
 1. **Goal:** which requirement does it serve, and how does it move the lab toward the main goal?
-2. **Drift:** compare the result with every requirement above, 1.1 to 5.3. What does it still not meet? List every gap, also the ones nobody asked about.
+2. **Drift:** compare the result with every requirement above, 1.1 to 6.3. What does it still not meet? List every gap, also the ones nobody asked about.
 3. **Modular:** could it be a package instead of a change to the app? Does it add a fixed list, a special case, or the name of a use case?
 4. **Scope:** can an experiment see or use anything that was not assigned to it?
 5. **Cost:** time and memory in terms of the input size, number of model calls, and what blocks. Was it measured against its budget?
@@ -95,7 +104,13 @@ If a gap means the design is wrong, **stop and tell the owner first, in plain wo
 5. **Never invent.** No made-up facts, answers, scores, sources or reviewers. Every file states where it came from and who made it. Your own drafts are drafts.
 6. **Never use test or demo questions for training,** and never open a final test to tune something.
 7. **The plain model is tested first,** then one change at a time.
-8. **Do not write keys or personal information** into files, logs or commits. An experiment marked local only stays on this computer.
+8. **Everything in this repository is public, and almost everything belongs in it.** Said by the owner
+   on 2 January 2027, and it is the whole rule: **only `.env` files, keys, and `.admin-local/` are kept
+   out.** Everything under `docs/`, every experiment, its data, its runs and its results are public and
+   go in. Anything that must stay private goes in `.admin-local/` and nowhere else. **No agent adds an
+   exclusion on its own judgment.** One did, to `docs/open-source/`, on no instruction at all, and then
+   treated its own guess as the owner's rule for two days. Model weights and downloaded tools stay out
+   for one reason only — GitHub refuses a file over 100 MB — and that is a size limit, never a secret.
 9. **Do not touch `.admin-local/`.** Read it only when the owner asks, take structure and never content, and put nothing from it in a commit. This repository is public.
 10. **Keep the look of the app,** above all the Chat page.
 11. **Never label anything with a letter joined to a digit.** Not a requirement, not a phase, not a
@@ -103,6 +118,15 @@ If a gap means the design is wrong, **stop and tell the owner first, in plain wo
     not in a code comment, not in a commit, and not in anything written to the owner. Number things
     plainly and nest them: 1, then 1.1, 1.2. Where a reference is made, say what the thing is.
     `tests/test_screens.py` fails on the banned shape.
+12. **The owner sees only what you write to them.** Not your context, not the files you read, not the
+    runs you opened, not how you got there. **Never write a number without saying what it counts and
+    what it is out of,** and never use a measure's internal name without plain words beside it. Never
+    give one format two meanings: "12 of 20" for *how many questions have been answered so far* and
+    "13 of 20" for *how many were right* in the same message is a failure, and it happened on
+    2 January 2027. Say what you read and what it said, not only the conclusion.
+13. **Stage by stage, write down what was applied.** Every stage records what went on the model, what
+    it was asked, what it scored, and how that compares with the stage before. The owner has to be able
+    to explain how they reached each conclusion, and open the run that produced it.
 
 ## Commands
 

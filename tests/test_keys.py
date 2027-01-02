@@ -1,13 +1,18 @@
 """Keys are encrypted, shown only by their last characters, and used one after another."""
 
+import os
+import sqlite3
+import subprocess
 import sys
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from lab import assistant, keys
 from lab.api import app
-from lab.paths import STATE
+from lab.paths import ROOT, STATE
 
 client = TestClient(app, base_url="http://127.0.0.1:8000")
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Keys are encrypted by Windows")
@@ -81,3 +86,38 @@ def test_a_rejected_key_is_not_repeated_in_the_error(empty):
     long = "sk-" + "z" * 700
     said = client.post("/api/keys", json=dict(vendor="openai", key=long))
     assert said.status_code == 422 and "zzzz" not in said.text
+
+
+def test_keys_are_kept_outside_the_project():
+    """Everything in the project folder may be published with Git. Asked of a fresh lab with no settings of its own."""
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("LAB_")}
+    said = subprocess.run([sys.executable, "-c", "from lab import paths; print(paths.KEYS)"], cwd=ROOT, env=clean,
+                          capture_output=True, text=True, check=True)  # fmt: skip
+    place = Path(said.stdout.strip())
+    assert place.is_absolute() and ROOT not in [place, *place.parents]
+
+
+def test_the_published_file_holds_no_key():
+    """runs/keys.db is in Git. It was left there empty, and has to stay empty."""
+    if (old := ROOT / "runs" / "keys.db").is_file():
+        with closing(sqlite3.connect(f"{old.as_uri()}?mode=ro", uri=True)) as db:
+            count = db.execute("select count(*) from keys").fetchone()[0]
+        assert count == 0, "A key is in the project folder. Restart the lab, open Settings, Your keys, and it is moved"
+
+
+@windows
+def test_a_key_saved_by_an_older_version_is_moved(empty, monkeypatch, tmp_path):
+    keys.add("openai", ONE, "Work")  # KEYS is STATE here, so this is how an older version saved it.
+    keys.last("openai|m1")
+    monkeypatch.setattr(keys, "KEYS", tmp_path / "private")
+    for _ in range(2):  # Opening it again changes nothing.
+        assert [k["key"] for k in keys.choose("openai")] == [ONE] and keys.last() == "openai|m1"
+        assert [(r["label"], r["preferred"]) for r in keys.listing()["keys"]] == [("Work", 1)]
+    with closing(sqlite3.connect(STATE / "keys.db")) as old:
+        assert old.execute("select count(*) from keys").fetchone()[0] == 0
+    assert b"0001" not in (STATE / "keys.db").read_bytes()  # Overwritten, not only unlinked.
+    # The older version is still running and saves another one.
+    monkeypatch.setattr(keys, "KEYS", STATE)
+    keys.add("openai", TWO, "Private")
+    monkeypatch.setattr(keys, "KEYS", tmp_path / "private")
+    assert [(r["label"], r["preferred"]) for r in keys.listing()["keys"]] == [("Work", 1), ("Private", 0)]

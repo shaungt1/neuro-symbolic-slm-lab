@@ -13,7 +13,7 @@ One person on their own computer. The server accepts connections from that compu
 ## What it protects
 
 - Requests from other websites are refused.
-- Saved keys are encrypted for your Windows account, and pages and logs never show them.
+- Saved keys are encrypted for your Windows account and kept outside the project folder, so Git cannot publish them. Pages and logs never show them.
 - Model files that contain their own programs are refused.
 - Uploaded documents are shown as data and never run.
 - Experiments marked local only are not sent to outside services.

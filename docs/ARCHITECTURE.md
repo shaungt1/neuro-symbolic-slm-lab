@@ -137,7 +137,7 @@ neuro-symbolic-slm-lab/
 
 A folder appears when something is first saved in it. The exact folder for each file type is in [DATA-FORMATS.md](DATA-FORMATS.md).
 
-Three places can be moved with environment variables: `LAB_MODELS`, `LAB_EXPERIMENTS` and `LAB_STATE`.
+These places can be moved with environment variables: `LAB_MODELS`, `LAB_EXPERIMENTS`, `LAB_STATE` and `LAB_KEYS`. Saved API keys are the one thing kept outside the project: in `%LOCALAPPDATA%\NeuroSLM Lab` on Windows. A lab started with its own `LAB_STATE` keeps its keys there, so a copy or a test never touches yours.
 
 **Models on other drives.** Models are large, so they do not have to live in the project. On the Models page, the Folders tab adds a folder on any drive. The lab looks through it for GGUF files (also split ones), model folders with safetensors weights, and the folders of Ollama, LM Studio and Hugging Face. It reads them where they are. You can also choose where new downloads go, and move a model to another drive. The list is kept in `runs/model-folders.json`, on this computer only.
 
@@ -627,7 +627,7 @@ All start with `/api`. `EXP` is an experiment ID. What an agent or a script can 
 5. **Documents cannot run anything.** Uploaded files are shown as data.
 6. **Test questions never train a model.** Test and demo sets cannot be chosen as training data, and the same question cannot be in two sets.
 7. **Nobody is invented.** A file counts as reviewed only when a person enters a name. An AI draft stays a draft.
-8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `runs/keys.db`. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service, and the lab tells Git to leave its folder out.
+8. **Keys are encrypted and never shown.** Keys you save in Settings are kept in `keys.db` in the private folder of your account, outside the project, so publishing the project can never publish them. A key that an older version saved in `runs/keys.db` is moved there the next time the keys are read. Windows encrypts them for your account. Pages, logs and answers only get the last four characters. A key typed for one session is not saved, and the `.env` file is read but never copied. An experiment marked "local only" is never sent to an outside service, and the lab tells Git to leave its folder out.
 9. **Removed files go to `trash/`** inside the experiment.
 10. **The computer stays usable.** A model that would leave less than 6 GB of free memory is refused before it is loaded. A model server ends when the lab ends, even if the lab is stopped by force ([guard.py](../lab/guard.py)).
 11. **No money without a yes.** The cloud is off at first. Every run shows its highest price and what is sent, and is refused if it could cost more than you agreed to. AWS itself ends it after the hours you allowed. The lab never sees an AWS key.

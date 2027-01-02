@@ -1,6 +1,7 @@
 """Keys for outside services, encrypted on this computer.
 
-runs/keys.db is a small SQLite file of its own, because runs/lab.db may be deleted and rebuilt at any time.
+They are in keys.db, a small SQLite file in the private folder of your account (paths.KEYS), and never in the
+project folder, because that one is published with Git. Older versions used runs/keys.db: a key found there is moved.
 Windows encrypts each key for your Windows account (DPAPI), so a copy of the file is useless elsewhere.
 Keys in the project's .env file are used too, and are never copied. A full key never leaves this module
 except to the service it belongs to: pages, logs and answers only ever get its last four characters.
@@ -14,7 +15,7 @@ from contextlib import closing
 from pathlib import Path
 
 from . import store
-from .paths import ROOT, STATE
+from .paths import KEYS, ROOT, STATE
 
 VENDORS = dict(
     claude=dict(name="Claude", env="ANTHROPIC_API_KEY"),
@@ -66,14 +67,44 @@ def unlock(data):
 
 
 def database():
-    STATE.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(STATE / "keys.db", timeout=10)
+    KEYS.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(KEYS / "keys.db", timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("pragma secure_delete=on")  # A removed key is overwritten, not only unlinked.
     db.execute("""create table if not exists keys (id integer primary key, vendor text, label text, secret blob,
                   hint text, url text, added text, used text, state text, preferred integer default 0)""")
     db.execute("create table if not exists choice (name text primary key, value text)")
+    adopt(db)
     return db
+
+
+COLUMNS = "vendor, label, secret, hint, url, added, used, state, preferred"
+
+
+def adopt(db):
+    """Move keys out of the project folder, where older versions saved them. The old file itself stays, empty.
+
+    A key is written to the new place before it is cleared from the old one, so stopping halfway loses nothing."""
+    old = STATE / "keys.db"
+    if KEYS == STATE or not old.is_file():
+        return
+    try:
+        with closing(sqlite3.connect(f"{old.as_uri()}?mode=ro", uri=True, timeout=10)) as source:
+            rows = source.execute(f"select {COLUMNS} from keys order by id").fetchall()
+            chosen = source.execute("select name, value from choice").fetchall()
+    except sqlite3.DatabaseError:
+        return  # Not a file this lab wrote, or one without tables.
+    with db:
+        db.executemany("insert or ignore into choice values (?,?)", chosen)
+        for row in rows:
+            if db.execute("select 1 from keys where secret=?", (row[2],)).fetchone():
+                continue
+            first = not db.execute("select 1 from keys where vendor=? and preferred", (row[0],)).fetchone()
+            db.execute(f"insert into keys ({COLUMNS}) values (?,?,?,?,?,?,?,?,?)", (*row[:-1], int(row[-1] and first)))
+    if rows:
+        with closing(sqlite3.connect(old, timeout=10)) as source, source:
+            source.execute("pragma secure_delete=on")
+            source.executemany("delete from keys where secret=?", [(row[2],) for row in rows])
 
 
 def dotenv():

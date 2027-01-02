@@ -56,5 +56,7 @@ def profile():
             dict(name="Experiments", path=str(paths.EXPERIMENTS), what="One folder per experiment, with everything it owns."),
             dict(name="Working files", path=str(paths.STATE), what="Chats outside experiments, job logs, uploads "
                  "waiting for review, and the search index."),
+            dict(name="Saved keys", path=str(paths.KEYS), what="Your API keys, encrypted by Windows for your account. "
+                 "This folder is outside the project, so Git never uploads it."),
         ],
     )  # fmt: skip

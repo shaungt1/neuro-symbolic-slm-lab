@@ -14,9 +14,9 @@ a person reading this, not by the generator.
 
 ## Totals
 
-- 68 screens
-- 885 controls a person can type into, choose from or press
-- 253 sections
+- 69 screens
+- 899 controls a person can type into, choose from or press
+- 255 sections
 - 41 tabs
 - **0 faults**
 
@@ -30,6 +30,10 @@ a person reading this, not by the generator.
 ## About
 
 `web/src/About.tsx` · 3 controls · 0 sections · 0 tabs · **0 with a fault**
+
+## Again
+
+`web/src/Again.tsx` · 6 controls · 1 sections · 0 tabs · **0 with a fault**
 
 ## App
 
@@ -81,7 +85,7 @@ a person reading this, not by the generator.
 
 ## Experiments
 
-`web/src/Experiments.tsx` · 58 controls · 9 sections · 0 tabs · **0 with a fault**
+`web/src/Experiments.tsx` · 63 controls · 9 sections · 0 tabs · **0 with a fault**
 
 ## Explain
 
@@ -209,7 +213,7 @@ a person reading this, not by the generator.
 
 ## Scorecard
 
-`web/src/Scorecard.tsx` · 8 controls · 0 sections · 0 tabs · **0 with a fault**
+`web/src/Scorecard.tsx` · 9 controls · 0 sections · 0 tabs · **0 with a fault**
 
 ## Scoring
 
@@ -233,7 +237,7 @@ a person reading this, not by the generator.
 
 ## Stages
 
-`web/src/Stages.tsx` · 53 controls · 15 sections · 0 tabs · **0 with a fault**
+`web/src/Stages.tsx` · 55 controls · 16 sections · 0 tabs · **0 with a fault**
 
 ## TestCompare
 

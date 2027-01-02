@@ -73,7 +73,9 @@ def test_a_stage_uses_only_what_is_in_its_experiment(ready):
         (dict(changes=[dict(pipeline="benchmark")]), "not something that can be done"),
         (dict(changes=[dict(pipeline="lora", values=dict(model="small"))]), "unknown setting"),
         (dict(changes=[dict(pipeline="lora", values=dict(data="somewhere-else"))]), "not a file"),
-        (dict(makes=[]), "Cannot be edited"),
+        # What a stage produced is written by the lab, not sent by a person. It is refused at the
+        # edge now, by name, because the request says which fields it takes and that is not one.
+        (dict(makes=[]), "makes: Extra inputs are not permitted"),
     ):
         answer = client.patch(f"/api/experiments/{key}/stages/{stage.id}", json=wrong)
         assert answer.status_code == 422 and why in answer.json()["detail"], (wrong, answer.text)
@@ -268,3 +270,24 @@ def test_every_measure_that_is_offered_can_be_put_on_a_scorecard(ready):
     assert client.patch(f"/api/experiments/{key}", json=dict(scorecard=lines)).status_code == 200
     assert client.patch(f"/api/experiments/{key}", json=dict(scorecard=found["proposal"])).status_code == 200
     assert resources.KINDS["questions"]["name"]
+
+
+def test_what_a_stage_is_for_and_works_inside_really_saves(fresh):
+    """A stage's objective, its constraints, its rules and anything it says to the model.
+
+    The list of what may be changed on a stage is derived from the stage itself rather than written
+    out by hand, so a new field is editable the moment it exists. This proves that for the four the
+    stage form writes, because the same four on the experiment were refused by a hand-written list.
+    """
+    ident = stages.add(fresh, "empty").id
+    stages.edit(fresh, ident, dict(
+        goal="Measure the model exactly as it is.",
+        constraints=[dict(name="One card", note="Nothing larger than 24 GB fits")],
+        rules=[dict(name="Same questions every time", note="Otherwise the stages cannot be compared")],
+        instructions="Answer in one word.",
+    ))
+    one = next(s for s in store.load(fresh).stages if s.id == ident)
+    assert one.goal == "Measure the model exactly as it is."
+    assert [c.name for c in one.constraints] == ["One card"]
+    assert [r.name for r in one.rules] == ["Same questions every time"]
+    assert one.instructions == "Answer in one word."

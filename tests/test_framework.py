@@ -331,8 +331,25 @@ def test_the_examples_in_the_reference_work(key):
     assert send("PUT", "/graphs", "Drawn")["saved"]
     assert {e["relation"] for e in send("POST", "/graphs/generate", "Generate")["edges"]} == {"WENT_TO"}
     assert send("POST", "/designs", "Start")["experiment"]["designs"][-1]["name"] == "House style"
+
+    # The experiment, its stages, its record, and setting one up the way another one is. Each of
+    # these examples is what an agent will paste, so each is sent here exactly as it is written.
+    whole = lambda method, path, form: ok(client.request(method, path, json=forms[form]["example"]))  # noqa: E731
+    mine = whole("POST", "/api/experiments", "New")["experiment"]["id"]
+    assert store.load(mine).local_only is True
+    stage = ok(client.post(f"/api/experiments/{mine}/stages", json=forms["NewStage"]["example"]))
+    assert stage["stages"][-1]["name"] == "Stage 1"
+    written = ok(client.post(f"/api/experiments/{mine}/notes", json=forms["Writing"]["example"]))
+    assert written["about"] == ["stage:two"] and written["at"]
+    # The two that copy a design name EXP-001 in their example, which every lab has.
+    again = whole("POST", "/api/experiments/from", "StartedFrom")["experiment"]["id"]
+    assert store.load(again).question == store.load("EXP-001").question
+    ok(client.post(f"/api/experiments/{mine}/from", json=forms["Brought"]["example"]))
+
     documented = {n for n, f in forms.items() if "example" in f}
-    assert documented == {"Added", "WhatIf", "Drawn", "Generate", "Start"}  # A new example belongs in this test too.
+    # A new example belongs in this test too: an example nobody sends is an example nobody checked.
+    assert documented == {"Added", "WhatIf", "Drawn", "Generate", "Start",
+                          "New", "NewStage", "Writing", "StartedFrom", "Brought"}
 
 
 def test_a_change_holds_only_what_may_be_changed(key):

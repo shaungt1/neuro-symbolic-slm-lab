@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { ArrowDown, ArrowRight, Bot, Boxes, Eye, Download, FileText, Gauge, Layers3, ListChecks, Lock, MessageSquareText, Pencil, Plus, Route, Scale, Send, Sparkles, Target, Trash2, Wrench, X } from "lucide-react"
+import { ArrowDown, ArrowRight, BookCheck, Bot, Boxes, Download, Eye, FileText, Gauge, Layers3, ListChecks, Lock, MessageSquareText, NotebookPen, Pencil, Plus, Route, Scale, Send, Sparkles, Target, Trash2, Wrench, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import { BringItOver } from "./Again"
 import { Pick } from "./Pick"
 import { useKept, useLab } from "./session"
 import { Confirm, CopyButton, Label, ListInput, Problem, Tip, useDraft, Safe } from "./parts"
@@ -25,11 +26,30 @@ import { ScriptsTab } from "./Scripts"
 import { MeasuresTab } from "./Measures"
 import { ToolsTab } from "./Tools"
 import { HistoryTab } from "./History"
-import { attached, attachment, display, get, plural, say, send, size, when, type Capability, type CapabilityKind, type Experiment, type Held, type Item, type Kinds, type Payload, type Run, type Summary, type Turn, type View } from "./types"
+import { attached, attachment, display, get, plural, say, send, size, type Capability, type CapabilityKind, type Experiment, type Held, type Item, type Kinds, type Note, type NoteLog, type Payload, type Run, type Summary, type Turn, type View, when } from "./types"
 
-/* In the order in which the work is done. Each tab carries a short label for its button and a
-   lead-in that is SHOWN on the page, because somebody opening this tab for the first time has
-   no other way of knowing what it is for or when they would use it. */
+/* The four things a person comes to an experiment to do, and what sits under each.
+
+   There were thirteen tabs in one row. They did not fit: the row scrolls sideways with its
+   scrollbar hidden, so on a laptop the last few were off the edge of the screen with nothing on the
+   page to say they existed. Thirteen equal choices is also not how anybody thinks about an
+   experiment. These four are: what it is trying to prove, the work, what the work draws on, and
+   what came out of it. Nothing was removed; everything is one press further in, under a heading
+   that says which of the four it belongs to. */
+const GROUPS = [
+  ["overview", "Overview", "What this experiment is trying to prove",
+    "The objective, what it has to work inside, what it is giving up, and how an answer will be judged. Start here, and write the expectation down before anything is measured: saying it first is what stops a result being explained away afterwards."],
+  ["stages", "Stages", "The work, one step at a time",
+    "The work is done in stages, in order. A stage takes one model, changes one thing about it or nothing at all, asks the same questions, and keeps its result so it can be held against the stage before it."],
+  ["parts", "What it works with", "The models, data and methods the stages draw on",
+    "Everything a stage can use: the models, the questions and records, the papers, the capabilities put around a model, the programs that work on files, and this experiment's own code. All of it belongs to this experiment alone and is offered to no other unless you share it on purpose."],
+  ["found", "What it found", "Every result, and the write-up",
+    "What has actually been measured, in the order it was measured, with the margin of error on each number — and the notes and the whole write-up built from them. Nothing here says more than was measured."],
+] as const
+
+/* In the order in which the work is done. Each tab carries a short label for its button, the group
+   it belongs to, and a lead-in that is SHOWN on the page, because somebody opening this tab for the
+   first time has no other way of knowing what it is for or when they would use it. */
 const tabs = [
   ["overview", "Overview", "What this experiment is trying to prove",
     "Everything this experiment is trying to find out, and how an answer will be judged. Start here: write the objective, the question and what you expect to happen, before anything is measured. Saying the expectation first is what stops a result being explained away afterwards."],
@@ -47,33 +67,57 @@ const tabs = [
     "Programs that do something to this experiment's own files: build a graph from records, convert a file, export a model for use outside the lab. A tool changes files. It never changes a result."],
   ["scripts", "Code", "Python this experiment keeps and runs itself",
     "Python that belongs to this experiment and that no other experiment can see, name or copy. Use it for anything the lab does not already do. A capability goes in extensions/, and the way this experiment asks and grades goes in plugins/."],
-  ["tests", "Tests", "Every scored test, and how two compare",
-    "Every scored test this experiment has run: what was asked, what the model answered, what it scored, and how any two runs compare question by question. A test is read-only once it has finished."],
   ["measures", "Measurements", "Every number so far, run beside run",
     "Every measurement this experiment has produced, in the order the runs were made, with the margin of error on each. This is where you see whether a change really moved a number or whether the run simply went well."],
-  ["history", "History", "Everything that happened, in order",
-    "Everything that has happened in this experiment, newest first, together with every chat held while one of its models was loaded. Nothing here is edited; it is the record."],
+  ["tests", "Tests", "Every scored test, and how two compare",
+    "Every scored test this experiment has run: what was asked, what the model answered, what it scored, and how any two runs compare question by question. A test is read-only once it has finished."],
   ["notes", "Notes", "Your own notes and the conclusion",
     "What you want to remember about this experiment, and the conclusion you draw once its question has an answer. Both are printed in the report."],
   ["report", "Report", "The whole experiment as one document",
     "Everything this experiment holds, put together as one document to read, print or send: the question, the models, the data, every stage and every measured number. It is built from the records, so it never says more than was measured."],
-] as const
+
+  ["history", "History", "Everything that happened, in order",
+    "Everything that has happened in this experiment, newest first, together with every chat held while one of its models was loaded. Nothing here is edited; it is the record."],] as const
+
+/* Which of the four each tab sits under. Overview and Stages are groups of one: they are the two
+   things somebody does most, so neither is put behind another press. */
+const UNDER: Record<string, string> = {
+  overview: "overview", stages: "stages",
+  models: "parts", data: "parts", documents: "parts", capabilities: "parts", tools: "parts", scripts: "parts",
+  measures: "found", tests: "found", report: "found", notes: "found", history: "found",
+}
+/* The order within a group, which is the order the work is done in. */
+const INSIDE = (group: string) => tabs.filter(([id]) => UNDER[id] === group)
 
 /* The loaded experiment: what it is about, its files, what it adds and what it found. */
 export function Profile() {
   const { view, setView, go, refresh, tab: first, models } = useLab(), shown = view!
   const [kept, setTab] = useKept(shown.experiment.id + ".tab", "overview"), [help, setHelp] = useState(false)
   useEffect(() => { if (first) setTab(first === "chats" ? "history" : first) }, [first])
-  const tab = tabs.some(t => t[0] === kept) ? kept : "overview"
+  const tab = tabs.some(t => t[0] === kept) ? kept : "overview", group = UNDER[tab] ?? "overview"
   const done = (v: View) => { setView(v); refresh() }, e = shown.experiment, [Icon, look] = looks[e.goal] ?? looks.open
   return <div className="page wide">{/* One line, because it sits on top of every tab. What the experiment is about is the first thing on the Overview. */}
     <div className={"profileHead row look-" + look}><span className="expIcon"><Icon /></span><div><small className="mint">{e.id} · {e.status}</small><h1>{e.name}</h1></div>
       <div className="row"><Button variant="secondary" onClick={() => go("Visualizer")}><Layers3 />Visualize</Button><Button onClick={() => go("Chat")}>Open Chat<ArrowRight /></Button></div></div>
-    <Tabs value={tab} onValueChange={setTab} className="tabbed"><TabsList>{tabs.map(([id, name, what]) => { const n = count(shown, id); return <TabsTrigger key={id} value={id} title={what}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>
+    {/* Four groups across the top, then whatever sits inside the one you are in. Going straight to
+        a tab from somewhere else — a count on the Overview, a button on another page — selects its
+        group as well, so nobody can be sent to a tab that is not on screen. */}
+    <Tabs value={group} onValueChange={g => setTab(INSIDE(g)[0][0])} className="tabbed expBands">
+      <TabsList>{GROUPS.map(([id, name, what]) => { const n = INSIDE(id).reduce((sum, [x]) => sum + count(shown, x), 0)
+        return <TabsTrigger key={id} value={id} title={what}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>
       {/* Shown, not hidden. A heading marked sr-only left every tab with nothing on screen to
           say what it was for, which is the single thing people asked about most. */}
-      {tabs.map(([id, name, what, lead]) => <TabsContent key={id + "-head"} value={id} className="tabIntro" forceMount={undefined}>
+      {GROUPS.map(([id, name, what, lead]) => <TabsContent key={id + "-head"} value={id} className="tabIntro" forceMount={undefined}>
         <div className="row wrap"><h2>{name}</h2><p className="lede">{what}</p></div><p>{lead}</p></TabsContent>)}
+    </Tabs>
+    {/* A group of more than one offers its own row. A group of one has nothing to choose, so it
+        shows none: a row of a single button is a control that cannot do anything. */}
+    <Tabs value={tab} onValueChange={setTab} className="tabbed expParts">
+      {INSIDE(group).length > 1 && <TabsList aria-label={"Parts of " + (GROUPS.find(g => g[0] === group)?.[1] ?? "")}>
+        {INSIDE(group).map(([id, name, what]) => { const n = count(shown, id)
+          return <TabsTrigger key={id} value={id} title={what}>{name}{n > 0 && <small>{n}</small>}</TabsTrigger> })}</TabsList>}
+      {INSIDE(group).length > 1 && tabs.map(([id, name, what, lead]) => <TabsContent key={id + "-head"} value={id} className="tabIntro" forceMount={undefined}>
+        <div className="row wrap"><h3>{name}</h3><p className="lede">{what}</p></div><p>{lead}</p></TabsContent>)}
       <TabsContent value="overview"><Safe><Overview view={shown} done={done} open={setTab} /></Safe></TabsContent>
       <TabsContent value="stages"><Safe><StagesTab view={shown} done={done} open={setTab} /></Safe></TabsContent>
       <TabsContent value="models"><ModelsTab view={shown} done={done} open={setTab} /></TabsContent>
@@ -173,13 +217,13 @@ function StageMap({ view, open }: { view: View; open: (tab: string) => void }) {
 /* Two things an experiment has to say about itself before anybody can judge its results: what
    it could not change, and what it chose to give up. Both are free text in the owner's own
    words, because no fixed list of either would survive the next experiment. */
-function DesignList({ title, lead, info, icon, placeholder, empty, rows, onChange }: {
+function DesignList({ title, lead, info, icon, placeholder, empty, add, rows, onChange }: {
   title: string; lead: string; info: ReactNode; icon: ReactNode; placeholder: string; empty: string
-  rows: Item[]; onChange: (rows: Item[]) => void
+  add: string; rows: Item[]; onChange: (rows: Item[]) => void
 }) {
   const put = (i: number, part: Partial<Item>) => onChange(rows.map((r, n) => n === i ? { ...r, ...part } : r))
   return <Panel icon={icon} title={title} lead={lead} info={info}
-    tools={<Button size="sm" variant="secondary" onClick={() => onChange([...rows, { name: "", note: "" }])}><Plus />Add one</Button>}>
+    tools={<Button size="sm" variant="secondary" onClick={() => onChange([...rows, { name: "", note: "" }])}><Plus />{add}</Button>}>
     {!rows.length ? <p className="quiet">{empty}</p>
       : <ul className="plain ovItems">{rows.map((r, i) => <li key={i}>
         <div className="ovItemFields">
@@ -249,7 +293,7 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
     <div className="ovRow"><dt>{label}</dt><dd className={text ? "" : "quiet"}>{text || missing}</dd></div>
   return <>
     <Panel icon={<Target />} title="Experiment objective" lead={`What ${e.name} is for, what it does to the model, why it is worth doing, and the score that would settle it.`}
-      tools={!edit && <Button size="sm" variant="secondary" onClick={() => setEdit(true)}><Pencil />Edit the objective</Button>}
+      tools={!edit && <div className="row"><BringItOver view={view} done={done} /><Button size="sm" variant="secondary" onClick={() => setEdit(true)}><Pencil />Edit the objective</Button></div>}
       info={<><p>The whole point of the experiment, written down before anything is measured: what is being done to the model, the question it is meant to answer, what you expect to happen, and the score that would count as having succeeded.</p>
         <p>Writing the expectation down first is what stops a result being explained away afterwards. Once the final test has been opened this is locked, and any change made to it after that is written into the report.</p>
         <p>Everything on this page belongs to this experiment alone and is offered to no other.</p></>}>
@@ -279,13 +323,16 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
         <label className="row toggle"><Switch checked={d.local_only} onCheckedChange={v => set({ local_only: v })} /><span><strong>Keep everything on this computer</strong><small>The assistant cannot send anything from this experiment to an outside service.</small></span></label>
         <div className="row"><Button onClick={save}>Save the objective</Button><Button variant="secondary" onClick={() => { undo(); setEdit(false); setError("") }}>Cancel</Button></div>
       </> : <>
+        {/* The state of the experiment at a glance. Each chip says what it is as well as what it
+            holds, because a chip reading "Add a capability" beside one reading "Active" looks like
+            something to press, and it is a category. Nothing in this row is a control. */}
         <div className="row wrap ovChips">
-          <Badge variant={e.status === "concluded" ? "default" : "secondary"}>{e.status[0].toUpperCase() + e.status.slice(1)}</Badge>
-          <Badge variant="outline">{goal}</Badge>
-          <Badge variant="outline">{e.id}</Badge>
-          <Badge variant="outline">{plural((e.stages ?? []).length, "stage")}</Badge>
-          <Badge variant="outline">{plural(e.models.length + view.made.length, "model")}</Badge>
-          <Badge variant="outline">{e.local_only && <Lock aria-hidden />}{e.local_only ? "Stays on this computer" : "May be sent to an outside service"}</Badge>
+          <Badge variant={e.status === "concluded" ? "default" : "secondary"} title="How far this experiment has got">{e.status[0].toUpperCase() + e.status.slice(1)}</Badge>
+          <Badge variant="outline" title="What kind of experiment this is">Kind: {goal}</Badge>
+          <Badge variant="outline" title="Its number in this lab">{e.id}</Badge>
+          <Badge variant="outline" title="How many steps the work is done in">{plural((e.stages ?? []).length, "stage")}</Badge>
+          <Badge variant="outline" title="The models it starts from and the ones it has made">{plural(e.models.length + view.made.length, "model")}</Badge>
+          <Badge variant="outline" title="Whether anything in this experiment may leave this computer">{e.local_only && <Lock aria-hidden />}{e.local_only ? "Stays on this computer" : "May be sent to an outside service"}</Badge>
         </div>
         <dl className="ovFacts">
           {said("What this experiment is", e.description, "Not written yet. Press Edit the objective and say, in a sentence or two, what this experiment is.")}
@@ -316,14 +363,14 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
     <WhereItStands view={view} open={open} />
     <StageMap view={view} open={open} />
 
-    <DesignList icon={<Lock />} title="Constraints this experiment works under" rows={d.constraints ?? []} onChange={constraints => set({ constraints })}
+    <DesignList icon={<Lock />} add="Add a constraint" title="Constraints this experiment works under" rows={d.constraints ?? []} onChange={constraints => set({ constraints })}
       lead="What cannot be changed, whatever the result says: the hardware, the data you are allowed to use, the time you have, the licence on a model."
       placeholder="One 24 GB card"
       empty="No constraints written down yet. A reader who does not know what you were stuck with will read every result as though it could have been done some other way."
       info={<><p>A constraint is something the experiment has no control over and has to work inside. The machine it runs on, the size of model that will fit, the data that may legally be used, the deadline, the licence terms of a model.</p>
         <p>Writing them down is not bookkeeping. A result is only believable next to the limits it was produced under, and somebody reading the report a year from now has no other way of knowing them.</p></>} />
 
-    <DesignList icon={<Scale />} title="Trade-offs this experiment accepts" rows={d.tradeoffs ?? []} onChange={tradeoffs => set({ tradeoffs })}
+    <DesignList icon={<Scale />} add="Add a trade-off" title="Trade-offs this experiment accepts" rows={d.tradeoffs ?? []} onChange={tradeoffs => set({ tradeoffs })}
       lead="What is being given up to get something else, decided in the open and in advance: accuracy for size, recall for precision, a faster answer for one that can be checked."
       placeholder="Accuracy, for a model that fits on one card"
       empty="No trade-offs written down yet. Every real experiment makes some; one that claims none has usually not noticed them."
@@ -463,8 +510,8 @@ function ModelsTab({ view, done, open }: { view: View; done: (v: View) => void; 
     <p>The untouched models this experiment works with. They belong to the whole lab, are only ever read, and are never changed by anything done here.</p>
     <p>Anything done to one makes a new copy that belongs to this experiment alone. Add the models your stages need; a stage can only start from one that is listed here.</p></Tip></h3><p>Originals are only read. Whatever is done to one makes a new copy, which is listed below.</p></div><Button size="sm" onClick={() => add(true)}><Plus />Add a model</Button></div><Problem text={error} />
       {!used.length && <div className="stEmpty"><strong>No model chosen yet</strong><p>Choose the model you want to study or change.</p></div>}
-      {used.map(m => typeof m === "string" ? <div className="fileRow" key={m}><div><strong>{m}</strong><small className="note">This model is not known on this computer.</small></div><Button size="sm" variant="ghost" onClick={() => ask(m)}>Take out</Button></div> :
-        <div className="fileRow" key={m.id}><div><strong>{m.name}</strong><small>{size(m.bytes)} · {m.ready ? "on this computer" : "not downloaded yet"}{m.layers ? ` · ${m.layers} layers` : ""}</small><small title={where(m.id).join("\n")}>{usedIn(m.id)}</small></div><Button size="sm" variant="secondary" disabled={!m.ready} onClick={() => visualize(m.id)}><Layers3 />Look inside</Button><Button size="sm" variant="ghost" onClick={() => ask(m.id)} aria-label={`Take ${m.name} out of this experiment`}>Take out</Button></div>)}</section>
+      {used.map(m => typeof m === "string" ? <div className="fileRow" key={m}><div><strong>{m}</strong><small className="note">This model is not known on this computer.</small></div><Button size="sm" variant="ghost" onClick={() => ask(m)}>Remove</Button></div> :
+        <div className="fileRow" key={m.id}><div><strong>{m.name}</strong><small>{size(m.bytes)} · {m.ready ? "on this computer" : "not downloaded yet"}{m.layers ? ` · ${m.layers} layers` : ""}</small><small title={where(m.id).join("\n")}>{usedIn(m.id)}</small></div><Button size="sm" variant="secondary" disabled={!m.ready} onClick={() => visualize(m.id)}><Layers3 />Look inside</Button><Button size="sm" variant="ghost" onClick={() => ask(m.id)} aria-label={`Remove ${m.name} from this experiment`} title="The model itself is not deleted. It stops being one this experiment works with.">Remove</Button></div>)}</section>
     <section><h3>Models it made<Tip title="Models it made">
     <p>Every model and adapter this experiment produced, each saying what it was made from and by which operation.</p>
     <p>They belong to this experiment. No other experiment is offered them, and the lab refuses to use one from somewhere else.</p></Tip></h3>{!made.length && !view.adapters.length && <><p>None yet. A stage that trains, shrinks or rebuilds a model puts its result here.</p><div><Button size="sm" variant="secondary" onClick={() => open("stages")}>Open the stages<ArrowRight /></Button></div></>}
@@ -473,7 +520,7 @@ function ModelsTab({ view, done, open }: { view: View; done: (v: View) => void; 
     {adding && <Dialog open onOpenChange={add}><DialogContent className="reader sm:max-w-2xl"><DialogTitle>Add a model to this experiment</DialogTitle><DialogDescription>The experiment only points to the original. Nothing is copied, changed or started.</DialogDescription>
       {rest.map(m => <div className="fileRow" key={m.id}><div><strong>{m.name}</strong><small>{size(m.bytes)} · {m.ready ? "on this computer" : "not downloaded yet"}{m.note && " · " + m.note}</small></div><Button size="sm" variant="secondary" aria-label={`Add ${m.name}`} onClick={() => { add(false); change([...e.models, m.id]) }}><Plus />Add</Button></div>)}{!rest.length && <p>Every original on this computer is already part of this experiment.</p>}
       <div><Button size="sm" variant="ghost" onClick={() => go("Models")}>Download another model</Button></div></DialogContent></Dialog>}
-    {asking && <Confirm title={`Take ${name(asking)} out of this experiment?`} text={where(asking).length ? `It is still used in: ${where(asking).join(", ")}. Those stages cannot run until you choose another model there. The model itself stays on this computer.` : "The model itself stays on this computer. You can add it again at any time."} action="Take it out" onClose={() => ask(undefined)} onDone={() => change(e.models.filter(m => m !== asking))} />}</>
+    {asking && <Confirm title={`Remove ${name(asking)} from this experiment?`} text={where(asking).length ? `It is still used in: ${where(asking).join(", ")}. Those stages cannot run until you choose another model there. The model itself stays on this computer.` : "The model itself stays on this computer. You can add it again at any time."} action="Remove it" onClose={() => ask(undefined)} onDone={() => change(e.models.filter(m => m !== asking))} />}</>
 }
 
 /* --- Everything asked in Chat while it was loaded */
@@ -490,12 +537,72 @@ function Chats({ view }: { view: View }) {
     <details><summary>Trace, facts and metrics</summary><pre>{JSON.stringify(r, null, 2)}</pre></details><div className="row wrap"><CopyButton label="Copy the answer" text={r.answer} /><CopyButton label="Copy the full record" text={JSON.stringify(r, null, 2)} /><Button size="sm" variant="ghost" onClick={() => send("DELETE", `runs/${r.id}?experiment=${key}`).then(read).catch(() => undefined)}><Trash2 />Move to trash</Button></div></section> })}</>
 }
 
+/* The running record, and the conclusion.
+
+   A note used to be one box of text for the whole experiment. Whatever you wrote second replaced
+   what you wrote first unless you remembered to keep both, and nothing said when either was
+   written. So a note is an entry now: it keeps its time, it keeps who wrote it, and it can say
+   which stage or capability it is about. Adding one never touches the ones already there. */
 function Notes({ view, done }: { view: View; done: (v: View) => void }) {
-  const e = view.experiment, [d, set, dirty, undo] = useDraft({ notes: e.notes, conclusion: e.conclusion }), [edit, setEdit] = useState(false), [error, setError] = useState("")
-  const field = (k: "notes" | "conclusion", name: string, hint: string, tools?: ReactNode) => <section><div className="row spread wrap"><h3>{name}</h3>{tools}</div>{edit ? <Textarea aria-label={name} className="tall" value={d[k]} onChange={x => set({ [k]: x.target.value })} /> : d[k] ? <Markdown text={d[k]} /> : <p>{hint}</p>}</section>
-  const tools = <div className="row">{edit ? <><Button size="sm" disabled={!dirty} onClick={async () => { try { done(await send<View>("PATCH", "experiments/" + e.id, d)); setEdit(false); setError("") } catch (x) { setError(say(x)) } }}>Save</Button><Button size="sm" variant="secondary" onClick={() => { undo(); setEdit(false) }}>Cancel</Button></> : <Button size="sm" variant="secondary" onClick={() => setEdit(true)}><Pencil />Edit</Button>}</div>
+  const e = view.experiment, key = e.id
+  const [log, setLog] = useState<NoteLog>(), [error, setError] = useState(""), [busy, setBusy] = useState(false)
+  const [text, setText] = useState(""), [about, setAbout] = useState<string[]>([]), [editing, setEditing] = useState("")
+  const [draft, setDraft] = useState(""), [asking, ask] = useState<Note>()
+  const read = () => get<NoteLog>(`experiments/${key}/notes`).then(x => { setLog(x); setError("") }).catch(x => setError(say(x)))
+  useEffect(() => { read() }, [key])
+  const act = async (work: () => Promise<unknown>) => { setBusy(true); setError(""); try { await work(); await read(); done(await get<View>("experiments/" + key)) } catch (x) { setError(say(x)) } finally { setBusy(false) } }
+
+  /* Everything a note can be about, in the words the owner sees elsewhere for the same thing. */
+  const things: [string, string][] = [
+    ["objective", "The objective"], ["measures", "The measurements"],
+    ...(e.stages ?? []).map(s => [attachment("stage", s.id), "Stage: " + s.name] as [string, string]),
+    ...e.capabilities.map(c => [attachment("capability", c.id), "Capability: " + c.name] as [string, string]),
+    ...e.models.map(m => [attachment("model", m), "Model: " + m] as [string, string]),
+  ]
+  const named = (x: string) => things.find(([id]) => id === x)?.[1] ?? x
+  const flip = (id: string) => setAbout(about.includes(id) ? about.filter(a => a !== id) : [...about, id])
+
   return <><Problem text={error} />
-    {field("conclusion", "Conclusion", "Written when the experiment is finished: what was found, compared with what was expected.", tools)}{field("notes", "Notes", "Anything worth remembering. Headings, lists and tables work.")}</>
+    <Panel icon={<NotebookPen />} title="Write a note" lead="Add to the record as you work. Every note keeps the day it was written, so the record reads in order afterwards."
+      info={<><p>Notes are a record, not a single page that gets rewritten. Adding one never changes the ones already there, and nothing here is edited by the lab.</p>
+        <p>Saying what a note is about puts it on that thing as well as here, so somebody opening a stage sees what was written about that stage without reading the whole record.</p>
+        <p>Headings, lists and tables work. Everything written here is printed in the report.</p></>}>
+      <Textarea aria-label="What you want to remember" className="tall" placeholder="What you tried, what happened, what you think it means. One thought is enough." value={text} onChange={x => setText(x.target.value)} />
+      {things.length > 0 && <details className="ovAbout"><summary>What is this note about? {about.length > 0 && <span className="mint">{about.map(named).join(", ")}</span>}</summary>
+        <div className="flAttaches">{things.map(([id, name]) => <label className="row flAttach" key={id}>
+          <Checkbox checked={about.includes(id)} onCheckedChange={() => flip(id)} /><strong>{name}</strong></label>)}</div></details>}
+      <div className="row"><Button disabled={!text.trim() || busy} onClick={() => act(async () => { await send("POST", `experiments/${key}/notes`, { text: text.trim(), about }); setText(""); setAbout([]) })}><Plus />Add this note</Button>
+        {text.trim() && <Button variant="secondary" disabled={busy} onClick={() => { setText(""); setAbout([]) }}>Clear</Button>}</div>
+    </Panel>
+
+    <Panel icon={<BookCheck />} title="Conclusion" lead="What this experiment found, once its question has an answer. Written last, and compared with what you said you expected."
+      info={<><p>The conclusion is one statement, not a record: it is rewritten until it is right, and it is the part of the report a reader looks at first.</p>
+        <p>Write it against the expectation on the Overview. A conclusion that does not say whether the expectation held has not answered the question the experiment asked.</p></>}
+      tools={<Button size="sm" variant="secondary" onClick={() => { setDraft(e.conclusion); setEditing("conclusion") }}><Pencil />{e.conclusion ? "Change it" : "Write it"}</Button>}>
+      {editing === "conclusion"
+        ? <><Textarea aria-label="Conclusion" className="tall" value={draft} onChange={x => setDraft(x.target.value)} />
+          <div className="row"><Button disabled={busy} onClick={() => act(async () => { await send("PATCH", "experiments/" + key, { conclusion: draft }); setEditing("") })}>Save the conclusion</Button>
+            <Button variant="secondary" onClick={() => setEditing("")}>Cancel</Button></div></>
+        : e.conclusion ? <Markdown text={e.conclusion} />
+          : <p className="quiet">Not written yet. Write it when the experiment has an answer, not before: a conclusion written early is a prediction with the wrong name on it.</p>}
+    </Panel>
+
+    <Panel icon={<NotebookPen />} title="The record, newest first" lead="Every note written in this experiment, in the order it was written."
+      info={<><p>Nothing here is changed or removed by the lab. A note you no longer agree with is still evidence of what you thought at the time, which is usually worth keeping; remove it only if it was a mistake.</p>
+        <p>Each note shows what it is about. Those things show it too, so the record and the thing it concerns cannot drift apart.</p></>}>
+      {!log ? <p role="status">Reading the record…</p>
+        : !(log.entries ?? []).length && !log.before ? <p className="quiet">Nothing written yet. The box above adds the first entry.</p>
+          : <ul className="plain ovNotes">
+            {(log.entries ?? []).map(n => <li key={n.id}>
+              <div className="row spread wrap"><small>{when(n.at)}{n.by && ` · ${n.by}`}</small>
+                <div className="row">{n.about.map(a => <Badge variant="outline" key={a}>{named(a)}</Badge>)}
+                  <Button size="icon-xs" variant="ghost" aria-label={`Remove the note of ${when(n.at)}`} onClick={() => ask(n)}><Trash2 /></Button></div></div>
+              <Markdown text={n.text} /></li>)}
+            {log.before && <li><small>Written before this experiment kept a record</small><Markdown text={log.before} /></li>}
+          </ul>}
+    </Panel>
+    {asking && <Confirm title="Remove this note?" text="The rest of the record is untouched. This cannot be undone." action="Remove the note"
+      onClose={() => ask(undefined)} onDone={() => act(() => send("DELETE", `experiments/${key}/notes/${asking.id}`))} />}</>
 }
 
 /* The write-up, built from what this experiment holds and nothing else. It is generated rather

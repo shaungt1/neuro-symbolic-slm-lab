@@ -496,7 +496,7 @@ def results(key, experiment, stage, compared=None):
                       help=t.get("technique_names") or [], created=t["created"], draft=bool(t["draft_keys"]), before=t in held) for t in columns],
         rows=[dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"),
                    cells=[cell(was[t["id"]], line) for t in columns],
-                   card=None if ":" in line.metric else cards.get(line.metric))
+                   card=explains(line, None if ":" in line.metric else cards.get(line.metric)))
               for line in experiment.scorecard],
     )  # fmt: skip
 
@@ -547,6 +547,22 @@ def settled(test):
     )  # fmt: skip
 
 
+def explains(line, card):
+    """What this line means, in whichever words exist for it.
+
+    The lab's card if it has one, and over the top of it anything the experiment wrote itself. A
+    line measuring one part of an answer or one topic of the questions has no card at all, and
+    then the experiment's words are all there is — which is why they can be written.
+    """
+    mine = {k: v for k, v in line.explains.model_dump().items() if v}
+    if not card and not mine:
+        return None
+    base = dict(card or dict(name=line.name, group="", answers=line.what, by="code",
+                             shape="rate", better="lower" if line.lower else "higher",
+                             unit="", needs="", formula="", example="", why="", cost="", caution=""))
+    return dict(base, **mine, mine=bool(mine))
+
+
 def tracked(key):
     """Every finished test of an experiment against every line of its scorecard.
 
@@ -587,7 +603,7 @@ def tracked(key):
         lines.append(dict(line.model_dump(), unit=UNITS.get(line.metric, "percent"), cells=cells,
                           group=PARTS.get(kind) if part else bands.get(kind, OTHER),
                           measured=len(cells), needs="" if cells else said.get(kind, ""),
-                          card=None if part else cards.get(kind)))  # fmt: skip
+                          card=explains(line, None if part else cards.get(kind))))  # fmt: skip
     return dict(tests=tests, lines=lines,
                 empty=[dict(name=x["name"], needs=x["needs"]) for x in lines if not x["measured"]])  # fmt: skip
 
@@ -632,7 +648,7 @@ def board(key):
     cards = measures.explained()
     return dict(stages=out, changes=CHANGES, starts=[dict(id=x["id"], name=x["name"], text=x["text"], goal=x["goal"]) for x in STARTS],
                 scorecard=[dict(x.model_dump(), unit=UNITS.get(x.metric, "percent"),
-                                card=None if ":" in x.metric else cards.get(x.metric)) for x in e.scorecard])  # fmt: skip
+                                card=explains(x, None if ":" in x.metric else cards.get(x.metric))) for x in e.scorecard])  # fmt: skip
 
 
 # --- The scorecard

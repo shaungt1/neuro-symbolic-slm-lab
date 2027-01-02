@@ -611,15 +611,411 @@ A draft is not checked knowledge. Read it, correct it, and then save it with the
 | `kind` | text | Only for a file: the kind of file, such as `rules` or `ontology`. |
 | `ontology` | text | Only for a graph: the id of an ontology file. Only its kinds and links are used. |
 
+## An experiment itself
+
+Make one, read it, and change what it is for. Everything else in this reference hangs off an experiment.
+
+### Every experiment in this lab
+
+`GET /api/experiments`
+
+One row for each, with its name, what it is for, how far it has got, and what it holds.
+
+### Make an experiment
+
+`POST /api/experiments`
+
+Makes the folder, writes its definition, and returns everything its page shows.
+
+Only `name` is needed; everything else can be filled in afterwards through `PATCH`.
+
+| Field | Kind | What it is |
+|---|---|---|
+| `name` (needed) | text | What to call it. The only thing needed to begin. |
+| `goal` | text | What kind of experiment it is: `measure`, `compare`, `capability`, `optimize`, `train`, or `open` for undecided. `GET /api/kinds` gives what each means. |
+| `description` | text | What this experiment is, in a sentence or two. |
+| `question` | text | What it wants to find out, written as a question. |
+| `expectation` | text | What you expect to happen, written before anything is measured. |
+| `models` | list of text | The ids of the untouched models it starts from. They are never changed. |
+| `optimizations` | list of text | The ids of the ways of making a model smaller or faster it means to try. |
+| `capabilities` | list of text | The ids of ready capabilities to add. Its own are defined afterwards. |
+| `task` | object | How every question is asked and how every answer is marked. |
+| `success` | object | What counts as success: `metric`, `floor`, `target`, `max_loss`. |
+| `wanted` | list of object | Things it needs that the lab does not offer yet, each with `kind`, `name` and `note`. |
+| `local_only` | true or false | True keeps everything in this experiment on this computer. |
+
+```json
+{
+ "expectation": "It matches on decisions and loses on free text.",
+ "goal": "optimize",
+ "local_only": true,
+ "name": "Small model with a rule engine",
+ "question": "Can a 4B model with rules match a 12B model on its own?"
+}
+```
+
+### One experiment, and everything its page shows
+
+`GET /api/experiments/{key}`
+
+The definition itself is under `experiment`. The rest is what the lab worked out about it:
+the models it can reach, the capabilities offered to it, what is missing, and what it made.
+
+### Change what an experiment is
+
+`PATCH /api/experiments/{key}`
+
+Send only the parts you are changing; everything left out stays as it is. A field that is
+not in the table below is refused by name, so a spelling mistake is never lost in silence.
+
+Files, notes and attempts are not here: each is added one at a time through its own address.
+
+### The experiment as plain text, for a person or an agent to read
+
+`GET /api/experiments/{key}/brief`
+
+Everything that defines it in one page: what it is for, its models, its data, its
+capabilities, its stages and what is still missing. Written to be pasted into a conversation.
+
+## The stages of an experiment
+
+The work, in order. A stage takes one model, changes one thing about it or nothing at all, asks the same questions, and keeps its result so it can be held against the stage before it.
+
+### Every stage, with what it needs and what came of it
+
+`GET /api/experiments/{key}/stages`
+
+`stages` holds them in order, each with its six steps and whether each is filled in.
+`starts` are the kinds a new stage can begin from, and `scorecard` is what every stage measures.
+
+### Add a stage
+
+`POST /api/experiments/{key}/stages`
+
+Adds it at the end and returns the whole board, with `added` naming the new stage's id.
+A stage with no name is named from its position, counted from one and never from nought.
+
+| Field | Kind | What it is |
+|---|---|---|
+| `start` | text | What to start from. `GET /api/experiments/{key}/stages` lists the kinds under `starts`; `empty` decides nothing for you. |
+| `name` | text | What to call it. Empty names it from its position, counted from one. |
+| `copy_of` | text or nothing | The id of a stage to copy, with its settings and without its results. |
+
+```json
+{
+ "name": "Stage 1",
+ "start": "empty"
+}
+```
+
+### Change one stage
+
+`PATCH /api/experiments/{key}/stages/{ident}`
+
+Send only the parts you are changing. Changing which model it works on, or what is applied
+to it, clears what the stage had already made, because that is no longer its result.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+
+| Field | Kind | What it is |
+|---|---|---|
+| `name` | text | What this stage is called. Shown everywhere it appears. |
+| `goal` | text | The objective of this stage: what you want to know by the end of it. |
+| `constraints` | list of lab__store__Item | What this stage has to work inside, each with a `name` and a `note`. |
+| `rules` | list of lab__store__Item | Rules this stage holds itself to while it runs, each with a `name` and a `note`. |
+| `instructions` | text | Anything said to the model in this stage only, after the experiment's own instruction. Usually empty: two stages that say different things are not measuring the same question. |
+| `models` | list of text | The id of the model this stage works on. One, so that a result belongs to one model. |
+| `compare` | text or nothing | The id of the stage this one's result is read against. Empty means it stands alone. |
+| `unchanged` | true or false | True means the model is measured exactly as it is. Said on purpose, so that nothing-yet and nothing-at-all stay apart. |
+| `changes` | list of Change | What is done to the model itself, in order. Each names a `pipeline` and its `values`. |
+| `precision` | `bf16` or `int8` or `nf4` | How the model is loaded for the tests. bf16 is the original; int8 and nf4 use less memory and can change answers. |
+| `capabilities` | list of text | The ids of the capabilities switched on in this stage. Empty means the model is asked on its own. |
+| `practice` | text or nothing | The id of the question set it practises on. Its answers may be read as often as you like. |
+| `final` | text or nothing | The id of the question set of its final test. Opened once, and never used for tuning. |
+| `result` | text | What was learnt: what the numbers mean for what this stage set out to do. |
+| `failed` | text | What was tried and did not work, in summary, so nobody tries it a second time. |
+| `tried` | list of Attempt | Every go at this stage, kept or dropped. Added one at a time through its own address. |
+
+| Field of lab__store__Item | Kind | What it is |
+|---|---|---|
+| `name` (needed) | text | The constraint or the trade-off itself, in a few words. |
+| `note` | text | Why it holds, or what it costs. Optional. |
+
+| Field of Change | Kind | What it is |
+|---|---|---|
+| `pipeline` (needed) | text | The id of the pipeline, such as `qlora`. |
+| `values` | object | Its settings by name. A setting that is left out keeps its default. |
+| `why` | text | Why this was chosen. |
+
+| Field of Attempt | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | Given by the lab when the attempt is written down. |
+| `at` (needed) | text | When it was written down. |
+| `what` (needed) | text | What was tried, in words. |
+| `model` | text | The id of the model it was tried on, if it was one. |
+| `pipeline` | text | The id of the operation used, if any. |
+| `values` | object | The settings it was tried with, by name. |
+| `found` | text | What happened, measured or observed. |
+| `outcome` | `open` or `kept` or `dropped` | `open` while it is being judged, then `kept` or `dropped`. A dropped attempt is never deleted by the lab. |
+| `tests` | list of text | The ids of the scored tests that belong to this attempt. |
+
+### Move a stage earlier or later
+
+`POST /api/experiments/{key}/stages/{ident}/move`
+
+Stages run in the order they are listed in, so this is how that order is changed.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+
+| Field | Kind | What it is |
+|---|---|---|
+| `by` (needed) | `-1` or `1` | -1 moves the stage one place earlier, 1 one place later. |
+
+### Remove a stage
+
+`DELETE /api/experiments/{key}/stages/{ident}`
+
+Its settings and notes go. Models, adapters and tests it made stay in the experiment.
+A finished stage is refused until it is reopened.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+
+### Plan Stage
+
+`GET /api/experiments/{key}/stages/{ident}/plan/{action}`
+
+What would run, step by step, and what still stops it. Nothing is started.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+| `action` (needed) | What to do: `make` builds the changed model, `practice` asks the practice questions, `final` opens the final test once. |
+
+### Start the work of a stage
+
+`POST /api/experiments/{key}/stages/{ident}/start/{action}`
+
+Starts what `plan` described, and returns at once: the work goes on after the answer.
+Read `GET /api/experiments/{key}/stages` for how it is getting on. `final` can be opened once.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+| `action` (needed) | What to do: `make` builds the changed model, `practice` asks the practice questions, `final` opens the final test once. |
+
+### Finish a stage
+
+`POST /api/experiments/{key}/stages/{ident}/finish`
+
+Locks its settings and keeps a fingerprint of the data and models it used, so its result can
+always be traced back to exactly what produced it.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+
+| Field | Kind | What it is |
+|---|---|---|
+| `result` (needed) | text | What was learnt. What the numbers mean for what this stage set out to do. |
+| `failed` | text | What did not work, so that nobody tries it a second time. |
+
+### Reopen a finished stage
+
+`POST /api/experiments/{key}/stages/{ident}/reopen`
+
+Unlocks its settings. What it already measured stays, and the report says it was reopened.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+
+## What a stage tried
+
+Every go at a stage, kept or dropped. The ones that were dropped are the point: they are how somebody later sees that the ground was already covered, and what it cost.
+
+### Write down something tried in a stage
+
+`POST /api/experiments/{key}/stages/{ident}/tried`
+
+Write down one thing tried in this stage, whether it worked or not.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+
+### Change what an attempt says
+
+`PATCH /api/experiments/{key}/stages/{ident}/tried/{attempt}`
+
+`what` was tried, `found` what came of it, and `outcome` is `open`, `kept` or `dropped`.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+| `attempt` (needed) | The id of the attempt, as the stage gives it. |
+
+### Remove an attempt
+
+`DELETE /api/experiments/{key}/stages/{ident}/tried/{attempt}`
+
+Only the person who wrote it decides this. An attempt that did not work is usually the most
+useful line in a stage, because it is what stops the same ground being covered twice.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the stage, as the board gives it. |
+| `attempt` (needed) | The id of the attempt, as the stage gives it. |
+
+## What is measured
+
+One scorecard for the whole experiment, so that one stage can be held against another, and every number any finished test has produced against it.
+
+### Scorecard Choices
+
+`GET /api/experiments/{key}/scorecard`
+
+What can be measured here, and a proposal that fits the answers of this experiment.
+
+### Measures Of
+
+`GET /api/experiments/{key}/measures`
+
+Every finished test of this experiment against every line of its scorecard, oldest first.
+
+## Setting one experiment up like another
+
+Everything written into an experiment can be used again in the next one. The design travels: what it measures, what it works inside, what it gives up, how answers are marked, and the shape of its stages. Nothing measured travels, and nothing belonging to the other experiment does: no model, no file, no result, no note.
+
+### What can be set up again from another experiment
+
+`GET /api/reuse`
+
+`parts` is everything that travels, each with what it is and what it brings. `experiments`
+lists every experiment that holds any of them, and which ones it holds.
+
+### Make an experiment set up like another one
+
+`POST /api/experiments/from`
+
+The design travels: what it measures, what it works inside, what it gives up, how answers
+are marked, and the shape of its stages. Nothing measured travels, and nothing belonging to the
+other experiment travels: no model, no file, no result, no note. Everything copied is then
+ordinary content of the new experiment and can be renamed, changed or removed.
+
+| Field | Kind | What it is |
+|---|---|---|
+| `name` (needed) | text | What to call the new experiment. |
+| `source` (needed) | text | The id of the experiment whose design to copy. |
+| `parts` (needed) | list of text | What to bring over. `GET /api/reuse` lists them under `parts`. |
+| `local_only` | true or false or nothing | True keeps everything in the new experiment on this computer. |
+
+```json
+{
+ "name": "The same question on a smaller model",
+ "parts": [
+  "objective",
+  "success",
+  "scorecard",
+  "constraints",
+  "task",
+  "stages"
+ ],
+ "source": "EXP-001"
+}
+```
+
+### Bring part of another experiment's design into this one
+
+`POST /api/experiments/{key}/from`
+
+Lists are added to, never replaced, because whoever does this has usually written something
+already. A line that ends up there twice is theirs to remove.
+
+| Field | Kind | What it is |
+|---|---|---|
+| `source` (needed) | text | The id of the experiment whose design to copy from. |
+| `parts` (needed) | list of text | What to bring over. `GET /api/reuse` lists them under `parts`. |
+
+```json
+{
+ "parts": [
+  "scorecard",
+  "constraints"
+ ],
+ "source": "EXP-001"
+}
+```
+
+## The record of an experiment
+
+Notes written while the work is going on. Each entry keeps its time and can say which stage, capability or measure it is about, so it can be read there as well as here. Nothing already written is changed by adding one.
+
+### The running record of an experiment
+
+`GET /api/experiments/{key}/notes`
+
+Every note, newest first, under `entries`. `before` holds the single block of text an
+experiment kept before notes became a record, which is read-only.
+
+### Write a note
+
+`POST /api/experiments/{key}/notes`
+
+Adds one entry and touches nothing already written. Returns the entry, with its id and time.
+
+| Field | Kind | What it is |
+|---|---|---|
+| `text` (needed) | text | What the note says. Headings, lists and tables work. |
+| `by` | text | Who wrote it. Empty means the owner. |
+| `about` | list of text | What it concerns: "stage:two", "capability:rules", "measures", "objective". Empty means the experiment as a whole. |
+
+```json
+{
+ "about": [
+  "stage:two"
+ ],
+ "by": "Owner",
+ "text": "The graph lifts recall but costs 400 ms a question."
+}
+```
+
+### Change one note
+
+`PATCH /api/experiments/{key}/notes/{ident}`
+
+Changes what one note says, who wrote it, or what it is about. Its time does not move.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the note, as the record gives it. |
+
+| Field | Kind | What it is |
+|---|---|---|
+| `text` | text or nothing | What it says, replaced. |
+| `by` | text or nothing | Who wrote it, replaced. |
+| `about` | list of text or nothing | What it concerns, replaced entirely. |
+
+### Remove one note
+
+`DELETE /api/experiments/{key}/notes/{ident}`
+
+Removes one entry. The rest are untouched.
+
+| In the address | What it is |
+|---|---|
+| `ident` (needed) | The id of the note, as the record gives it. |
+
 ## Not described yet
 
-These 168 addresses work, but their fields are not written down here yet. `/openapi.json` shows their names and kinds.
+These 149 addresses work, but their fields are not written down here yet. `/openapi.json` shows their names and kinds.
 
 - `GET /api/kinds`
-- `GET /api/experiments`
-- `POST /api/experiments`
-- `GET /api/experiments/{key}`
-- `PATCH /api/experiments/{key}`
 - `POST /api/experiments/{key}/uploads`
 - `GET /api/uploads/{token}/{file}`
 - `POST /api/experiments/{key}/uploads/{token}`
@@ -644,27 +1040,12 @@ These 168 addresses work, but their fields are not written down here yet. `/open
 - `GET /api/experiments/{key}/files/{rid}/sheet`
 - `POST /api/experiments/{key}/files/{rid}/sheet`
 - `POST /api/experiments/restore`
-- `GET /api/experiments/{key}/brief`
 - `GET /api/experiments/{key}/report`
 - `GET /api/experiments/{key}/export`
 - `GET /api/runs`
 - `GET /api/studies`
 - `DELETE /api/runs/{run}`
 - `GET /api/search`
-- `GET /api/experiments/{key}/stages`
-- `POST /api/experiments/{key}/stages`
-- `PATCH /api/experiments/{key}/stages/{ident}`
-- `DELETE /api/experiments/{key}/stages/{ident}`
-- `POST /api/experiments/{key}/stages/{ident}/move`
-- `GET /api/experiments/{key}/stages/{ident}/plan/{action}`
-- `POST /api/experiments/{key}/stages/{ident}/start/{action}`
-- `POST /api/experiments/{key}/stages/{ident}/tried`
-- `PATCH /api/experiments/{key}/stages/{ident}/tried/{attempt}`
-- `DELETE /api/experiments/{key}/stages/{ident}/tried/{attempt}`
-- `POST /api/experiments/{key}/stages/{ident}/finish`
-- `POST /api/experiments/{key}/stages/{ident}/reopen`
-- `GET /api/experiments/{key}/measures`
-- `GET /api/experiments/{key}/scorecard`
 - `GET /api/experiments/{key}/history`
 - `GET /api/experiments/{key}/files/{rid}/about`
 - `GET /api/models`

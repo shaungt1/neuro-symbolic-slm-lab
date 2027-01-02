@@ -88,8 +88,8 @@ class Item(Part):
     the owner's own words, because no fixed list of them would survive the next use case.
     """
 
-    name: str = Field(min_length=1, max_length=200)
-    note: str = Field(default="", max_length=2000)
+    name: str = Field(min_length=1, max_length=200, description="The constraint or the trade-off itself, in a few words.")
+    note: str = Field(default="", max_length=2000, description="Why it holds, or what it costs. Optional.")
 
 
 class Records(Part):
@@ -200,9 +200,29 @@ class Wanted(Part):
     """Something this experiment needs that the lab does not offer yet, or that is not here yet."""
 
     kind: Literal["model", "data", "capability", "optimization", "other"] = "other"
-    name: str = Field(min_length=1, max_length=200)
-    note: str = Field(default="", max_length=2000)
-    done: bool = False
+    name: str = Field(min_length=1, max_length=200, description="What is needed, in a few words.")
+    note: str = Field(default="", max_length=2000, description="Why it is needed, or where to find it. Optional.")
+    done: bool = Field(default=False, description="True once it has been sorted out. Nobody but the owner sets this.")
+
+
+class Explained(Part):
+    """What a reader is owed about a number before it counts as evidence.
+
+    The lab's own measures carry this on their card in library/measures/. A line that measures one
+    part of an answer or one topic of the questions has no such card, because the part and the
+    topic belong to the experiment and the lab invents neither — so the experiment writes it here,
+    to the same standard. A number nobody can recalculate is not evidence, whoever defined it.
+    """
+
+    formula: str = Field(default="", max_length=3000, description="How it is worked out: plain words first, then the arithmetic.")
+    example: str = Field(default="", max_length=3000, description="The same arithmetic on small real numbers, so a reader can follow it.")
+    why: str = Field(default="", max_length=2000, description="Why this number is worth taking in this experiment.")
+    cost: str = Field(default="", max_length=1000, description="What taking it costs: extra model calls, extra time, or nothing.")
+    caution: str = Field(default="", max_length=2000, description="Where it misleads. Every measure has somewhere.")
+
+    def written(self):
+        """Has anybody written any of it? An empty one is not shown rather than shown empty."""
+        return any((self.formula, self.example, self.why, self.cost, self.caution))
 
 
 class Line(Part):
@@ -216,6 +236,27 @@ class Line(Part):
     role: Literal["goal", "guard", "info"] = "goal"
     target: float | None = None
     lower: bool = False  # Less is better, as with time and memory.
+    # What this line means, in the experiment's own words. Filled in for a line the lab has no card
+    # for, and it may also be written for one that has: the experiment's words are shown first,
+    # because whoever wrote them knows what the number means here.
+    explains: Explained = Field(default_factory=Explained)
+
+
+class Note(Part):
+    """One entry in the record somebody keeps while the work is going on.
+
+    Kept as a list rather than one block of text, because a note is written at a moment and is
+    worth reading next to the moment it was written at. An entry is never changed by the lab; the
+    person who wrote it decides. `about` points it at the thing it concerns, in the same shape a
+    file uses, so a note about a stage can be read on that stage rather than only here.
+    """
+
+    id: str = Field(pattern=NAME)
+    at: str = Field(description="When it was written, as a date and time.")
+    text: str = Field(min_length=1, max_length=20000, description="What it says. Headings, lists and tables work.")
+    by: str = Field(default="", max_length=120, description="Who wrote it.")
+    about: list[str] = Field(default_factory=list, max_length=20,
+                             description='What it concerns, as "kind:id" — stage:two, capability:rules, measures, objective.')  # fmt: skip
 
 
 class Made(Part):
@@ -235,50 +276,50 @@ class Attempt(Part):
     An attempt is never deleted by the lab; the person who made it decides.
     """
 
-    id: str = Field(pattern=NAME)
-    at: str  # When it was written down.
-    what: str = Field(min_length=1, max_length=2000)  # What was tried, in words.
-    model: str = Field(default="", max_length=80)  # The model it was tried on, if it was one.
-    pipeline: str = Field(default="", max_length=40)  # The operation used, if any.
-    values: dict[str, Any] = Field(default_factory=dict)  # The settings it was tried with.
-    found: str = Field(default="", max_length=4000)  # What happened, measured or observed.
-    outcome: Literal["open", "kept", "dropped"] = "open"
-    tests: list[str] = Field(default_factory=list, max_length=40)  # Scored tests that belong to it.
+    id: str = Field(pattern=NAME, description="Given by the lab when the attempt is written down.")
+    at: str = Field(description="When it was written down.")
+    what: str = Field(min_length=1, max_length=2000, description="What was tried, in words.")
+    model: str = Field(default="", max_length=80, description="The id of the model it was tried on, if it was one.")
+    pipeline: str = Field(default="", max_length=40, description="The id of the operation used, if any.")
+    values: dict[str, Any] = Field(default_factory=dict, description="The settings it was tried with, by name.")
+    found: str = Field(default="", max_length=4000, description="What happened, measured or observed.")
+    outcome: Literal["open", "kept", "dropped"] = Field(default="open", description="`open` while it is being judged, then `kept` or `dropped`. A dropped attempt is never deleted by the lab.")
+    tests: list[str] = Field(default_factory=list, max_length=40, description="The ids of the scored tests that belong to this attempt.")
 
 
 class Stage(Part):
     """One step of an experiment, with everything that belongs to it."""
 
     id: str = Field(pattern=NAME)
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(min_length=1, max_length=120, description="What this stage is called. Shown everywhere it appears.")
     # What this stage is for. The field is called goal because that is what it was called when
     # the first experiments were written and renaming it would break them; everywhere a person
     # can read it, it is the stage's objective.
-    goal: str = Field(default="", max_length=2000)
+    goal: str = Field(default="", max_length=2000, description="The objective of this stage: what you want to know by the end of it.")
     # What this stage has to work inside, and the rules it holds itself to while it runs. The
     # experiment has the same two for itself; these are the ones that apply to this step only,
     # such as a card that cannot hold the unquantized model, or a rule that the final test is
     # not opened twice. Both are written in the owner's own words.
-    constraints: list[Item] = Field(default_factory=list, max_length=20)
-    rules: list[Item] = Field(default_factory=list, max_length=20)
+    constraints: list[Item] = Field(default_factory=list, max_length=20, description="What this stage has to work inside, each with a `name` and a `note`.")
+    rules: list[Item] = Field(default_factory=list, max_length=20, description="Rules this stage holds itself to while it runs, each with a `name` and a `note`.")
     # An instruction sent with every question of this stage only, added after the experiment's
     # own. Empty means the stage asks exactly what the rest of the experiment asks, which is
     # what makes two stages comparable, so anything written here is shown as a difference.
-    instructions: str = Field(default="", max_length=8000)
-    models: list[str] = Field(default_factory=list, max_length=8)
-    compare: str | None = Field(default=None, max_length=64)  # The stage its result is held against.
-    unchanged: bool = False  # Said on purpose, so that "nothing yet" and "nothing at all" stay apart.
-    changes: list[Change] = Field(default_factory=list, max_length=8)
-    precision: Literal["bf16", "int8", "nf4"] = "bf16"  # How the model is loaded for the tests.
-    capabilities: list[str] = Field(default_factory=list, max_length=60)
-    practice: str | None = Field(default=None, max_length=64)
-    final: str | None = Field(default=None, max_length=64)
-    makes: list[Made] = Field(default_factory=list, max_length=8)
-    jobs: list[str] = Field(default_factory=list, max_length=200)
-    result: str = Field(default="", max_length=8000)
-    failed: str = Field(default="", max_length=8000)  # What was tried and did not work, in summary.
+    instructions: str = Field(default="", max_length=8000, description="Anything said to the model in this stage only, after the experiment's own instruction. Usually empty: two stages that say different things are not measuring the same question.")
+    models: list[str] = Field(default_factory=list, max_length=8, description="The id of the model this stage works on. One, so that a result belongs to one model.")
+    compare: str | None = Field(default=None, max_length=64, description="The id of the stage this one's result is read against. Empty means it stands alone.")
+    unchanged: bool = Field(default=False, description="True means the model is measured exactly as it is. Said on purpose, so that nothing-yet and nothing-at-all stay apart.")
+    changes: list[Change] = Field(default_factory=list, max_length=8, description="What is done to the model itself, in order. Each names a `pipeline` and its `values`.")
+    precision: Literal["bf16", "int8", "nf4"] = Field(default="bf16", description="How the model is loaded for the tests. bf16 is the original; int8 and nf4 use less memory and can change answers.")
+    capabilities: list[str] = Field(default_factory=list, max_length=60, description="The ids of the capabilities switched on in this stage. Empty means the model is asked on its own.")
+    practice: str | None = Field(default=None, max_length=64, description="The id of the question set it practises on. Its answers may be read as often as you like.")
+    final: str | None = Field(default=None, max_length=64, description="The id of the question set of its final test. Opened once, and never used for tuning.")
+    makes: list[Made] = Field(default_factory=list, max_length=8, description="What this stage produced. Written by the lab, not by a person.")
+    jobs: list[str] = Field(default_factory=list, max_length=200, description="The ids of the work this stage started. Written by the lab.")
+    result: str = Field(default="", max_length=8000, description="What was learnt: what the numbers mean for what this stage set out to do.")
+    failed: str = Field(default="", max_length=8000, description="What was tried and did not work, in summary, so nobody tries it a second time.")
     # Every go at this stage, kept or not. `failed` says it in a sentence; this says it one by one.
-    tried: list[Attempt] = Field(default_factory=list, max_length=200)
+    tried: list[Attempt] = Field(default_factory=list, max_length=200, description="Every go at this stage, kept or dropped. Added one at a time through its own address.")
     done: dict[str, Any] | None = None  # When it was finished, with the fingerprints of that moment.
 
 
@@ -322,7 +363,10 @@ class Experiment(Part):
     wanted: list[Wanted] = Field(default_factory=list, max_length=100)
     stages: list[Stage] = Field(default_factory=list, max_length=40)
     scorecard: list[Line] = Field(default_factory=list, max_length=40)
+    # The old single block of notes. Kept so that nothing written before is lost, and shown as the
+    # first entry of the record. Nothing writes to it any more.
     notes: str = Field(default="", max_length=40000)
+    entries: list[Note] = Field(default_factory=list, max_length=500)
     conclusion: str = Field(default="", max_length=20000)
     local_only: bool = False  # Never send anything from this experiment to an outside service.
     plan_lock: dict[str, Any] | None = None
@@ -509,10 +553,25 @@ def listing():
     return rows
 
 
+# What a person may change through the page or through the API. A field of the experiment that is
+# not here is refused, which is the right default: `id`, what a stage produced, and the lock taken
+# when the final test was opened are not somebody's to edit. But a field left out by accident is a
+# form that silently cannot save, so tests/test_store.py checks this list against the model and
+# names anything new that has not been decided either way.
 EDITABLE = {
-    "name", "goal", "status", "question", "expectation", "models", "optimizations", "task",
-    "success", "capabilities", "notes", "conclusion", "local_only", "description", "wanted",
-    "allowed", "plugin", "designs", "stages", "scorecard",
+    "name", "goal", "status", "question", "expectation", "objective", "models", "optimizations",
+    "task", "success", "capabilities", "notes", "conclusion", "local_only", "description",
+    "wanted", "allowed", "plugin", "designs", "stages", "scorecard", "constraints", "tradeoffs",
+}  # fmt: skip
+# Deliberately not editable, and why. Together with EDITABLE this has to name every field of an
+# experiment, so that adding one forces a decision rather than leaving a form that cannot save.
+FIXED = {
+    "id": "given when the experiment is made, and everything else refers to it",
+    "created": "when it was made",
+    "resources": "files are added and removed through their own addresses, not by sending a list",
+    "entries": "notes are written one at a time through their own addresses",
+    "plan_lock": "taken by the lab when the final test is opened",
+    "updated": "set by the lab every time anything is saved",
 }  # fmt: skip
 
 

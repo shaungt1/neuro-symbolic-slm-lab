@@ -804,3 +804,32 @@ input[data-slot=input][type=number]{min-width:85px}
 [data-slot=slider-range]{background:var(--mint)}
 [data-slot=slider-thumb]{width:15px;height:15px;background:#0f141b;border-color:var(--mint);box-shadow:none}
 [data-slot=slider-thumb]:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+
+/* --- An experiment's two rows of tabs: the four things you come here to do, then what sits inside
+   the one you are in. They have to read as a hierarchy or they read as eight equal choices, which
+   would be worse than the thirteen they replaced. The top row is larger and underlined; the row
+   under it is smaller, set in a panel, and its buttons are filled rather than underlined. */
+.expBands [data-slot=tabs-trigger]{font-size:14.5px;font-weight:560;padding:11px 14px}
+.expParts [data-slot=tabs-list]{border:0;margin:0 0 12px;gap:3px;padding:3px;background:#11161d;border:1px solid var(--line);border-radius:10px;display:inline-flex;max-width:100%;overflow-x:auto}
+.expParts [data-slot=tabs-trigger]{border:0;margin:0;border-radius:7px;padding:6px 11px;font-size:12.5px;flex:none}
+.expParts [data-slot=tabs-trigger][data-state=active]{background:#1b2630;color:var(--mint)}
+.expParts [data-slot=tabs-trigger]:hover:not([data-state=active]){background:#161c24}
+.expParts h3{font-size:19px;font-weight:570;letter-spacing:-.02em}
+
+/* --- The running record of an experiment: one entry after another, newest first. */
+.ovNotes{display:grid;gap:11px}
+.ovNotes>li{border:1px solid var(--line);background:#11161d;border-radius:11px;padding:11px 13px;display:grid;gap:7px}
+.ovNotes>li>.row>small{color:var(--soft);font-size:11.5px}
+.ovNotes p:first-of-type{margin-top:0}.ovNotes p:last-child{margin-bottom:0}
+.ovAbout{border:1px solid var(--line);background:#11161d;border-radius:10px;padding:9px 11px}
+.ovAbout summary{cursor:pointer;font-size:13px;color:#cbd4df}
+.ovAbout summary .mint{color:var(--mint)}
+.ovAbout>.flAttaches{margin-top:9px}
+/* Writing what a measure means, inside the line that uses it. Closed until somebody has written
+   something, so a scorecard of twenty lines is not twenty open forms. */
+.lineWords{border:1px solid var(--line);background:#10151c;border-radius:9px;padding:9px 11px;margin-top:2px}
+.lineWords summary{cursor:pointer;font-size:12.5px;color:#cbd4df}
+.lineWords summary .mint{color:var(--mint)}.lineWords summary .quiet{color:var(--soft)}
+.lineWords>p{margin:7px 0 9px;font-size:12.5px}
+.lineWords .field{margin-bottom:8px}
+.lineWords textarea{min-height:56px;font-size:12.5px}

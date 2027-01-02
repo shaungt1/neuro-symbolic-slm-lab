@@ -15,10 +15,13 @@ from lab import (
     index,
     metrics,
     models,
+    notes,
     pipelines,
     quality,
     resources,
+    reuse,
     rules,
+    stages,
     store,
     workspace,
 )
@@ -428,3 +431,172 @@ def test_links_in_the_guides_lead_somewhere():
             if "://" not in link and not (page.parent / link.replace("\\", "")).exists():
                 broken.append(f"{page.name}: {link}")
     assert not broken
+
+
+def test_every_field_of_an_experiment_is_either_editable_or_deliberately_not():
+    """A field nobody decided about is a form that silently cannot save.
+
+    That is not a hypothetical. The Overview gained places to write the objective, the constraints
+    and the trade-offs, and all three were refused by the server, because nobody had added them to
+    the list of what may be edited: the page looked as though it worked, and saving returned an
+    error naming a field the person had never heard of. Making every field appear in one list or
+    the other turns that into a failing test the moment a field is added.
+    """
+    fields = set(store.Experiment.model_fields)
+    undecided = fields - store.EDITABLE - set(store.FIXED)
+    assert not undecided, f"decide whether these may be edited, in EDITABLE or in FIXED: {sorted(undecided)}"
+    invented = (store.EDITABLE | set(store.FIXED)) - fields
+    assert not invented, f"these are named but an experiment has no such field: {sorted(invented)}"
+
+
+def test_the_objective_constraints_and_trade_offs_really_save(fresh):
+    """The three things the Overview writes, proven by writing them and reading them back."""
+    store.update(fresh, dict(
+        objective="Find out whether the graph helps.",
+        constraints=[dict(name="One card", note="24 GB, nothing larger fits")],
+        tradeoffs=[dict(name="Size over accuracy", note="A smaller model may score lower")],
+    ))
+    again = store.load(fresh)
+    assert again.objective == "Find out whether the graph helps."
+    assert [c.name for c in again.constraints] == ["One card"]
+    assert [x.note for x in again.tradeoffs] == ["A smaller model may score lower"]
+
+
+def test_a_note_is_added_to_the_record_and_never_replaces_it(fresh):
+    """The owner asked to keep adding notes. One block of text cannot be added to."""
+    first = notes.write(fresh, "Tried the graph. Recall went up.")
+    second = notes.write(fresh, "It costs 400 ms a question.", by="Owner", about=["measures"])
+    assert first["id"] != second["id"]
+    log = notes.listing(fresh)
+    assert [n["text"] for n in log["entries"]] == [second["text"], first["text"]], "newest first"
+    assert all(n["at"] for n in log["entries"]), "every note keeps when it was written"
+    # And a note can be read from the thing it is about, not only from the record.
+    assert [n["id"] for n in notes.about(fresh, "measures")] == [second["id"]]
+
+
+def test_changing_a_note_does_not_move_when_it_was_written(fresh):
+    """A correction is not a new observation. The time records when the thing happened."""
+    one = notes.write(fresh, "Rcall went up.")
+    notes.change(fresh, one["id"], text="Recall went up.")
+    again = notes.listing(fresh)["entries"][0]
+    assert again["text"] == "Recall went up." and again["at"] == one["at"]
+
+
+def test_the_block_of_notes_written_before_the_record_is_not_lost(fresh):
+    """An experiment that held one block of text keeps it, shown last and read-only."""
+    store.update(fresh, dict(notes="Everything that was written before."))
+    notes.write(fresh, "And the first real entry.")
+    log = notes.listing(fresh)
+    assert log["before"] == "Everything that was written before."
+    assert len(log["entries"]) == 1
+
+
+def test_an_experiment_can_be_set_up_the_way_another_one_is(fresh):
+    """The owner asked to be able to set up experiment three the way experiment two is set up.
+
+    The design travels and nothing measured does. That is the whole point: a copied stage starts
+    empty, because its result belongs to the other experiment's model and the other experiment's
+    questions, and carrying a number over would publish one that was never measured here.
+    """
+    store.update(fresh, dict(
+        question="Does the graph help?", expectation="It helps on decisions.",
+        success=dict(metric="accuracy", floor=0.89, target=0.98, max_loss=None),
+        scorecard=[dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=0.98, lower=False)],
+        constraints=[dict(name="One card", note="24 GB")],
+        tradeoffs=[dict(name="Size over accuracy", note="")],
+    ))
+    one = stages.add(fresh, "empty").id
+    stages.edit(fresh, one, dict(goal="Measure it as it is.", rules=[dict(name="Same questions", note="")], result="It scored 0.91."))
+
+    made = reuse.start("The same question, smaller model", fresh,
+                       ["objective", "success", "scorecard", "constraints", "tradeoffs", "stages"])
+    assert made.id != fresh
+    assert made.question == "Does the graph help?"
+    assert made.success.floor == 0.89 and made.success.target == 0.98
+    assert [line.id for line in made.scorecard] == ["accuracy"]
+    assert [c.name for c in made.constraints] == ["One card"]
+    assert [x.name for x in made.tradeoffs] == ["Size over accuracy"]
+    # The stage travels as a shape, with what it is for and the rules it keeps.
+    assert len(made.stages) == 1
+    copied = made.stages[0]
+    assert copied.goal == "Measure it as it is." and [r.name for r in copied.rules] == ["Same questions"]
+    # And nothing that was measured travels.
+    assert copied.result == "" and copied.makes == [] and copied.jobs == [] and copied.done is None
+    assert copied.models == [] and copied.practice is None and copied.final is None
+    assert made.resources == [] and made.entries == [] and made.notes == ""
+
+
+def test_bringing_a_design_into_an_experiment_adds_to_it_rather_than_replacing_it(fresh):
+    """Somebody doing this has usually written something already, and would not expect it to go."""
+    store.update(fresh, dict(constraints=[dict(name="Mine", note="Already written here")]))
+    other = store.create(name="Another experiment", goal="measure").id
+    store.update(other, dict(constraints=[dict(name="Theirs", note="Written over there")]))
+    reuse.bring(fresh, other, ["constraints"])
+    assert [c.name for c in store.load(fresh).constraints] == ["Mine", "Theirs"]
+
+
+def test_bringing_a_scorecard_twice_does_not_lose_a_line_to_a_clash_of_ids(fresh):
+    """Two lines called the same thing are the owner's to sort out; losing one is not an option."""
+    other = store.create(name="With a scorecard", goal="measure").id
+    line = dict(id="accuracy", name="Fully right", what="", metric="accuracy", role="goal", target=None, lower=False)
+    store.update(other, dict(scorecard=[line]))
+    reuse.bring(fresh, other, ["scorecard"])
+    reuse.bring(fresh, other, ["scorecard"])
+    assert [x.id for x in store.load(fresh).scorecard] == ["accuracy", "accuracy-2"]
+
+
+def test_a_whole_experiment_can_be_set_up_again_through_the_addresses_alone(fresh):
+    """The owner's test of whether any of this works: set experiment two up again, by hand, exactly.
+
+    Proven on an experiment built here rather than on the owner's own, which is local only and is
+    never read by a test. What is proven is the mechanism: a design of the same shape — nine
+    stages, several capabilities, a scorecard, constraints, trade-offs and the marking — goes out
+    through the addresses and comes back the same. Nothing is written into the new experiment by
+    hand; every field travels through `POST /api/experiments/from`.
+    """
+    # Build one with the shape of a real experiment.
+    store.update(fresh, dict(
+        question="Can a small model with rules match a large one?",
+        expectation="It matches on decisions and loses on free text.",
+        objective="Find out what the rules are worth once the model is smaller.",
+        success=dict(metric="accuracy", floor=0.89, target=0.98, max_loss=None),
+        scorecard=[dict(id=f"line-{n}", name=f"Measure {n}", what="", metric="accuracy",
+                        role="goal" if n == 1 else "info", target=0.9 if n == 1 else None, lower=False)
+                   for n in range(1, 8)],
+        constraints=[dict(name="One card", note="24 GB"), dict(name="No outside service", note="")],
+        tradeoffs=[dict(name="Size over accuracy", note="A smaller model may score lower")],
+        task=dict(scoring="label", labels=["late", "on time"], positive="late"),
+    ))
+    for n in range(1, 10):
+        one = stages.add(fresh, "empty", name=f"Stage {n}").id
+        stages.edit(fresh, one, dict(
+            goal=f"What stage {n} is for.",
+            constraints=[dict(name="One card", note="")],
+            rules=[dict(name="Same questions every time", note="")],
+            precision="nf4" if n > 6 else "bf16",
+            unchanged=n == 1,
+        ))
+    before = store.load(fresh)
+    assert len(before.stages) == 9
+
+    # Set another one up from it, through the address an agent would use.
+    answer = client.post("/api/experiments/from", json=dict(
+        name="The same thing again", source=fresh,
+        parts=["objective", "success", "scorecard", "constraints", "tradeoffs", "task", "stages"]))
+    assert answer.status_code == 200, answer.text
+    made = store.load(answer.json()["experiment"]["id"])
+
+    # Everything that defines the design is the same, field for field.
+    assert made.question == before.question and made.expectation == before.expectation
+    assert made.objective == before.objective
+    assert made.success.model_dump() == before.success.model_dump()
+    assert [x.model_dump() for x in made.scorecard] == [x.model_dump() for x in before.scorecard]
+    assert [x.model_dump() for x in made.constraints] == [x.model_dump() for x in before.constraints]
+    assert [x.model_dump() for x in made.tradeoffs] == [x.model_dump() for x in before.tradeoffs]
+    assert made.task.model_dump() == before.task.model_dump()
+    assert [(s.name, s.goal, s.precision, s.unchanged) for s in made.stages] == \
+           [(s.name, s.goal, s.precision, s.unchanged) for s in before.stages]
+    assert all([c.name for c in s.constraints] == ["One card"] for s in made.stages)
+    assert all([r.name for r in s.rules] == ["Same questions every time"] for s in made.stages)
+    # And it is a new experiment, not a second name for the old one.
+    assert made.id != fresh and made.name == "The same thing again"

@@ -366,8 +366,16 @@ export type Change = { pipeline: string; values: Record<string, unknown>; why: s
 export type MeasureCard = {
   name: string; group: string; answers: string; by: string; shape: string; better: string; unit: string
   needs: string; formula: string; example: string; why: string; cost: string; caution: string
+  /* True when some of these words were written by the experiment rather than taken from the
+     lab's own card. Said out loud, because where an explanation comes from matters. */
+  mine?: boolean
 }
-export type Line = { id: string; name: string; what: string; metric: string; role: "goal" | "guard" | "info"; target: number | null; lower: boolean; unit?: string; card?: MeasureCard | null }
+/* What a line means, in the experiment's own words. Written for a line the lab has no card for —
+   one part of an answer, one topic of the questions — and allowed on one that has a card too,
+   because whoever wrote the line knows what the number means here. */
+export type Explained = { formula: string; example: string; why: string; cost: string; caution: string }
+export const EMPTY_EXPLAINED: Explained = { formula: "", example: "", why: "", cost: "", caution: "" }
+export type Line = { id: string; name: string; what: string; metric: string; role: "goal" | "guard" | "info"; target: number | null; lower: boolean; unit?: string; card?: MeasureCard | null; explains?: Explained }
 export type Cell = { value: number; hits?: number | null; total?: number | null; ok: boolean | null } | null
 /* One go at a stage, kept or not. The ones that were dropped are the point: they are how
    somebody later sees that the ground was already covered, and what it cost. */
@@ -443,3 +451,10 @@ export const attached = (about: string[]): Attachment[] => about.map(raw => {
 
 /* The other direction, so a page never builds one of these strings by hand. */
 export const attachment = (kind: string, id = "") => (id ? `${kind}:${id}` : kind)
+
+/* One entry in an experiment's running record. It keeps the time it was written and what it is
+   about, so it can be read beside that thing and not only on the Notes tab. */
+export type Note = { id: string; at: string; text: string; by: string; about: string[] }
+/* The whole record. `before` is the single block of text an experiment kept before notes became a
+   record; it is shown last and is not editable, so that nothing written then is lost. */
+export type NoteLog = { entries: Note[]; before: string; conclusion: string }

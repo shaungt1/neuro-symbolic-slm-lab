@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { choose, offered } from "./choosing"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import App from "./App"
 import { csv } from "./Reader"
 import { combinations } from "./Tests"
@@ -34,7 +34,21 @@ beforeEach(() => {
     const path = url.replace("/api/", "")
     // What the define-your-own form picks from. It comes from the lab, so the page never lists shapes itself.
     const shapes = { shapes: [{ id: "context-provider", text: "Puts your files into the prompt.", runs: true, stage: "prompt", place: "context" }, { id: "engine", text: "A solver works out the answer.", runs: false, stage: "verification", place: "loop" }], families: [{ id: "logic", name: "Logic and solvers" }], places: [{ id: "context", name: "Context" }], properties: ["text", "number", "choice", "flag"], stages: ["prompt", "verification"], files: [{ id: "rules", name: "Decision rules" }] }
-    const found = path === "models" ? { models, loaded: [] } : path === "shapes" ? shapes : path === "experiments" ? [summary("EXP-001", "First"), summary("EXP-002", "Second")] : views[path.replace("experiments/", "")] ?? null
+    // What one experiment can lend another. The lab says which parts travel; the page never
+    // decides that for itself, so the list comes from here in the test too.
+    const reuse = {
+      parts: [
+        { id: "objective", name: "What it is for", what: "The objective, the question, what is expected to happen, and what kind of experiment it is." },
+        { id: "success", name: "What counts as success", what: "The measure that settles it, the lowest result that still counts, and the result being aimed at." },
+        { id: "scorecard", name: "What is measured", what: "Every line of the scorecard, with what each is for and what would be good enough." },
+        { id: "constraints", name: "What it has to work inside", what: "The constraints, word for word." },
+        { id: "tradeoffs", name: "What it is giving up", what: "The trade-offs, word for word." },
+        { id: "task", name: "How answers are marked", what: "The way every question is asked and every answer is marked." },
+        { id: "stages", name: "The shape of the stages", what: "Each stage's name, what it is for, what it works inside and its rules." },
+      ],
+      experiments: [{ id: "EXP-001", name: "First", status: "active", has: ["objective", "scorecard", "stages"] }],
+    }
+    const found = path === "models" ? { models, loaded: [] } : path === "shapes" ? shapes : path === "reuse" ? reuse : path === "experiments" ? [summary("EXP-001", "First"), summary("EXP-002", "Second")] : views[path.replace("experiments/", "")] ?? null
     return { ok: found !== null, json: async () => found }
   })
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ scale() { }, beginPath() { }, arc() { }, fill() { } } as unknown as CanvasRenderingContext2D)
@@ -43,6 +57,13 @@ beforeEach(() => {
   Element.prototype.hasPointerCapture = () => false
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+/* The tabs of an experiment sit under four groups. Opening one means pressing its group first,
+   which is what a person does; a tab of another group is not on the screen until you do. */
+const openTab = async (group: RegExp, tab: RegExp) => {
+  fireEvent.click(await screen.findByRole("tab", { name: group }))
+  fireEvent.click(await screen.findByRole("tab", { name: tab }))
+}
 
 it("compares models without an experiment and sends cancellation over the same socket", async () => {
   render(<App />)
@@ -150,7 +171,7 @@ it("reads quoted tables", () => {
 it("lets an experiment choose its own code for asking and grading", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
   render(<App />)
-  fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+  await openTab(/What it works with/, /Capabilities/)
   fireEvent.mouseDown(await screen.findByRole("tab", { name: /Programs of this experiment/ }), { button: 0 })
   // The folder the experiment's own Python goes in, and the plug-in it may choose.
   expect(await screen.findByText("x")).toBeTruthy()
@@ -169,10 +190,11 @@ it("keeps the lab usable when one page has a fault", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
   try {
     render(<App />)
-    fireEvent.click(await screen.findByRole("tab", { name: /Capabilities/ }))
+    await openTab(/What it works with/, /Capabilities/)
     expect(await screen.findByText("This page could not be shown")).toBeTruthy()
-    fireEvent.click(screen.getByRole("tab", { name: /Notes/ }))
-    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy()
+    await openTab(/What it found/, /Notes/)
+    // Notes still works: its box for adding to the record is there and usable.
+    expect(await screen.findByRole("textbox", { name: /What you want to remember/ })).toBeTruthy()
   } finally { odd.experiment.capabilities = before; delete views["EXP-001/cards"] }
 })
 
@@ -247,11 +269,15 @@ it("says on the page what every tab is for, instead of hiding it from sighted re
   // And it is followed by a lead-in that says what the tab is for and when to use it.
   expect(screen.getByText(/What this experiment is trying to prove/)).toBeTruthy()
   expect(screen.getByText(/before anything is measured/)).toBeTruthy()
-  // Every other tab carries its own, so no tab opens with nothing to explain it.
-  fireEvent.click(screen.getByRole("tab", { name: /Measurements/ }))
-  const next = await screen.findByRole("heading", { level: 2, name: "Measurements" })
+  // Every group and every tab inside one carries its own, so nothing opens unexplained. The group
+  // is the heading of the page; the tab within it is a heading under that.
+  await openTab(/What it found/, /Measurements/)
+  const band = await screen.findByRole("heading", { level: 2, name: "What it found" })
+  expect(band.className).not.toContain("sr-only")
+  expect(screen.getByText(/with the margin of error on each number/)).toBeTruthy()
+  const next = await screen.findByRole("heading", { level: 3, name: "Measurements" })
   expect(next.className).not.toContain("sr-only")
-  expect(screen.getByText(/with the margin of error on each/)).toBeTruthy()
+  expect(screen.getByText(/in the order the runs were made/)).toBeTruthy()
 })
 
 it("gives the overview the experiment's objective, not a checklist to tick", async () => {
@@ -316,7 +342,7 @@ it("keeps the instruction sent with every question beside the data, never on the
   await screen.findByRole("heading", { name: /Experiment objective/ })
   expect(screen.queryByLabelText("Instructions given with every question")).toBeNull()
   expect(screen.queryByRole("heading", { name: /Asking and marking/ })).toBeNull()
-  fireEvent.click(screen.getByRole("tab", { name: /^Data/ }))
+  await openTab(/What it works with/, /^Data/)
   expect(await screen.findByLabelText("Instructions given with every question")).toBeTruthy()
   expect(screen.getByRole("heading", { name: /How an answer is marked right or wrong/ })).toBeTruthy()
 })
@@ -324,7 +350,7 @@ it("keeps the instruction sent with every question beside the data, never on the
 it("never asks the owner to confirm answers they loaded themselves", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
   render(<App />)
-  fireEvent.click(await screen.findByRole("tab", { name: /^Data/ }))
+  await openTab(/What it works with/, /^Data/)
   await screen.findByRole("heading", { name: /Data of this experiment/ })
   // Loading a file is the confirmation. The page used to nag about it at the top of the tab.
   expect(screen.queryByText(/are not confirmed/)).toBeNull()
@@ -334,8 +360,86 @@ it("never asks the owner to confirm answers they loaded themselves", async () =>
 it("offers a way to make a knowledge graph, not only to upload one", async () => {
   sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
   render(<App />)
-  fireEvent.click(await screen.findByRole("tab", { name: /^Data/ }))
+  await openTab(/What it works with/, /^Data/)
   // The owner could load a graph but had no way to author one. Both now start here.
   expect(await screen.findByRole("button", { name: /Draw a knowledge graph/ })).toBeTruthy()
   expect(screen.getByRole("button", { name: /Make a graph for each question/ })).toBeTruthy()
+})
+
+/* The thirteen tabs of an experiment did not fit in one row. The row scrolls sideways with its
+   scrollbar hidden, so on a laptop the last of them were off the edge with nothing on the page to
+   say they were there. They sit under four groups now. This holds the top row to four, because the
+   fault was the number of them and nothing stops it coming back. */
+it("offers four ways into an experiment, not thirteen in a row that scrolls off the screen", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await screen.findByRole("heading", { level: 2, name: "Overview" })
+  const top = screen.getAllByRole("tablist")[0]
+  const bands = within(top).getAllByRole("tab").map(b => b.textContent?.replace(/\d+$/, "") ?? "")
+  expect(bands).toEqual(["Overview", "Stages", "What it works with", "What it found"])
+  // Overview has nothing under it, so it offers no second row: a row of one button chooses nothing.
+  expect(screen.getAllByRole("tablist")).toHaveLength(1)
+  // A group with several does, and every one of them is reachable from it.
+  fireEvent.click(await screen.findByRole("tab", { name: /What it works with/ }))
+  const parts = within(screen.getAllByRole("tablist")[1]).getAllByRole("tab").map(b => b.textContent?.replace(/\d+$/, "") ?? "")
+  expect(parts).toEqual(["Models", "Data", "Documents", "Capabilities", "Tools", "Code"])
+})
+
+/* The owner asked to be able to keep adding notes. One box of text cannot be added to: whatever
+   you write second replaces the first. These three hold the record to what was asked for. */
+it("adds a note to the record instead of replacing what is already written", async () => {
+  const sent: { url: string; body: unknown }[] = []
+  const realFetch = window.fetch
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST" && String(url).endsWith("/notes")) {
+      sent.push({ url: String(url), body: JSON.parse(String(init.body)) })
+      return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ id: "note-2", at: "2027-01-01T10:00:00+00:00", text: "x", by: "", about: [] }) }
+    }
+    return realFetch(url as string, init)
+  })
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await openTab(/What it found/, /Notes/)
+  const box = await screen.findByRole("textbox", { name: /What you want to remember/ })
+  fireEvent.change(box, { target: { value: "The graph lifts recall and costs 400 ms." } })
+  fireEvent.click(screen.getByRole("button", { name: /Add this note/ }))
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  // It is added, not sent as a replacement for everything written before.
+  expect(sent[0].url).toMatch(/\/experiments\/EXP-001\/notes$/)
+  expect(sent[0].body).toMatchObject({ text: "The graph lifts recall and costs 400 ms." })
+})
+
+it("lets a note say which stage or capability it is about", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await openTab(/What it found/, /Notes/)
+  fireEvent.click(await screen.findByText(/What is this note about\?/))
+  // The things of this experiment, named the way they are named everywhere else.
+  expect(await screen.findByText("The objective")).toBeTruthy()
+  expect(screen.getByText("The measurements")).toBeTruthy()
+})
+
+it("writes the conclusion separately from the record, because it is rewritten and notes are not", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  await openTab(/What it found/, /Notes/)
+  expect(await screen.findByRole("heading", { name: "Conclusion" })).toBeTruthy()
+  expect(screen.getByText(/a conclusion written early is a prediction with the wrong name on it/)).toBeTruthy()
+  expect(screen.getByRole("button", { name: /Write it/ })).toBeTruthy()
+})
+
+/* "If I go to set up experiment 3 or 4, I will have the same ability to edit and manipulate any of
+   these things that we were using." Everything written into an experiment can be used again. */
+it("offers to set up a new experiment the way an existing one is set up", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Start" }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole("button", { name: /Start from another experiment/ }))
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+  // It says which experiment to take from, and what each part would bring.
+  expect(screen.getByRole("combobox", { name: /Take the design from/ })).toBeTruthy()
+  expect(screen.getByText("What is measured")).toBeTruthy()
+  expect(screen.getByText(/Every line of the scorecard/)).toBeTruthy()
+  // And it is explicit that nothing measured comes with it, which is the part that could mislead.
+  fireEvent.click(screen.getByRole("button", { name: /Explain What travels and what does not/ }))
+  expect(await screen.findByText(/publishing one that was never measured here/)).toBeTruthy()
 })

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { ArrowRight, Boxes, CircleHelp, FlaskConical, FolderInput, Gauge, GitCompareArrows, GraduationCap, ArchiveRestore, HardDriveDownload, Layers3, MessageSquare, Minimize2, Plus, Puzzle, Search, type LucideIcon } from "lucide-react"
+import { ArchiveRestore, ArrowRight, Boxes, CircleHelp, Copy, FlaskConical, FolderInput, Gauge, GitCompareArrows, GraduationCap, HardDriveDownload, Layers3, MessageSquare, Minimize2, Plus, Puzzle, Search, type LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SetUpAgain } from "./Again"
 import { useLab } from "./session"
 import { ModelPicker } from "./Picker"
 import { Wave } from "./Wave"
@@ -32,7 +33,7 @@ export function Home() {
   const zip = useRef<HTMLInputElement>(null)
   useEffect(() => { setHits([]); if (find.trim().length < 2) return; const t = setTimeout(() => get<{ id: string }[]>("search?q=" + encodeURIComponent(find)).then(h => setHits(h.map(x => x.id))).catch(() => undefined), 250); return () => clearTimeout(t) }, [find])
   const shown = useMemo(() => experiments.filter(e => !find.trim() || (e.id + e.name + e.question + e.description).toLowerCase().includes(find.trim().toLowerCase()) || hits.includes(e.id)).sort((a, b) => +(b.id === last) - +(a.id === last) || b.updated.localeCompare(a.updated)), [experiments, find, hits, last])
-  const [back, setBack] = useState(""), [problem, setProblem] = useState("")
+  const [back, setBack] = useState(""), [problem, setProblem] = useState(""), [reusing, again] = useState(false)
   const restore = async (file?: File) => {
     if (!file) return
     setProblem(""); setBack("Bringing it back …")
@@ -65,9 +66,14 @@ export function Home() {
     <motion.div className="exps" data-guide="home.experiments" initial="hidden" animate="shown" variants={{ shown: { transition: { staggerChildren: .045, delayChildren: .2 } } }}>
       <AnimatePresence mode="popLayout">{shown.map(e => <Tile key={e.id} e={e} last={e.id === last} disabled={busy} open={() => open(e.id)} />)}</AnimatePresence>
       {!find && <motion.button layout variants={rise} className="exp blank" disabled={!online} onClick={create}><Plus /><strong>New experiment</strong><span>Only a name is needed to begin.</span></motion.button>}
+      {/* The second way in. Everything written into an experiment can be used again in the next
+          one, and typing a scorecard out a second time is how two experiments end up measuring
+          almost, but not quite, the same thing. */}
+      {!find && experiments.length > 0 && <motion.button layout variants={rise} className="exp blank" disabled={!online} onClick={() => again(true)}><Copy /><strong>Start from another experiment</strong><span>Bring over what it measures, what it works inside and the shape of its stages. Nothing it measured comes with it.</span></motion.button>}
     </motion.div>
     {find && !shown.length && <p>No experiment matches “{find}”.</p>}
     {!online && <p className="note">Waiting for the lab's API. It starts with <code>./start.sh all</code> in the lab's folder. <button type="button" className="link" onClick={openHelp}>How this lab works</button></p>}
+    {reusing && <SetUpAgain close={() => again(false)} done={v => { again(false); open(v.experiment.id) }} />}
     {picking && <ModelPicker use={picking} close={() => pick(undefined)} done={async (m, from) => { pick(undefined); if (picking === "Visualizer") { await load(from); visualize(m.model) } else { await load(from, m); go("Chat") } }} />}
   </div>
 }

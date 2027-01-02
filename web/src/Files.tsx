@@ -251,7 +251,7 @@ function Row({ f, view, done, kinds, setAbout, setOpen, setCheck, setEdit, byTyp
     {f.split && <span className="tag" title={kinds?.splits[f.split]}>{PURPOSE[f.split] ?? f.split}</span>}
     {f.kind === "questions" && (f.reviewed_by
       ? <span className="tag f-ready"><CheckCircle2 aria-hidden />Answers confirmed</span>
-      : <Button size="sm" variant="secondary" onClick={() => setCheck(f.id)}>Confirm the answers</Button>)}
+      : <Button size="sm" variant="secondary" title="Nobody's name is on these answers yet, so scores from them are marked drafts. Put your name to them when you have read them. Data you load yourself is confirmed by the act of loading it and never asks." onClick={() => setCheck(f.id)}>Put your name to the answers</Button>)}
     <Button size="sm" variant="ghost" onClick={() => setOpen(f.id)}>Read</Button>
     {(f.kind === "graph" || f.kind === "graphs" || editable(f)) && <Button size="sm" variant="secondary" onClick={() => setEdit(f.id)}>Edit</Button>}
     <Actions file={f} view={view} done={done} read={() => setOpen(f.id)} />

@@ -14,12 +14,13 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useKept, useLab, usePoll } from "./session"
 import { Confirm, Label, Problem, Tip, useDraft } from "./parts"
+import { Markdown } from "./Markdown"
 import { Pick } from "./Pick"
 import { StageCapabilities } from "./StageCapabilities"
 import { Explains, ROLES, Scorecard, ScorecardList, limit } from "./Scorecard"
 import { Control } from "./Pipelines"
 import { JobRow } from "./Tests"
-import { get, live, modelsOf, plural, reads, say, send, size, when, type Board, type Change, type Item, type Line, type Measurable, type Stage, type StagePlan, type View } from "./types"
+import { attachment, get, live, modelsOf, plural, reads, say, send, size, type Board, type Change, type Item, type Line, type Measurable, type Note, type NoteLog, type Stage, type StagePlan, type View, when } from "./types"
 
 const STATES = { planned: "Planned", started: "Started", running: "Running now", tested: "Tested", done: "Finished" }
 /* The scores to put on a stage's card: the measures the experiment is judged by, as the newest run
@@ -104,6 +105,32 @@ export function StagesTab({ view, done, open }: { view: View; done: (v: View) =>
 type Draft = Pick<Stage, "name" | "goal" | "constraints" | "rules" | "instructions" | "models" | "compare" | "unchanged" | "changes" | "precision" | "capabilities" | "practice" | "final">
 const drafted = (s: Stage): Draft => ({ name: s.name, goal: s.goal, constraints: s.constraints ?? [], rules: s.rules ?? [], instructions: s.instructions ?? "", models: s.models, compare: s.compare, unchanged: s.unchanged, changes: s.changes, precision: s.precision, capabilities: s.capabilities, practice: s.practice, final: s.final })
 
+/* What has been written about this stage, wherever it was written. A note points itself at a
+   stage from the Notes tab; this is where that points to. Writing one here saves the walk. */
+function StageNotes({ view, stage }: { view: View; stage: Stage }) {
+  const key = view.experiment.id, at = attachment("stage", stage.id)
+  const [log, setLog] = useState<Note[]>(), [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("")
+  // An answer without a record in it leaves the list empty rather than breaking the stage page.
+  const read = () => get<NoteLog>(`experiments/${key}/notes`).then(x => setLog((x?.entries ?? []).filter(n => n.about.includes(at)))).catch(e => setError(say(e)))
+  useEffect(() => { read() }, [key, stage.id])
+  const add = async () => {
+    setBusy(true); setError("")
+    try { await send("POST", `experiments/${key}/notes`, { text: text.trim(), about: [at] }); setText(""); await read() }
+    catch (e) { setError(say(e)) } finally { setBusy(false) }
+  }
+  return <section><div className="row spread wrap"><div><h4>Notes about this stage<Tip title="Notes about this stage">
+    <p>Every note written about this stage, wherever it was written: here, or on the Notes tab by pointing a note at this stage. They are the same record seen from two places, so the two cannot drift apart.</p>
+    <p>A note keeps the day it was written and is never changed by the lab. Use it for what you tried and what you made of it, while you still remember; the result box on the last step is for the conclusion of the whole stage.</p></Tip></h4>
+    <p>What has been written about this stage as the work went on.</p></div></div>
+    <Problem text={error} />
+    {log === undefined ? <p role="status">Reading the notes…</p>
+      : log.length === 0 ? <p className="quiet">Nothing written about this stage yet.</p>
+        : <ul className="plain ovNotes">{log.map(n => <li key={n.id}><small>{when(n.at)}{n.by && ` · ${n.by}`}</small><Markdown text={n.text} /></li>)}</ul>}
+    <div className="row wrap"><Input aria-label="A note about this stage" placeholder="What you tried here, and what came of it" value={text}
+      onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && text.trim()) add() }} />
+      <Button size="sm" variant="secondary" disabled={!text.trim() || busy} onClick={add}><Plus />Add a note</Button></div></section>
+}
+
 function StagePage({ view, board, stage: s, set, reload, back, go, open, done, edit, children }: { view: View; board: Board; stage: Stage; set: (b: Board) => void; reload: () => void; back: () => void; go: (id: string) => void; open: (tab: string) => void; done: (v: View) => void; edit: () => void; children: ReactNode }) {
   const key = view.experiment.id, url = `experiments/${key}/stages/${s.id}`, index = board.stages.indexOf(s)
   const [d, put, dirty, undo] = useDraft<Draft>(drafted(s)), [step, setStep] = useKept(`${key}.${s.id}.step`, "goal"), [error, setError] = useState(""), [busy, setBusy] = useState(false), [leaving, leave] = useState<() => void>()
@@ -123,6 +150,7 @@ function StagePage({ view, board, stage: s, set, reload, back, go, open, done, e
         <fieldset className="stBare" disabled={locked && settings}>{shown}</fieldset><Problem text={error} />
         <div className="row spread wrap stepFoot"><Button variant="secondary" disabled={at === 0} onClick={() => move(s.steps[at - 1].id)}><ArrowLeft />Back</Button><div className="row">{dirty && <><small className="note">Not saved yet</small><Button variant="ghost" onClick={undo}><Undo2 />Undo</Button></>}
           {at < s.steps.length - 1 && <Button disabled={busy} onClick={async () => { if (await save()) move(s.steps[at + 1].id) }}>{dirty ? "Save and continue" : "Continue"}<ArrowRight /></Button>}</div></div></section></div>
+    <StageNotes view={view} stage={s} />
     {leaving && <Confirm title="Leave without saving?" text="This stage has changes that are not saved. They are lost when you leave." action="Leave without saving" onClose={() => leave(undefined)} onDone={leaving} />}{children}</>
 }
 

@@ -22,11 +22,13 @@ from .. import (
     importing,
     index,
     library,
+    notes,
     paths,
     pipelines,
     quality,
     reports,
     resources,
+    reuse,
     runs,
     scripts,
     stages,
@@ -72,34 +74,58 @@ def kinds(experiment: str = ""):
     )  # fmt: skip
 
 
-@router.get("/experiments")
+@router.get("/experiments", summary="Every experiment in this lab")
 def listing():
+    """One row for each, with its name, what it is for, how far it has got, and what it holds."""
     counts = index.counts()
     return [summary(e, counts) for e in store.listing()]
 
 
 class New(Body):
-    name: str = Field(min_length=1, max_length=120)
-    goal: str = "open"
-    description: str = ""
-    question: str = ""
-    expectation: str = ""
-    models: list[str] = []
-    optimizations: list[str] = []
-    capabilities: list[str] = []
-    task: dict[str, Any] = {}
-    success: dict[str, Any] = {}
-    wanted: list[dict[str, Any]] = []
-    local_only: bool = False
+    name: str = Field(min_length=1, max_length=120, description="What to call it. The only thing needed to begin.")
+    goal: str = Field(default="open", description="What kind of experiment it is: `measure`, `compare`, `capability`, `optimize`, `train`, or `open` for undecided. `GET /api/kinds` gives what each means.")
+    description: str = Field(default="", description="What this experiment is, in a sentence or two.")
+    question: str = Field(default="", description="What it wants to find out, written as a question.")
+    expectation: str = Field(default="", description="What you expect to happen, written before anything is measured.")
+    models: list[str] = Field(default=[], description="The ids of the untouched models it starts from. They are never changed.")
+    optimizations: list[str] = Field(default=[], description="The ids of the ways of making a model smaller or faster it means to try.")
+    capabilities: list[str] = Field(default=[], description="The ids of ready capabilities to add. Its own are defined afterwards.")
+    task: dict[str, Any] = Field(default={}, description="How every question is asked and how every answer is marked.")
+    success: dict[str, Any] = Field(default={}, description="What counts as success: `metric`, `floor`, `target`, `max_loss`.")
+    wanted: list[dict[str, Any]] = Field(default=[], description="Things it needs that the lab does not offer yet, each with `kind`, `name` and `note`.")
+    local_only: bool = Field(default=False, description="True keeps everything in this experiment on this computer.")
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=dict(
+        example=dict(name="Small model with a rule engine", goal="optimize",
+                     question="Can a 4B model with rules match a 12B model on its own?",
+                     expectation="It matches on decisions and loses on free text.", local_only=True)))
 
 
-@router.post("/experiments")
+# Changing part of a thing: every field it has, none of them required, each described where it is
+# stored. Built from the stored shape rather than written out again, so the reference and the check
+# cannot drift away from what the lab will actually accept. The fields left out are the ones that
+# are not a person's to set, or that have an address of their own because they are added one at a
+# time: a file, a note, an attempt.
+PartOfAnExperiment = apiguide.partial(
+    "PartOfAnExperiment", store.Experiment,
+    leave=tuple(f for f in store.Experiment.model_fields if f not in store.EDITABLE))
+PartOfAStage = apiguide.partial(
+    "PartOfAStage", store.Stage, leave=("id", "makes", "jobs", "done"))
+
+
+@router.post("/experiments", summary="Make an experiment")
 def create(body: New):
+    """Makes the folder, writes its definition, and returns everything its page shows.
+
+    Only `name` is needed; everything else can be filled in afterwards through `PATCH`.
+    """
     return view(workspace.create(**body.model_dump()).id)
 
 
-@router.get("/experiments/{key}")
+@router.get("/experiments/{key}", summary="One experiment, and everything its page shows")
 def view(key: str):
+    """The definition itself is under `experiment`. The rest is what the lab worked out about it:
+    the models it can reach, the capabilities offered to it, what is missing, and what it made."""
     e, models = store.load(key), registry()
     n = index.counts().get(key, {})
     try:
@@ -130,8 +156,13 @@ def view(key: str):
     )  # fmt: skip
 
 
-@router.patch("/experiments/{key}")
+@router.patch("/experiments/{key}", summary="Change what an experiment is")
 def change(key: str, body: dict[str, Any]):
+    """Send only the parts you are changing; everything left out stays as it is. A field that is
+    not in the table below is refused by name, so a spelling mistake is never lost in silence.
+
+    Files, notes and attempts are not here: each is added one at a time through its own address.
+    """
     if "capabilities" in body:
         current = store.load(key)
         for raw in body["capabilities"]:
@@ -543,8 +574,10 @@ async def restore(request: Request):
         file.unlink(missing_ok=True)
 
 
-@router.get("/experiments/{key}/brief")
+@router.get("/experiments/{key}/brief", summary="The experiment as plain text, for a person or an agent to read")
 def brief(key: str):
+    """Everything that defines it in one page: what it is for, its models, its data, its
+    capabilities, its stages and what is still missing. Written to be pasted into a conversation."""
     return PlainTextResponse(workspace.brief(key))
 
 
@@ -629,89 +662,110 @@ def shared_designs():
 # --- Stages, the scorecard, the history, and what one file is
 
 
-@router.get("/experiments/{key}/stages")
+@router.get("/experiments/{key}/stages", summary="Every stage, with what it needs and what came of it")
 def all_stages(key: str):
+    """`stages` holds them in order, each with its six steps and whether each is filled in.
+    `starts` are the kinds a new stage can begin from, and `scorecard` is what every stage measures."""
     return stages.board(key)
 
 
 class NewStage(Body):
-    start: str = "empty"
-    name: str = Field(default="", max_length=120)
-    copy_of: str | None = None
+    start: str = Field(default="empty", description="What to start from. `GET /api/experiments/{key}/stages` lists the kinds under `starts`; `empty` decides nothing for you.")
+    name: str = Field(default="", max_length=120, description="What to call it. Empty names it from its position, counted from one.")
+    copy_of: str | None = Field(default=None, description="The id of a stage to copy, with its settings and without its results.")
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=dict(
+        example=dict(start="empty", name="Stage 1")))
 
 
-@router.post("/experiments/{key}/stages")
+@router.post("/experiments/{key}/stages", summary="Add a stage")
 def add_stage(key: str, body: NewStage):
+    """Adds it at the end and returns the whole board, with `added` naming the new stage's id.
+    A stage with no name is named from its position, counted from one and never from nought."""
     made = stages.add(key, body.start, body.name, body.copy_of)
     return dict(stages.board(key), added=made.id)
 
 
-@router.patch("/experiments/{key}/stages/{ident}")
-def change_stage(key: str, ident: str, body: dict[str, Any]):
-    stages.edit(key, ident, body)
+@router.patch("/experiments/{key}/stages/{ident}", summary="Change one stage")
+def change_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], body: PartOfAStage):
+    """Send only the parts you are changing. Changing which model it works on, or what is applied
+    to it, clears what the stage had already made, because that is no longer its result."""
+    # exclude_unset, so that leaving a field out leaves it alone rather than setting it to nothing.
+    stages.edit(key, ident, body.model_dump(exclude_unset=True))
     return stages.board(key)
 
 
-@router.delete("/experiments/{key}/stages/{ident}")
-def drop_stage(key: str, ident: str):
+@router.delete("/experiments/{key}/stages/{ident}", summary="Remove a stage")
+def drop_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")]):
+    """Its settings and notes go. Models, adapters and tests it made stay in the experiment.
+    A finished stage is refused until it is reopened."""
     stages.drop(key, ident)
     return stages.board(key)
 
 
 class Move(Body):
-    by: Literal[-1, 1]
+    by: Literal[-1, 1] = Field(description="-1 moves the stage one place earlier, 1 one place later.")
 
 
-@router.post("/experiments/{key}/stages/{ident}/move")
-def move_stage(key: str, ident: str, body: Move):
+@router.post("/experiments/{key}/stages/{ident}/move", summary="Move a stage earlier or later")
+def move_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], body: Move):
+    """Stages run in the order they are listed in, so this is how that order is changed."""
     stages.move(key, ident, body.by)
     return stages.board(key)
 
 
 @router.get("/experiments/{key}/stages/{ident}/plan/{action}")
-def plan_stage(key: str, ident: str, action: str):
+def plan_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], action: Annotated[str, Path(description="What to do: `make` builds the changed model, `practice` asks the practice questions, `final` opens the final test once.")]):
     """What would run, step by step, and what still stops it. Nothing is started."""
     return stages.plan(key, ident, action)
 
 
-@router.post("/experiments/{key}/stages/{ident}/start/{action}")
-def start_stage(key: str, ident: str, action: str):
+@router.post("/experiments/{key}/stages/{ident}/start/{action}", summary="Start the work of a stage")
+def start_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], action: Annotated[str, Path(description="What to do: `make` builds the changed model, `practice` asks the practice questions, `final` opens the final test once.")]):
+    """Starts what `plan` described, and returns at once: the work goes on after the answer.
+    Read `GET /api/experiments/{key}/stages` for how it is getting on. `final` can be opened once."""
     stages.start(key, ident, action)
     return stages.board(key)
 
 
 class Finish(Body):
-    result: str = Field(max_length=8000)
-    failed: str = Field(default="", max_length=8000)
+    result: str = Field(max_length=8000, description="What was learnt. What the numbers mean for what this stage set out to do.")
+    failed: str = Field(default="", max_length=8000, description="What did not work, so that nobody tries it a second time.")
 
 
-@router.post("/experiments/{key}/stages/{ident}/tried")
-def add_attempt(key: str, ident: str, body: dict[str, Any]):
+@router.post("/experiments/{key}/stages/{ident}/tried", summary="Write down something tried in a stage")
+def add_attempt(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], body: dict[str, Any]):
     """Write down one thing tried in this stage, whether it worked or not."""
     stages.tried(key, ident, body.pop("what", ""), **body)
     return stages.board(key)
 
 
-@router.patch("/experiments/{key}/stages/{ident}/tried/{attempt}")
-def change_attempt(key: str, ident: str, attempt: str, body: dict[str, Any]):
+@router.patch("/experiments/{key}/stages/{ident}/tried/{attempt}", summary="Change what an attempt says")
+def change_attempt(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], attempt: Annotated[str, Path(description="The id of the attempt, as the stage gives it.")], body: dict[str, Any]):
+    """`what` was tried, `found` what came of it, and `outcome` is `open`, `kept` or `dropped`."""
     stages.retry(key, ident, attempt, body)
     return stages.board(key)
 
 
-@router.delete("/experiments/{key}/stages/{ident}/tried/{attempt}")
-def drop_attempt(key: str, ident: str, attempt: str):
+@router.delete("/experiments/{key}/stages/{ident}/tried/{attempt}", summary="Remove an attempt")
+def drop_attempt(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], attempt: Annotated[str, Path(description="The id of the attempt, as the stage gives it.")]):
+    """Only the person who wrote it decides this. An attempt that did not work is usually the most
+    useful line in a stage, because it is what stops the same ground being covered twice."""
     stages.forget(key, ident, attempt)
     return stages.board(key)
 
 
-@router.post("/experiments/{key}/stages/{ident}/finish")
-def finish_stage(key: str, ident: str, body: Finish):
+@router.post("/experiments/{key}/stages/{ident}/finish", summary="Finish a stage")
+def finish_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")], body: Finish):
+    """Locks its settings and keeps a fingerprint of the data and models it used, so its result can
+    always be traced back to exactly what produced it."""
     stages.finish(key, ident, body.result, body.failed)
     return stages.board(key)
 
 
-@router.post("/experiments/{key}/stages/{ident}/reopen")
-def reopen_stage(key: str, ident: str):
+@router.post("/experiments/{key}/stages/{ident}/reopen", summary="Reopen a finished stage")
+def reopen_stage(key: str, ident: Annotated[str, Path(description="The id of the stage, as the board gives it.")]):
+    """Unlocks its settings. What it already measured stays, and the report says it was reopened."""
     stages.reopen(key, ident)
     return stages.board(key)
 
@@ -737,6 +791,91 @@ def try_capabilities(key: str, rid: Annotated[str, Path(description="The id of a
     and `alone` counts how often its code is right by itself, where that can be told. A capability that cannot run is under `idle`.
     """
     return trials.trial(key, rid, number)
+
+
+class Writing(Body):
+    text: str = Field(min_length=1, max_length=20000, description="What the note says. Headings, lists and tables work.")
+    by: str = Field(default="", max_length=120, description="Who wrote it. Empty means the owner.")
+    about: list[str] = Field(default_factory=list, max_length=20,
+                             description='What it concerns: "stage:two", "capability:rules", "measures", "objective". Empty means the experiment as a whole.')  # fmt: skip
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=dict(
+        example=dict(text="The graph lifts recall but costs 400 ms a question.", by="Owner", about=["stage:two"])))
+
+
+class Rewriting(Body):
+    text: str | None = Field(default=None, min_length=1, max_length=20000, description="What it says, replaced.")
+    by: str | None = Field(default=None, max_length=120, description="Who wrote it, replaced.")
+    about: list[str] | None = Field(default=None, max_length=20, description="What it concerns, replaced entirely.")
+
+
+class StartedFrom(Body):
+    name: str = Field(min_length=1, max_length=120, description="What to call the new experiment.")
+    source: str = Field(description="The id of the experiment whose design to copy.")
+    parts: list[str] = Field(min_length=1, description="What to bring over. `GET /api/reuse` lists them under `parts`.")
+    local_only: bool | None = Field(default=None, description="True keeps everything in the new experiment on this computer.")
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=dict(
+        example=dict(name="The same question on a smaller model", source="EXP-001",
+                     parts=["objective", "success", "scorecard", "constraints", "task", "stages"])))
+
+
+class Brought(Body):
+    source: str = Field(description="The id of the experiment whose design to copy from.")
+    parts: list[str] = Field(min_length=1, description="What to bring over. `GET /api/reuse` lists them under `parts`.")
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra=dict(
+        example=dict(source="EXP-001", parts=["scorecard", "constraints"])))
+
+
+@router.get("/reuse", summary="What can be set up again from another experiment")
+def can_reuse():
+    """`parts` is everything that travels, each with what it is and what it brings. `experiments`
+    lists every experiment that holds any of them, and which ones it holds."""
+    return reuse.offers()
+
+
+@router.post("/experiments/from", summary="Make an experiment set up like another one")
+def start_from(body: StartedFrom):
+    """The design travels: what it measures, what it works inside, what it gives up, how answers
+    are marked, and the shape of its stages. Nothing measured travels, and nothing belonging to the
+    other experiment travels: no model, no file, no result, no note. Everything copied is then
+    ordinary content of the new experiment and can be renamed, changed or removed."""
+    made = reuse.start(body.name, body.source, body.parts, local_only=body.local_only)
+    return view(made.id)
+
+
+@router.post("/experiments/{key}/from", summary="Bring part of another experiment's design into this one")
+def bring_into(key: str, body: Brought):
+    """Lists are added to, never replaced, because whoever does this has usually written something
+    already. A line that ends up there twice is theirs to remove."""
+    reuse.bring(key, body.source, body.parts)
+    return view(key)
+
+
+@router.get("/experiments/{key}/notes", summary="The running record of an experiment")
+def notes_of(key: str):
+    """Every note, newest first, under `entries`. `before` holds the single block of text an
+    experiment kept before notes became a record, which is read-only."""
+    return notes.listing(key)
+
+
+@router.post("/experiments/{key}/notes", summary="Write a note")
+def write_note(key: str, body: Writing):
+    """Adds one entry and touches nothing already written. Returns the entry, with its id and time."""
+    return notes.write(key, body.text, body.by, body.about)
+
+
+@router.patch("/experiments/{key}/notes/{ident}", summary="Change one note")
+def change_note(key: str, ident: Annotated[str, Path(description="The id of the note, as the record gives it.")],
+                body: Rewriting):  # fmt: skip
+    """Changes what one note says, who wrote it, or what it is about. Its time does not move."""
+    return notes.change(key, ident, **body.model_dump(exclude_unset=True))
+
+
+@router.delete("/experiments/{key}/notes/{ident}", summary="Remove one note")
+def drop_note(key: str, ident: Annotated[str, Path(description="The id of the note, as the record gives it.")]):
+    """Removes one entry. The rest are untouched."""
+    return notes.forget(key, ident)
 
 
 @router.get("/experiments/{key}/history")

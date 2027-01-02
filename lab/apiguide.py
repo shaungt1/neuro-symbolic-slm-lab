@@ -36,6 +36,25 @@ AREAS = [
         "GET /api/shapes", f"POST {E}/designs", f"PATCH {E}/designs/{{ident}}", f"DELETE {E}/designs/{{ident}}",
         f"POST {E}/designs/{{ident}}/starter", "GET /api/shared", f"POST {E}/designs/{{ident}}/share", "DELETE /api/shared/{ident}"]),
     ("Drafts by the connected assistant", "The assistant fills in a form for a person to read. Nothing is saved.", [f"POST {E}/draft"]),
+    ("An experiment itself", "Make one, read it, and change what it is for. Everything else in this reference hangs off an experiment.", [
+        "GET /api/experiments", "POST /api/experiments", f"GET {E}", f"PATCH {E}", f"GET {E}/brief"]),
+    ("The stages of an experiment", "The work, in order. A stage takes one model, changes one thing about it or nothing at all, "
+     "asks the same questions, and keeps its result so it can be held against the stage before it.", [
+        f"GET {E}/stages", f"POST {E}/stages", f"PATCH {E}/stages/{{ident}}", f"POST {E}/stages/{{ident}}/move",
+        f"DELETE {E}/stages/{{ident}}", f"GET {E}/stages/{{ident}}/plan/{{action}}", f"POST {E}/stages/{{ident}}/start/{{action}}",
+        f"POST {E}/stages/{{ident}}/finish", f"POST {E}/stages/{{ident}}/reopen"]),
+    ("What a stage tried", "Every go at a stage, kept or dropped. The ones that were dropped are the point: they are how somebody "
+     "later sees that the ground was already covered, and what it cost.", [
+        f"POST {E}/stages/{{ident}}/tried", f"PATCH {E}/stages/{{ident}}/tried/{{attempt}}", f"DELETE {E}/stages/{{ident}}/tried/{{attempt}}"]),
+    ("What is measured", "One scorecard for the whole experiment, so that one stage can be held against another, and every number "
+     "any finished test has produced against it.", [f"GET {E}/scorecard", f"GET {E}/measures"]),
+    ("Setting one experiment up like another", "Everything written into an experiment can be used again in the next one. The design travels: "
+     "what it measures, what it works inside, what it gives up, how answers are marked, and the shape of its stages. Nothing measured "
+     "travels, and nothing belonging to the other experiment does: no model, no file, no result, no note.", [
+        "GET /api/reuse", "POST /api/experiments/from", f"POST {E}/from"]),
+    ("The record of an experiment", "Notes written while the work is going on. Each entry keeps its time and can say which stage, "
+     "capability or measure it is about, so it can be read there as well as here. Nothing already written is changed by adding one.", [
+        f"GET {E}/notes", f"POST {E}/notes", f"PATCH {E}/notes/{{ident}}", f"DELETE {E}/notes/{{ident}}"]),
 ]  # fmt: skip
 
 INTRO = """This is for an agent or a script that works with the lab while it is running. The lab listens on this computer only,

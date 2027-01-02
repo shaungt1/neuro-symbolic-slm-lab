@@ -110,7 +110,7 @@ it("lets a stage take a capability in and out, by button or by dropping it, and 
   fireEvent.click(screen.getByRole("button", { name: "Put House rules into this stage" })); expect(put).toHaveBeenLastCalledWith(["two", "one"])
   fireEvent.drop(used, { dataTransfer: { getData: () => "one" } }); expect(put).toHaveBeenLastCalledWith(["two", "one"])
   put.mockClear(); fireEvent.drop(used, { dataTransfer: { getData: () => "nothing of ours" } }); expect(put).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole("button", { name: "Take My own out of this stage" })); expect(put).toHaveBeenLastCalledWith([])
+  fireEvent.click(screen.getByRole("button", { name: "Remove My own from this stage" })); expect(put).toHaveBeenLastCalledWith([])
   expect(screen.getByRole("alert").textContent).toContain("cannot be used with LoRA")
   fireEvent.click(screen.getByRole("button", { name: "Use this training" })); expect(train).toHaveBeenCalledWith(change)
 })

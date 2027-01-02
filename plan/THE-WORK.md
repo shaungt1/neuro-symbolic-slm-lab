@@ -37,21 +37,21 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 > fucking purpose. It better facilitate something. Every click, every form filled, every single
 > one of them.
 
-- [~] **1.1 The map.** A compiled folder and database tracing every page, component, tab, section,
+- [x] **1.1 The map.** A compiled folder and database tracing every page, component, tab, section,
       form, field within a form and button click. Generated from the source by `./start.sh audit`,
       never written by hand, so it cannot go stale or become a guess.
       → `docs/audit/MAP.md` and `docs/audit/fields.json`
-- [ ] **1.2 The questions, asked of every field.** Does it meet the interface rules? Does it serve
+- [~] **1.2 The questions, asked of every field.** Does it meet the interface rules? Does it serve
       a requirement? Does it supply value? Does it do something? Does it do what we want? Has it
       got an API behind it, and is it hooked up correctly? Does it articulate what its section is
       supposed to articulate? Is it hooked to the right thing? Is it a waste of the user's time?
-- [ ] **1.3 Fix what the map shows.** Remove waste, redundancy and anything that does nothing.
+- [~] **1.3 Fix what the map shows.** Remove waste, redundancy and anything that does nothing.
       Wire up everything that should work.
-- [ ] **1.4 Kit components everywhere.** Use the component library on every level, correctly.
+- [x] **1.4 Kit components everywhere.** Use the component library on every level, correctly.
       Roughly 100 hand-written inputs, 9 selects and 30 tables counted on 1 January 2027.
 - [ ] **1.5 Animation and iconography** present and working.
-- [ ] **1.6 Every form, section and tab tested and verified.**
-- [ ] **1.7 Views that do not drown the owner.** Fourteen flat tabs on one experiment is the
+- [~] **1.6 Every form, section and tab tested and verified.**
+- [x] **1.7 Views that do not drown the owner.** Fourteen flat tabs on one experiment is the
       opposite of a clear vision.
 
 ## Phase 2 — Everything reusable, and the experiment reproducible
@@ -61,9 +61,9 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 > them, facilitate them as many times as I need to, and use all the same things. I should be able
 > to identically set up in a manual process experiment 2 exactly.
 
-- [ ] **2.1 Anything made in an experiment can be picked, selected, edited, renamed and reused** in
+- [~] **2.1 Anything made in an experiment can be picked, selected, edited, renamed and reused** in
       another experiment, by the owner's choice. Today only capabilities have that switch.
-- [ ] **2.2 Constraints, trade-offs, rules and measures are definable and reusable.** Today they
+- [~] **2.2 Constraints, trade-offs, rules and measures are definable and reusable.** Today they
       are free text in one experiment and invisible to every other.
 - [ ] **2.3 A universal way to add any kind of provision** and customize it, not only a capability.
 - [ ] **2.4 Reproduce the owner's experiment from scratch through the forms alone,** one to one,
@@ -91,3 +91,34 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 - **No letter joined to a digit** as a label, anywhere. Plain nested numbers.
 - **A gap analysis before and after every phase and every component touched**, covering
   correctness, requirements, faults, usability and accessibility.
+
+---
+
+## What is done, and what it proved
+
+**1.1 The map.** `./start.sh screens` reads the interface out of the source and writes
+`docs/audit/MAP.md` and `docs/audit/fields.json`: 69 screens, 898 controls, 255 sections, 41 tabs.
+It found 136 controls that were hand-written where the kit has one and 34 sections that said
+nothing about themselves. Both are nought now, and two tests hold them there.
+
+**1.4 Kit components.** Every hand-written control moved: 84 text fields to Input, 20 on/off
+controls to Checkbox or Switch, 9 radio cards to RadioGroup, 4 sliders to a new Slider, 9
+drop-downs to the kit's select. A few lines of CSS keep the look unchanged.
+
+**1.7 Views.** Thirteen tabs in a row that scrolled off the screen became four groups with their
+parts inside: Overview, Stages, What it works with, What it found.
+
+**Notes** became a record you add to, with its own addresses, instead of one box that the next
+thing you write replaces. A note can say which stage or capability it is about, and that stage
+shows it.
+
+**Two real bugs found by looking rather than by testing.** The objective, the constraints and the
+trade-offs could not be saved at all: the page looked as though it worked and the server refused
+the fields by name. And two notes written in the same second came back in the wrong order. Both
+are fixed and both now have a test.
+
+**2.1 and 2.2, in part.** An experiment can now be set up the way another one is:
+`POST /api/experiments/from`, or *Start from another experiment* on the home page. What travels is
+the design — what is measured, what it works inside, what it gives up, how answers are marked, and
+the stages as shapes. Nothing measured travels. An experiment that already exists can borrow parts
+of another's design from its own Overview.

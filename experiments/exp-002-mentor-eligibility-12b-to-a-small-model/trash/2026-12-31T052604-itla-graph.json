@@ -1,0 +1,235 @@
+{
+ "nodes": [
+  {
+   "id": "itla/member/david",
+   "label": "David",
+   "kind": "Member",
+   "description": "mentor | 9 years"
+  },
+  {
+   "id": "itla/member/jennifer",
+   "label": "Jennifer",
+   "kind": "Member",
+   "description": "mentor | 10 years"
+  },
+  {
+   "id": "itla/member/michael",
+   "label": "Michael",
+   "kind": "Member",
+   "description": "expert | 7 years"
+  },
+  {
+   "id": "itla/member/priya",
+   "label": "Priya",
+   "kind": "Member",
+   "description": "mentor | 6 years"
+  },
+  {
+   "id": "itla/member/robert",
+   "label": "Robert",
+   "kind": "Member",
+   "description": "mentor | 6 years"
+  },
+  {
+   "id": "itla/member/sarah",
+   "label": "Sarah",
+   "kind": "Member",
+   "description": "mentor | 8 years"
+  },
+  {
+   "id": "itla/company/arc",
+   "label": "Arc Works",
+   "kind": "Company",
+   "description": "software"
+  },
+  {
+   "id": "itla/industry/software",
+   "label": "Software",
+   "kind": "Industry",
+   "description": "software"
+  },
+  {
+   "id": "itla/company/forge",
+   "label": "Forge Works",
+   "kind": "Company",
+   "description": "manufacturing"
+  },
+  {
+   "id": "itla/industry/manufacturing",
+   "label": "Manufacturing",
+   "kind": "Industry",
+   "description": "manufacturing"
+  },
+  {
+   "id": "itla/event/d1",
+   "label": "Event d1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "itla/market/DE",
+   "label": "Germany",
+   "kind": "Market",
+   "description": "DE"
+  },
+  {
+   "id": "itla/event/j1",
+   "label": "Event j1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "itla/event/m1",
+   "label": "Event m1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "itla/event/p1",
+   "label": "Event p1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "itla/event/r1",
+   "label": "Event r1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "itla/market/FR",
+   "label": "France",
+   "kind": "Market",
+   "description": "FR"
+  },
+  {
+   "id": "itla/event/s1",
+   "label": "Event s1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "itla/event/s2",
+   "label": "Event s2",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  }
+ ],
+ "edges": [
+  {
+   "source": "itla/member/david",
+   "target": "itla/event/d1",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/member/jennifer",
+   "target": "itla/event/j1",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/member/michael",
+   "target": "itla/event/m1",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/member/priya",
+   "target": "itla/event/p1",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/member/robert",
+   "target": "itla/event/r1",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/member/sarah",
+   "target": "itla/event/s1",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/member/sarah",
+   "target": "itla/event/s2",
+   "relation": "LED"
+  },
+  {
+   "source": "itla/company/arc",
+   "target": "itla/industry/software",
+   "relation": "IN_INDUSTRY"
+  },
+  {
+   "source": "itla/company/forge",
+   "target": "itla/industry/manufacturing",
+   "relation": "IN_INDUSTRY"
+  },
+  {
+   "source": "itla/event/d1",
+   "target": "itla/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/d1",
+   "target": "itla/market/DE",
+   "relation": "IN_MARKET"
+  },
+  {
+   "source": "itla/event/j1",
+   "target": "itla/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/j1",
+   "target": "itla/market/DE",
+   "relation": "IN_MARKET"
+  },
+  {
+   "source": "itla/event/m1",
+   "target": "itla/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/m1",
+   "target": "itla/market/DE",
+   "relation": "IN_MARKET"
+  },
+  {
+   "source": "itla/event/p1",
+   "target": "itla/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/p1",
+   "target": "itla/market/DE",
+   "relation": "IN_MARKET"
+  },
+  {
+   "source": "itla/event/r1",
+   "target": "itla/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/r1",
+   "target": "itla/market/FR",
+   "relation": "IN_MARKET"
+  },
+  {
+   "source": "itla/event/s1",
+   "target": "itla/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/s1",
+   "target": "itla/market/FR",
+   "relation": "IN_MARKET"
+  },
+  {
+   "source": "itla/event/s2",
+   "target": "itla/company/forge",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "itla/event/s2",
+   "target": "itla/market/DE",
+   "relation": "IN_MARKET"
+  }
+ ]
+}

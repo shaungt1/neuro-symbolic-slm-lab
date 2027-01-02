@@ -1,0 +1,383 @@
+{
+ "nodes": [
+  {
+   "kind": "Association",
+   "label": "International Technology Leadership Association",
+   "description": "International Technology Leadership Association",
+   "org": "itla",
+   "name": "International Technology Leadership Association",
+   "x": 95,
+   "y": 60,
+   "id": "itla/association/itla"
+  },
+  {
+   "kind": "Policy",
+   "label": "Policy 1",
+   "description": "Rules for both services",
+   "version": "1",
+   "mentoring_roles": "mentor",
+   "mentoring_min": 0,
+   "consultation_roles": "expert|mentor",
+   "consultation_min": 0,
+   "requires_available": "true",
+   "x": 270,
+   "y": 60,
+   "id": "itla/policy/1"
+  },
+  {
+   "kind": "Member",
+   "label": "David",
+   "description": "mentor | 9 years",
+   "member": "david",
+   "name": "David",
+   "role": "mentor",
+   "available": "true",
+   "years": 9,
+   "history_complete": "true",
+   "x": 270,
+   "y": 160,
+   "id": "itla/member/david"
+  },
+  {
+   "kind": "Member",
+   "label": "Jennifer",
+   "description": "mentor | 10 years",
+   "member": "jennifer",
+   "name": "Jennifer",
+   "role": "mentor",
+   "available": "false",
+   "years": 10,
+   "history_complete": "true",
+   "x": 270,
+   "y": 240,
+   "id": "itla/member/jennifer"
+  },
+  {
+   "kind": "Member",
+   "label": "Michael",
+   "description": "expert | 7 years",
+   "member": "michael",
+   "name": "Michael",
+   "role": "expert",
+   "available": "true",
+   "years": 7,
+   "history_complete": "true",
+   "x": 270,
+   "y": 320,
+   "id": "itla/member/michael"
+  },
+  {
+   "kind": "Member",
+   "label": "Priya",
+   "description": "mentor | 6 years",
+   "member": "priya",
+   "name": "Priya",
+   "role": "mentor",
+   "available": "unknown",
+   "years": 6,
+   "history_complete": "true",
+   "x": 270,
+   "y": 400,
+   "id": "itla/member/priya"
+  },
+  {
+   "kind": "Member",
+   "label": "Robert",
+   "description": "mentor | 6 years",
+   "member": "robert",
+   "name": "Robert",
+   "role": "mentor",
+   "available": "true",
+   "years": 6,
+   "history_complete": "false",
+   "x": 270,
+   "y": 480,
+   "id": "itla/member/robert"
+  },
+  {
+   "kind": "Member",
+   "label": "Sarah",
+   "description": "mentor | 8 years",
+   "member": "sarah",
+   "name": "Sarah",
+   "role": "mentor",
+   "available": "true",
+   "years": 8,
+   "history_complete": "true",
+   "x": 270,
+   "y": 560,
+   "id": "itla/member/sarah"
+  },
+  {
+   "kind": "Company",
+   "label": "Arc Works",
+   "description": "software",
+   "company": "arc",
+   "name": "Arc Works",
+   "x": 620,
+   "y": 60,
+   "id": "itla/company/arc"
+  },
+  {
+   "kind": "Industry",
+   "label": "Software",
+   "description": "software",
+   "code": "software",
+   "x": 795,
+   "y": 140,
+   "id": "itla/industry/software"
+  },
+  {
+   "kind": "Company",
+   "label": "Forge Works",
+   "description": "manufacturing",
+   "company": "forge",
+   "name": "Forge Works",
+   "x": 620,
+   "y": 140,
+   "id": "itla/company/forge"
+  },
+  {
+   "kind": "Industry",
+   "label": "Manufacturing",
+   "description": "manufacturing",
+   "code": "manufacturing",
+   "x": 795,
+   "y": 60,
+   "id": "itla/industry/manufacturing"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event d1",
+   "description": "Market entry led by member",
+   "event": "d1",
+   "x": 445,
+   "y": 60,
+   "id": "itla/event/d1"
+  },
+  {
+   "kind": "Market",
+   "label": "Germany",
+   "description": "DE",
+   "code": "DE",
+   "x": 620,
+   "y": 360,
+   "id": "itla/market/DE"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event j1",
+   "description": "Market entry led by member",
+   "event": "j1",
+   "x": 445,
+   "y": 140,
+   "id": "itla/event/j1"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event m1",
+   "description": "Market entry led by member",
+   "event": "m1",
+   "x": 445,
+   "y": 220,
+   "id": "itla/event/m1"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event p1",
+   "description": "Market entry led by member",
+   "event": "p1",
+   "x": 445,
+   "y": 300,
+   "id": "itla/event/p1"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event r1",
+   "description": "Market entry led by member",
+   "event": "r1",
+   "x": 445,
+   "y": 380,
+   "id": "itla/event/r1"
+  },
+  {
+   "kind": "Market",
+   "label": "France",
+   "description": "FR",
+   "code": "FR",
+   "x": 620,
+   "y": 440,
+   "id": "itla/market/FR"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event s1",
+   "description": "Market entry led by member",
+   "event": "s1",
+   "x": 445,
+   "y": 460,
+   "id": "itla/event/s1"
+  },
+  {
+   "kind": "Expansion",
+   "label": "Event s2",
+   "description": "Market entry led by member",
+   "event": "s2",
+   "x": 445,
+   "y": 540,
+   "id": "itla/event/s2"
+  }
+ ],
+ "edges": [
+  {
+   "relation": "USES_POLICY",
+   "source": "itla/association/itla",
+   "target": "itla/policy/1"
+  },
+  {
+   "relation": "HAS_MEMBER",
+   "source": "itla/association/itla",
+   "target": "itla/member/david"
+  },
+  {
+   "relation": "HAS_MEMBER",
+   "source": "itla/association/itla",
+   "target": "itla/member/jennifer"
+  },
+  {
+   "relation": "HAS_MEMBER",
+   "source": "itla/association/itla",
+   "target": "itla/member/michael"
+  },
+  {
+   "relation": "HAS_MEMBER",
+   "source": "itla/association/itla",
+   "target": "itla/member/priya"
+  },
+  {
+   "relation": "HAS_MEMBER",
+   "source": "itla/association/itla",
+   "target": "itla/member/robert"
+  },
+  {
+   "relation": "HAS_MEMBER",
+   "source": "itla/association/itla",
+   "target": "itla/member/sarah"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/david",
+   "target": "itla/event/d1"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/jennifer",
+   "target": "itla/event/j1"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/michael",
+   "target": "itla/event/m1"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/priya",
+   "target": "itla/event/p1"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/robert",
+   "target": "itla/event/r1"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/sarah",
+   "target": "itla/event/s1"
+  },
+  {
+   "relation": "LED",
+   "source": "itla/member/sarah",
+   "target": "itla/event/s2"
+  },
+  {
+   "relation": "IN_INDUSTRY",
+   "source": "itla/company/arc",
+   "target": "itla/industry/software"
+  },
+  {
+   "relation": "IN_INDUSTRY",
+   "source": "itla/company/forge",
+   "target": "itla/industry/manufacturing"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/d1",
+   "target": "itla/company/arc"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/d1",
+   "target": "itla/market/DE"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/j1",
+   "target": "itla/company/arc"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/j1",
+   "target": "itla/market/DE"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/m1",
+   "target": "itla/company/arc"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/m1",
+   "target": "itla/market/DE"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/p1",
+   "target": "itla/company/arc"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/p1",
+   "target": "itla/market/DE"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/r1",
+   "target": "itla/company/arc"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/r1",
+   "target": "itla/market/FR"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/s1",
+   "target": "itla/company/arc"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/s1",
+   "target": "itla/market/FR"
+  },
+  {
+   "relation": "FOR_COMPANY",
+   "source": "itla/event/s2",
+   "target": "itla/company/forge"
+  },
+  {
+   "relation": "IN_MARKET",
+   "source": "itla/event/s2",
+   "target": "itla/market/DE"
+  }
+ ]
+}

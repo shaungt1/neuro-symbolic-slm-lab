@@ -1,0 +1,158 @@
+{
+  "id": "560e6d8ec08c415bb97f050a38f5af93-0",
+  "index": 0,
+  "created": "2026-12-29T19:52:15.288122+00:00",
+  "request": {
+    "op": "chat",
+    "targets": [
+      {
+        "model": "12b",
+        "precision": "bf16",
+        "adapter": null
+      }
+    ],
+    "prompt": "Which groups does Maya participate in, and which policies govern them?",
+    "history": [],
+    "graph": true,
+    "association": "atlas",
+    "limit": 256,
+    "seed": 42,
+    "temperature": 0.0,
+    "expected": ""
+  },
+  "target": {
+    "model": "12b",
+    "precision": "bf16",
+    "adapter": null
+  },
+  "facts": [
+    "Atlas Association -> hosts -> Board of directors",
+    "Atlas Association -> hosts -> Research committee",
+    "Atlas Association -> applies -> Members must disclose conflicts",
+    "Atlas Association -> applies -> Annual dues are 120 USD",
+    "Maya Chen -> belongs to -> Atlas Association",
+    "Maya Chen -> participates in -> Board of directors",
+    "Leo Park -> belongs to -> Atlas Association",
+    "Leo Park -> participates in -> Research committee",
+    "Board of directors -> governed by -> Members must disclose conflicts",
+    "Research committee -> governed by -> Members must disclose conflicts"
+  ],
+  "graph_digest": "85d0f442d8434305e00d90884ad214706abfc051e84c79fc4f6cb345c826c5b3",
+  "trace": [
+    {
+      "label": "Graph retrieval",
+      "detail": "Atlas Association -> hosts -> Board of directors\nAtlas Association -> hosts -> Research committee\nAtlas Association -> applies -> Members must disclose conflicts\nAtlas Association -> applies -> Annual dues are 120 USD\nMaya Chen -> belongs to -> Atlas Association\nMaya Chen -> participates in -> Board of directors\nLeo Park -> belongs to -> Atlas Association\nLeo Park -> participates in -> Research committee\nBoard of directors -> governed by -> Members must disclose conflicts\nResearch committee -> governed by -> Members must disclose conflicts",
+      "ms": 5
+    },
+    {
+      "label": "Loading checkpoint",
+      "detail": "12b / bf16",
+      "ms": 6
+    },
+    {
+      "label": "Model ready",
+      "detail": "No adapter",
+      "ms": 25046
+    },
+    {
+      "label": "Generating response",
+      "detail": "",
+      "ms": 25046
+    },
+    {
+      "label": "Complete",
+      "detail": "",
+      "ms": 89525
+    }
+  ],
+  "answer": "Maya Chen participates in the **Board of directors**, which is governed by the policy: **Members must disclose conflicts**.",
+  "metrics": {
+    "load_ms": 25046,
+    "first_text_ms": 3145,
+    "input_tokens": 135,
+    "output_tokens": 24,
+    "device": "cuda:0",
+    "parameters": 11907350272,
+    "latency_ms": 64467,
+    "tokens_s": 0.37,
+    "rss_mb": 15467,
+    "peak_gpu_mb": 8578
+  },
+  "status": "complete",
+  "checkpoint": {
+    "id": "12b",
+    "name": "Gemma 4 12B",
+    "repo": "google/gemma-4-12B-it",
+    "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+    "bytes": 23919549408,
+    "context": 262144,
+    "ready": true,
+    "kind": "Reference",
+    "adapters": []
+  },
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "device_map": {
+    "model.embed_tokens": "0",
+    "lm_head": "0",
+    "model.layers.0": "0",
+    "model.layers.1": "0",
+    "model.layers.2": "0",
+    "model.layers.3": "0",
+    "model.layers.4": "0",
+    "model.layers.5": "0",
+    "model.layers.6": "0",
+    "model.layers.7": "0",
+    "model.layers.8": "0",
+    "model.layers.9": "0",
+    "model.layers.10": "0",
+    "model.layers.11": "0",
+    "model.layers.12": "0",
+    "model.layers.13": "0",
+    "model.layers.14": "0",
+    "model.layers.15": "cpu",
+    "model.layers.16": "cpu",
+    "model.layers.17": "cpu",
+    "model.layers.18": "cpu",
+    "model.layers.19": "cpu",
+    "model.layers.20": "cpu",
+    "model.layers.21": "cpu",
+    "model.layers.22": "cpu",
+    "model.layers.23": "cpu",
+    "model.layers.24": "cpu",
+    "model.layers.25": "cpu",
+    "model.layers.26": "cpu",
+    "model.layers.27": "cpu",
+    "model.layers.28": "cpu",
+    "model.layers.29": "cpu",
+    "model.layers.30": "cpu",
+    "model.layers.31": "cpu",
+    "model.layers.32": "cpu",
+    "model.layers.33": "cpu",
+    "model.layers.34": "cpu",
+    "model.layers.35": "cpu",
+    "model.layers.36": "cpu",
+    "model.layers.37": "cpu",
+    "model.layers.38": "cpu",
+    "model.layers.39": "cpu",
+    "model.layers.40": "cpu",
+    "model.layers.41": "cpu",
+    "model.layers.42": "cpu",
+    "model.layers.43": "cpu",
+    "model.layers.44": "cpu",
+    "model.layers.45": "cpu",
+    "model.layers.46": "cpu",
+    "model.layers.47": "cpu",
+    "model.norm": "cpu",
+    "model.rotary_emb": "cpu"
+  }
+}

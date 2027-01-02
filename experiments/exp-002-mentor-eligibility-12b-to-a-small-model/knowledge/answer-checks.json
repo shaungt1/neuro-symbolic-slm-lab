@@ -1,0 +1,35 @@
+{
+ "checks": [
+  {
+   "name": "format",
+   "type": "schema"
+  },
+  {
+   "name": "criteria",
+   "type": "request",
+   "field": "criteria"
+  },
+  {
+   "name": "reason",
+   "type": "follows_rules",
+   "value": [
+    "decision",
+    "reason",
+    "ask_for"
+   ],
+   "under": "criteria"
+  },
+  {
+   "name": "cited once",
+   "type": "no_repeats",
+   "field": "evidence",
+   "fault": "evidence"
+  },
+  {
+   "name": "evidence",
+   "type": "evidence",
+   "field": "evidence",
+   "under": "criteria"
+  }
+ ]
+}

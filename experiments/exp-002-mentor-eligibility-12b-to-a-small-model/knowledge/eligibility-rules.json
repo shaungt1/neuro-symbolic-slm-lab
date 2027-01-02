@@ -1,0 +1,260 @@
+{
+ "joins": [
+  {
+   "list": "events",
+   "field": "company",
+   "to": "companies",
+   "on": "company",
+   "as": "its_company"
+  }
+ ],
+ "cite_as": "evidence",
+ "rules": [
+  {
+   "id": "ask-mode",
+   "when": [
+    {
+     "field": "criteria.mode",
+     "is": "missing"
+    }
+   ],
+   "then": {
+    "decision": "clarify",
+    "reason": "request",
+    "ask_for": "mode"
+   },
+   "cite": [],
+   "text": "The request does not settle which service is wanted. Ask before anything is decided"
+  },
+  {
+   "id": "ask-industry",
+   "when": [
+    {
+     "field": "criteria.industry",
+     "is": "missing"
+    }
+   ],
+   "then": {
+    "decision": "clarify",
+    "reason": "request",
+    "ask_for": "industry"
+   },
+   "cite": [],
+   "text": "The request does not settle the industry. Ask before anything is decided"
+  },
+  {
+   "id": "ask-market",
+   "when": [
+    {
+     "field": "criteria.market",
+     "is": "missing"
+    }
+   ],
+   "then": {
+    "decision": "clarify",
+    "reason": "request",
+    "ask_for": "market"
+   },
+   "cite": [],
+   "text": "The request does not settle the market. Ask before anything is decided"
+  },
+  {
+   "id": "role",
+   "when": [
+    {
+     "field": "member.role",
+     "is": "not in",
+     "value_from": "policy.{criteria.mode}.roles"
+    }
+   ],
+   "then": {
+    "decision": "ineligible",
+    "reason": "role",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref"
+   ],
+   "text": "The policy does not allow this role to give this service"
+  },
+  {
+   "id": "years",
+   "when": [
+    {
+     "field": "member.years",
+     "is": "<",
+     "value_from": "policy.{criteria.mode}.min_years"
+    }
+   ],
+   "then": {
+    "decision": "ineligible",
+    "reason": "years",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref"
+   ],
+   "text": "Fewer years than the policy asks for. Exactly the minimum is enough"
+  },
+  {
+   "id": "unavailable",
+   "when": [
+    {
+     "field": "member.available",
+     "is": "==",
+     "value": false
+    }
+   ],
+   "then": {
+    "decision": "ineligible",
+    "reason": "unavailable",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref"
+   ],
+   "text": "The member is known to be unavailable"
+  },
+  {
+   "id": "experience",
+   "when": [
+    {
+     "field": "events",
+     "is": "has none",
+     "where": [
+      {
+       "field": "its_company.industry",
+       "is": "==",
+       "value_from": "all.criteria.industry"
+      },
+      {
+       "field": "market",
+       "is": "==",
+       "value_from": "all.criteria.market"
+      }
+     ]
+    },
+    {
+     "field": "member.history_complete",
+     "is": "==",
+     "value": true
+    }
+   ],
+   "then": {
+    "decision": "ineligible",
+    "reason": "experience",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref",
+    "events.ref",
+    "companies.ref"
+   ],
+   "text": "The history is complete and no single project has both the industry and the market"
+  },
+  {
+   "id": "availability-unknown",
+   "when": [
+    {
+     "field": "policy.requires_available",
+     "is": "==",
+     "value": true
+    },
+    {
+     "field": "member.available",
+     "is": "missing"
+    }
+   ],
+   "then": {
+    "decision": "insufficient",
+    "reason": "availability_unknown",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref"
+   ],
+   "text": "The policy asks for availability and the records do not say"
+  },
+  {
+   "id": "history-unknown",
+   "when": [
+    {
+     "field": "events",
+     "is": "has none",
+     "where": [
+      {
+       "field": "its_company.industry",
+       "is": "==",
+       "value_from": "all.criteria.industry"
+      },
+      {
+       "field": "market",
+       "is": "==",
+       "value_from": "all.criteria.market"
+      }
+     ]
+    }
+   ],
+   "then": {
+    "decision": "insufficient",
+    "reason": "history_unknown",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref",
+    "events.ref",
+    "companies.ref"
+   ],
+   "text": "No project fits, and the history is not complete, so more may exist"
+  },
+  {
+   "id": "match",
+   "when": [
+    {
+     "field": "events",
+     "is": "has",
+     "where": [
+      {
+       "field": "its_company.industry",
+       "is": "==",
+       "value_from": "all.criteria.industry"
+      },
+      {
+       "field": "market",
+       "is": "==",
+       "value_from": "all.criteria.market"
+      }
+     ],
+     "as": "match"
+    }
+   ],
+   "then": {
+    "decision": "eligible",
+    "reason": "match",
+    "ask_for": null
+   },
+   "cite": [
+    "member.ref",
+    "policy.ref",
+    "match.ref",
+    "match.its_company.ref"
+   ],
+   "text": "One project has both the industry and the market, and nothing above ruled the member out"
+  }
+ ],
+ "otherwise": {
+  "decision": "insufficient",
+  "reason": "history_unknown",
+  "ask_for": null
+ },
+ "otherwise_cite": [
+  "member.ref",
+  "policy.ref"
+ ]
+}

@@ -1,0 +1,124 @@
+{
+ "$defs": {
+  "Criteria": {
+   "additionalProperties": false,
+   "properties": {
+    "mode": {
+     "anyOf": [
+      {
+       "enum": [
+        "mentoring",
+        "consultation"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Mode"
+    },
+    "industry": {
+     "anyOf": [
+      {
+       "enum": [
+        "software",
+        "manufacturing"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Industry"
+    },
+    "market": {
+     "anyOf": [
+      {
+       "enum": [
+        "DE",
+        "FR"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Market"
+    }
+   },
+   "required": [
+    "mode",
+    "industry",
+    "market"
+   ],
+   "title": "Criteria",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "criteria": {
+   "$ref": "#/$defs/Criteria"
+  },
+  "decision": {
+   "enum": [
+    "eligible",
+    "ineligible",
+    "clarify",
+    "insufficient"
+   ],
+   "title": "Decision",
+   "type": "string"
+  },
+  "reason": {
+   "enum": [
+    "match",
+    "role",
+    "years",
+    "unavailable",
+    "experience",
+    "request",
+    "availability_unknown",
+    "history_unknown"
+   ],
+   "title": "Reason",
+   "type": "string"
+  },
+  "ask_for": {
+   "anyOf": [
+    {
+     "enum": [
+      "mode",
+      "industry",
+      "market"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Ask For"
+  },
+  "evidence": {
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 64,
+   "title": "Evidence",
+   "type": "array"
+  }
+ },
+ "required": [
+  "criteria",
+  "decision",
+  "reason",
+  "ask_for",
+  "evidence"
+ ],
+ "title": "Prediction",
+ "type": "object"
+}

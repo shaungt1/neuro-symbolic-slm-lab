@@ -1,0 +1,8 @@
+id,label,kind,description,x,y
+guild/association/guild,Guild,Association,Guild,95,60
+guild/policy/1,Policy 1,Policy,Rules for both services,270,60
+guild/member/michael,Michael,Member,expert | 7 years,270,160
+guild/company/arc,Arc Works,Company,software,620,60
+guild/industry/software,Software,Industry,software,795,60
+guild/event/m1,Event m1,Expansion,Market entry led by member,445,60
+guild/market/DE,Germany,Market,DE,620,360

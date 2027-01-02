@@ -222,34 +222,52 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# ---------------------------------------------------------------------------
+# What is kept out of this repository, and nothing else.
+# Set by the owner on 2 January 2027: only .env files, keys, and .admin-local/.
+# Everything else is public and belongs in Git - all of docs/, and every experiment
+# with its data, its runs and its results. Anything that must stay private goes in
+# .admin-local/. No agent adds an exclusion here on its own judgment; one did, and
+# spent two days quoting its own guess back as the owner's rule. AGENTS.md, rule 8.
+# ---------------------------------------------------------------------------
+
+# Private, by the owner's rule.
 .admin-local/
-node_modules/
-# Large or private files. Each path starts at the project folder, so experiments keep their own data.
-/models/
-/adapters/
-/runs/
-/datasets/
-/tools/
+
+# Settings that hold secrets. Plain `.env` is already excluded further up this file.
 .env.*
+
+# Keys and credentials.
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+service-account*.json
+
+# ---------------------------------------------------------------------------
+# Too large for GitHub, which refuses any single file over 100 MB. This is a size
+# limit and never a secret: model weights are 49 GB here and downloaded tools 784 MB,
+# and every one of them can be fetched or produced again. Nothing below is private.
+# ---------------------------------------------------------------------------
+/models/
+/tools/
 *.safetensors
 *.gguf
 *.part
+
+# Rebuilt by running the code or installing from a lock file. Not content.
+node_modules/
 !web/src/lib/
 
-# Experiments are stored in Git, except weights, chats and removed files.
+# Experiments are in Git: their settings, data, knowledge, scripts, runs and results.
+# Only the weight files an operation writes are left out, for the size reason above.
 !/experiments/**
 /experiments/*/models/
 /experiments/*/adapters/
-/experiments/*/runs/
-/experiments/*/trash/
-/experiments/**/*.tmp
-# The line above un-ignores everything under experiments, compiled Python included. Keep it out.
 /experiments/**/__pycache__/
 /experiments/**/*.py[codz]
-
-# Raw notes that wait to become library cards can be private. The cards themselves are in Git.
-/library/inbox/
-
-# Capabilities shared from an experiment that must stay on this computer.
-/templates/local/
+/experiments/**/*.tmp
 

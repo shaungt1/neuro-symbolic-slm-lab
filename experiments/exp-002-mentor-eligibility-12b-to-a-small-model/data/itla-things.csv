@@ -1,0 +1,22 @@
+id,label,kind,description,x,y
+itla/association/itla,International Technology Leadership Association,Association,International Technology Leadership Association,95,60
+itla/policy/1,Policy 1,Policy,Rules for both services,270,60
+itla/member/david,David,Member,mentor | 9 years,270,160
+itla/member/jennifer,Jennifer,Member,mentor | 10 years,270,240
+itla/member/michael,Michael,Member,expert | 7 years,270,320
+itla/member/priya,Priya,Member,mentor | 6 years,270,400
+itla/member/robert,Robert,Member,mentor | 6 years,270,480
+itla/member/sarah,Sarah,Member,mentor | 8 years,270,560
+itla/company/arc,Arc Works,Company,software,620,60
+itla/industry/software,Software,Industry,software,795,140
+itla/company/forge,Forge Works,Company,manufacturing,620,140
+itla/industry/manufacturing,Manufacturing,Industry,manufacturing,795,60
+itla/event/d1,Event d1,Expansion,Market entry led by member,445,60
+itla/market/DE,Germany,Market,DE,620,360
+itla/event/j1,Event j1,Expansion,Market entry led by member,445,140
+itla/event/m1,Event m1,Expansion,Market entry led by member,445,220
+itla/event/p1,Event p1,Expansion,Market entry led by member,445,300
+itla/event/r1,Event r1,Expansion,Market entry led by member,445,380
+itla/market/FR,France,Market,FR,620,440
+itla/event/s1,Event s1,Expansion,Market entry led by member,445,460
+itla/event/s2,Event s2,Expansion,Market entry led by member,445,540

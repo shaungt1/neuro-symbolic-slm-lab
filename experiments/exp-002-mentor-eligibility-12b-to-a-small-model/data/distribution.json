@@ -1,0 +1,85 @@
+{
+  "demo": {
+    "decision": {
+      "ineligible": 2,
+      "eligible": 2
+    },
+    "reason": {
+      "role": 1,
+      "match": 2,
+      "experience": 1
+    }
+  },
+  "train": {
+    "decision": {
+      "eligible": 51,
+      "ineligible": 39,
+      "clarify": 6,
+      "insufficient": 4
+    },
+    "reason": {
+      "match": 51,
+      "experience": 26,
+      "role": 8,
+      "years": 3,
+      "unavailable": 2,
+      "request": 6,
+      "availability_unknown": 2,
+      "history_unknown": 2
+    }
+  },
+  "development": {
+    "decision": {
+      "eligible": 9,
+      "ineligible": 7,
+      "clarify": 1,
+      "insufficient": 3
+    },
+    "reason": {
+      "match": 9,
+      "experience": 3,
+      "years": 1,
+      "role": 1,
+      "request": 1,
+      "availability_unknown": 1,
+      "unavailable": 2,
+      "history_unknown": 2
+    }
+  },
+  "calibration": {
+    "decision": {
+      "eligible": 9,
+      "ineligible": 7,
+      "clarify": 1,
+      "insufficient": 3
+    },
+    "reason": {
+      "match": 9,
+      "experience": 3,
+      "years": 1,
+      "role": 1,
+      "request": 1,
+      "availability_unknown": 1,
+      "unavailable": 2,
+      "history_unknown": 2
+    }
+  },
+  "test": {
+    "decision": {
+      "eligible": 51,
+      "ineligible": 39,
+      "clarify": 6,
+      "insufficient": 4
+    },
+    "reason": {
+      "match": 51,
+      "experience": 26,
+      "role": 8,
+      "years": 3,
+      "unavailable": 2,
+      "request": 6,
+      "availability_unknown": 2,
+      "history_unknown": 2
+    }
+  }
+}

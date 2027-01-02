@@ -1,0 +1,141 @@
+{
+  "id": "d4b3c9babf6548e9a5b66884dc74b000",
+  "experiment": "EXP-002",
+  "pid": 209932,
+  "label": "Stage 4, E4B, all six capabilities on, development cases",
+  "stage": "stage-3-capabilities-around-the",
+  "created": "2027-01-02T13:56:17.418244+00:00",
+  "status": "complete",
+  "model": "e4b",
+  "target": {
+    "model": "e4b",
+    "precision": "bf16",
+    "adapter": null,
+    "optimizations": [],
+    "off": []
+  },
+  "checkpoint": {
+    "id": "e4b",
+    "name": "Gemma 4 E4B",
+    "repo": "google/gemma-4-E4B-it",
+    "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+    "bytes": 15992595884,
+    "context": 131072,
+    "ready": true,
+    "kind": "Baseline",
+    "adapters": [],
+    "memory_mb": {
+      "bf16": 8964,
+      "int8": 5020,
+      "nf4": 2868
+    },
+    "experiment": null,
+    "problem": null,
+    "family": "gemma4_text",
+    "layers": 42,
+    "lookup_table": true,
+    "quant": null,
+    "experts": 0,
+    "can": [
+      "chat",
+      "test",
+      "quantize",
+      "convert",
+      "switch",
+      "train",
+      "prune",
+      "silence"
+    ],
+    "cannot": {
+      "trim_experts": "It has no experts to choose from. That is a model whose layers hold several feed-forward blocks",
+      "remove_layers": "Its layers share information with each other, so one cannot be deleted. Switch it off instead"
+    },
+    "readable": true,
+    "original": true,
+    "folder": null,
+    "source": null,
+    "parent": null,
+    "method": null,
+    "reason": null,
+    "parameters": null,
+    "checked": null,
+    "guard": "open",
+    "tags": [],
+    "note": "",
+    "title": ""
+  },
+  "set": "development",
+  "split": "development",
+  "set_name": "Development cases (20)",
+  "techniques": [
+    "1-semantic-parsing-and-context",
+    "2-knowledge-graph-and-ontology",
+    "3-multi-hop-reasoning",
+    "4-symbolic-rule-reasoning",
+    "5-symbolic-verification",
+    "6-counterfactual-reasoning"
+  ],
+  "technique_names": [
+    "1. Semantic parsing and context",
+    "2. Knowledge graph and ontology",
+    "3. Multi-hop reasoning",
+    "5. Symbolic verification",
+    "4. Symbolic rule reasoning",
+    "6. Counterfactual reasoning"
+  ],
+  "cases": 20,
+  "draft_keys": 0,
+  "limit": 384,
+  "seed": 42,
+  "sampling": {
+    "limit": 384,
+    "seed": 42,
+    "temperature": 0.0,
+    "top_p": null,
+    "top_k": null,
+    "min_p": null,
+    "repetition_penalty": null,
+    "stop": []
+  },
+  "task": {
+    "instructions": "Assess the named person for the user's final request. Use only the supplied data. Later explicit corrections replace just that field. Return one JSON object with keys criteria (mode, industry, market), decision, reason, ask_for and evidence in that order. Mode is mentoring for ongoing help or consultation for one session. Industry is software or manufacturing. Market is DE for Germany or FR for France. Use null for unresolved fields. Evidence is a list of the exact supplied ref values.\nFor unresolved mode, industry or market return clarify, reason request, ask_for the first missing field in that order, evidence []. Otherwise ask_for is null. Apply the mode policy to role and years, then availability. First known failure means ineligible with reason role, years or unavailable respectively. Each event is led by the member. Require one event in the requested market whose own company has the requested industry. No match with complete history means ineligible, experience. If no known failure, missing required availability means insufficient, availability_unknown. No match with incomplete history means insufficient, history_unknown. Otherwise eligible, match. Always cite member and policy unless clarifying. For match add one matching event and its company. For experience or history_unknown add every event and company examined, once each. Do not add any other text.",
+    "scoring": "json",
+    "labels": [
+      "eligible",
+      "ineligible",
+      "clarify",
+      "insufficient"
+    ],
+    "fields": [
+      "decision",
+      "reason",
+      "evidence"
+    ],
+    "label_field": "decision",
+    "positive": "eligible",
+    "tolerance": 0.0
+  },
+  "code": {
+    "commit": "40c1289c904d6be103e4fe96b964e936c908d58e",
+    "dirty": true
+  },
+  "case_hash": "fe9da4894405c89f73bbed4cd5b34fa6cfc271b4c0514c84cfb701eae39ccb72",
+  "prompt_hash": "042ada933833739a35cd3f6e20ee09685826fe09249020fe9cd4afbdbfdde21a",
+  "lock_hash": "ad6dd55ff0edfa69c4dcbd04f45796666507d021d94b72c23fea0351d59d231f",
+  "load_ms": 39518,
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "placement": {
+    "cuda:0": 8859,
+    "cpu": 5376
+  }
+}

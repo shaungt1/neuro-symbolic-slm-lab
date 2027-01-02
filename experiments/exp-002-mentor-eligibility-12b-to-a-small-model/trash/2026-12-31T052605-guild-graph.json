@@ -1,0 +1,56 @@
+{
+ "nodes": [
+  {
+   "id": "guild/member/michael",
+   "label": "Michael",
+   "kind": "Member",
+   "description": "expert | 7 years"
+  },
+  {
+   "id": "guild/company/arc",
+   "label": "Arc Works",
+   "kind": "Company",
+   "description": "software"
+  },
+  {
+   "id": "guild/industry/software",
+   "label": "Software",
+   "kind": "Industry",
+   "description": "software"
+  },
+  {
+   "id": "guild/event/m1",
+   "label": "Event m1",
+   "kind": "Expansion",
+   "description": "Market entry led by member"
+  },
+  {
+   "id": "guild/market/DE",
+   "label": "Germany",
+   "kind": "Market",
+   "description": "DE"
+  }
+ ],
+ "edges": [
+  {
+   "source": "guild/member/michael",
+   "target": "guild/event/m1",
+   "relation": "LED"
+  },
+  {
+   "source": "guild/company/arc",
+   "target": "guild/industry/software",
+   "relation": "IN_INDUSTRY"
+  },
+  {
+   "source": "guild/event/m1",
+   "target": "guild/company/arc",
+   "relation": "FOR_COMPANY"
+  },
+  {
+   "source": "guild/event/m1",
+   "target": "guild/market/DE",
+   "relation": "IN_MARKET"
+  }
+ ]
+}

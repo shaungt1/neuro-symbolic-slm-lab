@@ -1,0 +1,7 @@
+source,target,relation
+guild/association/guild,guild/policy/1,USES_POLICY
+guild/association/guild,guild/member/michael,HAS_MEMBER
+guild/member/michael,guild/event/m1,LED
+guild/company/arc,guild/industry/software,IN_INDUSTRY
+guild/event/m1,guild/company/arc,FOR_COMPANY
+guild/event/m1,guild/market/DE,IN_MARKET

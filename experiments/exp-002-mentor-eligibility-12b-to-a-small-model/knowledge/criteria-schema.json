@@ -1,0 +1,57 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "mode": {
+   "anyOf": [
+    {
+     "enum": [
+      "mentoring",
+      "consultation"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Mode"
+  },
+  "industry": {
+   "anyOf": [
+    {
+     "enum": [
+      "software",
+      "manufacturing"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Industry"
+  },
+  "market": {
+   "anyOf": [
+    {
+     "enum": [
+      "DE",
+      "FR"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Market"
+  }
+ },
+ "required": [
+  "mode",
+  "industry",
+  "market"
+ ],
+ "title": "Criteria",
+ "type": "object"
+}

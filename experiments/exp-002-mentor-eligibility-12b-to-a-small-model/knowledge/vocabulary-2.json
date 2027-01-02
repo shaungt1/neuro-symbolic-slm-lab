@@ -1,0 +1,66 @@
+{
+ "fields": {
+  "mode": {
+   "description": "The kind of help asked for. Mentoring for ongoing help, consultation for one session. Use null when the request does not settle it; then ask about this field first.",
+   "values": {
+    "mentoring": "Ongoing help over time",
+    "consultation": "One session"
+   },
+   "words": {
+    "mentoring": [
+     "mentor",
+     "mentors",
+     "mentoring",
+     "mentorship"
+    ],
+    "consultation": [
+     "consultation",
+     "consultations",
+     "advisory call",
+     "one call",
+     "one meeting",
+     "single call"
+    ]
+   }
+  },
+  "industry": {
+   "description": "The industry the help is about. Use null when the request does not settle it.",
+   "values": {
+    "software": "A software company",
+    "manufacturing": "A manufacturing company"
+   },
+   "words": {
+    "software": [
+     "software"
+    ],
+    "manufacturing": [
+     "manufacturing",
+     "manufacturer"
+    ]
+   }
+  },
+  "market": {
+   "description": "The market the company is entering, as its two-letter code. Use null when the request does not settle it.",
+   "values": {
+    "DE": "Germany",
+    "FR": "France"
+   },
+   "words": {
+    "DE": [
+     "Germany",
+     "German"
+    ],
+    "FR": [
+     "France",
+     "French"
+    ]
+   }
+  }
+ },
+ "note": "A later correction replaces only the field it names and leaves the others as they were. When more than one field is unresolved, ask about them in this order: mode, industry, market.",
+ "order": [
+  "mode",
+  "industry",
+  "market"
+ ]
+}

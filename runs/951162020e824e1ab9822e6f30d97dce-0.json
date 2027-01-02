@@ -1,0 +1,106 @@
+{
+  "id": "951162020e824e1ab9822e6f30d97dce-0",
+  "index": 0,
+  "created": "2026-12-29T21:24:21.725944+00:00",
+  "request": {
+    "op": "load",
+    "targets": [
+      {
+        "model": "e4b",
+        "precision": "nf4",
+        "adapter": null,
+        "optimizations": [
+          "fused_norm"
+        ]
+      }
+    ],
+    "prompt": "",
+    "history": [],
+    "graph": true,
+    "association": "atlas",
+    "limit": 256,
+    "seed": 42,
+    "temperature": 0.0,
+    "expected": null,
+    "usecase": null,
+    "org": "",
+    "member": "",
+    "techniques": []
+  },
+  "target": {
+    "model": "e4b",
+    "precision": "nf4",
+    "adapter": null,
+    "optimizations": [
+      "fused_norm"
+    ]
+  },
+  "facts": [
+    "Atlas Association -> hosts -> Board of directors",
+    "Atlas Association -> hosts -> Research committee",
+    "Atlas Association -> applies -> Members must disclose conflicts",
+    "Atlas Association -> applies -> Annual dues are 120 USD",
+    "Maya Chen -> belongs to -> Atlas Association",
+    "Maya Chen -> participates in -> Board of directors",
+    "Leo Park -> belongs to -> Atlas Association",
+    "Leo Park -> participates in -> Research committee",
+    "Board of directors -> governed by -> Members must disclose conflicts",
+    "Research committee -> governed by -> Members must disclose conflicts"
+  ],
+  "graph_digest": "85d0f442d8434305e00d90884ad214706abfc051e84c79fc4f6cb345c826c5b3",
+  "trace": [
+    {
+      "label": "Graph retrieval",
+      "detail": "Atlas Association -> hosts -> Board of directors\nAtlas Association -> hosts -> Research committee\nAtlas Association -> applies -> Members must disclose conflicts\nAtlas Association -> applies -> Annual dues are 120 USD\nMaya Chen -> belongs to -> Atlas Association\nMaya Chen -> participates in -> Board of directors\nLeo Park -> belongs to -> Atlas Association\nLeo Park -> participates in -> Research committee\nBoard of directors -> governed by -> Members must disclose conflicts\nResearch committee -> governed by -> Members must disclose conflicts",
+      "ms": 20
+    },
+    {
+      "label": "Loading checkpoint",
+      "detail": "e4b / nf4",
+      "ms": 20
+    },
+    {
+      "label": "Model ready",
+      "detail": "No adapter",
+      "ms": 62150
+    },
+    {
+      "label": "Complete",
+      "detail": "",
+      "ms": 62150
+    }
+  ],
+  "answer": "",
+  "metrics": {
+    "load_ms": 62150
+  },
+  "status": "complete",
+  "checkpoint": {
+    "id": "e4b",
+    "name": "Gemma 4 E4B",
+    "repo": "google/gemma-4-E4B-it",
+    "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+    "bytes": 15992595884,
+    "context": 131072,
+    "ready": true,
+    "kind": "Baseline",
+    "adapters": [],
+    "parent": null,
+    "method": null,
+    "reason": null,
+    "parameters": null,
+    "tags": [],
+    "note": ""
+  },
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  }
+}

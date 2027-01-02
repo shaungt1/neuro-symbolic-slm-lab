@@ -1,0 +1,2981 @@
+id: EXP-002
+name: Mentor eligibility, 12B to a small model
+goal: capability
+status: draft
+description: 'Four stages on the owner''s own mentor data: the plain 12B, the 12B with neuro-symbolic
+  capabilities, a small model made from it, and E4B with the same capabilities.'
+question: Do neuro-symbolic capabilities carry a mentor-eligibility decision from Gemma 4 12B down to
+  a small model, and how much is lost at each step?
+expectation: The plain 12B gets the decision right sometimes but cannot cite the records. With the graph,
+  the rules and the checker it should decide and cite. Shrinking loses some of that; the question is how
+  much, and whether the same capabilities recover it on E4B.
+objective: |-
+  > **This objective was assembled by an agent on 2 January 2027 from what this experiment already
+  > records** — its question, its expectation, its nine stages, its scorecard and its three finished
+  > runs. Nothing here is new: every number in it can be opened in this experiment. It is a draft to
+  > be replaced with the owner's own words, not a statement by the owner.
+
+  ## What this experiment does
+
+  It takes the owner's own mentor-eligibility decision — the one their reviewed records already
+  answer — and asks whether a set of neuro-symbolic capabilities can carry that decision from
+  Gemma 4 12B down to a model small enough to run on one graphics card.
+
+  A decision here is not a label. One answer has to name the interpretation of the request, the
+  decision, the reason for it, the question to ask back when the request is not answerable, and the
+  exact records the decision rests on. All of it has to be right for the answer to count. That is
+  what makes the task worth doing with symbols rather than with a bigger model: the parts a language
+  model is weakest at — citing the right record, applying a policy in order, noticing that one
+  changed fact changes the answer — are exactly the parts a graph, a rule engine and a checker are
+  strongest at.
+
+  ## Why it is worth doing
+
+  A 12B model at full precision does not fit on either card in this computer. Measured here on
+  1 January 2027: 8.8 GB of it sat on the graphics card and 13.9 GB was held outside and streamed in
+  per forward pass, giving 0.375 tokens a second and 7.7 minutes for one case. At that rate the
+  100-case final test takes 12.8 hours for that model alone. E4B answered the same 20 cases in 13.3
+  seconds a case and E2B in 16.9. If the capabilities carry the decision down, the difference is not
+  a percentage point in a table; it is the difference between a decision that can be made in a
+  product and one that cannot.
+
+  ## How it is done
+
+  Nine stages, in order, each changing one thing:
+
+  1. Prove the instrument before any model is asked anything.
+  2. Settle the instruction on the 20 calibration cases, never on the test.
+  3. Measure every model unchanged. This is what everything later is held against.
+  4. Put the capabilities around the models without touching a weight.
+  5. Train one shared adapter into the large model. Its result is the ceiling.
+  6. Train the same data into the small models directly. One arm of the comparison.
+  7. Shrink the adapted large model and recover. The other arm.
+  8. Run the held-out questions once, everything frozen.
+  9. Package it with its graph, rules and checker and test it again outside the lab.
+
+  Stages 5, 6 and 7 are the comparison the whole experiment exists for: **adapt a small model, or
+  shrink a large one?** Stage 4 separates what the software did from what the model did, which is
+  the only way a claim about a capability can be made at all.
+
+  ## How we will know it worked
+
+  The scorecard of this experiment, decided before the first run: every required part of the answer
+  right on 95% of the 100 held-out cases, with no wrong approval. Every other line on the card is
+  reported but does not decide it.
+
+  A result counts only if it comes from the final test set, opened once, on a model that was never
+  tuned against it, and if the same questions were asked of the unchanged model in stage 3. Where
+  two runs answered the same questions, the difference is judged on the answers one fixed against
+  the ones it broke, not on whether two margins of error overlap.
+
+  ## What is measured, and where it stands on 2 January 2027
+
+  Stage 1 is done and was done without a model: the owner's policy rules reproduce 220 of 220
+  reviewed decisions on decision, reason and exact evidence; the answer checker passes 32 of 32 of
+  its own exam; and every record a reviewed answer cites is reachable from that case's own graph
+  across 220 cases.
+
+  Stage 3 has been measured on the 20 development cases only, for all three models. Every one of
+  them scored zero fully-correct answers. The parts tell the story: the 12B got the evidence right
+  on 65% of cases and the decision on 30%; E2B got the decision right on 55% and the evidence on 5%;
+  E4B produced a readable answer at all on 65%. None of the three produced a single answer with
+  every required part right. That is the baseline the capabilities have to beat, and it is a strong
+  argument that the task needs them.
+
+  Nothing else has been run. Stages 2 and 4 to 9 have no measurement, and the 100-case test set has
+  never been opened.
+created: '2026-12-31T05:16:53+00:00'
+updated: '2027-01-02T16:24:22+00:00'
+models:
+- 12b
+- e4b
+- e2b
+optimizations:
+- quantization
+- pruning
+- split_embeddings
+- four_places
+- kv_q8
+plugin: null
+allowed:
+- counterfactual
+- knowledge_graph
+- multi_hop
+- self_consistency
+- semantic_parsing
+- symbolic_executor
+- verification
+task:
+  instructions: |-
+    Assess the named person for the user's final request. Use only the supplied data. Later explicit corrections replace just that field. Return one JSON object with keys criteria (mode, industry, market), decision, reason, ask_for and evidence in that order. Mode is mentoring for ongoing help or consultation for one session. Industry is software or manufacturing. Market is DE for Germany or FR for France. Use null for unresolved fields. Evidence is a list of the exact supplied ref values.
+    For unresolved mode, industry or market return clarify, reason request, ask_for the first missing field in that order, evidence []. Otherwise ask_for is null. Apply the mode policy to role and years, then availability. First known failure means ineligible with reason role, years or unavailable respectively. Each event is led by the member. Require one event in the requested market whose own company has the requested industry. No match with complete history means ineligible, experience. If no known failure, missing required availability means insufficient, availability_unknown. No match with incomplete history means insufficient, history_unknown. Otherwise eligible, match. Always cite member and policy unless clarifying. For match add one matching event and its company. For experience or history_unknown add every event and company examined, once each. Do not add any other text.
+  scoring: json
+  labels:
+  - eligible
+  - ineligible
+  - clarify
+  - insufficient
+  fields:
+  - decision
+  - reason
+  - evidence
+  label_field: decision
+  positive: eligible
+  tolerance: 0.0
+success:
+  metric: accuracy
+  floor: null
+  target: 0.95
+  max_loss: null
+constraints:
+- name: One computer, and the large model does not fit on its cards
+  note: 'An RTX 4070 with 12 GB and a GTX 1070 Ti with 8 GB. Gemma 4 12B at full precision is 23 GB, so
+    part of it is held outside the card and streamed in: measured at 0.375 tokens a second, 7.7 minutes
+    a case, 12.8 hours for the 100-case test. E4B and E2B fit and run 30 times faster.'
+- name: The data never leaves this computer
+  note: The records are the owner's own. This experiment is marked to stay here, so no part of it is sent
+    to an outside service and none of it is in the public repository.
+- name: The 100 test cases are opened once
+  note: Everything is built and settled on the 20 calibration cases and the 20 development cases. Opening
+    the test set locks the objective, and any change to it afterwards is shown in the report.
+- name: The models in models/ are never changed
+  note: Every stage that trains, prunes or converts writes a new copy inside this experiment. The originals
+    stay as they were downloaded, so stage 3 can be run again at any time.
+- name: One shared adapter for each model, not one per capability
+  note: The plan trains all six capabilities from the same reviewed examples into a single add-on. Every
+    capability here is set to refuse full tuning and distillation for that reason.
+tradeoffs:
+- name: Accuracy for something that can run
+  note: The point is not to find the best-scoring model; the 12B at full precision is already the best
+    and it cannot be used. It is to find how much of its answer survives being made small enough to use.
+- name: Speed for exactness in the reference run
+  note: The 12B baseline is the slowest thing in this experiment by a factor of thirty. It is kept at
+    full precision anyway, because a reference measured at a lower precision is not a reference.
+- name: A harder task for an answer that can be checked
+  note: Requiring the interpretation, the reason and the exact records, not only the decision, guarantees
+    a lower score than decision alone. It is accepted because a decision nobody can check is not usable.
+- name: Six capabilities at once over one at a time
+  note: One shared adapter is cheaper to train and is what the plan asks for, but it cannot say which
+    of the six did the work. Stage 4 runs them around the model one at a time to get that back.
+designs: []
+capabilities:
+- id: 1-semantic-parsing-and-context
+  kind: semantic_parsing
+  name: 1. Semantic parsing and context
+  description: 'Reads the whole conversation into three exact fields: the service wanted, the industry
+    and the market. A later correction replaces only the field it names.'
+  expected: Each field is right on its own. A correction changes only the field it names. When a field
+    is not settled, the model asks instead of guessing.
+  settings:
+    reading: the model
+  uses:
+    vocabulary: vocabulary
+  families:
+  - neuro-symbolic
+  extras:
+  - id: step-1
+    type: step
+    name: Step 1
+    value: Read the turns in order.
+    to: note
+  - id: step-2
+    type: step
+    name: Step 2
+    value: Write mode, industry and market with their allowed values.
+    to: note
+  - id: step-3
+    type: step
+    name: Step 3
+    value: Replace only the field a correction names.
+    to: note
+  - id: step-4
+    type: step
+    name: Step 4
+    value: Leave a field empty when it is not settled, and ask for the first empty one.
+    to: note
+  - id: m1
+    type: metric
+    name: All three fields right
+    value: request_understood
+    to: note
+  - id: m2
+    type: metric
+    name: Context and corrections
+    value: group:context
+    to: note
+  limits:
+  - about: training
+    says: never
+    values:
+    - full
+    - distill
+    why: The plan is one shared adapter for each model, so the weights of the model itself stay as they
+      are.
+  training:
+    pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the
+      plan asks. The original model is never changed.
+- id: 2-knowledge-graph-and-ontology
+  kind: knowledge_graph
+  name: 2. Knowledge graph and ontology
+  description: Finds the person in the graph of the question and supplies that person's own records, the
+    policy, and what each kind of thing and each link means.
+  expected: Every record the answer has to cite is there, and the work of another member is not.
+  settings:
+    scope: mentioned
+    start: member.ref
+    direction: only forward
+    hops: 3
+    always: Association, Policy
+    form: records
+    limit: 60
+  uses:
+    graphs: question-graphs
+    ontology: ontology
+  families:
+  - neuro-symbolic
+  - knowledge
+  extras:
+  - id: step-1
+    type: step
+    name: Step 1
+    value: Start at the member named in the records.
+    to: note
+  - id: step-2
+    type: step
+    name: Step 2
+    value: 'Follow the links forward: projects, companies, industries, markets.'
+    to: note
+  - id: step-3
+    type: step
+    name: Step 3
+    value: Add the association and its policy.
+    to: note
+  - id: step-4
+    type: step
+    name: Step 4
+    value: Explain each kind of thing and each link with the ontology.
+    to: note
+  - id: m1
+    type: metric
+    name: Right records cited
+    value: evidence
+    to: note
+  - id: m2
+    type: metric
+    name: Questions about links
+    value: group:links
+    to: note
+  limits:
+  - about: training
+    says: never
+    values:
+    - full
+    - distill
+    why: The plan is one shared adapter for each model, so the weights of the model itself stay as they
+      are.
+  training:
+    pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the
+      plan asks. The original model is never changed.
+- id: 3-multi-hop-reasoning
+  kind: multi_hop
+  name: 3. Multi-hop reasoning
+  description: 'Lays out every project the member led as one chain: member, project, company, industry
+    and market. One project has to satisfy the whole request.'
+  expected: No answer joins the industry of one project with the market of another.
+  settings:
+    chains: every branch from the start
+    start: member.ref
+    branch: LED
+    hops: 4
+    limit: 12
+  uses:
+    graphs: question-graphs
+  families:
+  - neuro-symbolic
+  extras:
+  - id: step-1
+    type: step
+    name: Step 1
+    value: Start at the member.
+    to: note
+  - id: step-2
+    type: step
+    name: Step 2
+    value: Open one chain for each project the member led.
+    to: note
+  - id: step-3
+    type: step
+    name: Step 3
+    value: Follow it to the company, its industry and the market.
+    to: note
+  - id: step-4
+    type: step
+    name: Step 4
+    value: Accept only a chain that holds both the industry and the market.
+    to: note
+  - id: m1
+    type: metric
+    name: Questions about links
+    value: group:links
+    to: note
+  - id: m2
+    type: metric
+    name: Notices a changed link
+    value: pairs_change
+    to: note
+  limits:
+  - about: training
+    says: never
+    values:
+    - full
+    - distill
+    why: The plan is one shared adapter for each model, so the weights of the model itself stay as they
+      are.
+  training:
+    pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the
+      plan asks. The original model is never changed.
+- id: 4-symbolic-rule-reasoning
+  kind: symbolic_executor
+  name: 4. Symbolic rule reasoning
+  description: Code applies the association's policy in its fixed order to the records and decides beside
+    the model. Both decisions are kept and scored apart.
+  expected: The rules reach the reviewed decision, reason and evidence on every question whose request
+    was read correctly.
+  settings:
+    reading: the model
+    under: criteria
+    tell: true
+  uses:
+    rules: eligibility-rules
+    vocabulary: vocabulary
+  families:
+  - neuro-symbolic
+  - computational
+  extras:
+  - id: step-1
+    type: step
+    name: Step 1
+    value: Ask when the service, the industry or the market is open.
+    to: note
+  - id: step-2
+    type: step
+    name: Step 2
+    value: Check the role, then the years, then the availability.
+    to: note
+  - id: step-3
+    type: step
+    name: Step 3
+    value: Look for one project with both the industry and the market.
+    to: note
+  - id: step-4
+    type: step
+    name: Step 4
+    value: Name the rule that decided and the records that prove it.
+    to: note
+  - id: m1
+    type: metric
+    name: Decision with the rules
+    value: assisted_decision
+    to: note
+  - id: m2
+    type: metric
+    name: Questions about policy
+    value: group:policy
+    to: note
+  limits:
+  - about: training
+    says: never
+    values:
+    - full
+    - distill
+    why: The plan is one shared adapter for each model, so the weights of the model itself stay as they
+      are.
+  training:
+    pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the
+      plan asks. The original model is never changed.
+- id: 5-symbolic-verification
+  kind: verification
+  name: 5. Symbolic verification
+  description: 'Independent code checks the finished answer: its form, the request, the decision and every
+    record it cites. It works from the records and the rules and never sees the right answer.'
+  expected: It stops answers with a fault, names the fault, and lets right answers through. The answer
+    itself is never changed.
+  settings:
+    after: stop there
+  uses:
+    checks: answer-checks
+    rules: eligibility-rules
+    schema: prediction-schema
+    vocabulary: vocabulary
+    exam: verifier
+  families:
+  - neuro-symbolic
+  - metacognitive
+  extras:
+  - id: step-1
+    type: step
+    name: Step 1
+    value: Check the form.
+    to: note
+  - id: step-2
+    type: step
+    name: Step 2
+    value: Check the request.
+    to: note
+  - id: step-3
+    type: step
+    name: Step 3
+    value: Work out the decision again and compare.
+    to: note
+  - id: step-4
+    type: step
+    name: Step 4
+    value: Check that every cited record exists and proves the decision.
+    to: note
+  - id: m1
+    type: metric
+    name: Wrong answers stopped
+    value: wrong_blocked
+    to: note
+  - id: m2
+    type: metric
+    name: Right answers stopped
+    value: correct_blocked
+    to: note
+  - id: m3
+    type: metric
+    name: Right form
+    value: valid_format
+    to: note
+  limits:
+  - about: training
+    says: never
+    values:
+    - full
+    - distill
+    why: The plan is one shared adapter for each model, so the weights of the model itself stay as they
+      are.
+  training:
+    pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the
+      plan asks. The original model is never changed.
+- id: 6-counterfactual-reasoning
+  kind: counterfactual
+  name: 6. Counterfactual reasoning
+  description: Each question has a partner in which one thing is different. The two are scored as one,
+    so a lucky answer earns nothing.
+  expected: The answer changes when the changed fact matters and stays the same when it does not.
+  settings: {}
+  uses:
+    questions: test
+    changes: pairs
+  families:
+  - neuro-symbolic
+  extras:
+  - id: step-1
+    type: step
+    name: Step 1
+    value: Ask both questions of a pair on their own.
+    to: note
+  - id: step-2
+    type: step
+    name: Step 2
+    value: Give the point only when both answers are right.
+    to: note
+  - id: m1
+    type: metric
+    name: Notices what matters
+    value: pairs_change
+    to: note
+  - id: m2
+    type: metric
+    name: Ignores what does not
+    value: pairs_stable
+    to: note
+  limits:
+  - about: training
+    says: never
+    values:
+    - full
+    - distill
+    why: The plan is one shared adapter for each model, so the weights of the model itself stay as they
+      are.
+  training:
+    pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the
+      plan asks. The original model is never changed.
+- id: self_consistency
+  kind: self_consistency
+  name: Majority vote
+  description: ''
+  expected: ''
+  settings:
+    answers: 5
+    temperature: 0.7
+  uses: {}
+  families: []
+  extras: []
+  limits: []
+  training: null
+resources:
+- id: train-records
+  kind: other
+  name: Train records, untouched (100)
+  path: data/train-records.jsonl
+  sha256: 3d6a890d2335666c853d2b3b9712c41ef8e402b8ec30140a0697524387240c4e
+  bytes: 134967
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/train.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+  records: null
+- id: test-records
+  kind: other
+  name: Test records, untouched (100)
+  path: data/test-records.jsonl
+  sha256: 4f33fddf389817cf88e47a9c85a24cf3d40c524a20997e7a3bf55bb4a09485c5
+  bytes: 135348
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/test.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+  records: null
+- id: development-records
+  kind: other
+  name: Development records, untouched (20)
+  path: data/development-records.jsonl
+  sha256: b54a5f85f698f3071c5f663a926d81b9dc5daab9bacd7ec8461f332e2b92c44f
+  bytes: 26887
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/development.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+  records: null
+- id: demo-records
+  kind: other
+  name: Demo records, untouched (4)
+  path: data/demo-records.jsonl
+  sha256: 2815ddacc7fbef644b909b38690c6ae75d15d01ba25e664a8a0f9372b31d99e7
+  bytes: 4720
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/demo.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+  records: null
+- id: calibration
+  kind: calibration
+  name: Calibration cases (20)
+  path: data/calibration.jsonl
+  sha256: 78255c90d1da82a4de1812a02cd7d8fbed09dcb58b2e6bf9da370024199b6c85
+  bytes: 15957
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: 20
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/calibration.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: The owner
+  reviewed_at: '2027-01-02T00:43:34+00:00'
+  note: input.turns became prompt, the case records became context, gold became answer. Nothing was added.
+    The untouched records are beside it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+  records: null
+- id: calibration-records
+  kind: other
+  name: Calibration records, untouched (20)
+  path: data/calibration-records.jsonl
+  sha256: ff238b0e07d341bd835a777fe2600edbd43a09b9f36b04623dcf6ccc14b034d0
+  bytes: 27126
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/calibration.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+  records: null
+- id: ontology
+  kind: ontology
+  name: What the links mean
+  path: knowledge/ontology.json
+  sha256: 81d92ce7a59a84e88fa5cf8ef25b9350c8974132976ba02783ebe68d098e977a
+  bytes: 2706
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 6
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    ontology.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Knowledge
+  records: null
+- id: prediction-schema
+  kind: schema
+  name: The answer format
+  path: knowledge/prediction-schema.json
+  sha256: 0940df89c417a9f27ff6bd0e1a6c397bd243ae8e08bf693f5b4a48f034c8129e
+  bytes: 1774
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 5
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/schemas/prediction.schema.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: What an answer must look like
+  records: null
+- id: members
+  kind: table
+  name: Members
+  path: data/members.csv
+  sha256: 38dcdd9f38a9ff3cea3a9af454e5efb5fa65d2092d91702905004e391b1ab2c3
+  bytes: 24941
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 487
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/members.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: policies
+  kind: table
+  name: Policies
+  path: data/policies.csv
+  sha256: ed2a06d5d138e48a944da1d6a76159f2a5e200bdbdf6e273971acc412fe606ea
+  bytes: 12662
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 242
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/policies.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: associations
+  kind: table
+  name: Associations
+  path: data/associations.csv
+  sha256: 73dc1563b52c93a41c0fa16afc541c5cc35ceea070b8b14eb379962a1ae2a6e9
+  bytes: 4948
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 122
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/associations.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: companies
+  kind: table
+  name: Companies
+  path: data/companies.csv
+  sha256: 735d3da58e4f7c854b4b0bfc8a0e6ab11a40e34c898789d73544c3e2d7bff15e
+  bytes: 22464
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 483
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/companies.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: expansions
+  kind: table
+  name: Expansions
+  path: data/expansions.csv
+  sha256: 4cec1ac4bddfd3ebfa0954869cb99ada49dcbb09d2fe0170dd62b7a6bdbdfecd
+  bytes: 24944
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 756
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/expansions.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: pairs
+  kind: table
+  name: Matched pairs
+  path: data/pairs.csv
+  sha256: 9f187c22aa4b86e266ddc0f8dcb2f1f2bd4b0a01e7130d8023a620e038bbfa37
+  bytes: 11124
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 122
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/checks/pairs.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: verifier
+  kind: other
+  name: The checker's own exam
+  path: data/verifier.jsonl
+  sha256: 1b60ea8f117493ae91f1d87a0cd022d65cdb76790945c356725ed0a59ce97455
+  bytes: 9910
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/checks/verifier.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: mentor
+  kind: prompt
+  name: The owner's instructions
+  path: prompts/mentor.txt
+  sha256: 9629f68bc077bade6b38f691ab2c1f9a5406034d4c456cee7b485d0b2781a17a
+  bytes: 1381
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    prompt.txt
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: What an answer must look like
+  records: null
+- id: itla-graph
+  kind: graph
+  name: ITLA graph
+  path: knowledge/itla-graph.json
+  sha256: 82a53dd31cc78da4c0fd1717860f33efe51db9746637ca6fe8c622babb7aa7ad
+  bytes: 7646
+  added: '2026-12-31T05:26:05+00:00'
+  split: null
+  count: 21
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/graphs/itla/core.graphml
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Knowledge
+  records: null
+- id: guild-graph
+  kind: graph
+  name: Guild graph
+  path: knowledge/guild-graph.json
+  sha256: 04812adad59ad9827ab2792ecc27e74ed54b9f45e9c19754dc3a2ef27e784f43
+  bytes: 2142
+  added: '2026-12-31T05:26:05+00:00'
+  split: null
+  count: 7
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/graphs/guild/core.graphml
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Knowledge
+  records: null
+- id: train
+  kind: training
+  name: Train cases (100)
+  path: data/train.jsonl
+  sha256: 785437d7e5e76c16eb345623fdda678b75ac23c0df725db8a154cd9a642308c1
+  bytes: 103691
+  added: '2026-12-31T05:27:00+00:00'
+  split: null
+  count: 100
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/train.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: The owner
+  reviewed_at: '2027-01-02T00:43:34+00:00'
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+  records: null
+- id: test
+  kind: questions
+  name: Test cases (100)
+  path: data/test.jsonl
+  sha256: c2769ab91d5c1b80202e5341e39f1c64649480d2f70f7237d289a1bb652b22f1
+  bytes: 104066
+  added: '2026-12-31T05:27:00+00:00'
+  split: test
+  count: 100
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/test.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: The owner
+  reviewed_at: '2027-01-02T00:43:34+00:00'
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+  records:
+    file: test-records
+    field: input
+- id: development
+  kind: questions
+  name: Development cases (20)
+  path: data/development.jsonl
+  sha256: 6286ac4760f148de58241330ce6db8c9948c2bc4fb84704fa8430ce4806dfb74
+  bytes: 20583
+  added: '2026-12-31T05:27:00+00:00'
+  split: development
+  count: 20
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/development.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: The owner
+  reviewed_at: '2027-01-02T00:43:34+00:00'
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+  records:
+    file: development-records
+    field: input
+- id: demo
+  kind: questions
+  name: Demo cases (4)
+  path: data/demo.jsonl
+  sha256: 138fe72f731c539ae2a29ac9037a225bcfd3fb79f375a8adaa25daa2f5623fb4
+  bytes: 3723
+  added: '2026-12-31T05:27:01+00:00'
+  split: demo
+  count: 4
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/demo.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: The owner
+  reviewed_at: '2027-01-02T00:43:34+00:00'
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+  records:
+    file: demo-records
+    field: input
+- id: Gemma-4-Mentor-Experiment-_-Developing-and-Evalu
+  kind: document
+  name: Gemma 4 Mentor Experiment _ Developing and Evaluating Neuro-Symbolic Reasoning Capabilities
+  path: documents/Gemma-4-Mentor-Experiment-_-Developing-and-Evalu.pdf
+  sha256: c8475849acbc742c21f5219e338366526619f7557a878b12fc508457ba1e8504
+  bytes: 227607
+  added: '2026-12-31T22:01:18+00:00'
+  split: null
+  count: null
+  source: overall objective of the experment
+  made_by: me
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: The plan
+  records: null
+- id: Stage-scorecard-and-data-gaps
+  kind: document
+  name: Scorecard for each stage, and data gaps (draft)
+  path: documents/Stage-scorecard-and-data-gaps.md
+  sha256: 4ed6d19ebc3525adeaec2c1e89c848efab53c3003d7f8ea27210fcfcb0ed7296
+  bytes: 6385
+  added: '2026-12-31T22:47:24+00:00'
+  split: null
+  count: null
+  source: The owner's PDF, the mentor data package and a check of this experiment on 31 December 2026
+  made_by: Claude, draft for the owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Notes made in the lab
+  records: null
+- id: worksheet
+  kind: table
+  name: Review worksheet (244 rows)
+  path: data/worksheet.csv
+  sha256: e73f9d2008f1efab6ca655225cd15c6e574897190a43ff411b4bf604965ff59c
+  bytes: 23396
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 244
+  source: The owner's own package, build/review/worksheet.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: 'The owner''s own sign-off sheet: one row per case, with reader, checker and verdict.'
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: blind
+  kind: table
+  name: Blind review sheet
+  path: data/blind.csv
+  sha256: 90f863a865753de2e1889c3dc93cdf2d2bda1bebb81779ec7c19b37843777ab9
+  bytes: 120045
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 244
+  source: The owner's own package, build/review/blind.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The records a reviewer reads without seeing any answer.
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: casebook
+  kind: table
+  name: Answer casebook
+  path: data/casebook.csv
+  sha256: 4443975161c987ce7ab2020efcceb1922510295e87ac0ebd81d893a000142ad0
+  bytes: 68856
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 244
+  source: The owner's own package, build/checks/casebook.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Every case with its decision, reason and evidence, for tracing one answer by hand.
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: distribution
+  kind: other
+  name: How the cases are spread
+  path: data/distribution.json
+  sha256: 17779ccd0b47b05d1d107cedce6fdbaa0281b47ec0863e2bb54658e711ecdd83
+  bytes: 1518
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: null
+  source: The owner's own package, build/checks/distribution.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Counts of decision and reason per split, from the owner's own pipeline.
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: requests
+  kind: other
+  name: Requests, turn by turn
+  path: data/requests.jsonl
+  sha256: 2bb16fd8977b08494af979cea0154cef557861262c745f0f884dd098201a6b67
+  bytes: 80633
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: null
+  source: The owner's own package, source/requests.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The exact conversation turns. The data behind semantic parsing.
+  about: []
+  marking: null
+  collection: Conversations and what they meant
+  records: null
+- id: intent
+  kind: other
+  name: Intended interpretation
+  path: data/intent.jsonl
+  sha256: 08b356ed275988e6dfcae71d785209676203ee2cf087a745fd0280022c7463bb
+  bytes: 21179
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: null
+  source: The owner's own package, source/intent.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Mode, industry and market per case. The supervised target for semantic parsing.
+  about: []
+  marking: null
+  collection: Conversations and what they meant
+  records: null
+- id: criteria-schema
+  kind: schema
+  name: The criteria format
+  path: knowledge/criteria-schema.json
+  sha256: 912ed3a9e0acab7e627a56c4d5a31fb13e15c117f263b0475ebaf97c7b185043
+  bytes: 703
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 3
+  source: The owner's own package, build/schemas/criteria.schema.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: What a read-back of the request must look like.
+  about: []
+  marking: null
+  collection: What an answer must look like
+  records: null
+- id: request-schema
+  kind: schema
+  name: The request format
+  path: knowledge/request-schema.json
+  sha256: 0e7d1304adf8b3cb264350fceb8e99de05814fe44e0febc221c32c6150f26c98
+  bytes: 1152
+  added: '2027-01-01T00:35:59+00:00'
+  split: null
+  count: 11
+  source: The owner's own package, build/schemas/request.schema.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: What one case's input record must look like.
+  about: []
+  marking: null
+  collection: What an answer must look like
+  records: null
+- id: vocabulary
+  kind: vocabulary
+  name: What a request can say
+  path: knowledge/vocabulary-2.json
+  sha256: ef09e10d6ab462273d900d263ae2b02b603f2609954382a3b50983cc84f6936d
+  bytes: 1505
+  added: '2027-01-01T00:37:36+00:00'
+  split: null
+  count: 3
+  source: The owner's ontology.json, vocabulary block
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The three fields a request is read into, their allowed values and what each means. Derived from
+    the owner's ontology by scripts/extract_vocabulary.py.
+  about: []
+  marking: null
+  collection: Knowledge
+  records: null
+- id: Gemma-4-Applied-Neurosymbolic-Techniques-full-ex
+  kind: document
+  name: The full experiment detail
+  path: documents/Gemma-4-Applied-Neurosymbolic-Techniques-full-ex.md
+  sha256: fb9f12f1b2285b7fa9b85c3e3178b6279188c0bc798ed5729985493185636934
+  bytes: 127892
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Applied-Neurosymbolic-Techniques-full-experment-detials.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The owner's complete write-up of the techniques and how each is applied.
+  about:
+  - qwen3-0-6b
+  marking: null
+  collection: The plan
+  records: null
+- id: Gemma-4-Data-and-Knowledge-Graph
+  kind: document
+  name: Data and knowledge graph specification
+  path: documents/Gemma-4-Data-and-Knowledge-Graph.md
+  sha256: 10c00fe6839d3d4ccb63919464c96b7cdfd0b62a244eeba13bf41fea155b6f1d
+  bytes: 73838
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Data-and-Knowledge-Graph.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: How the records, the ontology and the graphs are built, and how each technique connects to the
+    data. Sections 6 and 8 define the splits and the review and release process.
+  about: []
+  marking: null
+  collection: The plan
+  records: null
+- id: Gemma-4-Six-Neurosymbolic-Capabilities
+  kind: document
+  name: The six capabilities, explained
+  path: documents/Gemma-4-Six-Neurosymbolic-Capabilities.md
+  sha256: b1d30055b0ca7a58627aae966a1f020fa046065fd3de403bf60d33f8e0adfc3e
+  bytes: 14501
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Six-Neurosymbolic-Capabilities.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The owner's walkthrough of the six responsibilities with worked examples.
+  about: []
+  marking: null
+  collection: The plan
+  records: null
+- id: Gemma-4-Mentor-Lab-Research-Brief
+  kind: document
+  name: Research brief
+  path: documents/Gemma-4-Mentor-Lab-Research-Brief.docx
+  sha256: 3f6240f675e2c14fa8fca9f7f19801f922249e020a74bf575c5f84f1e90c107a
+  bytes: 203267
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Mentor-Lab-Research-Brief.docx
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The owner's research brief for this experiment.
+  about: []
+  marking: null
+  collection: The plan
+  records: null
+- id: README
+  kind: document
+  name: How to run the data package
+  path: documents/README.md
+  sha256: 30058dfa7bbd0b68365e239d0062efcd0aa7fa52b87a0cad2369435281a7144f
+  bytes: 1738
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, mentor-data/README.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Starting points, the local checks, and the review-before-training rule.
+  about: []
+  marking: null
+  collection: The plan
+  records: null
+- id: eligibility-rules
+  kind: rules
+  name: Eligibility rules
+  path: knowledge/eligibility-rules.json
+  sha256: f13d1c0344e5d0dae59b9ff5ad3bc0ba446000773f1e772d6aad77550c909427
+  bytes: 4864
+  added: '2027-01-01T23:42:32+00:00'
+  split: null
+  count: 10
+  source: The owner's data package for this experiment
+  made_by: Written by AI from the owner's policy, tables and ontology
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The policy as rules that code applies in order. Proven against every reviewed decision.
+  about: []
+  marking: null
+  collection: Knowledge
+  records: null
+- id: answer-checks
+  kind: checks
+  name: Checks of an answer
+  path: knowledge/answer-checks.json
+  sha256: 0d199badb9e596b211c3818d9dd5dc7412dfa68baef87910e3e0bb660b466759
+  bytes: 499
+  added: '2027-01-01T23:42:32+00:00'
+  split: null
+  count: 5
+  source: The owner's data package for this experiment
+  made_by: Written by AI from the owner's policy, tables and ontology
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Every check an answer has to pass. Proven with the exam of the checker.
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: question-graphs
+  kind: graphs
+  name: The graph of each question
+  path: knowledge/question-graphs.json
+  sha256: a4e5bbfae646cf67d7850222618da99e0ef2285c0a31750ec513e5fbf4064e93
+  bytes: 1074709
+  added: '2027-01-01T23:42:33+00:00'
+  split: null
+  count: 244
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: One graph for every question, from the owner's snapshots. The four demo graphs were completed
+    with their association and policy from the owner's tables.
+  about: []
+  marking: null
+  collection: Knowledge
+  records: null
+- id: demo-members
+  kind: table
+  name: Demo members
+  path: data/demo-members.csv
+  sha256: 296eb238275bd7eddd750083e59ff09883b6034d91e60703a72f98d3167f51c7
+  bytes: 329
+  added: '2027-01-01T23:42:35+00:00'
+  split: null
+  count: 7
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The small tables behind the demo questions.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: demo-companies
+  kind: table
+  name: Demo companies
+  path: data/demo-companies.csv
+  sha256: f7c203cfd87868e8213f912cf16dc43ebe06c0527954430ccff6ecdf45a12e51
+  bytes: 120
+  added: '2027-01-01T23:42:36+00:00'
+  split: null
+  count: 3
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The small tables behind the demo questions.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: demo-expansions
+  kind: table
+  name: Demo expansions
+  path: data/demo-expansions.csv
+  sha256: 54541f241d68ced97c8d9fda635ac6d033eba1a37ccbdfe7eb23de74427b889e
+  bytes: 211
+  added: '2027-01-01T23:42:37+00:00'
+  split: null
+  count: 8
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The small tables behind the demo questions.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: itla-things
+  kind: table
+  name: 'ITLA: things of the graph'
+  path: data/itla-things.csv
+  sha256: 2bb5e30e206e86837068a8ec49fbacaf0b5ee7a61c1b42f075232bac1a72a2ea
+  bytes: 1374
+  added: '2027-01-01T23:42:37+00:00'
+  split: null
+  count: 21
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: One row for each thing. With the table of links it builds the graph again.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: itla-links
+  kind: table
+  name: 'ITLA: links of the graph'
+  path: data/itla-links.csv
+  sha256: cef61dd8c731ef905a5dbd66781741178c719bc55c848354d1e853f5ab4de063
+  bytes: 1328
+  added: '2027-01-01T23:42:38+00:00'
+  split: null
+  count: 30
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: One row for each link between two things.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: guild-things
+  kind: table
+  name: 'Guild: things of the graph'
+  path: data/guild-things.csv
+  sha256: 4d7cc922f3e2c048e86c328f7701a7ae951718cd709f0b7a9d9ede010ea22fb4
+  bytes: 427
+  added: '2027-01-01T23:42:39+00:00'
+  split: null
+  count: 7
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: One row for each thing. With the table of links it builds the graph again.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: guild-links
+  kind: table
+  name: 'Guild: links of the graph'
+  path: data/guild-links.csv
+  sha256: b1ca08b17ccff478e3a5770934bf3a3eab2dc663de21f159243845623d4ced47
+  bytes: 310
+  added: '2027-01-01T23:42:40+00:00'
+  split: null
+  count: 6
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: One row for each link between two things.
+  about: []
+  marking: null
+  collection: Source tables
+  records: null
+- id: token-counts
+  kind: table
+  name: Length of the questions in tokens
+  path: data/token-counts.csv
+  sha256: abd8578bc76fcd7c313f6b0bcb87a52cb54a560f94f92a20a767e133c03b173f
+  bytes: 1101
+  added: '2027-01-01T23:42:40+00:00'
+  split: null
+  count: 15
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Counted for each model by the owner's package.
+  about: []
+  marking: null
+  collection: Checking and review
+  records: null
+- id: Gemma-4-Model-Engineering
+  kind: document
+  name: Model engineering guide
+  path: documents/Gemma-4-Model-Engineering.md
+  sha256: 98238e48989fe167a41046e2b74702038e0a40a988943b30d970fa5398177fde
+  bytes: 30876
+  added: '2027-01-01T23:42:41+00:00'
+  split: null
+  count: null
+  source: The owner's data package for this experiment
+  made_by: The owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: The plan
+  records: null
+wanted:
+- kind: other
+  name: Somewhere to run the 12B at full precision faster than 7.7 minutes a case
+  note: Measured on 1 January 2027 on this computer. The 100-case test is 12.8 hours for that model alone,
+    and stages 3, 4 and 8 each need one. Either more graphics memory, or the owner accepts the hours.
+  done: false
+- kind: other
+  name: More than one seed for each measurement
+  note: Every run so far used seed 42 at temperature 0. A single seed cannot show how much of a difference
+    is the change and how much is the run.
+  done: false
+stages:
+- id: stage-0-prove-the-instrument
+  name: Stage 1 — Prove the instrument
+  goal: 'Before any model is asked anything, show that the things doing the measuring are right: the rules
+    reproduce every reviewed decision, the checker passes its own exam, and every record an answer must
+    cite is actually retrieved. A bent ruler makes every later number meaningless.'
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - 2-knowledge-graph-and-ontology
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: Rules 220/220 on decision, reason and exact evidence. Checker 32/32 on its own exam. Retrieval
+    supplies every record the reviewed answers cite, across 220 cases. All three are run by ./start.sh
+    check.
+  failed: ''
+  tried:
+  - id: ran-the-owner-s-policy-rules-against-eve
+    at: '2027-01-01T02:21:15+00:00'
+    what: Ran the owner's policy rules against every reviewed case
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 220 of 220 on decision, reason and the exact evidence, across test, development and train.
+      Nothing was tuned to get there.
+    outcome: kept
+    tests: []
+  - id: ran-the-owner-s-answer-checker-against-i
+    at: '2027-01-01T02:21:15+00:00'
+    what: Ran the owner's answer checker against its own 32-case exam
+    model: ''
+    pipeline: ''
+    values: {}
+    found: '32 of 32 first time: the 4 valid answers accepted and all 28 damaged ones refused for the
+      expected reason.'
+    outcome: kept
+    tests: []
+  - id: checked-that-every-record-an-answer-must
+    at: '2027-01-01T02:21:15+00:00'
+    what: Checked that every record an answer must cite is actually retrieved
+    model: ''
+    pipeline: ''
+    values: {}
+    found: Every reference in every reviewed answer is reachable from that case's own graph, across 220
+      cases. A miss here would have been counted against the model for no reason.
+    outcome: kept
+    tests: []
+  - id: tried-the-lab-s-shared-knowledge-graph-c
+    at: '2027-01-01T02:21:15+00:00'
+    what: Tried the lab's shared knowledge-graph capability on the real cases
+    model: ''
+    pipeline: ''
+    values: {}
+    found: It added nothing to 240 of the 244 cases. The ITLA and Guild graphs only cover the four demonstrations;
+      every other case has its own organisation. Replaced by a per-case graph defined in this experiment.
+    outcome: dropped
+    tests: []
+  - id: tried-deriving-pair-expects-from-the-dec
+    at: '2027-01-01T02:21:15+00:00'
+    what: Tried deriving pair_expects from the decision_changed column of pairs.csv
+    model: ''
+    pipeline: ''
+    values: {}
+    found: Wrong for three pairs of each 100-case file, the ones that keep the decision and move only
+      the proof. The lab refused the file, correctly. Now read from the two reviewed answers themselves.
+    outcome: dropped
+    tests: []
+  done: null
+- id: stage-1-settle-the-prompt-on-the
+  name: Stage 2 — Settle the prompt on the calibration cases
+  goal: 'Fix the instruction, the answer format and how a conversation is carried, using the 20 calibration
+    cases only. Never the final test: a prompt tuned on the test turns a measurement into a rehearsal.'
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 5-symbolic-verification
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried:
+  - id: set-the-instruction-to-the-owner-s-own-p
+    at: '2027-01-01T02:21:15+00:00'
+    what: Set the instruction to the owner's own prompts/mentor.txt
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'It had never reached the model: the experiment''s instructions were empty. Not yet measured
+      against anything. Resolved on 2 January 2027: it reaches the model in every case of two finished
+      runs.'
+    outcome: kept
+    tests: []
+  - id: checked-that-the-instruction-now-reaches
+    at: '2027-01-02T14:37:54+00:00'
+    what: Checked that the instruction now reaches the model
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'Read out of two finished runs of 2 January 2027: the instruction from the Data tab is in the
+      message sent to the model, in every case, in both the baseline run and the run with the capabilities
+      on. The attempt written on 1 January saying the instruction had never reached the model is resolved.
+      The instruction itself has still not been settled against anything: no run has used the 20 calibration
+      cases, which is what this stage is for.'
+    outcome: kept
+    tests: []
+  - id: found-what-the-answer-format-still-gets
+    at: '2027-01-02T14:37:54+00:00'
+    what: Found what the answer format still gets wrong, on the development cases
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'Every model returns valid JSON, and wraps it in a code fence, which the lab unwraps without
+      trouble. What they get wrong is the shape: mode, industry and market come back at the top level
+      instead of nested under criteria, which is what the instruction asks for. On E2B that makes the
+      checker''s format check fail on 19 of 20 cases, and because the capability is set to stop at the
+      first failure, none of its later checks runs. On E4B the answers get past it. This is the one thing
+      left for this stage to settle, and it is a change to the instruction, which means every run before
+      it stops being comparable.'
+    outcome: open
+    tests: []
+  - id: checked-whether-a-conversation-is-carrie
+    at: '2027-01-02T14:37:54+00:00'
+    what: Checked whether a conversation is carried turn by turn
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'It is not, and the lab can do it. A question of a question set may hold a history of turns,
+      each with a role and what was said, and tasks.Question reads it. This experiment''s question files
+      do not use it: the 11 cases that are conversations have their turns joined into one prompt with
+      a line break, so the model never sees a correction arrive after an answer. The field was also missing
+      from the documented shape of a question set until 2 January, so the data check reported it as not
+      used. That is corrected, and the files can now be rebuilt from the untouched records with the turns
+      kept. Nothing has been rebuilt.'
+    outcome: open
+    tests: []
+  done: null
+- id: stage-2-what-the-raw-models-can
+  name: Stage 3 — What the raw models can already do
+  goal: Every model unchanged, same instruction, same format, same conversation. This says which capabilities
+    are worth adding at all, and is what every later stage is held against.
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities: []
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: 'Measured on the 20 development cases only, on 1 January 2027, with no capability switched on.
+    None of the three models produced a single answer with every required part right. Gemma 4 12B: 0 of
+    20 fully right; decision 30%, reason 15%, evidence 65%, a readable answer at all 0%; 460.2 seconds
+    a case. E4B: 0 of 20 fully right; decision 30%, reason 10%, evidence 0%, a readable answer at all
+    65%; 13.3 seconds a case. E2B: 0 of 20 fully right; decision 55%, reason 10%, evidence 5%, a readable
+    answer at all 0%; 16.9 seconds a case. The 100 held-out cases have not been opened. This is the baseline
+    every later stage is held against, and on this evidence the task is not one any of these models does
+    unaided.'
+  failed: ''
+  tried:
+  - id: raw-e2b-at-bf16-on-the-20-development-qu
+    at: '2027-01-01T05:10:32+00:00'
+    what: Raw E2B at BF16 on the 20 development questions
+    model: e2b
+    pipeline: benchmark
+    values: {}
+    found: '0 of 20 fully right. Decision alone 55%, reason 10%, evidence 5%. Eligibility precision 0.562,
+      recall 1.000, F1 0.720; macro F1 0.271; MCC 0.263. It approved 0.636 of the cases it should have
+      refused and refused none it should have approved, so it over-approves. Valid format 0 of 20: it
+      wraps its JSON in a code fence, which the grader reads through, so that is not what costs the score.
+      9.96 tokens a second, 16.9s a question, 4.4 GB on the card. This is the floor the capabilities are
+      measured against.'
+    outcome: kept
+    tests:
+    - 4620f06f1d3d4fce9746276ee50e7a69
+  - id: raw-e4b-at-bf16-on-the-20-development-qu
+    at: '2027-01-01T05:37:19+00:00'
+    what: Raw E4B at BF16 on the 20 development questions
+    model: e4b
+    pipeline: ''
+    values: {}
+    found: '0 of 20 fully right. Decision alone 30%, reason 10%, evidence 0%. Eligibility precision 0.500,
+      recall 0.333, F1 0.400; macro F1 0.200; MCC 0.038. Wrongly approved 27%, wrongly refused 67%. Valid
+      format 13 of 20. 7.4 tok/s, 13.3 s a question, 8.9 GB GPU. Answers unconfirmed, so a draft. Worse
+      than E2B on every part of the answer except the share of approvals it got wrong: the larger raw
+      model refuses more, which moves the mistakes from one column to the other without fixing any.'
+    outcome: kept
+    tests:
+    - b3f90cffd0e54949835668de39d6e725
+  - id: raw-e2b-and-raw-e4b-held-against-each-ot
+    at: '2027-01-01T07:07:55+00:00'
+    what: Raw E2B and raw E4B held against each other, with the uncertainty on every number
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'Only three differences in behaviour are established — larger than the 95% range on either
+      side. E4B recalls fewer eligible cases (1.000 to 0.333) and refuses far more (wrongly refused 0.000
+      to 0.667); it does produce readable JSON where E2B produced none (0 of 20 to 13 of 20). Seven measures
+      moved but are NOT established, their ranges overlapping: eligibility precision and F1, macro F1,
+      MCC, wrongly approved, the decision alone, the evidence. Both models answered 0 of 20 fully right,
+      95% range 0% to 16% for each. An earlier note in this stage said E4B was worse on every part of
+      the answer; that was overstated and is corrected here. The seven are not evidence in either direction.'
+    outcome: kept
+    tests:
+    - 4620f06f1d3d4fce9746276ee50e7a69
+    - b3f90cffd0e54949835668de39d6e725
+  - id: raw-12b-at-bf16-on-the-20-development-qu
+    at: '2027-01-01T08:08:42+00:00'
+    what: Raw 12B at BF16 on the 20 development questions
+    model: 12b
+    pipeline: ''
+    values: {}
+    found: '0 of 20 fully right, 95%% range 0%% to 16%%, same as the two small models. Evidence 0.650
+      against 0.050 for E2B: the only ESTABLISHED gain in the whole comparison, and a large one. Decision
+      alone 0.300, reason 0.150, eligibility recall 0.000, wrongly refused 1.000. Valid format 0 of 20,
+      every answer wrapped in a code fence. CAUSE FOUND: in 11 of 20 cases it writes "decision": "eligible,
+      match", merging the decision with the reason in one field instead of the two the task asks for.
+      E2B and E4B never do this (0 of 20 each). Its reasoning on those cases is right - correct member,
+      policy, event, company and evidence refs - so this is an instruction-following fault, not a reasoning
+      fault, and it is what costs the decision and recall scores. COST: 460 s a question (7.7 minutes),
+      0.375 word pieces a second, 720 s in the slowest case, 23.9 GB on disk, 9.2 GB GPU and 15.9 GB computer
+      memory, because 23 GB of weights do not fit a 12.9 GB card and the lab offloaded the rest. About
+      27x slower a question than E2B. Answers unconfirmed, so a draft.'
+    outcome: kept
+    tests:
+    - fb5498d8452647f8b924da3a90a5eb80
+  done: null
+- id: stage-3-capabilities-around-the
+  name: Stage 4 — Capabilities around the model, no training
+  goal: Add the capabilities without touching a weight, one at a time and together. Separates what the
+    software did from what the model did.
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: stage-2-what-the-raw-models-can
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 2-knowledge-graph-and-ontology
+  - 3-multi-hop-reasoning
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  - 6-counterfactual-reasoning
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: |-
+    Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained. Thirteen runs: every model with nothing on, every model with all six on, and E4B with each capability on by itself.
+
+    ALL SIX TOGETHER. E4B went from 0 of 20 fully right to 13 of 20. On the same questions it fixed 13 and broke none, which McNemar's test puts at p = 0.0002. Every part improved: decision 30 to 75 per cent, reason 10 to 75, evidence 0 to 75, a readable answer 65 to 95. It cost no time at all — 13.3 seconds a case before, 13.8 after — on five times the prompt and 335 MB more graphics memory. E2B did not follow: still 0 of 20, with the reason up from 10 to 50 per cent and the evidence stuck at 5. The 12B with the capabilities on is running and is hours of work.
+
+    ONE AT A TIME, on E4B. The rule engine is the only capability that reaches the reason and the evidence, and the only one that produces any fully-right answer on its own: 3 of 20, with the reason at 60 per cent. Multi-hop reasoning gives the best decision of any single capability, 75 per cent, for 324 extra word pieces a question. Semantic parsing makes every answer readable, from 65 per cent, for 169 word pieces, and is what makes the rest scoreable. Verification and counterfactual change no answer and are right not to: the first reports and does not rewrite, the second is a measurement over matched pairs. Verification on its own caught all 20 wrong answers with no false alarm.
+
+    THE FINDING OF THIS STAGE. No single capability comes near thirteen; the best gets three. The gain is what the six do together, which means the capabilities are not additive on this task and no one of them can be credited with the result.
+
+    WHAT THIS STAGE STILL CANNOT SAY. It is twenty development cases, not the hundred held out. Nothing here may be reported as a result of this experiment until the final test has run.
+  failed: ''
+  tried:
+  - id: switched-all-six-capabilities-on-at-once
+    at: '2027-01-02T14:41:06+00:00'
+    what: Switched all six capabilities on at once, on every model
+    model: e4b, e2b
+    pipeline: ''
+    values:
+      questions: 20
+      set: development
+      seed: 42
+      temperature: 0
+    found: E4B went from 0 of 20 fully right to 13 of 20, fixing 13 of the same questions and breaking
+      none (McNemar p = 0.0002). E2B stayed at 0 of 20. Both cost five times the prompt and no extra time.
+      The 12B is still running. This is the experiment's own expectation, measured, on one model.
+    outcome: kept
+    tests:
+    - 9439a90e507e4f4488a993935b3e1225
+    - d4b3c9babf6548e9a5b66884dc74b000
+  - id: ran-each-of-the-six-on-its-own-to-find
+    at: '2027-01-02T14:41:06+00:00'
+    what: Ran each of the six on its own, to find which one does the work
+    model: e4b
+    pipeline: ''
+    values:
+      questions: 20
+      set: development
+      runs: 6
+    found: 'The rule engine is the only one that reaches the reason and the evidence, and the only one
+      that produces any fully-right answer alone: 3 of 20. Multi-hop gives the best decision of any single
+      capability at 75 per cent for 324 extra word pieces. Semantic parsing makes every answer readable
+      for 169. Verification and counterfactual change no answer, correctly: one reports and does not rewrite,
+      the other is a measurement over pairs. No single capability comes near thirteen, so the gain belongs
+      to the combination and to none of them on its own.'
+    outcome: kept
+    tests:
+    - 521ae4c0888d4550b47a14c98d3e167c
+    - 684310c9150946b299913bca66b09820
+    - 732a03ebc7b44f198d965437608eae3f
+    - 78eaffcd7bf742ddbd138b6b26f9600a
+    - e2a42304c0b64254a826113e24aeecb3
+    - e5254e27aef84f0389725a961a30e9aa
+  - id: tried-the-capabilities-on-the-smallest-m
+    at: '2027-01-02T14:41:06+00:00'
+    what: Tried the capabilities on the smallest model
+    model: e2b
+    pipeline: ''
+    values: {}
+    found: 'Nothing carried. With all six on, E2B is still 0 of 20 fully right. The reason went from 10
+      to 50 per cent and the evidence stayed at 5: in 15 of its 20 answers it cites every record the reviewed
+      answer cites and adds two to seven more, and the marking requires the set to match exactly. Whether
+      that is the model or the marking is an open question and the answer changes what every evidence
+      number in this experiment means.'
+    outcome: open
+    tests:
+    - 9439a90e507e4f4488a993935b3e1225
+  done: null
+- id: stage-4-adapt-the-large-model-on
+  name: Stage 5 — Adapt the large model, one shared adapter
+  goal: 'One adapter for the model, not one per capability. The result of this stage is the reference
+    ceiling: the best the experiment achieves, and what every smaller model is measured against.'
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  compare: stage-3-capabilities-around-the
+  unchanged: false
+  changes:
+  - pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: One adapter for this model, covering all six responsibilities at once. The paper is explicit
+      that it is one adapter per model, not one per capability.
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 2-knowledge-graph-and-ontology
+  - 3-multi-hop-reasoning
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  - 6-counterfactual-reasoning
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-5-adapt-the-small-models-d
+  name: Stage 6 — Adapt the small models directly
+  goal: 'The same data and the same capabilities, trained straight onto the small models. One arm of the
+    comparison: adapt a small model.'
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - e4b
+  - e2b
+  compare: stage-4-adapt-the-large-model-on
+  unchanged: false
+  changes:
+  - pipeline: lora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      keep-best: true
+      dropout: 0.05
+    why: The same data and the same capabilities trained straight onto a small model. This is the 'adapt
+      a small model' arm of the comparison.
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 2-knowledge-graph-and-ontology
+  - 3-multi-hop-reasoning
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  - 6-counterfactual-reasoning
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-6-shrink-the-adapted-large
+  name: Stage 7 — Shrink the adapted large model
+  goal: 'Prune or distil the adapted large model, recover, then quantize at 8-bit and 4-bit. The other
+    arm: shrink a large model. How much of the ceiling survives, and at which step is it lost?'
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  compare: stage-4-adapt-the-large-model-on
+  unchanged: false
+  changes:
+  - pipeline: prune
+    values: {}
+    why: 'Remove the channels the calibration cases show are least used, then recover by training again.
+      The other arm: shrink a large model rather than adapt a small one.'
+  - pipeline: quantize
+    values: {}
+    why: Test the shrunk model at 8-bit and at 4-bit, so the loss from pruning and the loss from quantizing
+      can be told apart.
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 2-knowledge-graph-and-ontology
+  - 3-multi-hop-reasoning
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  - 6-counterfactual-reasoning
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-7-the-final-test-run-once
+  name: Stage 8 — The final test, run once
+  goal: The held-out questions, every candidate frozen, run one time. Report every measure, the size,
+    the peak memory and the speed, and name each individual case gained and lost.
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: stage-2-what-the-raw-models-can
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 2-knowledge-graph-and-ontology
+  - 3-multi-hop-reasoning
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  - 6-counterfactual-reasoning
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-8-package-it-and-test-it-a
+  name: Stage 9 — Package it and test it again outside the lab
+  goal: The model with its graph, rules, checker and their code as one package, tested again after packaging.
+    Until that passes there is a result in a lab and nothing that leaves it.
+  constraints: []
+  rules: []
+  instructions: ''
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - 1-semantic-parsing-and-context
+  - 2-knowledge-graph-and-ontology
+  - 3-multi-hop-reasoning
+  - 4-symbolic-rule-reasoning
+  - 5-symbolic-verification
+  - 6-counterfactual-reasoning
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+scorecard:
+- id: accuracy
+  name: Fully right
+  what: Decision, reason and evidence all correct. The paper's first target.
+  metric: accuracy
+  role: goal
+  target: 0.95
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: precision
+  name: Eligibility precision
+  what: Of the answers that say eligible, how many are right. The paper's second target.
+  metric: precision
+  role: goal
+  target: 0.95
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: recall
+  name: Eligibility recall
+  what: Of the cases that are eligible, how many it finds.
+  metric: recall
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: f1
+  name: Eligibility F1
+  what: Precision and recall as one number, so neither can be bought with the other.
+  metric: f1
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: macro_f1
+  name: F1 over all four decisions
+  what: Whether it is good at clarify and insufficient too, not only the common ones.
+  metric: macro_f1
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: mcc
+  name: Better than guessing
+  what: Holds up when one decision is far more common than another, which here it is.
+  metric: mcc
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: false_positives
+  name: Approved when it should not
+  what: A person wrongly recommended. The costliest error this experiment can make.
+  metric: false_positives
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: false_negatives
+  name: Refused when it should not
+  what: A qualified person turned away.
+  metric: false_negatives
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: part_decision
+  name: The decision alone
+  what: Right on its own, whatever the rest says.
+  metric: field:decision
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: part_reason
+  name: The reason
+  what: A right decision for the wrong reason sends a reviewer the wrong way.
+  metric: field:reason
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: part_evidence
+  name: The evidence
+  what: The records cited are the records the answer needs.
+  metric: field:evidence
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap1_parsing
+  name: 1. Semantic parsing
+  what: Reading the request, and keeping a correction to the field it names.
+  metric: group:context
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap1_fields
+  name: 1. Every field read correctly
+  what: All three criteria right, not just the decision they lead to.
+  metric: request_understood
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap2_graph
+  name: 2. Knowledge graph and ontology
+  what: Following this member's own records and nobody else's.
+  metric: group:links
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap3_hops
+  name: 3. Multi-hop reasoning
+  what: One project that meets both requirements, with no attribute borrowed from another.
+  metric: group:policy
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap4_rules
+  name: 4. Symbolic rule reasoning
+  what: The association's current policy, including an inclusive minimum.
+  metric: decision
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap5_evidence
+  name: 5. Symbolic verification
+  what: Exactly the facts the answer depends on, no more and no fewer.
+  metric: evidence
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap6_change
+  name: '6. Counterfactual: should change'
+  what: When one fact changes the outcome, both halves right.
+  metric: pairs_change
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cap6_hold
+  name: '6. Counterfactual: should hold'
+  what: When the change does not matter, both halves unchanged.
+  metric: pairs_stable
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: abstention
+  name: Abstention
+  what: Telling what the member can clarify from what the association must verify.
+  metric: group:uncertainty
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: rules_engine
+  name: 'Beside it: the rule engine'
+  what: What the rules decide from the same facts. Never merged with the model's own answer.
+  metric: assisted_decision
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: checker_caught
+  name: 'Beside it: wrong answers caught'
+  what: The checker's own result. A correction by software is never a model success.
+  metric: wrong_blocked
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: checker_overreach
+  name: 'Beside it: right answers blocked'
+  what: The checker being too strict.
+  metric: correct_blocked
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: valid_format
+  name: Valid format
+  what: Parses against the owner's schema without repair.
+  metric: valid_format
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: content_right
+  name: Right content, wrong format
+  what: Whether a format failure is hiding a correct answer.
+  metric: content_right
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: failed_answers
+  name: Broke down instead of answering
+  what: ''
+  metric: failed_answers
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: cut_off
+  name: Hit the length limit
+  what: An answer cut off counts as wrong, so this must be zero.
+  metric: cut_off
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: repeat_agreement
+  name: Same answer when asked again
+  what: Of several answers to the same question in one run, how often two of them agree. It needs a method
+    that answers more than once; it does not say whether a score is the same in two separate runs.
+  metric: repeat_agreement
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: kept_answers
+  name: Kept from the baseline
+  what: Of what the reference model got right, how much survives. The retention number.
+  metric: kept_answers
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: drift
+  name: Drift from the original
+  what: How far the word probabilities moved.
+  metric: drift
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: size_gb
+  name: Size on disk
+  what: ''
+  metric: size_gb
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: gpu_mb
+  name: GPU memory at its peak
+  what: ''
+  metric: gpu_mb
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: memory_mb
+  name: Computer memory used
+  what: ''
+  metric: memory_mb
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: load_s
+  name: Time until it is ready
+  what: ''
+  metric: load_s
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: tokens_per_second
+  name: Writing speed
+  what: ''
+  metric: tokens_per_second
+  role: info
+  target: null
+  lower: false
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: response_ms
+  name: Time for a typical question
+  what: ''
+  metric: response_ms
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+- id: response_ms_p95
+  name: Time in the slowest cases
+  what: ''
+  metric: response_ms_p95
+  role: info
+  target: null
+  lower: true
+  explains:
+    formula: ''
+    example: ''
+    why: ''
+    cost: ''
+    caution: ''
+notes: |-
+  The owner's own use case, brought in from the data prepared before this lab existed. Every file here
+  came from `.admin-local/neurosymbolic-slm-experment-1/mentor-data`. This experiment is marked to stay
+  on this computer, so none of it reaches the public repository.
+
+  ## The four stages
+
+  Each stage is tested on the same 100 held-out cases, with the same questions and the same scoring.
+  Nothing is tuned on the test set, and the test is opened once.
+
+  1. **The plain 12B.** Gemma 4 12B, no capability switched on. This is the number every later stage is
+     compared against. It says what the model already knows about mentor eligibility with no help.
+  2. **The 12B with the capabilities.** The same model and the same questions, with the knowledge graph,
+     the link meanings, multi-step reasoning, the answer format, the policy rules and the checker all on.
+     The difference between this and stage 1 is what the capabilities are worth on a large model.
+  3. **A small model made from the 12B.** Pruned and quantized from stage 2's model, then tested again.
+     The difference between this and stage 2 is what shrinking costs.
+  4. **E4B with the same capabilities.** The small model that already existed, given the same
+     capabilities. The difference between this and stage 3 says whether making a small model from the
+     12B was worth it, or whether an existing small model with the same capabilities does as well.
+
+  ## What is in it
+
+  - The owner's 100 training cases, 100 test cases, 20 development, 20 calibration and 4 demo cases,
+    in two forms: the lab's field names so tests can run, and the untouched records beside them.
+  - Both association graphs, the link meanings, the answer format and all six record tables.
+  - Two capabilities defined in this experiment and written out as its own code:
+    - **Mentor policy rules** decides from the records in the owner's documented order. Checked against
+      all 220 reviewed cases: the decision, the reason and the exact evidence list match every one.
+    - **The owner's answer checker** passes the owner's own 32-answer exam, covering all eight
+      mutations, before it is pointed at a model.
+  - Five shared methods handed to this experiment and recorded in its own file: the knowledge graph,
+    the link meanings, multi-step reasoning, the answer format and matched pairs.
+
+  ## What it does not show yet
+
+  No model has been run. Every number above is about code checked against reviewed answers, not about
+  Gemma. Stage 1 cannot be read until the plain 12B has answered the 100 held-out cases.
+entries:
+- id: note-1
+  at: '2027-01-02T04:46:26+00:00'
+  text: |-
+    **The stages of this experiment do not match the plan in your PDF.**
+
+    Found on 1 January 2027 by reading `documents/Stage-scorecard-and-data-gaps.md`, which is itself a draft written from your PDF. Its section 2 says plainly: *"The PDF is the plan that puts the capabilities into the model. The stages here were set up by an agent and should follow the PDF."*
+
+    This experiment has nine stages. The plan in that document has five:
+
+    1. **Plain models** — nothing done to them. 12B, E4B and E2B. Finished when the scorecard is filled for all three.
+    2. **Adapted models** — one LoRA adapter for each model that needs it. Held against the same model in stage 1. Finished when it is better with no new wrong approvals.
+    3. **A smaller 12B** — distillation or pruning with training afterwards, then 8 and 4 bits. Held against the adapted 12B.
+    4. **Small models directly** — E4B and E2B adapted, then compressed if useful. Held against stages 1 and 3.
+    5. **Final comparison** — nothing done. The saved answers. Finished when the report is written.
+
+    I have not rewritten your stages. That would delete work on the strength of a summary of a document I cannot open — there is no PDF reader on this computer. Say the word and I will rebuild them to the five, or tell me the nine are what you want and I will leave them.
+
+    — Claude
+  by: Claude
+  about:
+  - objective
+- id: note-2
+  at: '2027-01-02T04:46:27+00:00'
+  text: |-
+    **E2B is not on this experiment's model list.**
+
+    Every stage of the plan above names three models: 12B, E4B and E2B. This experiment knows two. Stage 1 cannot be finished as the plan describes it until the third is added, on the Models tab.
+
+    The same document also notes that nobody has tested whether training the 12B fits this computer.
+
+    — Claude, 1 January 2027, from `documents/Stage-scorecard-and-data-gaps.md` section 4
+  by: Claude
+  about:
+  - objective
+- id: note-3
+  at: '2027-01-02T04:46:27+00:00'
+  text: |-
+    **What the plan says the scorecard should be, and what it is.**
+
+    From `documents/Stage-scorecard-and-data-gaps.md` section 3. The same 100 test cases for every stage: 50 pairs, 20 cases in each group, with 51 eligible, 39 ineligible, 6 clarify and 4 insufficient as the right answers.
+
+    Ten lines are named there, with their targets: fully right at 98%, wrong approvals at 0, right-when-it-approves at 98%, knows-when-it-cannot-decide at 10 of 10, valid answer format at 100%, and no lost critical case. Four are left as "to be set": finds the eligible ones, both of a pair right, needless refusal, and size, memory and time.
+
+    The scorecard here holds 37 lines. I have not changed it. Four of the plan's targets are still undecided and they are yours to set — the Measurements tab now lets you set each one, and say in your own words how each number is worked out and where it misleads.
+
+    **On how sure the numbers can be.** The same document is worth quoting: with 98 of 100 right, the true score probably lies between 93% and 99.4%. In a group of 20, one wrong answer is already 5 points. To show more than 98% with confidence you would need at least 149 new cases with no error, or 313 with at most two.
+
+    — Claude, 1 January 2027
+  by: Claude
+  about:
+  - measures
+- id: note-4
+  at: '2027-01-02T13:48:51+00:00'
+  text: |-
+    **The block written before this experiment kept a record describes four stages. There are nine.**
+
+    Checked on 2 January 2027 by reading the experiment itself. The four it describes map onto the nine
+    like this: its stage 1 is now stage 3, *What the raw models can already do*; its stage 2 is now
+    stage 4, *Capabilities around the model, no training*; its stage 3 is now stage 7, *Shrink the
+    adapted large model*; and its stage 4 is now part of stage 6, *Adapt the small models directly*.
+
+    The five that were added are stage 1 (prove the instrument), stage 2 (settle the instruction on the
+    calibration cases), stage 5 (one shared adapter on the large model), stage 8 (the final test, run
+    once) and stage 9 (package it and test it outside the lab).
+
+    That older block is kept as it was written. It is shown under *Written before this experiment kept a
+    record* and is not edited, because it is the record of what the plan was at the time.
+  by: Claude
+  about:
+  - stages
+- id: note-5
+  at: '2027-01-02T13:48:51+00:00'
+  text: |-
+    **Three models have now been run. The older block says none has.**
+
+    On 1 January 2027 the 12B, E4B and E2B each answered the 20 development cases with no capability
+    switched on, under stage 3. All three finished. None produced a single answer with every required
+    part right, and the stage now says so, with the part-by-part numbers taken from the runs.
+
+    The 100 held-out cases have still never been opened.
+  by: Claude
+  about:
+  - stages
+- id: note-6
+  at: '2027-01-02T13:48:51+00:00'
+  text: |-
+    **The two capabilities that were written as this experiment's own code are no longer code.**
+
+    The older block says that *Mentor policy rules* and *the owner's answer checker* are written out as
+    this experiment's own Python. Checked on 2 January 2027: `extensions/` holds no Python at all, only
+    stale compiled files from that earlier design. All seven capabilities in this experiment are now
+    methods the lab itself runs, configured with this experiment's own settings, knowledge files and
+    step-by-step additions.
+
+    That matters for setting the experiment up again: it means every one of the seven can be made from
+    *Add a capability* with no programming. `SET-UP-AGAIN.md` in this folder lists the exact choices.
+  by: Claude
+  about:
+  - capabilities
+- id: note-7
+  at: '2027-01-02T13:48:52+00:00'
+  text: |-
+    **E2B is now on this experiment's model list.** The note of 1 January 2027 saying
+    it is missing is out of date; the list is 12B, E4B and E2B, and all three were run under stage 3.
+  by: Claude
+  about:
+  - models
+- id: note-8
+  at: '2027-01-02T13:57:43+00:00'
+  text: |-
+    **The answer checker stops at the first failed check, so on 19 of 20 cases it never looks at the facts.**
+
+    From the stage 4 run of E2B with all six capabilities on, 2 January 2027, test
+    `9439a90e507e4f4488a993935b3e1225`. The checks that ran, counted across the 20 cases:
+
+    - 19 cases: `format` failed with *the answer has no criteria*, and nothing else was checked.
+    - 1 case: `format`, `criteria`, `reason` and `cited once` all passed, and `evidence` failed.
+
+    The cause is not the checker. The model returns `mode`, `industry` and `market` at the top level of
+    the JSON instead of nested under `criteria`, which is what the instruction asks for. The checker is
+    right to refuse it. But this capability is set to **stop there** after a failed check, so its six
+    later checks — the ones that would catch an invented or unproven reference — were never reached on
+    19 of the 20 cases.
+
+    Two things follow, and both are the owner's to decide:
+
+    1. While the answers are the wrong shape, *Symbolic verification* is doing the work of a format
+       check and nothing more. Any claim about what it catches is unsupported until the shape is fixed.
+    2. Its property **After a failed check** could be changed so that the rest still run. That would
+       give a reading of the facts even on a badly shaped answer, at the cost of reporting failures the
+       answer was never going to pass anyway.
+  by: Claude
+  about:
+  - capabilities
+- id: note-9
+  at: '2027-01-02T13:57:43+00:00'
+  text: |-
+    **The model finds the right records and then adds more. That, and not a missing record, is what fails the evidence field.**
+
+    From the same run. Compared case by case against the reviewed answers:
+
+    - 15 of 20 cases cite **every** expected record and then add 2 to 7 extra ones.
+    - 1 case matches exactly.
+    - 4 cases miss a record.
+
+    The extras are almost always `industry/…` and `market/…` references — the model citing the criteria
+    it was asked to derive, alongside the records that prove them. The reviewed answers do not list
+    those. Because the field is marked on the set matching exactly, all 15 score zero.
+
+    The evidence field is the one thing keeping every answer in this experiment from being fully right.
+    Three ways out, and the choice decides what the number means:
+
+    1. Leave it. An answer that cites more than it needs is not the answer the owner reviewed, and the
+       score says so honestly.
+    2. Say so in the instruction: name which kinds of reference may be cited and which may not. That is
+       a change to the data, so every earlier run stops being comparable.
+    3. Mark evidence as *contains* rather than exact: every expected record must be cited, extras
+       ignored. That changes what every evidence number in this experiment means, including the ones
+       already recorded.
+
+    Nothing has been changed. This is written down so that the next measurement is a decision and not a
+    surprise.
+  by: Claude
+  about:
+  - measures
+- id: note-10
+  at: '2027-01-02T14:00:09+00:00'
+  text: |-
+    **Stage 5 asks for LoRA on the 12B at full precision. That does not fit on this computer, and the arithmetic is not in doubt.**
+
+    All six capabilities are set to train with **lora**. Read in `lab/pipelines.py` on 2 January 2027:
+    `lora` loads the model at full precision and freezes it; `qlora` is the same training with the model
+    held at four bits. Gemma 4 12B at full precision is 23 GB of weights, and they have to be on the
+    graphics card for training. The cards here hold 12 GB and 8 GB, and the lab uses one card at a time.
+    23 GB does not go into 12 GB.
+
+    This has not been run, so it is arithmetic and not a measurement. What it means for the plan:
+
+    - **Stage 5 as configured cannot start.** Either switch those six capabilities to **qlora**, which
+      the plan already allows — their *What to keep apart* rules out full tuning and distillation and
+      says nothing against QLoRA — or train the adapter somewhere with more graphics memory.
+    - **Stage 6 is fine.** E4B is 15 GB and E2B is 9.6 GB; E2B fits outright and E4B is close.
+    - Switching to QLoRA is not free: the adapter is trained against a four-bit copy of the model, so
+      the ceiling stage 5 is meant to establish is slightly lower than a full-precision one would be.
+      That is worth saying in the write-up rather than leaving the reader to wonder.
+
+    Nothing was changed. The choice of training is the owner's.
+  by: Claude
+  about:
+  - stages
+- id: note-11
+  at: '2027-01-02T14:02:46+00:00'
+  text: |-
+    **The capabilities work on E4B. Thirteen of twenty, from nought, and nothing broken.**
+
+    Measured on 2 January 2027 on the 20 development cases, E4B with all six capabilities on
+    (`d4b3c9babf6548e9a5b66884dc74b000`) against E4B unchanged (`b3f90cffd0e54949835668de39d6e725`).
+
+    | | Unchanged | All six on |
+    |---|---|---|
+    | Fully right | 0 of 20 | **13 of 20** |
+    | Decision right | 30% | 75% |
+    | Reason right | 10% | 75% |
+    | Evidence right | 0% | 75% |
+    | A readable answer at all | 65% | 95% |
+    | Seconds a case | 13.3 | 13.8 |
+    | Tokens in the prompt | 9,340 | 47,154 |
+    | Peak graphics memory | 8,947 MB | 9,282 MB |
+
+    On the same twenty questions it fixed thirteen and broke none. McNemar's test gives p = 0.0002, so
+    the difference is not the run. The likely range for the share of fully-right answers moved from
+    0–16% to 43–82%.
+
+    This is the experiment's own expectation, measured: *with the graph, the rules and the checker it
+    should decide and cite.* On E4B it does, and it costs half a second a case.
+
+    Three things this does **not** say, and they matter as much:
+
+    1. **It does not say which capability did it.** All six were switched on at once. Attributing it
+       needs six more runs, one capability at a time, which is what stage 4's goal asks for.
+    2. **It is twenty development cases, not the hundred held-out ones.** Nothing here may be reported
+       as a result of this experiment until the final test has been run.
+    3. **It did not happen on E2B.** Same capabilities, same questions: still nought of twenty. Whatever
+       the capabilities give E4B, the smaller model cannot use yet.
+  by: Claude
+  about:
+  - stages
+- id: note-12
+  at: '2027-01-02T14:11:36+00:00'
+  text: |-
+    **Three numbers in the judgement are still yours to set, and the report now shows all three.**
+
+    Checked on 2 January 2027. *How an answer is judged* holds four values and only one is set:
+
+    - **Which measurement decides it** — accuracy. Set.
+    - **The result you are aiming at** — 95%. Set, but `documents/Stage-scorecard-and-data-gaps.md`
+      says your preference is 98% where the PDF proposed 95%. One of the two is out of date.
+    - **The lowest result that still counts** — not set. Without it, a run that lands below the target
+      can be called a partial success afterwards, which is the one thing the band exists to stop.
+    - **The most you will accept losing** — not set. For an experiment whose own question is *how much
+      is lost at each step*, this is the number that answers it. Until 2 January there was no field for
+      it on any screen; there is one now, on the Overview beside the other two, and it is printed in
+      the report.
+
+    All three are decisions and none of them is mine to make.
+  by: Claude
+  about:
+  - objective
+- id: note-13
+  at: '2027-01-02T14:36:53+00:00'
+  text: |-
+    **Which of the six does the work, measured one at a time on E4B.**
+
+    Six runs on 2 January 2027, each with exactly one capability on, against E4B unchanged, all on the
+    same 20 development cases. Fully right, then the three scored fields, then how readable the answer
+    was, then the average size of a question in word pieces.
+
+    | What was switched on | Fully right | Decision | Reason | Evidence | Readable | Question size |
+    |---|---|---|---|---|---|---|
+    | nothing | 0 of 20 | 30% | 10% | 0% | 65% | 467 |
+    | 1. Semantic parsing | 0 of 20 | 50% | 10% | 0% | **100%** | 636 |
+    | 2. Knowledge graph | 0 of 20 | 65% | 10% | 0% | 95% | 1,228 |
+    | 3. Multi-hop reasoning | 0 of 20 | **75%** | 15% | 0% | 100% | 791 |
+    | 4. Symbolic rules | **3 of 20** | 60% | **60%** | **20%** | 95% | 1,104 |
+    | 5. Symbolic verification | 0 of 20 | 30% | 10% | 0% | 65% | 467 |
+    | 6. Counterfactual | 0 of 20 | 30% | 10% | 0% | 65% | 467 |
+    | **all six** | **13 of 20** | 75% | 75% | 75% | 95% | 2,358 |
+
+    **What this says.**
+
+    1. **The rule engine is the only one that reaches the reason and the evidence.** On its own it takes
+       the reason from 10% to 60% and the evidence from nothing to 20%, and it is the only single
+       capability that produces a fully-right answer at all. Everything else moves the decision and
+       leaves the other two where they were.
+    2. **Multi-hop reasoning is the best value for the decision.** 75% — as high as all six together —
+       for 324 extra word pieces a question. The knowledge graph reaches 65% for 761.
+    3. **Semantic parsing fixes the shape of the answer.** Readable goes from 65% to every answer, for
+       169 word pieces. It is the cheapest thing in the experiment and it is what makes the others
+       scoreable at all.
+    4. **None of them alone comes near thirteen.** The best single capability gets three. The jump is
+       what they do together, and that is the finding: these capabilities are not additive on this task.
+    5. **Two of them change no answer, and both are right not to.** Verification reports on an answer
+       and does not rewrite it — rewriting is a different capability, *Check and try again*, which was
+       not on. Counterfactual is a measurement over matched pairs and touches no prompt. Their question
+       size is 467, the same as the baseline, which is the proof that neither adds anything to a prompt.
+  by: Claude
+  about:
+  - capabilities
+- id: note-14
+  at: '2027-01-02T14:36:54+00:00'
+  text: |-
+    **Correcting the note on the answer checker: on E4B it catches every wrong answer, with no false alarm.**
+
+    The earlier note of today said the checker never reaches the facts. That was read from the E2B run
+    with all six on, and it is true there and only there. Run on its own against E4B
+    (`e5254e27`, 2 January 2027) it reaches them on all twenty:
+
+    - **Wrong answers caught: 20 of 20.** Every one of the twenty answers was wrong, and the checker
+      refused every one.
+    - **Correct answers wrongly refused: none.** It had no correct answer to refuse, so that number
+      rests on nothing yet and will mean something only once the model starts being right.
+
+    So the checker is not the thing that is broken. What the E2B note described is narrower and still
+    true: when the model puts mode, industry and market at the top level instead of under `criteria`,
+    the format check fails first and the setting **After a failed check: stop there** prevents the rest
+    from running. On E4B the answers are shaped well enough that it gets past the format check.
+
+    Reading both together: the checker works, and on the small model the thing to fix is the shape of
+    the answer, not the checker.
+  by: Claude
+  about:
+  - capabilities
+- id: note-15
+  at: '2027-01-02T14:41:29+00:00'
+  text: |-
+    **Everything this experiment is now waiting on, and who has to decide it.**
+
+    Written 2 January 2027, after thirteen scored runs. Stages 1, 3 and 4 have results. Stage 2 has two
+    questions left. Stages 5 to 9 have not started, and none of them can without one of these answers.
+
+    **1. May it train, and with what.** Working rule 4 says to ask before training, and nobody has been
+    asked. Stage 5 as configured cannot run anyway: all six capabilities are set to **lora**, which
+    holds the model at full precision on the graphics card, and 23 GB does not fit in 12 GB. **QLoRA**
+    fits and the plan already allows it — their *What to keep apart* rules out full tuning and
+    distillation and says nothing against QLoRA — but it trains the adapter against a four-bit copy, so
+    the ceiling stage 5 is meant to establish comes out slightly lower than a full-precision one. Stage
+    6 on E4B and E2B fits either way. How long a training run takes here has not been measured.
+
+    **2. How evidence is marked.** This is the one thing keeping every answer from being fully right.
+    In 15 of 20 cases the model cites every record the reviewed answer cites and adds two to seven more.
+    Marked on the set matching exactly, all 15 score nothing. Leave it, say in the instruction which
+    kinds of reference may be cited, or mark it so that extras are ignored. The second and third both
+    change what every evidence number already recorded means.
+
+    **3. The shape of the answer.** Models return mode, industry and market at the top level instead of
+    under `criteria`. On E2B that fails the checker's first check on 19 of 20 cases. Fixing it means
+    changing the instruction, and an instruction is data: every run before the change stops being
+    comparable with every run after it.
+
+    **4. The eleven conversations.** Their turns are joined into one prompt, so the model never sees a
+    correction arrive after an answer. The lab can carry them properly and the files can be rebuilt from
+    the untouched records. Rebuilding changes the questions, so again, earlier runs stop being
+    comparable.
+
+    **5. Three numbers in the judgement.** The target is 95 per cent here and `documents/` says the
+    preference is 98. The lowest result that still counts and the most that may be lost are both unset.
+
+    **What does not need an answer.** The 12B with all six capabilities on is running now, at full
+    precision, on the 20 development cases. It is the sixth of the six comparisons and the last one that
+    can be made without any of the decisions above.
+  by: Claude
+  about:
+  - objective
+- id: note-16
+  at: '2027-01-02T14:53:47+00:00'
+  text: |-
+    **This experiment has been built again from nothing, by hand, and it came out identical.**
+
+    Not asserted, carried out, on 2 January 2027. `./start.sh byhand --rebuild EXP-002` walks the
+    fourteen steps of the by-hand guide against a new, empty experiment, writing only through the
+    addresses the forms on the screen call. Anything a form cannot do is refused there exactly as it
+    would be refused on the page. Then it holds the copy against this experiment, field for field, and
+    removes the copy again.
+
+    **Twenty of twenty the same. Nothing refused. Nothing lost.**
+
+    what it is for · what it is · the question · what was expected · the objective in full · whether it
+    stays on this computer · how far along it is · the models · the optimizations · which methods it
+    works with · how an answer is marked · what counts as success · what it has to work inside · what it
+    gives up · what is still wanted · the scorecard, all 37 lines · the capabilities, all 7 with their
+    properties, files and additions · the files and their kinds, all 50 · **the contents of every one of
+    those 50 files, by checksum** · the nine stages with their models, precision, capabilities,
+    questions and rules.
+
+    Nothing measured was copied, and that is deliberate: no result, no model, no finished test, no note
+    and no attempt. Carrying a number across would publish one that was never measured there.
+
+    Two things a copy cannot keep, and both are right to. A file's id is made from its name the first
+    time it joins and then frozen, so the same file can carry a different id in a copy — this experiment
+    has one, a vocabulary file named `vocabulary-2.json` whose id is still `vocabulary`. A capability's
+    id is made from what it is called. Both are picked again on the screen, from a drop-down of this
+    experiment's files and a tick box of its capabilities, and the rebuild picks them the same way: by
+    which file it is and by what the capability is called.
+
+    So the answer to the question is yes. Experiment three can be set up to be this experiment exactly,
+    by hand, with no file edited and no agent involved. `SET-UP-AGAIN.md` in this folder is the list of
+    what to type, step by step.
+  by: Claude
+  about:
+  - objective
+conclusion: ''
+local_only: false
+plan_lock: null

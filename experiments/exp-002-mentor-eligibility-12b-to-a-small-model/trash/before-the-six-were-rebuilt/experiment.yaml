@@ -1,0 +1,1658 @@
+id: EXP-002
+name: Mentor eligibility, 12B to a small model
+goal: capability
+status: draft
+description: 'Four stages on the owner''s own mentor data: the plain 12B, the 12B with neuro-symbolic
+  capabilities, a small model made from it, and E4B with the same capabilities.'
+question: Do neuro-symbolic capabilities carry a mentor-eligibility decision from Gemma 4 12B down to
+  a small model, and how much is lost at each step?
+expectation: The plain 12B gets the decision right sometimes but cannot cite the records. With the graph,
+  the rules and the checker it should decide and cite. Shrinking loses some of that; the question is how
+  much, and whether the same capabilities recover it on E4B.
+created: '2026-12-31T05:16:53+00:00'
+updated: '2027-01-01T22:17:39+00:00'
+models:
+- 12b
+- e4b
+- e2b
+optimizations:
+- quantization
+- pruning
+- split_embeddings
+- four_places
+- kv_q8
+plugin: null
+allowed:
+- constrained_output
+- counterfactual
+- instructions
+- knowledge_graph
+- multi_hop
+- ontology
+- self_consistency
+- semantic_parsing
+- trained_skill
+task:
+  instructions: |-
+    Assess the named person for the user's final request. Use only the supplied data. Later explicit corrections replace just that field. Return one JSON object with keys criteria (mode, industry, market), decision, reason, ask_for and evidence in that order. Mode is mentoring for ongoing help or consultation for one session. Industry is software or manufacturing. Market is DE for Germany or FR for France. Use null for unresolved fields. Evidence is a list of the exact supplied ref values.
+    For unresolved mode, industry or market return clarify, reason request, ask_for the first missing field in that order, evidence []. Otherwise ask_for is null. Apply the mode policy to role and years, then availability. First known failure means ineligible with reason role, years or unavailable respectively. Each event is led by the member. Require one event in the requested market whose own company has the requested industry. No match with complete history means ineligible, experience. If no known failure, missing required availability means insufficient, availability_unknown. No match with incomplete history means insufficient, history_unknown. Otherwise eligible, match. Always cite member and policy unless clarifying. For match add one matching event and its company. For experience or history_unknown add every event and company examined, once each. Do not add any other text.
+  scoring: json
+  labels:
+  - eligible
+  - ineligible
+  - clarify
+  - insufficient
+  fields:
+  - decision
+  - reason
+  - evidence
+  label_field: decision
+  positive: eligible
+  tolerance: 0.0
+success:
+  metric: accuracy
+  target: 0.95
+  max_loss: null
+designs:
+- id: policy_rules
+  name: Mentor policy rules
+  shape: engine
+  family: logic
+  place: loop
+  stage: verification
+  source: ''
+  simple: Decides eligibility from the owner's own policy table, instead of trusting the model.
+  what: 'A rule engine over the owner''s policies.csv: allowed roles and minimum years per association
+    and per request mode, with the availability requirement.'
+  how: Read the policy row for the association and snapshot in the request, check the member's role against
+    the allowed roles for the mode, check years against the minimum, and check availability when the policy
+    requires it. Decide in that order and stop at the first failure.
+  why: The decision becomes a function of the records, so a wrong answer can be traced to a rule.
+  example: 'Farah Klein, role member, 3 years, consultation in software: the consultation minimum and
+    allowed roles decide it, not the model''s impression.'
+  limits: Only as right as the policy table. A policy the table does not hold cannot be decided.
+  cost: No model call. One table lookup per case.
+  proof: Its decision matches the reviewed answer on every case where the records are complete.
+  properties:
+  - name: order
+    label: Which test comes first
+    kind: choice
+    value: role
+    options:
+    - role
+    - years
+    - available
+    low: null
+    high: null
+    help: The decision order. The first failure is the reason given.
+  - name: on_missing
+    label: When a record is missing
+    kind: choice
+    value: insufficient
+    options:
+    - insufficient
+    - clarify
+    low: null
+    high: null
+    help: Which of the owner's four decisions to return when the records do not reach.
+  slots:
+  - role: policies
+    label: Policy table
+    kind: table
+    many: false
+    required: true
+    why: 'The owner''s policies.csv: allowed roles and minimums per association'
+  - role: members
+    label: Member table
+    kind: table
+    many: false
+    required: true
+    why: Role, years and availability per member and snapshot
+  measures:
+  - decisions matching the reviewed answer
+  - cases it refused for missing records
+  shared: false
+- id: answer_checker
+  name: The owner's answer checker
+  shape: verifier
+  family: verify
+  place: output
+  stage: verification
+  source: ''
+  simple: Independent code checks the finished answer against the records. The answer is never edited.
+  what: 'The checks the owner''s own verifier exam defines: the cited evidence exists, the criteria match
+    the request, and the decision follows from the criteria.'
+  how: For each answer, confirm every cited record id exists in the tables, confirm the criteria fields
+    are the ones the request supports, and confirm the decision is the one the policy rules give for those
+    criteria. Report each failure by name.
+  why: A wrong answer that looks right is caught before it reaches a score.
+  example: An answer citing a company record that is not in the snapshot fails on evidence.
+  limits: It checks consistency with the records, not whether the records are correct.
+  cost: No model call. One pass over the answer and the tables per case.
+  proof: The checker passes the owner's own verifier exam before it is used on any model answer.
+  properties:
+  - name: strict
+    label: Fail on any unknown record
+    kind: flag
+    value: true
+    options: []
+    low: null
+    high: null
+    help: Off, an unknown record is reported but not counted as a failure.
+  - name: checks
+    label: Which checks to run
+    kind: text
+    value: evidence,criteria,decision
+    options: []
+    low: null
+    high: null
+    help: Comma separated. Leave all three on unless you are isolating one.
+  slots:
+  - role: exam
+    label: The checker's own exam
+    kind: other
+    many: false
+    required: true
+    why: 'The owner''s verifier.jsonl: answers with the failures each one should raise'
+  - role: tables
+    label: Record tables
+    kind: table
+    many: true
+    required: true
+    why: Any number of the owner's tables, to confirm a cited record exists
+  measures:
+  - answers that failed a check
+  - failures the exam expected and the checker missed
+  shared: false
+capabilities:
+- id: multi-step-reasoning
+  kind: multi_hop
+  name: 3. Multi-hop reasoning
+  description: Asks for one continuous path from the member to the decision, and the records that prove
+    it.
+  expected: The path exists end to end, with no attribute taken from a different project.
+  settings: {}
+  uses:
+    graph: itla-graph
+- id: matched-pairs
+  kind: counterfactual
+  name: 6. Counterfactual reasoning
+  description: Scores each case with its near-identical partner, so one lucky answer earns nothing.
+  expected: Both halves right; the decision moves only where the changed record required it.
+  settings: {}
+  uses:
+    questions: test
+- id: mentor-policy-rules
+  kind: policy_rules
+  name: 4. Symbolic rule reasoning
+  description: Decides eligibility from the owner's own policy table, in the owner's decision order.
+  expected: Matches the reviewed decision, reason and evidence wherever the records are complete.
+  settings:
+    order: role
+    on_missing: insufficient
+  uses:
+    policies: policies
+    members: members
+- id: the-owner-s-answer-checker
+  kind: answer_checker
+  name: 5. Symbolic verification
+  description: Holds the answer to the owner's format, then checks the finished answer against the records.
+  expected: Passes the owner's own 32-answer exam, and never edits a model's answer.
+  settings:
+    strict: true
+    checks: ''
+  uses:
+    exam: verifier
+    shape: prediction-schema
+    tables: members
+- id: semantic_parsing
+  kind: semantic_parsing
+  name: 1. Semantic parsing and context
+  description: Reads the request into mode, industry and market, and keeps the fields a later correction
+    does not name.
+  expected: Each field right on its own, a correction applied only to the field it names, and clarify
+    when a field is unsettled.
+  settings: {}
+  uses:
+    vocabulary: vocabulary
+- id: case_graph
+  kind: case_graph
+  name: 2. Knowledge graph and ontology
+  description: Supplies this case's own records and what each kind of thing and each link means.
+  expected: Every record the answer must cite is present, and another member's work is not.
+  settings:
+    heading: Records you may cite
+    hops: 1
+  uses:
+    graphs: case-graphs
+    meanings: ontology
+- id: self_consistency
+  kind: self_consistency
+  name: Majority vote
+  description: ''
+  expected: ''
+  settings:
+    answers: 5
+    temperature: 0.7
+  uses: {}
+- id: semantic_parsing-2
+  kind: semantic_parsing
+  name: Semantic parsing
+  description: ''
+  expected: ''
+  settings: {}
+  uses: {}
+- id: instructions
+  kind: instructions
+  name: Your own instructions
+  description: ''
+  expected: ''
+  settings: {}
+  uses: {}
+- id: multi_hop
+  kind: multi_hop
+  name: Multi-step reasoning
+  description: ''
+  expected: ''
+  settings:
+    hops: 4
+    limit: 12
+  uses: {}
+resources:
+- id: train-records
+  kind: other
+  name: Train records, untouched (100)
+  path: data/train-records.jsonl
+  sha256: 3d6a890d2335666c853d2b3b9712c41ef8e402b8ec30140a0697524387240c4e
+  bytes: 134967
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/train.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+- id: test-records
+  kind: other
+  name: Test records, untouched (100)
+  path: data/test-records.jsonl
+  sha256: 4f33fddf389817cf88e47a9c85a24cf3d40c524a20997e7a3bf55bb4a09485c5
+  bytes: 135348
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/test.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+- id: development-records
+  kind: other
+  name: Development records, untouched (20)
+  path: data/development-records.jsonl
+  sha256: b54a5f85f698f3071c5f663a926d81b9dc5daab9bacd7ec8461f332e2b92c44f
+  bytes: 26887
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/development.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+- id: demo-records
+  kind: other
+  name: Demo records, untouched (4)
+  path: data/demo-records.jsonl
+  sha256: 2815ddacc7fbef644b909b38690c6ae75d15d01ba25e664a8a0f9372b31d99e7
+  bytes: 4720
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/demo.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+- id: calibration
+  kind: calibration
+  name: Calibration cases (20)
+  path: data/calibration.jsonl
+  sha256: 78255c90d1da82a4de1812a02cd7d8fbed09dcb58b2e6bf9da370024199b6c85
+  bytes: 15957
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: 20
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/calibration.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: ''
+  reviewed_at: ''
+  note: input.turns became prompt, the case records became context, gold became answer. Nothing was added.
+    The untouched records are beside it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+- id: calibration-records
+  kind: other
+  name: Calibration records, untouched (20)
+  path: data/calibration-records.jsonl
+  sha256: ff238b0e07d341bd835a777fe2600edbd43a09b9f36b04623dcf6ccc14b034d0
+  bytes: 27126
+  added: '2026-12-31T05:16:53+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/calibration.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Exactly as the owner's pipeline wrote it. This is the source of truth.
+  about: []
+  marking: null
+  collection: Untouched records, as the pipeline wrote them
+- id: ontology
+  kind: ontology
+  name: What the links mean
+  path: knowledge/ontology.json
+  sha256: 81d92ce7a59a84e88fa5cf8ef25b9350c8974132976ba02783ebe68d098e977a
+  bytes: 2706
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 6
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    ontology.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Knowledge
+- id: prediction-schema
+  kind: schema
+  name: The answer format
+  path: knowledge/prediction-schema.json
+  sha256: 0940df89c417a9f27ff6bd0e1a6c397bd243ae8e08bf693f5b4a48f034c8129e
+  bytes: 1774
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 5
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/schemas/prediction.schema.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: What an answer must look like
+- id: members
+  kind: table
+  name: Members
+  path: data/members.csv
+  sha256: 38dcdd9f38a9ff3cea3a9af454e5efb5fa65d2092d91702905004e391b1ab2c3
+  bytes: 24941
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 487
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/members.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+- id: policies
+  kind: table
+  name: Policies
+  path: data/policies.csv
+  sha256: ed2a06d5d138e48a944da1d6a76159f2a5e200bdbdf6e273971acc412fe606ea
+  bytes: 12662
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 242
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/policies.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+- id: associations
+  kind: table
+  name: Associations
+  path: data/associations.csv
+  sha256: 73dc1563b52c93a41c0fa16afc541c5cc35ceea070b8b14eb379962a1ae2a6e9
+  bytes: 4948
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 122
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/associations.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+- id: companies
+  kind: table
+  name: Companies
+  path: data/companies.csv
+  sha256: 735d3da58e4f7c854b4b0bfc8a0e6ab11a40e34c898789d73544c3e2d7bff15e
+  bytes: 22464
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 483
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/companies.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+- id: expansions
+  kind: table
+  name: Expansions
+  path: data/expansions.csv
+  sha256: 4cec1ac4bddfd3ebfa0954869cb99ada49dcbb09d2fe0170dd62b7a6bdbdfecd
+  bytes: 24944
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 756
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    source/expansions.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Source tables
+- id: pairs
+  kind: table
+  name: Matched pairs
+  path: data/pairs.csv
+  sha256: 9f187c22aa4b86e266ddc0f8dcb2f1f2bd4b0a01e7130d8023a620e038bbfa37
+  bytes: 11124
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: 122
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/checks/pairs.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Checking and review
+- id: verifier
+  kind: other
+  name: The checker's own exam
+  path: data/verifier.jsonl
+  sha256: 1b60ea8f117493ae91f1d87a0cd022d65cdb76790945c356725ed0a59ce97455
+  bytes: 9910
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/checks/verifier.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Checking and review
+- id: mentor
+  kind: prompt
+  name: The owner's instructions
+  path: prompts/mentor.txt
+  sha256: 9629f68bc077bade6b38f691ab2c1f9a5406034d4c456cee7b485d0b2781a17a
+  bytes: 1381
+  added: '2026-12-31T05:16:54+00:00'
+  split: null
+  count: null
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    prompt.txt
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: What an answer must look like
+- id: itla-graph
+  kind: graph
+  name: ITLA graph
+  path: knowledge/itla-graph.json
+  sha256: bb7960c4ebc095580dbf91b1dc126ae4d958991d2af5f919030a9306106cae76
+  bytes: 6252
+  added: '2026-12-31T05:26:05+00:00'
+  split: null
+  count: 19
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/graphs/itla/core.graphml
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Knowledge
+- id: guild-graph
+  kind: graph
+  name: Guild graph
+  path: knowledge/guild-graph.json
+  sha256: b591a5380477dea186eba27514614a91f960f1a63598ec2e77bf5f5891d58d9e
+  bytes: 1406
+  added: '2026-12-31T05:26:05+00:00'
+  split: null
+  count: 5
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/graphs/guild/core.graphml
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Knowledge
+- id: train
+  kind: training
+  name: Train cases (100)
+  path: data/train.jsonl
+  sha256: 785437d7e5e76c16eb345623fdda678b75ac23c0df725db8a154cd9a642308c1
+  bytes: 103691
+  added: '2026-12-31T05:27:00+00:00'
+  split: null
+  count: 100
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/train.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: ''
+  reviewed_at: ''
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+- id: test
+  kind: questions
+  name: Test cases (100)
+  path: data/test.jsonl
+  sha256: c2769ab91d5c1b80202e5341e39f1c64649480d2f70f7237d289a1bb652b22f1
+  bytes: 104066
+  added: '2026-12-31T05:27:00+00:00'
+  split: test
+  count: 100
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/test.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: ''
+  reviewed_at: ''
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+- id: development
+  kind: questions
+  name: Development cases (20)
+  path: data/development.jsonl
+  sha256: 6286ac4760f148de58241330ce6db8c9948c2bc4fb84704fa8430ce4806dfb74
+  bytes: 20583
+  added: '2026-12-31T05:27:00+00:00'
+  split: development
+  count: 20
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/development.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: ''
+  reviewed_at: ''
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+- id: demo
+  kind: questions
+  name: Demo cases (4)
+  path: data/demo.jsonl
+  sha256: 138fe72f731c539ae2a29ac9037a225bcfd3fb79f375a8adaa25daa2f5623fb4
+  bytes: 3723
+  added: '2026-12-31T05:27:01+00:00'
+  split: demo
+  count: 4
+  source: Prepared by the owner before this lab existed, in .admin-local/neurosymbolic-slm-experment-1,
+    build/runner/demo.jsonl
+  made_by: The owner's pipeline, with the lab's field names
+  reviewed_by: ''
+  reviewed_at: ''
+  note: input.turns became prompt, the case records became context, gold became answer, and each alternative
+    evidence list became a whole acceptable answer. Nothing was added. The untouched records are beside
+    it as a file of their own.
+  about: []
+  marking: null
+  collection: Questions and answers
+- id: Gemma-4-Mentor-Experiment-_-Developing-and-Evalu
+  kind: document
+  name: Gemma 4 Mentor Experiment _ Developing and Evaluating Neuro-Symbolic Reasoning Capabilities
+  path: documents/Gemma-4-Mentor-Experiment-_-Developing-and-Evalu.pdf
+  sha256: c8475849acbc742c21f5219e338366526619f7557a878b12fc508457ba1e8504
+  bytes: 227607
+  added: '2026-12-31T22:01:18+00:00'
+  split: null
+  count: null
+  source: overall objective of the experment
+  made_by: me
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: The plan
+- id: Stage-scorecard-and-data-gaps
+  kind: document
+  name: Scorecard for each stage, and data gaps (draft)
+  path: documents/Stage-scorecard-and-data-gaps.md
+  sha256: 4ed6d19ebc3525adeaec2c1e89c848efab53c3003d7f8ea27210fcfcb0ed7296
+  bytes: 6385
+  added: '2026-12-31T22:47:24+00:00'
+  split: null
+  count: null
+  source: The owner's PDF, the mentor data package and a check of this experiment on 31 December 2026
+  made_by: Claude, draft for the owner
+  reviewed_by: ''
+  reviewed_at: ''
+  note: ''
+  about: []
+  marking: null
+  collection: Notes made in the lab
+- id: worksheet
+  kind: table
+  name: Review worksheet (244 rows)
+  path: data/worksheet.csv
+  sha256: e73f9d2008f1efab6ca655225cd15c6e574897190a43ff411b4bf604965ff59c
+  bytes: 23396
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 244
+  source: The owner's own package, build/review/worksheet.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: 'The owner''s own sign-off sheet: one row per case, with reader, checker and verdict.'
+  about: []
+  marking: null
+  collection: Checking and review
+- id: blind
+  kind: table
+  name: Blind review sheet
+  path: data/blind.csv
+  sha256: 90f863a865753de2e1889c3dc93cdf2d2bda1bebb81779ec7c19b37843777ab9
+  bytes: 120045
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 244
+  source: The owner's own package, build/review/blind.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The records a reviewer reads without seeing any answer.
+  about: []
+  marking: null
+  collection: Checking and review
+- id: casebook
+  kind: table
+  name: Answer casebook
+  path: data/casebook.csv
+  sha256: 4443975161c987ce7ab2020efcceb1922510295e87ac0ebd81d893a000142ad0
+  bytes: 68856
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 244
+  source: The owner's own package, build/checks/casebook.csv
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Every case with its decision, reason and evidence, for tracing one answer by hand.
+  about: []
+  marking: null
+  collection: Checking and review
+- id: distribution
+  kind: other
+  name: How the cases are spread
+  path: data/distribution.json
+  sha256: 17779ccd0b47b05d1d107cedce6fdbaa0281b47ec0863e2bb54658e711ecdd83
+  bytes: 1518
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: null
+  source: The owner's own package, build/checks/distribution.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Counts of decision and reason per split, from the owner's own pipeline.
+  about: []
+  marking: null
+  collection: Checking and review
+- id: requests
+  kind: other
+  name: Requests, turn by turn
+  path: data/requests.jsonl
+  sha256: 2bb16fd8977b08494af979cea0154cef557861262c745f0f884dd098201a6b67
+  bytes: 80633
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: null
+  source: The owner's own package, source/requests.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The exact conversation turns. The data behind semantic parsing.
+  about: []
+  marking: null
+  collection: Conversations and what they meant
+- id: intent
+  kind: other
+  name: Intended interpretation
+  path: data/intent.jsonl
+  sha256: 08b356ed275988e6dfcae71d785209676203ee2cf087a745fd0280022c7463bb
+  bytes: 21179
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: null
+  source: The owner's own package, source/intent.jsonl
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Mode, industry and market per case. The supervised target for semantic parsing.
+  about: []
+  marking: null
+  collection: Conversations and what they meant
+- id: criteria-schema
+  kind: schema
+  name: The criteria format
+  path: knowledge/criteria-schema.json
+  sha256: 912ed3a9e0acab7e627a56c4d5a31fb13e15c117f263b0475ebaf97c7b185043
+  bytes: 703
+  added: '2027-01-01T00:35:58+00:00'
+  split: null
+  count: 3
+  source: The owner's own package, build/schemas/criteria.schema.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: What a read-back of the request must look like.
+  about: []
+  marking: null
+  collection: What an answer must look like
+- id: request-schema
+  kind: schema
+  name: The request format
+  path: knowledge/request-schema.json
+  sha256: 0e7d1304adf8b3cb264350fceb8e99de05814fe44e0febc221c32c6150f26c98
+  bytes: 1152
+  added: '2027-01-01T00:35:59+00:00'
+  split: null
+  count: 11
+  source: The owner's own package, build/schemas/request.schema.json
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: What one case's input record must look like.
+  about: []
+  marking: null
+  collection: What an answer must look like
+- id: vocabulary
+  kind: vocabulary
+  name: What a request can say
+  path: knowledge/vocabulary-2.json
+  sha256: 301cfec9199b67c656d92d2baaa4b5bba072a086af8d15d154c4487e09a47c7a
+  bytes: 944
+  added: '2027-01-01T00:37:36+00:00'
+  split: null
+  count: 3
+  source: The owner's ontology.json, vocabulary block
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The three fields a request is read into, their allowed values and what each means. Derived from
+    the owner's ontology by scripts/extract_vocabulary.py.
+  about: []
+  marking: null
+  collection: Knowledge
+- id: case-graphs
+  kind: other
+  name: Every case's own graph
+  path: data/case-graphs.json
+  sha256: da9a8586ecc5b0a204b7ea619618f48327ad04f5fb16525975e9626e5e1d7931
+  bytes: 851111
+  added: '2027-01-01T00:40:13+00:00'
+  split: null
+  count: null
+  source: The owner's package, build/graphs/snapshots
+  made_by: The owner's pipeline
+  reviewed_by: ''
+  reviewed_at: ''
+  note: 240 scoped graphs, one per case, built from the owner's GraphML snapshots by scripts/build_case_graphs.py.
+  about: []
+  marking: null
+  collection: Knowledge
+- id: Gemma-4-Applied-Neurosymbolic-Techniques-full-ex
+  kind: document
+  name: The full experiment detail
+  path: documents/Gemma-4-Applied-Neurosymbolic-Techniques-full-ex.md
+  sha256: fb9f12f1b2285b7fa9b85c3e3178b6279188c0bc798ed5729985493185636934
+  bytes: 127892
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Applied-Neurosymbolic-Techniques-full-experment-detials.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The owner's complete write-up of the techniques and how each is applied.
+  about:
+  - qwen3-0-6b
+  marking: null
+  collection: The plan
+- id: Gemma-4-Data-and-Knowledge-Graph
+  kind: document
+  name: Data and knowledge graph specification
+  path: documents/Gemma-4-Data-and-Knowledge-Graph.md
+  sha256: 10c00fe6839d3d4ccb63919464c96b7cdfd0b62a244eeba13bf41fea155b6f1d
+  bytes: 73838
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Data-and-Knowledge-Graph.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: How the records, the ontology and the graphs are built, and how each technique connects to the
+    data. Sections 6 and 8 define the splits and the review and release process.
+  about: []
+  marking: null
+  collection: The plan
+- id: Gemma-4-Six-Neurosymbolic-Capabilities
+  kind: document
+  name: The six capabilities, explained
+  path: documents/Gemma-4-Six-Neurosymbolic-Capabilities.md
+  sha256: b1d30055b0ca7a58627aae966a1f020fa046065fd3de403bf60d33f8e0adfc3e
+  bytes: 14501
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Six-Neurosymbolic-Capabilities.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The owner's walkthrough of the six responsibilities with worked examples.
+  about: []
+  marking: null
+  collection: The plan
+- id: Gemma-4-Mentor-Lab-Research-Brief
+  kind: document
+  name: Research brief
+  path: documents/Gemma-4-Mentor-Lab-Research-Brief.docx
+  sha256: 3f6240f675e2c14fa8fca9f7f19801f922249e020a74bf575c5f84f1e90c107a
+  bytes: 203267
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, Gemma-4-Mentor-Lab-Research-Brief.docx
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: The owner's research brief for this experiment.
+  about: []
+  marking: null
+  collection: The plan
+- id: README
+  kind: document
+  name: How to run the data package
+  path: documents/README.md
+  sha256: 30058dfa7bbd0b68365e239d0062efcd0aa7fa52b87a0cad2369435281a7144f
+  bytes: 1738
+  added: '2027-01-01T01:37:05+00:00'
+  split: null
+  count: null
+  source: The owner's package, mentor-data/README.md
+  made_by: Shaun Pritchard
+  reviewed_by: ''
+  reviewed_at: ''
+  note: Starting points, the local checks, and the review-before-training rule.
+  about: []
+  marking: null
+  collection: The plan
+wanted:
+- kind: other
+  name: 'Stage 1: run the plain 12B on the 100 held-out cases'
+  note: The baseline every other stage is compared against. Needs a GPU run.
+  done: false
+- kind: other
+  name: 'Stage 2: run the 12B with every capability on'
+  note: Same questions, same scoring.
+  done: false
+- kind: other
+  name: 'Stage 3: prune and quantize the 12B, then test it again'
+  note: Ask before training or pruning.
+  done: false
+- kind: other
+  name: 'Stage 4: run E4B with the same capabilities and compare all four'
+  note: ''
+  done: false
+- kind: capability
+  name: Semantic parsing needs a vocabulary file
+  note: The owner's ontology.json holds a vocabulary, but the lab wants it as its own file kind.
+  done: false
+- kind: capability
+  name: The lab's shared rules and checks kinds do not fit the owner's formats
+  note: Covered instead by this experiment's own policy_rules and answer_checker.
+  done: true
+stages:
+- id: stage-0-prove-the-instrument
+  name: Stage 0 — Prove the instrument
+  goal: 'Before any model is asked anything, show that the things doing the measuring are right: the rules
+    reproduce every reviewed decision, the checker passes its own exam, and every record an answer must
+    cite is actually retrieved. A bent ruler makes every later number meaningless.'
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - case_graph
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: Rules 220/220 on decision, reason and exact evidence. Checker 32/32 on its own exam. Retrieval
+    supplies every record the reviewed answers cite, across 220 cases. All three are run by ./start.sh
+    check.
+  failed: ''
+  tried:
+  - id: ran-the-owner-s-policy-rules-against-eve
+    at: '2027-01-01T02:21:15+00:00'
+    what: Ran the owner's policy rules against every reviewed case
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 220 of 220 on decision, reason and the exact evidence, across test, development and train.
+      Nothing was tuned to get there.
+    outcome: kept
+    tests: []
+  - id: ran-the-owner-s-answer-checker-against-i
+    at: '2027-01-01T02:21:15+00:00'
+    what: Ran the owner's answer checker against its own 32-case exam
+    model: ''
+    pipeline: ''
+    values: {}
+    found: '32 of 32 first time: the 4 valid answers accepted and all 28 damaged ones refused for the
+      expected reason.'
+    outcome: kept
+    tests: []
+  - id: checked-that-every-record-an-answer-must
+    at: '2027-01-01T02:21:15+00:00'
+    what: Checked that every record an answer must cite is actually retrieved
+    model: ''
+    pipeline: ''
+    values: {}
+    found: Every reference in every reviewed answer is reachable from that case's own graph, across 220
+      cases. A miss here would have been counted against the model for no reason.
+    outcome: kept
+    tests: []
+  - id: tried-the-lab-s-shared-knowledge-graph-c
+    at: '2027-01-01T02:21:15+00:00'
+    what: Tried the lab's shared knowledge-graph capability on the real cases
+    model: ''
+    pipeline: ''
+    values: {}
+    found: It added nothing to 240 of the 244 cases. The ITLA and Guild graphs only cover the four demonstrations;
+      every other case has its own organisation. Replaced by a per-case graph defined in this experiment.
+    outcome: dropped
+    tests: []
+  - id: tried-deriving-pair-expects-from-the-dec
+    at: '2027-01-01T02:21:15+00:00'
+    what: Tried deriving pair_expects from the decision_changed column of pairs.csv
+    model: ''
+    pipeline: ''
+    values: {}
+    found: Wrong for three pairs of each 100-case file, the ones that keep the decision and move only
+      the proof. The lab refused the file, correctly. Now read from the two reviewed answers themselves.
+    outcome: dropped
+    tests: []
+  done: null
+- id: stage-1-settle-the-prompt-on-the
+  name: Stage 1 — Settle the prompt on the calibration cases
+  goal: 'Fix the instruction, the answer format and how a conversation is carried, using the 20 calibration
+    cases only. Never the final test: a prompt tuned on the test turns a measurement into a rehearsal.'
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - the-owner-s-answer-checker
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried:
+  - id: set-the-instruction-to-the-owner-s-own-p
+    at: '2027-01-01T02:21:15+00:00'
+    what: Set the instruction to the owner's own prompts/mentor.txt
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'It had never reached the model: the experiment''s instructions were empty. Not yet measured
+      against anything.'
+    outcome: open
+    tests: []
+  done: null
+- id: stage-2-what-the-raw-models-can
+  name: Stage 2 — What the raw models can already do
+  goal: Every model unchanged, same instruction, same format, same conversation. This says which capabilities
+    are worth adding at all, and is what every later stage is held against.
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities: []
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried:
+  - id: raw-e2b-at-bf16-on-the-20-development-qu
+    at: '2027-01-01T05:10:32+00:00'
+    what: Raw E2B at BF16 on the 20 development questions
+    model: e2b
+    pipeline: benchmark
+    values: {}
+    found: '0 of 20 fully right. Decision alone 55%, reason 10%, evidence 5%. Eligibility precision 0.562,
+      recall 1.000, F1 0.720; macro F1 0.271; MCC 0.263. It approved 0.636 of the cases it should have
+      refused and refused none it should have approved, so it over-approves. Valid format 0 of 20: it
+      wraps its JSON in a code fence, which the grader reads through, so that is not what costs the score.
+      9.96 tokens a second, 16.9s a question, 4.4 GB on the card. This is the floor the capabilities are
+      measured against.'
+    outcome: kept
+    tests:
+    - 4620f06f1d3d4fce9746276ee50e7a69
+  - id: raw-e4b-at-bf16-on-the-20-development-qu
+    at: '2027-01-01T05:37:19+00:00'
+    what: Raw E4B at BF16 on the 20 development questions
+    model: e4b
+    pipeline: ''
+    values: {}
+    found: '0 of 20 fully right. Decision alone 30%, reason 10%, evidence 0%. Eligibility precision 0.500,
+      recall 0.333, F1 0.400; macro F1 0.200; MCC 0.038. Wrongly approved 27%, wrongly refused 67%. Valid
+      format 13 of 20. 7.4 tok/s, 13.3 s a question, 8.9 GB GPU. Answers unconfirmed, so a draft. Worse
+      than E2B on every part of the answer except the share of approvals it got wrong: the larger raw
+      model refuses more, which moves the mistakes from one column to the other without fixing any.'
+    outcome: kept
+    tests:
+    - b3f90cffd0e54949835668de39d6e725
+  - id: raw-e2b-and-raw-e4b-held-against-each-ot
+    at: '2027-01-01T07:07:55+00:00'
+    what: Raw E2B and raw E4B held against each other, with the uncertainty on every number
+    model: ''
+    pipeline: ''
+    values: {}
+    found: 'Only three differences in behaviour are established — larger than the 95% range on either
+      side. E4B recalls fewer eligible cases (1.000 to 0.333) and refuses far more (wrongly refused 0.000
+      to 0.667); it does produce readable JSON where E2B produced none (0 of 20 to 13 of 20). Seven measures
+      moved but are NOT established, their ranges overlapping: eligibility precision and F1, macro F1,
+      MCC, wrongly approved, the decision alone, the evidence. Both models answered 0 of 20 fully right,
+      95% range 0% to 16% for each. An earlier note in this stage said E4B was worse on every part of
+      the answer; that was overstated and is corrected here. The seven are not evidence in either direction.'
+    outcome: kept
+    tests:
+    - 4620f06f1d3d4fce9746276ee50e7a69
+    - b3f90cffd0e54949835668de39d6e725
+  - id: raw-12b-at-bf16-on-the-20-development-qu
+    at: '2027-01-01T08:08:42+00:00'
+    what: Raw 12B at BF16 on the 20 development questions
+    model: 12b
+    pipeline: ''
+    values: {}
+    found: '0 of 20 fully right, 95%% range 0%% to 16%%, same as the two small models. Evidence 0.650
+      against 0.050 for E2B: the only ESTABLISHED gain in the whole comparison, and a large one. Decision
+      alone 0.300, reason 0.150, eligibility recall 0.000, wrongly refused 1.000. Valid format 0 of 20,
+      every answer wrapped in a code fence. CAUSE FOUND: in 11 of 20 cases it writes "decision": "eligible,
+      match", merging the decision with the reason in one field instead of the two the task asks for.
+      E2B and E4B never do this (0 of 20 each). Its reasoning on those cases is right - correct member,
+      policy, event, company and evidence refs - so this is an instruction-following fault, not a reasoning
+      fault, and it is what costs the decision and recall scores. COST: 460 s a question (7.7 minutes),
+      0.375 word pieces a second, 720 s in the slowest case, 23.9 GB on disk, 9.2 GB GPU and 15.9 GB computer
+      memory, because 23 GB of weights do not fit a 12.9 GB card and the lab offloaded the rest. About
+      27x slower a question than E2B. Answers unconfirmed, so a draft.'
+    outcome: kept
+    tests:
+    - fb5498d8452647f8b924da3a90a5eb80
+  done: null
+- id: stage-3-capabilities-around-the
+  name: Stage 3 — Capabilities around the model, no training
+  goal: Add the capabilities without touching a weight, one at a time and together. Separates what the
+    software did from what the model did.
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: stage-2-what-the-raw-models-can
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - case_graph
+  - multi-step-reasoning
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  - matched-pairs
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-4-adapt-the-large-model-on
+  name: Stage 4 — Adapt the large model, one shared adapter
+  goal: 'One adapter for the model, not one per capability. The result of this stage is the reference
+    ceiling: the best the experiment achieves, and what every smaller model is measured against.'
+  models:
+  - 12b
+  compare: stage-3-capabilities-around-the
+  unchanged: false
+  changes:
+  - pipeline: lora
+    values:
+      data: train
+    why: One adapter for this model, covering all six responsibilities at once. The paper is explicit
+      that it is one adapter per model, not one per capability.
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - case_graph
+  - multi-step-reasoning
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  - matched-pairs
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-5-adapt-the-small-models-d
+  name: Stage 5 — Adapt the small models directly
+  goal: 'The same data and the same capabilities, trained straight onto the small models. One arm of the
+    comparison: adapt a small model.'
+  models:
+  - e4b
+  - e2b
+  compare: stage-4-adapt-the-large-model-on
+  unchanged: false
+  changes:
+  - pipeline: lora
+    values:
+      data: train
+    why: The same data and the same capabilities trained straight onto a small model. This is the 'adapt
+      a small model' arm of the comparison.
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - case_graph
+  - multi-step-reasoning
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  - matched-pairs
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-6-shrink-the-adapted-large
+  name: Stage 6 — Shrink the adapted large model
+  goal: 'Prune or distil the adapted large model, recover, then quantize at 8-bit and 4-bit. The other
+    arm: shrink a large model. How much of the ceiling survives, and at which step is it lost?'
+  models:
+  - 12b
+  compare: stage-4-adapt-the-large-model-on
+  unchanged: false
+  changes:
+  - pipeline: prune
+    values: {}
+    why: 'Remove the channels the calibration cases show are least used, then recover by training again.
+      The other arm: shrink a large model rather than adapt a small one.'
+  - pipeline: quantize
+    values: {}
+    why: Test the shrunk model at 8-bit and at 4-bit, so the loss from pruning and the loss from quantizing
+      can be told apart.
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - case_graph
+  - multi-step-reasoning
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  - matched-pairs
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-7-the-final-test-run-once
+  name: Stage 7 — The final test, run once
+  goal: The held-out questions, every candidate frozen, run one time. Report every measure, the size,
+    the peak memory and the speed, and name each individual case gained and lost.
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: stage-2-what-the-raw-models-can
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - case_graph
+  - multi-step-reasoning
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  - matched-pairs
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+- id: stage-8-package-it-and-test-it-a
+  name: Stage 8 — Package it and test it again outside the lab
+  goal: The model with its graph, rules, checker and their code as one package, tested again after packaging.
+    Until that passes there is a result in a lab and nothing that leaves it.
+  models:
+  - 12b
+  - e4b
+  - e2b
+  compare: null
+  unchanged: true
+  changes: []
+  precision: bf16
+  capabilities:
+  - semantic_parsing
+  - case_graph
+  - multi-step-reasoning
+  - mentor-policy-rules
+  - the-owner-s-answer-checker
+  - matched-pairs
+  practice: development
+  final: test
+  makes: []
+  jobs: []
+  result: ''
+  failed: ''
+  tried: []
+  done: null
+scorecard:
+- id: accuracy
+  name: Fully right
+  what: Decision, reason and evidence all correct. The paper's first target.
+  metric: accuracy
+  role: goal
+  target: 0.95
+  lower: false
+- id: precision
+  name: Eligibility precision
+  what: Of the answers that say eligible, how many are right. The paper's second target.
+  metric: precision
+  role: goal
+  target: 0.95
+  lower: false
+- id: recall
+  name: Eligibility recall
+  what: Of the cases that are eligible, how many it finds.
+  metric: recall
+  role: info
+  target: null
+  lower: false
+- id: f1
+  name: Eligibility F1
+  what: Precision and recall as one number, so neither can be bought with the other.
+  metric: f1
+  role: info
+  target: null
+  lower: false
+- id: macro_f1
+  name: F1 over all four decisions
+  what: Whether it is good at clarify and insufficient too, not only the common ones.
+  metric: macro_f1
+  role: info
+  target: null
+  lower: false
+- id: mcc
+  name: Better than guessing
+  what: Holds up when one decision is far more common than another, which here it is.
+  metric: mcc
+  role: info
+  target: null
+  lower: false
+- id: false_positives
+  name: Approved when it should not
+  what: A person wrongly recommended. The costliest error this experiment can make.
+  metric: false_positives
+  role: info
+  target: null
+  lower: true
+- id: false_negatives
+  name: Refused when it should not
+  what: A qualified person turned away.
+  metric: false_negatives
+  role: info
+  target: null
+  lower: true
+- id: part_decision
+  name: The decision alone
+  what: Right on its own, whatever the rest says.
+  metric: field:decision
+  role: info
+  target: null
+  lower: false
+- id: part_reason
+  name: The reason
+  what: A right decision for the wrong reason sends a reviewer the wrong way.
+  metric: field:reason
+  role: info
+  target: null
+  lower: false
+- id: part_evidence
+  name: The evidence
+  what: The records cited are the records the answer needs.
+  metric: field:evidence
+  role: info
+  target: null
+  lower: false
+- id: cap1_parsing
+  name: 1. Semantic parsing
+  what: Reading the request, and keeping a correction to the field it names.
+  metric: group:context
+  role: info
+  target: null
+  lower: false
+- id: cap1_fields
+  name: 1. Every field read correctly
+  what: All three criteria right, not just the decision they lead to.
+  metric: request_understood
+  role: info
+  target: null
+  lower: false
+- id: cap2_graph
+  name: 2. Knowledge graph and ontology
+  what: Following this member's own records and nobody else's.
+  metric: group:links
+  role: info
+  target: null
+  lower: false
+- id: cap3_hops
+  name: 3. Multi-hop reasoning
+  what: One project that meets both requirements, with no attribute borrowed from another.
+  metric: group:policy
+  role: info
+  target: null
+  lower: false
+- id: cap4_rules
+  name: 4. Symbolic rule reasoning
+  what: The association's current policy, including an inclusive minimum.
+  metric: decision
+  role: info
+  target: null
+  lower: false
+- id: cap5_evidence
+  name: 5. Symbolic verification
+  what: Exactly the facts the answer depends on, no more and no fewer.
+  metric: evidence
+  role: info
+  target: null
+  lower: false
+- id: cap6_change
+  name: '6. Counterfactual: should change'
+  what: When one fact changes the outcome, both halves right.
+  metric: pairs_change
+  role: info
+  target: null
+  lower: false
+- id: cap6_hold
+  name: '6. Counterfactual: should hold'
+  what: When the change does not matter, both halves unchanged.
+  metric: pairs_stable
+  role: info
+  target: null
+  lower: false
+- id: abstention
+  name: Abstention
+  what: Telling what the member can clarify from what the association must verify.
+  metric: group:uncertainty
+  role: info
+  target: null
+  lower: false
+- id: rules_engine
+  name: 'Beside it: the rule engine'
+  what: What the rules decide from the same facts. Never merged with the model's own answer.
+  metric: assisted_decision
+  role: info
+  target: null
+  lower: false
+- id: checker_caught
+  name: 'Beside it: wrong answers caught'
+  what: The checker's own result. A correction by software is never a model success.
+  metric: wrong_blocked
+  role: info
+  target: null
+  lower: false
+- id: checker_overreach
+  name: 'Beside it: right answers blocked'
+  what: The checker being too strict.
+  metric: correct_blocked
+  role: info
+  target: null
+  lower: true
+- id: valid_format
+  name: Valid format
+  what: Parses against the owner's schema without repair.
+  metric: valid_format
+  role: info
+  target: null
+  lower: false
+- id: content_right
+  name: Right content, wrong format
+  what: Whether a format failure is hiding a correct answer.
+  metric: content_right
+  role: info
+  target: null
+  lower: false
+- id: failed_answers
+  name: Broke down instead of answering
+  what: ''
+  metric: failed_answers
+  role: info
+  target: null
+  lower: true
+- id: cut_off
+  name: Hit the length limit
+  what: An answer cut off counts as wrong, so this must be zero.
+  metric: cut_off
+  role: info
+  target: null
+  lower: true
+- id: repeat_agreement
+  name: Same answer when asked again
+  what: Of several answers to the same question in one run, how often two of them agree. It needs a method
+    that answers more than once; it does not say whether a score is the same in two separate runs.
+  metric: repeat_agreement
+  role: info
+  target: null
+  lower: false
+- id: kept_answers
+  name: Kept from the baseline
+  what: Of what the reference model got right, how much survives. The retention number.
+  metric: kept_answers
+  role: info
+  target: null
+  lower: false
+- id: drift
+  name: Drift from the original
+  what: How far the word probabilities moved.
+  metric: drift
+  role: info
+  target: null
+  lower: true
+- id: size_gb
+  name: Size on disk
+  what: ''
+  metric: size_gb
+  role: info
+  target: null
+  lower: true
+- id: gpu_mb
+  name: GPU memory at its peak
+  what: ''
+  metric: gpu_mb
+  role: info
+  target: null
+  lower: true
+- id: memory_mb
+  name: Computer memory used
+  what: ''
+  metric: memory_mb
+  role: info
+  target: null
+  lower: true
+- id: load_s
+  name: Time until it is ready
+  what: ''
+  metric: load_s
+  role: info
+  target: null
+  lower: true
+- id: tokens_per_second
+  name: Writing speed
+  what: ''
+  metric: tokens_per_second
+  role: info
+  target: null
+  lower: false
+- id: response_ms
+  name: Time for a typical question
+  what: ''
+  metric: response_ms
+  role: info
+  target: null
+  lower: true
+- id: response_ms_p95
+  name: Time in the slowest cases
+  what: ''
+  metric: response_ms_p95
+  role: info
+  target: null
+  lower: true
+notes: |-
+  The owner's own use case, brought in from the data prepared before this lab existed. Every file here
+  came from `.admin-local/neurosymbolic-slm-experment-1/mentor-data`. This experiment is marked to stay
+  on this computer, so none of it reaches the public repository.
+
+  ## The four stages
+
+  Each stage is tested on the same 100 held-out cases, with the same questions and the same scoring.
+  Nothing is tuned on the test set, and the test is opened once.
+
+  1. **The plain 12B.** Gemma 4 12B, no capability switched on. This is the number every later stage is
+     compared against. It says what the model already knows about mentor eligibility with no help.
+  2. **The 12B with the capabilities.** The same model and the same questions, with the knowledge graph,
+     the link meanings, multi-step reasoning, the answer format, the policy rules and the checker all on.
+     The difference between this and stage 1 is what the capabilities are worth on a large model.
+  3. **A small model made from the 12B.** Pruned and quantized from stage 2's model, then tested again.
+     The difference between this and stage 2 is what shrinking costs.
+  4. **E4B with the same capabilities.** The small model that already existed, given the same
+     capabilities. The difference between this and stage 3 says whether making a small model from the
+     12B was worth it, or whether an existing small model with the same capabilities does as well.
+
+  ## What is in it
+
+  - The owner's 100 training cases, 100 test cases, 20 development, 20 calibration and 4 demo cases,
+    in two forms: the lab's field names so tests can run, and the untouched records beside them.
+  - Both association graphs, the link meanings, the answer format and all six record tables.
+  - Two capabilities defined in this experiment and written out as its own code:
+    - **Mentor policy rules** decides from the records in the owner's documented order. Checked against
+      all 220 reviewed cases: the decision, the reason and the exact evidence list match every one.
+    - **The owner's answer checker** passes the owner's own 32-answer exam, covering all eight
+      mutations, before it is pointed at a model.
+  - Five shared methods handed to this experiment and recorded in its own file: the knowledge graph,
+    the link meanings, multi-step reasoning, the answer format and matched pairs.
+
+  ## What it does not show yet
+
+  No model has been run. Every number above is about code checked against reviewed answers, not about
+  Gemma. Stage 1 cannot be read until the plain 12B has answered the 100 held-out cases.
+conclusion: ''
+local_only: true
+plan_lock: null

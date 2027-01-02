@@ -1,0 +1,82 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "id": {
+   "title": "Id",
+   "type": "string"
+  },
+  "split": {
+   "enum": [
+    "demo",
+    "train",
+    "development",
+    "calibration",
+    "test"
+   ],
+   "title": "Split",
+   "type": "string"
+  },
+  "pair": {
+   "title": "Pair",
+   "type": "string"
+  },
+  "family": {
+   "title": "Family",
+   "type": "string"
+  },
+  "group": {
+   "enum": [
+    "demo",
+    "context",
+    "links",
+    "policy",
+    "uncertainty",
+    "stability"
+   ],
+   "title": "Group",
+   "type": "string"
+  },
+  "change": {
+   "title": "Change",
+   "type": "string"
+  },
+  "org": {
+   "title": "Org",
+   "type": "string"
+  },
+  "snapshot": {
+   "title": "Snapshot",
+   "type": "string"
+  },
+  "member": {
+   "title": "Member",
+   "type": "string"
+  },
+  "reverse_events": {
+   "title": "Reverse Events",
+   "type": "boolean"
+  },
+  "turns": {
+   "items": {
+    "type": "string"
+   },
+   "title": "Turns",
+   "type": "array"
+  }
+ },
+ "required": [
+  "id",
+  "split",
+  "pair",
+  "family",
+  "group",
+  "change",
+  "org",
+  "snapshot",
+  "member",
+  "reverse_events",
+  "turns"
+ ],
+ "title": "Request",
+ "type": "object"
+}

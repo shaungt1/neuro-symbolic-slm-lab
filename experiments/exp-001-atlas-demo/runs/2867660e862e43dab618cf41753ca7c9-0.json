@@ -1,0 +1,155 @@
+{
+  "id": "2867660e862e43dab618cf41753ca7c9-0",
+  "index": 0,
+  "created": "2026-12-29T00:14:05.599713+00:00",
+  "request": {
+    "op": "chat",
+    "targets": [
+      {
+        "model": "e4b",
+        "precision": "bf16",
+        "adapter": null
+      }
+    ],
+    "prompt": "hi",
+    "history": [],
+    "graph": true,
+    "association": "atlas",
+    "limit": 256,
+    "seed": 42,
+    "temperature": 0.0,
+    "expected": ""
+  },
+  "target": {
+    "model": "e4b",
+    "precision": "bf16",
+    "adapter": null
+  },
+  "facts": [
+    "Atlas Association -> hosts -> Board of directors",
+    "Atlas Association -> hosts -> Research committee",
+    "Atlas Association -> applies -> Members must disclose conflicts",
+    "Atlas Association -> applies -> Annual dues are 120 USD",
+    "Maya Chen -> belongs to -> Atlas Association",
+    "Maya Chen -> participates in -> Board of directors",
+    "Leo Park -> belongs to -> Atlas Association",
+    "Leo Park -> participates in -> Research committee",
+    "Board of directors -> governed by -> Members must disclose conflicts",
+    "Research committee -> governed by -> Members must disclose conflicts"
+  ],
+  "graph_digest": "85d0f442d8434305e00d90884ad214706abfc051e84c79fc4f6cb345c826c5b3",
+  "trace": [
+    {
+      "label": "Graph retrieval",
+      "detail": "Atlas Association -> hosts -> Board of directors\nAtlas Association -> hosts -> Research committee\nAtlas Association -> applies -> Members must disclose conflicts\nAtlas Association -> applies -> Annual dues are 120 USD\nMaya Chen -> belongs to -> Atlas Association\nMaya Chen -> participates in -> Board of directors\nLeo Park -> belongs to -> Atlas Association\nLeo Park -> participates in -> Research committee\nBoard of directors -> governed by -> Members must disclose conflicts\nResearch committee -> governed by -> Members must disclose conflicts",
+      "ms": 8
+    },
+    {
+      "label": "Loading checkpoint",
+      "detail": "e4b / bf16",
+      "ms": 8
+    },
+    {
+      "label": "Model ready",
+      "detail": "No adapter",
+      "ms": 34408
+    },
+    {
+      "label": "Generating response",
+      "detail": "",
+      "ms": 34408
+    },
+    {
+      "label": "Complete",
+      "detail": "",
+      "ms": 441279
+    }
+  ],
+  "answer": "Here are the facts extracted from the local graph, categorized for clarity:\n\n**Organizational Structure & Hosting:**\n\n* **Atlas Association** hosts the **Board of directors**.\n* **Atlas Association** hosts the **Research committee**.\n\n**Rules & Policies (Applied by Atlas Association):**\n\n* **Atlas Association** applies the rule: **Members must disclose conflicts**.\n* **Atlas Association** applies the rule: **Annual dues are 120 USD**.\n\n**Governance Rules:**\n\n* The **Board of directors** is governed by the rule: **Members must disclose conflicts**.\n* The **Research committee** is governed by the rule: **Members must disclose conflicts**.\n\n**Membership & Participation:**\n\n* **Maya Chen** belongs to the **Atlas Association**.\n* **Maya Chen** participates in the **Board of directors**.\n* **Leo Park** belongs to the **Atlas Association**.\n* **Leo Park** participates in the **Research committee**.",
+  "metrics": {
+    "load_ms": 34408,
+    "first_text_ms": 3690,
+    "input_tokens": 119,
+    "output_tokens": 199,
+    "device": "cuda:0",
+    "parameters": 7463013376,
+    "latency_ms": 406871,
+    "tokens_s": 0.49,
+    "rss_mb": 12232,
+    "peak_gpu_mb": 9219
+  },
+  "status": "complete",
+  "checkpoint": {
+    "id": "e4b",
+    "name": "Gemma 4 E4B",
+    "repo": "google/gemma-4-E4B-it",
+    "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+    "bytes": 15992595884,
+    "context": 131072,
+    "ready": true,
+    "kind": "Baseline",
+    "adapters": []
+  },
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "device_map": {
+    "model.embed_tokens": "0",
+    "lm_head": "0",
+    "model.layers.0": "0",
+    "model.layers.1": "0",
+    "model.layers.2": "0",
+    "model.layers.3": "0",
+    "model.layers.4": "0",
+    "model.layers.5": "0",
+    "model.layers.6": "0",
+    "model.layers.7": "0",
+    "model.layers.8": "0",
+    "model.layers.9": "0",
+    "model.layers.10": "0",
+    "model.layers.11": "0",
+    "model.layers.12": "0",
+    "model.layers.13": "0",
+    "model.layers.14": "cpu",
+    "model.layers.15": "cpu",
+    "model.layers.16": "cpu",
+    "model.layers.17": "cpu",
+    "model.layers.18": "cpu",
+    "model.layers.19": "cpu",
+    "model.layers.20": "cpu",
+    "model.layers.21": "cpu",
+    "model.layers.22": "cpu",
+    "model.layers.23": "cpu",
+    "model.layers.24": "cpu",
+    "model.layers.25": "cpu",
+    "model.layers.26": "cpu",
+    "model.layers.27": "cpu",
+    "model.layers.28": "cpu",
+    "model.layers.29": "cpu",
+    "model.layers.30": "cpu",
+    "model.layers.31": "cpu",
+    "model.layers.32": "cpu",
+    "model.layers.33": "cpu",
+    "model.layers.34": "cpu",
+    "model.layers.35": "cpu",
+    "model.layers.36": "cpu",
+    "model.layers.37": "cpu",
+    "model.layers.38": "cpu",
+    "model.layers.39": "cpu",
+    "model.layers.40": "cpu",
+    "model.layers.41": "cpu",
+    "model.norm": "cpu",
+    "model.rotary_emb": "cpu",
+    "model.embed_tokens_per_layer": "cpu",
+    "model.per_layer_model_projection": "cpu",
+    "model.per_layer_projection_norm": "cpu"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "a7a3eff02ca0441e87176df244de7d12-0",
+  "index": 0,
+  "created": "2026-12-28T23:58:19.792198+00:00",
+  "request": {
+    "op": "load",
+    "targets": [
+      {
+        "model": "12b",
+        "precision": "bf16",
+        "adapter": null
+      }
+    ],
+    "prompt": "",
+    "history": [],
+    "graph": false,
+    "association": "atlas",
+    "limit": 256,
+    "seed": 42,
+    "temperature": 0.0,
+    "expected": null
+  },
+  "target": {
+    "model": "12b",
+    "precision": "bf16",
+    "adapter": null
+  },
+  "facts": [],
+  "graph_digest": null,
+  "trace": [
+    {
+      "label": "Loading checkpoint",
+      "detail": "12b / bf16",
+      "ms": 10
+    },
+    {
+      "label": "Model ready",
+      "detail": "No adapter",
+      "ms": 40714
+    },
+    {
+      "label": "Complete",
+      "detail": "",
+      "ms": 40714
+    }
+  ],
+  "answer": "",
+  "metrics": {
+    "load_ms": 40714
+  },
+  "status": "complete",
+  "checkpoint": {
+    "id": "12b",
+    "name": "Gemma 4 12B",
+    "repo": "google/gemma-4-12B-it",
+    "revision": "43c9d014b231474fa7212dbb48a762566c2b255d",
+    "bytes": 23919549408,
+    "context": 262144,
+    "ready": true,
+    "kind": "Reference",
+    "adapters": []
+  },
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  }
+}

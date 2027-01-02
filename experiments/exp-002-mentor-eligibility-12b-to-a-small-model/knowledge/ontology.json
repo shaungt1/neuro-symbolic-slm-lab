@@ -1,0 +1,149 @@
+{
+ "version": "mentor-1",
+ "scope": [
+  "org",
+  "snapshot"
+ ],
+ "node_id": "org/kind_in_lowercase/local_key (Expansion uses event)",
+ "kinds": {
+  "Association": {
+   "source": "associations",
+   "fields": [
+    "org",
+    "name"
+   ],
+   "meaning": "A local organization boundary. Each snapshot materializes one organization node."
+  },
+  "Member": {
+   "source": "members",
+   "fields": [
+    "member",
+    "name",
+    "role",
+    "years",
+    "available",
+    "history_complete"
+   ],
+   "meaning": "One professional membership within the selected scope. No global person join."
+  },
+  "Expansion": {
+   "source": "expansions",
+   "fields": [
+    "event"
+   ],
+   "meaning": "A distinct leadership event. Its company and destination must stay together."
+  },
+  "Company": {
+   "source": "companies",
+   "fields": [
+    "company",
+    "name"
+   ],
+   "meaning": "A business with one industry in this pilot."
+  },
+  "Industry": {
+   "source": "companies.industry",
+   "fields": [
+    "code"
+   ],
+   "meaning": "Business sector of the expanding company."
+  },
+  "Market": {
+   "source": "expansions.market",
+   "fields": [
+    "code"
+   ],
+   "meaning": "Country entered by that expansion. Residence does not count."
+  },
+  "Policy": {
+   "source": "policies",
+   "fields": [
+    "version",
+    "mentoring_roles",
+    "mentoring_min",
+    "consultation_roles",
+    "consultation_min",
+    "requires_available"
+   ],
+   "meaning": "Current scoped eligibility rule, never a computed result."
+  }
+ },
+ "relations": {
+  "HAS_MEMBER": [
+   "Association",
+   "Member"
+  ],
+  "USES_POLICY": [
+   "Association",
+   "Policy"
+  ],
+  "LED": [
+   "Member",
+   "Expansion"
+  ],
+  "FOR_COMPANY": [
+   "Expansion",
+   "Company"
+  ],
+  "IN_MARKET": [
+   "Expansion",
+   "Market"
+  ],
+  "IN_INDUSTRY": [
+   "Company",
+   "Industry"
+  ]
+ },
+ "vocabulary": {
+  "role": [
+   "mentor",
+   "expert"
+  ],
+  "mode": [
+   "mentoring",
+   "consultation"
+  ],
+  "industry": [
+   "software",
+   "manufacturing"
+  ],
+  "market": {
+   "DE": "Germany",
+   "FR": "France"
+  },
+  "available": {
+   "true": true,
+   "false": false,
+   "unknown": null
+  },
+  "decision": [
+   "eligible",
+   "ineligible",
+   "insufficient",
+   "clarify"
+  ],
+  "clarification_order": [
+   "mode",
+   "industry",
+   "market"
+  ],
+  "precedence": [
+   "request",
+   "role",
+   "years",
+   "unavailable",
+   "experience",
+   "availability_unknown",
+   "history_unknown",
+   "match"
+  ]
+ },
+ "constraints": [
+  "One association per graph",
+  "One policy per scope",
+  "One leader, market and company per event",
+  "One industry per company",
+  "No edge crosses a scope",
+  "Candidate retrieval includes all and only their events and referenced companies"
+ ]
+}

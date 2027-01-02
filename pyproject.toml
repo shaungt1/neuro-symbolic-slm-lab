@@ -37,6 +37,14 @@ explicit = true
 
 [tool.ruff]
 target-version = "py311"
+# An experiment's `extensions/`, `plugins/` and `tests/` are code the lab imports and runs, so they
+# are held to the lab's own standard. `scripts/` is the owner's research tooling, which the lab never
+# imports, and `trash/` holds files an experiment has removed. Both were invisible to ruff until
+# 2 January 2027, because ruff honours .gitignore and an experiment marked to stay on this computer
+# excluded its whole folder; publishing the experiment revealed 114 findings, 90 of them one wildcard
+# import in one script. Reformatting somebody's research scripts to satisfy a linter they never chose
+# is not a fix, so the scope says which code the standard is for instead of quietly lowering it.
+extend-exclude = ["experiments/*/scripts", "experiments/*/trash"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP"]

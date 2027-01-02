@@ -5,7 +5,7 @@
   "label": "Stage 4, 12B, all six capabilities on, development cases",
   "stage": "stage-3-capabilities-around-the",
   "created": "2027-01-02T14:30:59.525760+00:00",
-  "status": "running",
+  "status": "complete",
   "model": "12b",
   "target": {
     "model": "12b",
@@ -121,5 +121,123 @@
   },
   "case_hash": "fe9da4894405c89f73bbed4cd5b34fa6cfc271b4c0514c84cfb701eae39ccb72",
   "prompt_hash": "042ada933833739a35cd3f6e20ee09685826fe09249020fe9cd4afbdbfdde21a",
-  "lock_hash": "ad6dd55ff0edfa69c4dcbd04f45796666507d021d94b72c23fea0351d59d231f"
+  "lock_hash": "ad6dd55ff0edfa69c4dcbd04f45796666507d021d94b72c23fea0351d59d231f",
+  "load_ms": 145215,
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "torch": "2.10.0+cu128",
+      "transformers": "5.27.1",
+      "peft": "0.22.0",
+      "networkx": "3.7",
+      "accelerate": "1.16.0"
+    },
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "placement": {
+    "cuda:0": 6657,
+    "meta": 16055
+  },
+  "remarked": [
+    {
+      "at": "2027-01-02T16:48:03.196604+00:00",
+      "why": "A code fence around an answer was reported in the same field as a reason the answer could not be read, so any model that wrapped its JSON in one scored nought however right it was. The fence is now a remark, and total requires only that the answer could be read.",
+      "moved": [
+        {
+          "id": "case-o1315-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o1315-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o4831-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o4831-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o2148-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o2148-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o9804-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o9804-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o5496-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o5496-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o4978-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o4978-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o7628-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o1763-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o2775-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o2775-1",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o3616-0",
+          "was": false,
+          "now": true
+        },
+        {
+          "id": "case-o3616-1",
+          "was": false,
+          "now": true
+        }
+      ],
+      "code": {
+        "commit": "5de309b0b4bb78d4dc0d2968f16a40106d53cc77",
+        "dirty": true
+      }
+    }
+  ]
 }

@@ -123,5 +123,16 @@
   "placement": {
     "cuda:0": 8859,
     "cpu": 5376
-  }
+  },
+  "remarked": [
+    {
+      "at": "2027-01-02T16:48:24.495266+00:00",
+      "why": "Same re-marking as the 12B run: a code fence is a remark, not a reason the answer could not be read.",
+      "moved": [],
+      "code": {
+        "commit": "5de309b0b4bb78d4dc0d2968f16a40106d53cc77",
+        "dirty": true
+      }
+    }
+  ]
 }

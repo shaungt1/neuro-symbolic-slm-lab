@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from lab import (
     assistant,
+    benchmark,
     grading,
     judges,
     library,
@@ -74,6 +75,45 @@ def test_a_test_marks_the_answer_and_not_the_thinking(fresh):
     e.task.scoring = "meaning"
     assert grading.settle(q, "The city on the Seine", [])["score"] is None
     assert json.dumps(good)
+
+
+def test_a_code_fence_is_a_remark_and_not_a_reason_the_answer_could_not_be_read():
+    """Two different things were being returned down one channel.
+
+    `parse_json` strips a ```json fence and reads what is inside perfectly well, yet it used to
+    report the fence in the same value as "this is not valid JSON". `total` is `ok and not error`,
+    so every fenced answer scored nought however right it was. On 2 January 2027 the 12B with six
+    capabilities answered 18 of 20 questions with every field matching and was reported as 0 of 20.
+    """
+    plain, error, note = grading.parse_json('{"decision": "eligible"}')
+    assert plain == {"decision": "eligible"} and error is None and note is None
+
+    fenced, error, note = grading.parse_json('```json\n{"decision": "eligible"}\n```')
+    assert fenced == {"decision": "eligible"}, "the fence must still be stripped and the JSON read"
+    assert error is None, "a fence is not a reason the answer could not be read"
+    assert note == "Wrapped in a code fence", "but it is still reported, so it can be measured"
+
+    for bad, says in ((".", "not valid JSON"), ('"just text"', "not a JSON object")):
+        found, error, note = grading.parse_json(bad)
+        assert found is None and says in error and note is None
+
+
+def test_a_right_answer_in_a_code_fence_is_marked_right(fresh):
+    """The whole point of the value above: the fence must not cost a correct answer its score."""
+    e = store.load(fresh)
+    e.task.scoring, e.task.fields = "json", ["decision"]
+    q = tasks.Question(dict(id="1", prompt="Is he eligible?", answer={"decision": "eligible"}),
+                       tasks.ExperimentTask(e))  # fmt: skip
+    bare = grading.settle(q, '{"decision": "eligible"}', [])
+    fenced = grading.settle(q, '```json\n{"decision": "eligible"}\n```', [])
+    assert bare["score"] == dict(total=True, content=True)
+    assert fenced["score"] == dict(total=True, content=True), (
+        "A correct answer wrapped in a code fence is still a correct answer. If this fails, the "
+        "headline accuracy of every model that fences its JSON has been set to nought again."
+    )
+    assert fenced["note"] == "Wrapped in a code fence"
+    wrong = grading.settle(q, '```json\n{"decision": "ineligible"}\n```', [])
+    assert wrong["score"] == dict(total=False, content=False), "and a wrong one is still wrong"
 
 
 # --- Statistics, against scipy and scikit-learn
@@ -431,3 +471,55 @@ def test_a_question_set_says_it_can_hold_a_conversation():
     errors, notes, *_ = resources.check_rows("questions", rows)
     assert errors == []
     assert not any("Not used" in n for n in notes), "a field the lab reads is reported as unused"
+
+
+# --- Marking saved answers again
+
+
+def test_saved_answers_can_be_marked_again_without_asking_the_model(fresh):
+    """Finding out that a marking rule was wrong should not cost what the test cost.
+
+    Before this existed the lab could only re-ask the model, which for the 12B of one experiment
+    here is two hours a run, so a wrong rule cost as much to correct as the answers cost to produce.
+    On 2 January 2027 one wrong rule had set a whole run's score to nought.
+    """
+    rid = question_set(fresh, count=10)
+    run = bring(fresh, rid, "handwritten", right=6, count=10)
+    assert run["summary"]["correct"] == 6
+
+    # Nothing has changed, so nothing may move. This is the half that catches a re-marking which
+    # quietly inflates everything it touches.
+    same = benchmark.rescore(run["id"], why="no rule changed")
+    assert same["moved"] == []
+    assert same["summary"]["correct"] == 6
+
+    # What was reported before is kept, so a change of rule can be audited rather than trusted.
+    home, _ = benchmark.find(run["id"])
+    kept = sorted(home.glob("summary-before-*.json"))
+    assert len(kept) == 1
+    assert json.loads(kept[0].read_text("utf8"))["correct"] == 6
+    marked = json.loads((home / "manifest.json").read_text("utf8"))["remarked"]
+    assert len(marked) == 1 and marked[0]["why"] == "no rule changed" and marked[0]["moved"] == []
+
+    # Now a real change: the allowed answers no longer include what the model said.
+    e = store.load(fresh)
+    e.task = store.Task(scoring="label", labels=["true", "false"], positive="true")
+    store.save(e)
+    moved = benchmark.rescore(run["id"], why="the allowed answers changed")
+    assert moved["summary"]["correct"] == 0
+    assert len(moved["moved"]) == 6, "every answer that had been right must be reported as moving"
+    assert all(m["was"] is True and m["now"] is False for m in moved["moved"])
+    assert len(sorted(home.glob("summary-before-*.json"))) == 2
+    assert len(json.loads((home / "manifest.json").read_text("utf8"))["remarked"]) == 2
+
+
+def test_a_running_test_is_not_marked_again(fresh):
+    """Its answers are still being written, so a summary made now would be of half a test."""
+    rid = question_set(fresh, count=10)
+    run = bring(fresh, rid, "handwritten", right=6, count=10)
+    home, _ = benchmark.find(run["id"])
+    manifest = json.loads((home / "manifest.json").read_text("utf8"))
+    manifest["status"] = "running"
+    (home / "manifest.json").write_text(json.dumps(manifest), "utf8")
+    with pytest.raises(ValueError, match="still running"):
+        benchmark.rescore(run["id"])

@@ -167,7 +167,8 @@ def run(opts):
                 out.flush()
                 mark = {True: "right", False: "WRONG", None: "to grade"}[(row["score"] or {}).get("total")]
                 print(f"{i}/{len(cases)} {case.id} {mark} "
-                      f"{time.perf_counter() - began:.1f}s {row['error'] or ''}", flush=True)  # fmt: skip
+                      f"{time.perf_counter() - began:.1f}s {row['error'] or row.get('note') or ''}",
+                      flush=True)  # fmt: skip
                 if failed and i == 1:
                     raise RuntimeError(row["error"])
         manifest["status"] = "complete"
@@ -357,6 +358,54 @@ def again(run_id):
                   optimizations=target.get("optimizations") or [])  # fmt: skip
     values["allow-draft"] = bool(data.get("draft_keys"))
     return data["experiment"], values
+
+
+def rescore(run_id, why=""):
+    """Mark a test's saved answers again with today's rules, without asking the model again.
+
+    A marking rule can be wrong, and finding that out should not cost what the test cost. On
+    2 January 2027 a code fence around an answer was being reported in the same place as "this
+    answer could not be read", so the 12B scored nought on twenty questions it had answered
+    eighteen of correctly. Re-asking that model would have taken two hours; the answers were
+    already on disk. Nothing here touches a model, a prompt or a question.
+
+    What was reported before is kept beside the new summary, and what moved is written into the
+    manifest with the reason and the commit, so a changed rule can be audited instead of trusted.
+    """
+    home, key = find(run_id)
+    manifest = json.loads((home / "manifest.json").read_bytes())
+    if manifest.get("status") == "running":
+        raise ValueError("That test is still running. Let it finish, then mark it again.")
+    rid = manifest.get("set") or ""
+    task = task_for(key).for_set(rid)
+    cases, techniques = {c.id: c for c in task.cases(rid, True)}, manifest.get("techniques") or []
+    file = home / "predictions.jsonl"
+    rows = [json.loads(x) for x in file.read_text("utf8").splitlines() if x.strip()]
+    moved = []
+    for row in rows:
+        case = cases.get(row["id"])
+        if case is None:  # No longer in the set. Its answer is left exactly as it was found.
+            continue
+        was = (row.get("score") or {}).get("total")
+        verdict = grading.settle(case, row["answer"], techniques)
+        failed = row["status"] == "failed"
+        if failed and verdict["score"] is not None:
+            verdict["score"] = {**verdict["score"], "total": False}
+        row.update({k: v for k, v in verdict.items() if k != "error"})
+        if not failed:
+            row["error"] = verdict["error"]
+        if was != (now := (row.get("score") or {}).get("total")):
+            moved.append(dict(id=row["id"], was=was, now=now))
+    stamp = datetime.now(UTC).isoformat()
+    if (old := home / "summary.json").exists():
+        write(home / f"summary-before-{stamp[:19].replace(':', '-')}.json", json.loads(old.read_bytes()))
+    file.write_text("".join(json.dumps(r) + "\n" for r in rows), "utf8")
+    write(home / "summary.json", summarize(task, rows, manifest.get("cases") or len(rows), rid))
+    manifest["remarked"] = [*(manifest.get("remarked") or []),
+                            dict(at=stamp, why=why.strip() or "not stated", moved=moved, code=commit())]  # fmt: skip
+    write(home / "manifest.json", manifest)
+    return dict(id=run_id, answers=len(rows), moved=moved,
+                summary=json.loads((home / "summary.json").read_bytes()))  # fmt: skip
 
 
 def look_at(key, rid, count=5):
@@ -618,6 +667,9 @@ def parser():
     a.add_argument("--csv", action="store_true")
     c = sub.add_parser("compare")
     c.add_argument("ids", nargs="+")
+    s = sub.add_parser("rescore", help="mark a test's saved answers again, without asking the model")
+    s.add_argument("id")
+    s.add_argument("--why", default="", help="why the marking changed. It is written into the test.")
     return p
 
 
@@ -630,6 +682,15 @@ if __name__ == "__main__":
             print(answers_table(args.id).lstrip("\ufeff"), end="")
         elif args.action == "answers":
             print(answers_text(load(args.id, rows=True), args.wrong))
+        elif args.action == "rescore":
+            done = rescore(args.id, args.why)
+            s = done["summary"]
+            print(f"{done['answers']} answers marked again. Right {s['correct']} of {s['graded']}.")
+            for m in done["moved"]:
+                says = {True: "right", False: "wrong", None: "not graded"}
+                print(f"  {m['id']}: {says[m['was']]} -> {says[m['now']]}")
+            if not done["moved"]:
+                print("  Nothing moved.")
         else:
             print(markdown(compare(args.ids)))
     except (ValueError, KeyError, RuntimeError) as e:

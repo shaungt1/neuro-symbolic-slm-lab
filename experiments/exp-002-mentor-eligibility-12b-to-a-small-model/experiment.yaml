@@ -85,7 +85,7 @@ objective: |-
   Nothing else has been run. Stages 2 and 4 to 9 have no measurement, and the 100-case test set has
   never been opened.
 created: '2026-12-31T05:16:53+00:00'
-updated: '2027-01-02T16:36:57+00:00'
+updated: '2027-01-02T16:50:47+00:00'
 models:
 - 12b
 - e4b
@@ -1752,14 +1752,12 @@ stages:
   final: test
   makes: []
   jobs: []
-  result: 'Measured on the 20 development cases only, on 1 January 2027, with no capability switched on.
-    None of the three models produced a single answer with every required part right. Gemma 4 12B: 0 of
-    20 fully right; decision 30%, reason 15%, evidence 65%, a readable answer at all 0%; 460.2 seconds
-    a case. E4B: 0 of 20 fully right; decision 30%, reason 10%, evidence 0%, a readable answer at all
-    65%; 13.3 seconds a case. E2B: 0 of 20 fully right; decision 55%, reason 10%, evidence 5%, a readable
-    answer at all 0%; 16.9 seconds a case. The 100 held-out cases have not been opened. This is the baseline
-    every later stage is held against, and on this evidence the task is not one any of these models does
-    unaided.'
+  result: |-
+    Measured on the 20 development cases on 1 January 2027, re-marked on 2 January after a grading fault was found and fixed. No capability switched on, nothing trained.
+
+    None of the three models answered a single question with every required part right. Gemma 4 12B: 0 of 20, and within that the decision right 6 times, the reason 3 and the cited records 13. E4B: 0 of 20, decision 6, reason 2, records 0. E2B: 0 of 20, decision 11, reason 2, records 1. Each question costs about 470 word pieces to ask.
+
+    The 12B is the interesting one: unaided it already cites the right records 13 times out of 20 and still never assembles a whole correct answer, because it gets the reason right only 3 times. It has the facts and not the rule. E4B and E2B have neither.
   failed: ''
   tried:
   - id: raw-e2b-at-bf16-on-the-20-development-qu
@@ -1856,15 +1854,20 @@ stages:
   makes: []
   jobs: []
   result: |-
-    Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained. Thirteen runs: every model with nothing on, every model with all six on, and E4B with each capability on by itself.
+    Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained, pruned or quantized. Twelve runs: each of the three models with nothing on and with all six capabilities on, plus E4B with each capability alone. Re-marked on the same day after a grading fault was found: a code fence around an answer was being reported in the same field as a reason the answer could not be read, which set the 12B's score to nought on eighteen questions it had answered perfectly. Every run was re-marked from its saved answers, and each one keeps the summary it had before.
 
-    ALL SIX TOGETHER. E4B went from 0 of 20 fully right to 13 of 20. On the same questions it fixed 13 and broke none, which McNemar's test puts at p = 0.0002. Every part improved: decision 30 to 75 per cent, reason 10 to 75, evidence 0 to 75, a readable answer 65 to 95. It cost no time at all — 13.3 seconds a case before, 13.8 after — on five times the prompt and 335 MB more graphics memory. E2B did not follow: still 0 of 20, with the reason up from 10 to 50 per cent and the evidence stuck at 5. The 12B with the capabilities on is running and is hours of work.
+    RESULT, fully-right answers out of 20, with what the six capabilities changed:
+      Gemma 4 12B   0 -> 18   18 fixed, 0 broken, p = 0.0000076, +90 points (61 to 100)
+      E4B           0 -> 14   14 fixed, 0 broken, p = 0.00012,   +70 points (40 to 87)
+      E2B           0 ->  1    1 fixed, 0 broken, p = 1.0,        +5 points (-11 to +20)
 
-    ONE AT A TIME, on E4B. The rule engine is the only capability that reaches the reason and the evidence, and the only one that produces any fully-right answer on its own: 3 of 20, with the reason at 60 per cent. Multi-hop reasoning gives the best decision of any single capability, 75 per cent, for 324 extra word pieces a question. Semantic parsing makes every answer readable, from 65 per cent, for 169 word pieces, and is what makes the rest scoreable. Verification and counterfactual change no answer and are right not to: the first reports and does not rewrite, the second is a measurement over matched pairs. Verification on its own caught all 20 wrong answers with no false alarm.
+    The 12B with the six capabilities around it reaches 18 of 20, above the experiment's 98% target on no measure but well past the 65% floor, and it did not get a single question wrong that it had previously got right. E2B shows no effect at all: one question changed and that is indistinguishable from chance.
 
-    THE FINDING OF THIS STAGE. No single capability comes near thirteen; the best gets three. The gain is what the six do together, which means the capabilities are not additive on this task and no one of them can be credited with the result.
+    ATTRIBUTION, E4B with one capability at a time, out of 20: nothing 0, semantic parsing 0, knowledge graph 0, multi-hop 0, symbolic rules 3, verification 0, counterfactual 0, all six 14. No single capability accounts for the result. Only the symbolic rules do anything alone, and they are the only one that lifts the reason, from 2 to 12. The knowledge graph supplies the person's own records and still scores nought by itself. Whatever produces a whole correct answer is an interaction between the six, and the lab refuses to credit any one of them, which is correct.
 
-    WHAT THIS STAGE STILL CANNOT SAY. It is twenty development cases, not the hundred held out. Nothing here may be reported as a result of this experiment until the final test has run.
+    COST: the six capabilities take a question from about 470 word pieces to about 2,360, five times the prompt. On the 12B a case takes 373 seconds at the median against 300 unaided, on a card too small to hold the model, so part of it streams in per token.
+
+    NOT YET ESTABLISHED: these are the 20 development cases, not the held-out 100. No answer has been checked by a person, so every figure is preliminary. One seed, temperature 0.
   failed: ''
   tried:
   - id: switched-all-six-capabilities-on-at-once
@@ -3099,6 +3102,34 @@ entries:
     be read with that written beside it. Stage 6 trains E4B at 15 GB, which by the same arithmetic does
     not fit a 12 GB card either; that is arithmetic from the file size and will be measured before stage
     6 runs rather than assumed.'
+  by: Claude Opus 5, agent
+  about: []
+- id: note-24
+  at: '2027-01-02T16:50:46+00:00'
+  text: 'Fault found and fixed, 2 January 2027, and it changed the headline result of this experiment.
+    lab/tasks.py set a test''s score as `total = ok and not error`, and `error` came from grading.parse_json,
+    which returned the string ''Wrapped in a code fence'' in the same value it uses for ''The answer is
+    not valid JSON''. A code fence is not a reason an answer could not be read - parse_json strips it
+    and reads the JSON inside perfectly well - but the string is truthy, so any model that wrapped its
+    answer in ```json scored nought however right it was. The 12B with the six capabilities wraps every
+    answer. It answered 18 of 20 questions with every field matching and the lab reported 0 of 20. The
+    run''s own rows had said so all along: `content: true` on 18 of them, `total: false` on all 20, and
+    all five of the verification capability''s checks passing. The fence is now a remark, reported beside
+    the answer and still counted, and `total` requires only that the answer could be read. tests/test_scoring.py
+    holds both halves.'
+  by: Claude Opus 5, agent
+  about: []
+- id: note-25
+  at: '2027-01-02T16:50:47+00:00'
+  text: 'Built, 2 January 2027: `./start.sh benchmark rescore <test>`, which marks a test''s saved answers
+    again with today''s rules without asking the model. There was no way to do this - the lab could only
+    re-ask the model, which for the 12B is two hours a run - so a wrong marking rule cost as much to correct
+    as the test cost to produce. That is the wrong price for finding out you were wrong. It touches no
+    model, no prompt and no question; it keeps the summary that was reported before beside the new one
+    as summary-before-<time>.json; and it writes into the manifest what moved, why, and the commit it
+    ran at. All twelve runs of this experiment were re-marked with it: the 12B with six capabilities went
+    0 to 18, E4B with six went 13 to 14, E2B with six went 0 to 1, and the other nine did not move at
+    all, which is the check that the fix did not simply inflate everything.'
   by: Claude Opus 5, agent
   about: []
 conclusion: ''

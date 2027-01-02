@@ -17,7 +17,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
 - `experiment.description` — Four stages on the owner's own mentor data: the plain 12B, the 12B with neuro-symbolic capabilities, a small model made from it, and E4B with the same capabilities.
 - `experiment.models` — 12b, e4b, e2b
 - `experiment.optimizations` — quantization, pruning, split_embeddings, four_places, kv_q8
-- `experiment.local_only` — yes
+- `experiment.local_only` — no
 - `experiment.wanted` —
 
 ```json
@@ -65,9 +65,9 @@ It lives in this experiment's own folder and never in the shared documentation, 
 ```json
 {
  "metric": "accuracy",
- "floor": null,
- "target": 0.95,
- "max_loss": null
+ "floor": 0.65,
+ "target": 0.98,
+ "max_loss": 0.05
 }
 ```
 
@@ -165,9 +165,9 @@ It lives in this experiment's own folder and never in the shared documentation, 
 ```json
 {
  "metric": "accuracy",
- "floor": null,
- "target": 0.95,
- "max_loss": null
+ "floor": 0.65,
+ "target": 0.98,
+ "max_loss": 0.05
 }
 ```
 
@@ -221,7 +221,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
 ]
 ```
 
-- `experiment.local_only` — yes
+- `experiment.local_only` — no
 
 ## 3. Put the files in
 
@@ -389,7 +389,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
    }
   ],
   "training": {
-   "pipeline": "lora",
+   "pipeline": "qlora",
    "values": {
     "data": "train",
     "rank": 16,
@@ -401,7 +401,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
     "keep-best": true,
     "dropout": 0.05
    },
-   "why": "One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed."
+   "why": "One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind."
   }
  },
  {
@@ -483,7 +483,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
    }
   ],
   "training": {
-   "pipeline": "lora",
+   "pipeline": "qlora",
    "values": {
     "data": "train",
     "rank": 16,
@@ -495,7 +495,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
     "keep-best": true,
     "dropout": 0.05
    },
-   "why": "One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed."
+   "why": "One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind."
   }
  },
  {
@@ -573,7 +573,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
    }
   ],
   "training": {
-   "pipeline": "lora",
+   "pipeline": "qlora",
    "values": {
     "data": "train",
     "rank": 16,
@@ -585,7 +585,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
     "keep-best": true,
     "dropout": 0.05
    },
-   "why": "One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed."
+   "why": "One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind."
   }
  },
  {
@@ -663,7 +663,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
    }
   ],
   "training": {
-   "pipeline": "lora",
+   "pipeline": "qlora",
    "values": {
     "data": "train",
     "rank": 16,
@@ -675,7 +675,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
     "keep-best": true,
     "dropout": 0.05
    },
-   "why": "One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed."
+   "why": "One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind."
   }
  },
  {
@@ -685,7 +685,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
   "description": "Independent code checks the finished answer: its form, the request, the decision and every record it cites. It works from the records and the rules and never sees the right answer.",
   "expected": "It stops answers with a fault, names the fault, and lets right answers through. The answer itself is never changed.",
   "settings": {
-   "after": "stop there"
+   "after": "run the other checks too"
   },
   "uses": {
    "checks": "answer-checks",
@@ -761,7 +761,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
    }
   ],
   "training": {
-   "pipeline": "lora",
+   "pipeline": "qlora",
    "values": {
     "data": "train",
     "rank": 16,
@@ -773,7 +773,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
     "keep-best": true,
     "dropout": 0.05
    },
-   "why": "One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed."
+   "why": "One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind."
   }
  },
  {
@@ -832,7 +832,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
    }
   ],
   "training": {
-   "pipeline": "lora",
+   "pipeline": "qlora",
    "values": {
     "data": "train",
     "rank": 16,
@@ -844,14 +844,14 @@ It lives in this experiment's own folder and never in the shared documentation, 
     "keep-best": true,
     "dropout": 0.05
    },
-   "why": "One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed."
+   "why": "One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind."
   }
  },
  {
   "id": "self_consistency",
   "kind": "self_consistency",
   "name": "Majority vote",
-  "description": "",
+  "description": "Asks the same question several times and keeps the answer that comes back most often. It needs nothing but the question and more than one attempt, and it produces one answer plus how much the attempts agreed. It helps where a model is nearly right but unsteady, turning a coin-flip into the answer it gives most of the time. It costs one model call for every extra attempt and changes nothing about the prompt, so five attempts cost five times the time and five times the money for one answer. It cannot help where the model is confidently wrong, because the wrong answer is then also the most common one, and it hides a real disagreement behind a majority. This is a general method with a parameter, not a neuro-symbolic one.",
   "expected": "",
   "settings": {
    "answers": 5,
@@ -884,8 +884,8 @@ It lives in this experiment's own folder and never in the shared documentation, 
   - *step*, a note for people — **Step 4**: Leave a field empty when it is not settled, and ask for the first empty one.
   - *metric*, a note for people — **All three fields right**: request_understood
   - *metric*, a note for people — **Context and corrections**: group:context
-- Also taught to the model, with **lora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
-  - Why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed.
+- Also taught to the model, with **qlora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
+  - Why: One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind.
 - Kept apart: never training full, distill — The plan is one shared adapter for each model, so the weights of the model itself stay as they are.
 
 ### 2. Knowledge graph and ontology
@@ -903,8 +903,8 @@ It lives in this experiment's own folder and never in the shared documentation, 
   - *step*, a note for people — **Step 4**: Explain each kind of thing and each link with the ontology.
   - *metric*, a note for people — **Right records cited**: evidence
   - *metric*, a note for people — **Questions about links**: group:links
-- Also taught to the model, with **lora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
-  - Why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed.
+- Also taught to the model, with **qlora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
+  - Why: One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind.
 - Kept apart: never training full, distill — The plan is one shared adapter for each model, so the weights of the model itself stay as they are.
 
 ### 3. Multi-hop reasoning
@@ -922,8 +922,8 @@ It lives in this experiment's own folder and never in the shared documentation, 
   - *step*, a note for people — **Step 4**: Accept only a chain that holds both the industry and the market.
   - *metric*, a note for people — **Questions about links**: group:links
   - *metric*, a note for people — **Notices a changed link**: pairs_change
-- Also taught to the model, with **lora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
-  - Why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed.
+- Also taught to the model, with **qlora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
+  - Why: One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind.
 - Kept apart: never training full, distill — The plan is one shared adapter for each model, so the weights of the model itself stay as they are.
 
 ### 4. Symbolic rule reasoning
@@ -941,8 +941,8 @@ It lives in this experiment's own folder and never in the shared documentation, 
   - *step*, a note for people — **Step 4**: Name the rule that decided and the records that prove it.
   - *metric*, a note for people — **Decision with the rules**: assisted_decision
   - *metric*, a note for people — **Questions about policy**: group:policy
-- Also taught to the model, with **lora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
-  - Why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed.
+- Also taught to the model, with **qlora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
+  - Why: One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind.
 - Kept apart: never training full, distill — The plan is one shared adapter for each model, so the weights of the model itself stay as they are.
 
 ### 5. Symbolic verification
@@ -952,7 +952,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
 - What you expect it to change: It stops answers with a fault, names the fault, and lets right answers through. The answer itself is never changed.
 - Where to find it: neuro-symbolic, metacognitive
 - Files it reads: *checks* → `answer-checks`, *rules* → `eligibility-rules`, *schema* → `prediction-schema`, *vocabulary* → `vocabulary`, *exam* → `verifier`
-- Properties: after = `stop there`
+- Properties: after = `run the other checks too`
 - Your own additions, 7 of them:
   - *step*, a note for people — **Step 1**: Check the form.
   - *step*, a note for people — **Step 2**: Check the request.
@@ -961,8 +961,8 @@ It lives in this experiment's own folder and never in the shared documentation, 
   - *metric*, a note for people — **Wrong answers stopped**: wrong_blocked
   - *metric*, a note for people — **Right answers stopped**: correct_blocked
   - *metric*, a note for people — **Right form**: valid_format
-- Also taught to the model, with **lora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
-  - Why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed.
+- Also taught to the model, with **qlora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
+  - Why: One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind.
 - Kept apart: never training full, distill — The plan is one shared adapter for each model, so the weights of the model itself stay as they are.
 
 ### 6. Counterfactual reasoning
@@ -977,14 +977,14 @@ It lives in this experiment's own folder and never in the shared documentation, 
   - *step*, a note for people — **Step 2**: Give the point only when both answers are right.
   - *metric*, a note for people — **Notices what matters**: pairs_change
   - *metric*, a note for people — **Ignores what does not**: pairs_stable
-- Also taught to the model, with **lora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
-  - Why: One shared LoRA adapter teaches all six capabilities from the same reviewed examples, as the plan asks. The original model is never changed.
+- Also taught to the model, with **qlora**: data = `train`, rank = `16`, targets = `all_attention`, epochs = `3`, lr = `0.0001`, accumulate = `4`, validation = `0.1`, keep-best = `True`, dropout = `0.05`
+  - Why: One shared adapter teaches all six capabilities from the same reviewed examples, as the plan asks, and the original model is never changed. QLoRA rather than LoRA because LoRA holds the model at full precision on the card: the 12B is 23 GB of weights and the card is 12 GB, so stage 5 could not start. QLoRA keeps the frozen model at four bits and trains the adapter against that, which fits. The plan allows it. The cost is a slightly lower ceiling, because the adapter learns against a quantized copy rather than the real weights, and that is written here so the result is read with it in mind.
 - Kept apart: never training full, distill — The plan is one shared adapter for each model, so the weights of the model itself stay as they are.
 
 ### Majority vote
 
 - Method: **Majority vote** (`self_consistency`)
-- What it should do here: —
+- What it should do here: Asks the same question several times and keeps the answer that comes back most often. It needs nothing but the question and more than one attempt, and it produces one answer plus how much the attempts agreed. It helps where a model is nearly right but unsteady, turning a coin-flip into the answer it gives most of the time. It costs one model call for every extra attempt and changes nothing about the prompt, so five attempts cost five times the time and five times the money for one answer. It cannot help where the model is confidently wrong, because the wrong answer is then also the most common one, and it hides a real disagreement behind a majority. This is a general method with a parameter, not a neuro-symbolic one.
 - What you expect it to change: —
 - Where to find it: —
 - Properties: answers = `5`, temperature = `0.7`
@@ -1830,7 +1830,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
   "final": "test",
   "makes": [],
   "jobs": [],
-  "result": "Measured on the 20 development cases only, on 1 January 2027, with no capability switched on. None of the three models produced a single answer with every required part right. Gemma 4 12B: 0 of 20 fully right; decision 30%, reason 15%, evidence 65%, a readable answer at all 0%; 460.2 seconds a case. E4B: 0 of 20 fully right; decision 30%, reason 10%, evidence 0%, a readable answer at all 65%; 13.3 seconds a case. E2B: 0 of 20 fully right; decision 55%, reason 10%, evidence 5%, a readable answer at all 0%; 16.9 seconds a case. The 100 held-out cases have not been opened. This is the baseline every later stage is held against, and on this evidence the task is not one any of these models does unaided.",
+  "result": "Measured on the 20 development cases on 1 January 2027, re-marked on 2 January after a grading fault was found and fixed. No capability switched on, nothing trained.\n\nNone of the three models answered a single question with every required part right. Gemma 4 12B: 0 of 20, and within that the decision right 6 times, the reason 3 and the cited records 13. E4B: 0 of 20, decision 6, reason 2, records 0. E2B: 0 of 20, decision 11, reason 2, records 1. Each question costs about 470 word pieces to ask.\n\nThe 12B is the interesting one: unaided it already cites the right records 13 times out of 20 and still never assembles a whole correct answer, because it gets the reason right only 3 times. It has the facts and not the rule. E4B and E2B have neither.",
   "failed": "",
   "tried": [
    {
@@ -1917,7 +1917,7 @@ It lives in this experiment's own folder and never in the shared documentation, 
   "final": "test",
   "makes": [],
   "jobs": [],
-  "result": "Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained. Thirteen runs: every model with nothing on, every model with all six on, and E4B with each capability on by itself.\n\nALL SIX TOGETHER. E4B went from 0 of 20 fully right to 13 of 20. On the same questions it fixed 13 and broke none, which McNemar's test puts at p = 0.0002. Every part improved: decision 30 to 75 per cent, reason 10 to 75, evidence 0 to 75, a readable answer 65 to 95. It cost no time at all — 13.3 seconds a case before, 13.8 after — on five times the prompt and 335 MB more graphics memory. E2B did not follow: still 0 of 20, with the reason up from 10 to 50 per cent and the evidence stuck at 5. The 12B with the capabilities on is running and is hours of work.\n\nONE AT A TIME, on E4B. The rule engine is the only capability that reaches the reason and the evidence, and the only one that produces any fully-right answer on its own: 3 of 20, with the reason at 60 per cent. Multi-hop reasoning gives the best decision of any single capability, 75 per cent, for 324 extra word pieces a question. Semantic parsing makes every answer readable, from 65 per cent, for 169 word pieces, and is what makes the rest scoreable. Verification and counterfactual change no answer and are right not to: the first reports and does not rewrite, the second is a measurement over matched pairs. Verification on its own caught all 20 wrong answers with no false alarm.\n\nTHE FINDING OF THIS STAGE. No single capability comes near thirteen; the best gets three. The gain is what the six do together, which means the capabilities are not additive on this task and no one of them can be credited with the result.\n\nWHAT THIS STAGE STILL CANNOT SAY. It is twenty development cases, not the hundred held out. Nothing here may be reported as a result of this experiment until the final test has run.",
+  "result": "Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained, pruned or quantized. Twelve runs: each of the three models with nothing on and with all six capabilities on, plus E4B with each capability alone. Re-marked on the same day after a grading fault was found: a code fence around an answer was being reported in the same field as a reason the answer could not be read, which set the 12B's score to nought on eighteen questions it had answered perfectly. Every run was re-marked from its saved answers, and each one keeps the summary it had before.\n\nRESULT, fully-right answers out of 20, with what the six capabilities changed:\n  Gemma 4 12B   0 -> 18   18 fixed, 0 broken, p = 0.0000076, +90 points (61 to 100)\n  E4B           0 -> 14   14 fixed, 0 broken, p = 0.00012,   +70 points (40 to 87)\n  E2B           0 ->  1    1 fixed, 0 broken, p = 1.0,        +5 points (-11 to +20)\n\nThe 12B with the six capabilities around it reaches 18 of 20, above the experiment's 98% target on no measure but well past the 65% floor, and it did not get a single question wrong that it had previously got right. E2B shows no effect at all: one question changed and that is indistinguishable from chance.\n\nATTRIBUTION, E4B with one capability at a time, out of 20: nothing 0, semantic parsing 0, knowledge graph 0, multi-hop 0, symbolic rules 3, verification 0, counterfactual 0, all six 14. No single capability accounts for the result. Only the symbolic rules do anything alone, and they are the only one that lifts the reason, from 2 to 12. The knowledge graph supplies the person's own records and still scores nought by itself. Whatever produces a whole correct answer is an interaction between the six, and the lab refuses to credit any one of them, which is correct.\n\nCOST: the six capabilities take a question from about 470 word pieces to about 2,360, five times the prompt. On the 12B a case takes 373 seconds at the median against 300 unaided, on a card too small to hold the model, so part of it streams in per token.\n\nNOT YET ESTABLISHED: these are the 20 development cases, not the held-out 100. No answer has been checked by a person, so every figure is preliminary. One seed, temperature 0.",
   "failed": "",
   "tried": [
    {
@@ -2195,19 +2195,28 @@ For each stage, in this order:
    - 4 written down as tried, 2 of them kept
 3. **Stage 3 — What the raw models can already do** — models 12b, e4b, e2b · left as it is · bf16 · practises on development, finally tested on test · capabilities none
    - What it is for: Every model unchanged, same instruction, same format, same conversation. This says which capabilities are worth adding at all, and is what every later stage is held against.
-   - What came of it: Measured on the 20 development cases only, on 1 January 2027, with no capability switched on. None of the three models produced a single answer with every required part right. Gemma 4 12B: 0 of 20 fully right; decision 30%, reason 15%, evidence 65%, a readable answer at all 0%; 460.2 seconds a case. E4B: 0 of 20 fully right; decision 30%, reason 10%, evidence 0%, a readable answer at all 65%; 13.3 seconds a case. E2B: 0 of 20 fully right; decision 55%, reason 10%, evidence 5%, a readable answer at all 0%; 16.9 seconds a case. The 100 held-out cases have not been opened. This is the baseline every later stage is held against, and on this evidence the task is not one any of these models does unaided.
+   - What came of it: Measured on the 20 development cases on 1 January 2027, re-marked on 2 January after a grading fault was found and fixed. No capability switched on, nothing trained.
+
+None of the three models answered a single question with every required part right. Gemma 4 12B: 0 of 20, and within that the decision right 6 times, the reason 3 and the cited records 13. E4B: 0 of 20, decision 6, reason 2, records 0. E2B: 0 of 20, decision 11, reason 2, records 1. Each question costs about 470 word pieces to ask.
+
+The 12B is the interesting one: unaided it already cites the right records 13 times out of 20 and still never assembles a whole correct answer, because it gets the reason right only 3 times. It has the facts and not the rule. E4B and E2B have neither.
    - 4 written down as tried, 4 of them kept
 4. **Stage 4 — Capabilities around the model, no training** — models 12b, e4b, e2b · left as it is · bf16 · practises on development, finally tested on test · capabilities 1-semantic-parsing-and-context, 2-knowledge-graph-and-ontology, 3-multi-hop-reasoning, 4-symbolic-rule-reasoning, 5-symbolic-verification, 6-counterfactual-reasoning
    - What it is for: Add the capabilities without touching a weight, one at a time and together. Separates what the software did from what the model did.
-   - What came of it: Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained. Thirteen runs: every model with nothing on, every model with all six on, and E4B with each capability on by itself.
+   - What came of it: Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained, pruned or quantized. Twelve runs: each of the three models with nothing on and with all six capabilities on, plus E4B with each capability alone. Re-marked on the same day after a grading fault was found: a code fence around an answer was being reported in the same field as a reason the answer could not be read, which set the 12B's score to nought on eighteen questions it had answered perfectly. Every run was re-marked from its saved answers, and each one keeps the summary it had before.
 
-ALL SIX TOGETHER. E4B went from 0 of 20 fully right to 13 of 20. On the same questions it fixed 13 and broke none, which McNemar's test puts at p = 0.0002. Every part improved: decision 30 to 75 per cent, reason 10 to 75, evidence 0 to 75, a readable answer 65 to 95. It cost no time at all — 13.3 seconds a case before, 13.8 after — on five times the prompt and 335 MB more graphics memory. E2B did not follow: still 0 of 20, with the reason up from 10 to 50 per cent and the evidence stuck at 5. The 12B with the capabilities on is running and is hours of work.
+RESULT, fully-right answers out of 20, with what the six capabilities changed:
+  Gemma 4 12B   0 -> 18   18 fixed, 0 broken, p = 0.0000076, +90 points (61 to 100)
+  E4B           0 -> 14   14 fixed, 0 broken, p = 0.00012,   +70 points (40 to 87)
+  E2B           0 ->  1    1 fixed, 0 broken, p = 1.0,        +5 points (-11 to +20)
 
-ONE AT A TIME, on E4B. The rule engine is the only capability that reaches the reason and the evidence, and the only one that produces any fully-right answer on its own: 3 of 20, with the reason at 60 per cent. Multi-hop reasoning gives the best decision of any single capability, 75 per cent, for 324 extra word pieces a question. Semantic parsing makes every answer readable, from 65 per cent, for 169 word pieces, and is what makes the rest scoreable. Verification and counterfactual change no answer and are right not to: the first reports and does not rewrite, the second is a measurement over matched pairs. Verification on its own caught all 20 wrong answers with no false alarm.
+The 12B with the six capabilities around it reaches 18 of 20, above the experiment's 98% target on no measure but well past the 65% floor, and it did not get a single question wrong that it had previously got right. E2B shows no effect at all: one question changed and that is indistinguishable from chance.
 
-THE FINDING OF THIS STAGE. No single capability comes near thirteen; the best gets three. The gain is what the six do together, which means the capabilities are not additive on this task and no one of them can be credited with the result.
+ATTRIBUTION, E4B with one capability at a time, out of 20: nothing 0, semantic parsing 0, knowledge graph 0, multi-hop 0, symbolic rules 3, verification 0, counterfactual 0, all six 14. No single capability accounts for the result. Only the symbolic rules do anything alone, and they are the only one that lifts the reason, from 2 to 12. The knowledge graph supplies the person's own records and still scores nought by itself. Whatever produces a whole correct answer is an interaction between the six, and the lab refuses to credit any one of them, which is correct.
 
-WHAT THIS STAGE STILL CANNOT SAY. It is twenty development cases, not the hundred held out. Nothing here may be reported as a result of this experiment until the final test has run.
+COST: the six capabilities take a question from about 470 word pieces to about 2,360, five times the prompt. On the 12B a case takes 373 seconds at the median against 300 unaided, on a card too small to hold the model, so part of it streams in per token.
+
+NOT YET ESTABLISHED: these are the 20 development cases, not the held-out 100. No answer has been checked by a person, so every figure is preliminary. One seed, temperature 0.
    - 3 written down as tried, 2 of them kept
 5. **Stage 5 — Adapt the large model, one shared adapter** — models 12b · changed · bf16 · practises on development, finally tested on test · capabilities 1-semantic-parsing-and-context, 2-knowledge-graph-and-ontology, 3-multi-hop-reasoning, 4-symbolic-rule-reasoning, 5-symbolic-verification, 6-counterfactual-reasoning
    - What it is for: One adapter for the model, not one per capability. The result of this stage is the reference ceiling: the best the experiment achieves, and what every smaller model is measured against.
@@ -2236,19 +2245,28 @@ For each stage, in this order:
    - 4 written down as tried, 2 of them kept
 3. **Stage 3 — What the raw models can already do** — models 12b, e4b, e2b · left as it is · bf16 · practises on development, finally tested on test · capabilities none
    - What it is for: Every model unchanged, same instruction, same format, same conversation. This says which capabilities are worth adding at all, and is what every later stage is held against.
-   - What came of it: Measured on the 20 development cases only, on 1 January 2027, with no capability switched on. None of the three models produced a single answer with every required part right. Gemma 4 12B: 0 of 20 fully right; decision 30%, reason 15%, evidence 65%, a readable answer at all 0%; 460.2 seconds a case. E4B: 0 of 20 fully right; decision 30%, reason 10%, evidence 0%, a readable answer at all 65%; 13.3 seconds a case. E2B: 0 of 20 fully right; decision 55%, reason 10%, evidence 5%, a readable answer at all 0%; 16.9 seconds a case. The 100 held-out cases have not been opened. This is the baseline every later stage is held against, and on this evidence the task is not one any of these models does unaided.
+   - What came of it: Measured on the 20 development cases on 1 January 2027, re-marked on 2 January after a grading fault was found and fixed. No capability switched on, nothing trained.
+
+None of the three models answered a single question with every required part right. Gemma 4 12B: 0 of 20, and within that the decision right 6 times, the reason 3 and the cited records 13. E4B: 0 of 20, decision 6, reason 2, records 0. E2B: 0 of 20, decision 11, reason 2, records 1. Each question costs about 470 word pieces to ask.
+
+The 12B is the interesting one: unaided it already cites the right records 13 times out of 20 and still never assembles a whole correct answer, because it gets the reason right only 3 times. It has the facts and not the rule. E4B and E2B have neither.
    - 4 written down as tried, 4 of them kept
 4. **Stage 4 — Capabilities around the model, no training** — models 12b, e4b, e2b · left as it is · bf16 · practises on development, finally tested on test · capabilities 1-semantic-parsing-and-context, 2-knowledge-graph-and-ontology, 3-multi-hop-reasoning, 4-symbolic-rule-reasoning, 5-symbolic-verification, 6-counterfactual-reasoning
    - What it is for: Add the capabilities without touching a weight, one at a time and together. Separates what the software did from what the model did.
-   - What came of it: Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained. Thirteen runs: every model with nothing on, every model with all six on, and E4B with each capability on by itself.
+   - What came of it: Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained, pruned or quantized. Twelve runs: each of the three models with nothing on and with all six capabilities on, plus E4B with each capability alone. Re-marked on the same day after a grading fault was found: a code fence around an answer was being reported in the same field as a reason the answer could not be read, which set the 12B's score to nought on eighteen questions it had answered perfectly. Every run was re-marked from its saved answers, and each one keeps the summary it had before.
 
-ALL SIX TOGETHER. E4B went from 0 of 20 fully right to 13 of 20. On the same questions it fixed 13 and broke none, which McNemar's test puts at p = 0.0002. Every part improved: decision 30 to 75 per cent, reason 10 to 75, evidence 0 to 75, a readable answer 65 to 95. It cost no time at all — 13.3 seconds a case before, 13.8 after — on five times the prompt and 335 MB more graphics memory. E2B did not follow: still 0 of 20, with the reason up from 10 to 50 per cent and the evidence stuck at 5. The 12B with the capabilities on is running and is hours of work.
+RESULT, fully-right answers out of 20, with what the six capabilities changed:
+  Gemma 4 12B   0 -> 18   18 fixed, 0 broken, p = 0.0000076, +90 points (61 to 100)
+  E4B           0 -> 14   14 fixed, 0 broken, p = 0.00012,   +70 points (40 to 87)
+  E2B           0 ->  1    1 fixed, 0 broken, p = 1.0,        +5 points (-11 to +20)
 
-ONE AT A TIME, on E4B. The rule engine is the only capability that reaches the reason and the evidence, and the only one that produces any fully-right answer on its own: 3 of 20, with the reason at 60 per cent. Multi-hop reasoning gives the best decision of any single capability, 75 per cent, for 324 extra word pieces a question. Semantic parsing makes every answer readable, from 65 per cent, for 169 word pieces, and is what makes the rest scoreable. Verification and counterfactual change no answer and are right not to: the first reports and does not rewrite, the second is a measurement over matched pairs. Verification on its own caught all 20 wrong answers with no false alarm.
+The 12B with the six capabilities around it reaches 18 of 20, above the experiment's 98% target on no measure but well past the 65% floor, and it did not get a single question wrong that it had previously got right. E2B shows no effect at all: one question changed and that is indistinguishable from chance.
 
-THE FINDING OF THIS STAGE. No single capability comes near thirteen; the best gets three. The gain is what the six do together, which means the capabilities are not additive on this task and no one of them can be credited with the result.
+ATTRIBUTION, E4B with one capability at a time, out of 20: nothing 0, semantic parsing 0, knowledge graph 0, multi-hop 0, symbolic rules 3, verification 0, counterfactual 0, all six 14. No single capability accounts for the result. Only the symbolic rules do anything alone, and they are the only one that lifts the reason, from 2 to 12. The knowledge graph supplies the person's own records and still scores nought by itself. Whatever produces a whole correct answer is an interaction between the six, and the lab refuses to credit any one of them, which is correct.
 
-WHAT THIS STAGE STILL CANNOT SAY. It is twenty development cases, not the hundred held out. Nothing here may be reported as a result of this experiment until the final test has run.
+COST: the six capabilities take a question from about 470 word pieces to about 2,360, five times the prompt. On the 12B a case takes 373 seconds at the median against 300 unaided, on a card too small to hold the model, so part of it streams in per token.
+
+NOT YET ESTABLISHED: these are the 20 development cases, not the held-out 100. No answer has been checked by a person, so every figure is preliminary. One seed, temperature 0.
    - 3 written down as tried, 2 of them kept
 5. **Stage 5 — Adapt the large model, one shared adapter** — models 12b · changed · bf16 · practises on development, finally tested on test · capabilities 1-semantic-parsing-and-context, 2-knowledge-graph-and-ontology, 3-multi-hop-reasoning, 4-symbolic-rule-reasoning, 5-symbolic-verification, 6-counterfactual-reasoning
    - What it is for: One adapter for the model, not one per capability. The result of this stage is the reference ceiling: the best the experiment achieves, and what every smaller model is measured against.
@@ -2318,19 +2336,28 @@ For each stage, in this order:
    - 4 written down as tried, 2 of them kept
 3. **Stage 3 — What the raw models can already do** — models 12b, e4b, e2b · left as it is · bf16 · practises on development, finally tested on test · capabilities none
    - What it is for: Every model unchanged, same instruction, same format, same conversation. This says which capabilities are worth adding at all, and is what every later stage is held against.
-   - What came of it: Measured on the 20 development cases only, on 1 January 2027, with no capability switched on. None of the three models produced a single answer with every required part right. Gemma 4 12B: 0 of 20 fully right; decision 30%, reason 15%, evidence 65%, a readable answer at all 0%; 460.2 seconds a case. E4B: 0 of 20 fully right; decision 30%, reason 10%, evidence 0%, a readable answer at all 65%; 13.3 seconds a case. E2B: 0 of 20 fully right; decision 55%, reason 10%, evidence 5%, a readable answer at all 0%; 16.9 seconds a case. The 100 held-out cases have not been opened. This is the baseline every later stage is held against, and on this evidence the task is not one any of these models does unaided.
+   - What came of it: Measured on the 20 development cases on 1 January 2027, re-marked on 2 January after a grading fault was found and fixed. No capability switched on, nothing trained.
+
+None of the three models answered a single question with every required part right. Gemma 4 12B: 0 of 20, and within that the decision right 6 times, the reason 3 and the cited records 13. E4B: 0 of 20, decision 6, reason 2, records 0. E2B: 0 of 20, decision 11, reason 2, records 1. Each question costs about 470 word pieces to ask.
+
+The 12B is the interesting one: unaided it already cites the right records 13 times out of 20 and still never assembles a whole correct answer, because it gets the reason right only 3 times. It has the facts and not the rule. E4B and E2B have neither.
    - 4 written down as tried, 4 of them kept
 4. **Stage 4 — Capabilities around the model, no training** — models 12b, e4b, e2b · left as it is · bf16 · practises on development, finally tested on test · capabilities 1-semantic-parsing-and-context, 2-knowledge-graph-and-ontology, 3-multi-hop-reasoning, 4-symbolic-rule-reasoning, 5-symbolic-verification, 6-counterfactual-reasoning
    - What it is for: Add the capabilities without touching a weight, one at a time and together. Separates what the software did from what the model did.
-   - What came of it: Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained. Thirteen runs: every model with nothing on, every model with all six on, and E4B with each capability on by itself.
+   - What came of it: Measured on the 20 development cases on 2 January 2027. Inference only; nothing was trained, pruned or quantized. Twelve runs: each of the three models with nothing on and with all six capabilities on, plus E4B with each capability alone. Re-marked on the same day after a grading fault was found: a code fence around an answer was being reported in the same field as a reason the answer could not be read, which set the 12B's score to nought on eighteen questions it had answered perfectly. Every run was re-marked from its saved answers, and each one keeps the summary it had before.
 
-ALL SIX TOGETHER. E4B went from 0 of 20 fully right to 13 of 20. On the same questions it fixed 13 and broke none, which McNemar's test puts at p = 0.0002. Every part improved: decision 30 to 75 per cent, reason 10 to 75, evidence 0 to 75, a readable answer 65 to 95. It cost no time at all — 13.3 seconds a case before, 13.8 after — on five times the prompt and 335 MB more graphics memory. E2B did not follow: still 0 of 20, with the reason up from 10 to 50 per cent and the evidence stuck at 5. The 12B with the capabilities on is running and is hours of work.
+RESULT, fully-right answers out of 20, with what the six capabilities changed:
+  Gemma 4 12B   0 -> 18   18 fixed, 0 broken, p = 0.0000076, +90 points (61 to 100)
+  E4B           0 -> 14   14 fixed, 0 broken, p = 0.00012,   +70 points (40 to 87)
+  E2B           0 ->  1    1 fixed, 0 broken, p = 1.0,        +5 points (-11 to +20)
 
-ONE AT A TIME, on E4B. The rule engine is the only capability that reaches the reason and the evidence, and the only one that produces any fully-right answer on its own: 3 of 20, with the reason at 60 per cent. Multi-hop reasoning gives the best decision of any single capability, 75 per cent, for 324 extra word pieces a question. Semantic parsing makes every answer readable, from 65 per cent, for 169 word pieces, and is what makes the rest scoreable. Verification and counterfactual change no answer and are right not to: the first reports and does not rewrite, the second is a measurement over matched pairs. Verification on its own caught all 20 wrong answers with no false alarm.
+The 12B with the six capabilities around it reaches 18 of 20, above the experiment's 98% target on no measure but well past the 65% floor, and it did not get a single question wrong that it had previously got right. E2B shows no effect at all: one question changed and that is indistinguishable from chance.
 
-THE FINDING OF THIS STAGE. No single capability comes near thirteen; the best gets three. The gain is what the six do together, which means the capabilities are not additive on this task and no one of them can be credited with the result.
+ATTRIBUTION, E4B with one capability at a time, out of 20: nothing 0, semantic parsing 0, knowledge graph 0, multi-hop 0, symbolic rules 3, verification 0, counterfactual 0, all six 14. No single capability accounts for the result. Only the symbolic rules do anything alone, and they are the only one that lifts the reason, from 2 to 12. The knowledge graph supplies the person's own records and still scores nought by itself. Whatever produces a whole correct answer is an interaction between the six, and the lab refuses to credit any one of them, which is correct.
 
-WHAT THIS STAGE STILL CANNOT SAY. It is twenty development cases, not the hundred held out. Nothing here may be reported as a result of this experiment until the final test has run.
+COST: the six capabilities take a question from about 470 word pieces to about 2,360, five times the prompt. On the 12B a case takes 373 seconds at the median against 300 unaided, on a card too small to hold the model, so part of it streams in per token.
+
+NOT YET ESTABLISHED: these are the 20 development cases, not the held-out 100. No answer has been checked by a person, so every figure is preliminary. One seed, temperature 0.
    - 3 written down as tried, 2 of them kept
 5. **Stage 5 — Adapt the large model, one shared adapter** — models 12b · changed · bf16 · practises on development, finally tested on test · capabilities 1-semantic-parsing-and-context, 2-knowledge-graph-and-ontology, 3-multi-hop-reasoning, 4-symbolic-rule-reasoning, 5-symbolic-verification, 6-counterfactual-reasoning
    - What it is for: One adapter for the model, not one per capability. The result of this stage is the reference ceiling: the best the experiment achieves, and what every smaller model is measured against.

@@ -75,10 +75,11 @@ class Question:
         return ok, found["labels"], found["why"]
 
     def judge(self, answer, ids):
-        prediction, error = parse_json(answer)
+        prediction, error, note = parse_json(answer)
         wants_json = self.task.spec.scoring == "json"
         result = dict(prediction=prediction if prediction is not None else answer.strip(),
-                      error=error if wants_json else None, checks=[], score=None)  # fmt: skip
+                      error=error if wants_json else None, note=note if wants_json else None,
+                      checks=[], score=None)  # fmt: skip
         for t in self.select(ids):
             extra = (t.after(self, prediction, answer) if isinstance(t, capabilities.Verification)
                      else t.after(self, prediction)) or {}  # fmt: skip
@@ -88,6 +89,11 @@ class Question:
         if why:
             result["why"] = why
         if ok is not None:
+            # `content` is whether the answer said the right thing; `total` also requires that it
+            # could be read at all. Only a reason it could not be read belongs in `error`. A code
+            # fence used to arrive there too, which meant a model that wrapped its JSON in one
+            # scored nought however right it was: on 2 January 2027 the 12B with six capabilities
+            # answered 18 of 20 questions perfectly and this line reported 0 of 20.
             result["score"] = dict(total=ok and not result["error"], content=ok)
             result["expected"] = self.key
         elif self.key is not None:

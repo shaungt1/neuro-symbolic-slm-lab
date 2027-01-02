@@ -54,15 +54,22 @@ def amount(text):
 
 
 def parse_json(text):
-    """The JSON object in an answer, and a format error if anything surrounds it."""
+    """The JSON object in an answer, what stopped it being read, and a remark about how it arrived.
+
+    Three values, because two kinds of thing were being returned down one channel and a model that
+    fenced its answer was marked as having failed to produce one. The error is only ever a reason the
+    answer could not be read. A code fence is not that: this function strips it and reads the JSON
+    inside perfectly well, so it comes back as a remark, to be reported beside the answer and counted
+    as its own measure rather than silently standing in for a wrong answer.
+    """
     fence = re.fullmatch(r"\s*```(?:json)?\s*\n(.*?)\n?\s*```\s*", text, re.S)
     try:
         found = json.loads(fence[1] if fence else text.strip())
     except (ValueError, RecursionError):
-        return None, "The answer is not valid JSON"
+        return None, "The answer is not valid JSON", None
     if not isinstance(found, dict):
-        return None, "The answer is not a JSON object"
-    return found, "Wrapped in a code fence" if fence else None
+        return None, "The answer is not a JSON object", None
+    return found, None, "Wrapped in a code fence" if fence else None
 
 
 def equal(said, gold):
@@ -91,7 +98,7 @@ def gist(answer, spec=None):
     if method == "label":
         label, _ = named(said, spec.labels)
         return None if label == "unclear" else label
-    found, _ = parse_json(said)
+    found, _, _ = parse_json(said)
     if found is not None:
         fields = getattr(spec, "fields", None) or sorted(found)
         return json.dumps([[f, sorted(map(resources.as_text, v)) if isinstance(v := found.get(f), list) else v] for f in fields],
@@ -157,7 +164,7 @@ def grade(answer, key, method="exact", accept=(), labels=(), fields=(), label_fi
     golds = [a if isinstance(a, dict) else parse_json(resources.as_text(a))[0] for a in (key, *(accept or []))]
     if None in golds:
         raise ValueError("The expected answer is not a JSON object")
-    said_json, error = parse_json(said)
+    said_json, error, _ = parse_json(said)
 
     def differs(gold):
         return [f for f in fields or list(gold) if not equal((said_json or {}).get(f), gold.get(f))]

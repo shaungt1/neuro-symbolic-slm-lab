@@ -38,9 +38,9 @@
       "rate": 0.0
     },
     "valid": {
-      "hits": 0,
+      "hits": 20,
       "total": 20,
-      "rate": 0.0
+      "rate": 1.0
     },
     "fields": {
       "decision": {

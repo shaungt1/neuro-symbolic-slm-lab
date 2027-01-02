@@ -303,9 +303,18 @@ development cases. Nothing has been trained, pruned or quantized yet.
 answer. The layout check is a measure the verification capability reports. **It has never gated a
 score.** This paragraph exists because the plan previously said the opposite.
 
+**A grading fault found on 2 January 2027 changed the headline result.** `lab/tasks.py` set a test's
+score as `total = ok and not error`, and `parse_json` returned `"Wrapped in a code fence"` in the same
+value it uses for `"The answer is not valid JSON"`. A fence is not a reason an answer could not be
+read — the parser strips it and reads the JSON inside — but the string is truthy, so **every model
+that fenced its answer scored nought however right it was.** The 12B fences every answer: it got 18 of
+20 completely right and was reported as 0 of 20. Every run below has been re-marked from its saved
+answers with `./start.sh benchmark rescore`, and each keeps the summary it had before.
+
 | Run | Decision | Reason | Records | Fully right | Words per question |
 |---|---|---|---|---|---|
 | 12B, nothing on | 6 | 3 | 13 | 0 | 471 |
+| **12B, all six** | 18 | 18 | 19 | **18** | 2,362 |
 | E4B, nothing on | 6 | 2 | 0 | 0 | 467 |
 | E4B, semantic parsing | 10 | 2 | 0 | 0 | 636 |
 | E4B, knowledge graph | 13 | 2 | 0 | 0 | 1,228 |
@@ -313,14 +322,29 @@ score.** This paragraph exists because the plan previously said the opposite.
 | E4B, symbolic rules | 12 | 12 | 4 | 3 | 1,104 |
 | E4B, verification | 6 | 2 | 0 | 0 | 467 |
 | E4B, counterfactual | 6 | 2 | 0 | 0 | 467 |
-| **E4B, all six** | 15 | 15 | 15 | **13** | 2,358 |
+| **E4B, all six** | 15 | 15 | 15 | **14** | 2,358 |
 | E2B, nothing on | 11 | 2 | 1 | 0 | 467 |
-| E2B, all six | 10 | 10 | 1 | 0 | 2,358 |
+| E2B, all six | 10 | 10 | 1 | 1 | 2,358 |
+
+**The six tests the owner asked for, paired on the same 20 questions, by `lab/metrics.py`:**
+
+| Model | Unaided | With the six | Fixed | Broken | Chance of a fluke | Difference, 95% range |
+|---|---|---|---|---|---|---|
+| **Gemma 4 12B** | 0 of 20 | **18 of 20** | 18 | 0 | 0.0000076 | +90 points (61 to 100) |
+| **E4B** | 0 of 20 | **14 of 20** | 14 | 0 | 0.00012 | +70 points (40 to 87) |
+| **E2B** | 0 of 20 | 1 of 20 | 1 | 0 | 1.0 | +5 points (−11 to +20) |
+
+Not one question that a model previously got right was broken by adding the capabilities, on any of
+the three. **E2B shows no effect**: one question changed, which is indistinguishable from chance.
 
 - **No model answers this task unaided.** Three unchanged models, nought fully-correct answers each.
-- **The cited records are the binding constraint,** at nought or near it on nine of the eleven
-  finished runs. On the 12B the records come out right 13 times and the reason only 3, so that model
-  fails at the other end.
+- **The capabilities work, and they work best on the largest model.** 0 to 18 of 20 on the 12B, 0 to
+  14 on E4B, and nothing measurable on E2B. The owner's stated hope was to get better performance out
+  of the 12B with capabilities added; on the development cases that has happened.
+- **The cited records were never the binding constraint they looked like.** They sit at nought or
+  near it on the runs that score nothing, and at 19 of 20 on the run that scores 18, so the low
+  figures travel with the failure rather than causing it. A day was spent treating them as the cause,
+  on three different readings of the same summary files, before the grading fault above was found.
 - **No single capability fixes the records.** The knowledge graph supplies the person's own records
   and still scores nought alone. Only all six together reach 15. Whatever makes the citation come out
   right is an interaction between them, which is the experiment's own finding and cannot be

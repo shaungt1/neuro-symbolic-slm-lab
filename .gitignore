@@ -252,3 +252,8 @@ node_modules/
 
 # Capabilities shared from an experiment that must stay on this computer.
 /templates/local/
+
+# The owner's own working folder. It holds their notes, their name and details of an experiment
+# that stays on this computer, and this repository is public. It was committed once by accident on
+# 1 January 2027 by a `git add -A docs/`; this line is so that cannot happen a second time.
+/docs/open-source/

@@ -7268,6 +7268,13 @@
   "controls": []
  },
  {
+  "screen": "MeasurePlot",
+  "file": "web/src/MeasurePlot.tsx",
+  "tabs": [],
+  "sections": [],
+  "controls": []
+ },
+ {
   "screen": "Measures",
   "file": "web/src/Measures.tsx",
   "tabs": [],
@@ -7275,33 +7282,38 @@
    {
     "level": 3,
     "says": "The scorecard of this experiment",
-    "line": 151
+    "line": 157
    },
    {
     "level": 3,
     "says": "Every measurement so far",
-    "line": 168
+    "line": 174
+   },
+   {
+    "level": 4,
+    "says": "The measures this experiment is judged on<Tip title=\"The mea",
+    "line": 204
    },
    {
     "level": 4,
     "says": "<caption classNam",
-    "line": 193
+    "line": 214
    },
    {
     "level": 4,
     "says": "Exactly how each run was made A scor",
-    "line": 220
+    "line": 241
    },
    {
     "level": 4,
     "says": "with no number yet<Tip title=\"Measures with no numb",
-    "line": 246
+    "line": 267
    }
   ],
   "controls": [
    {
     "screen": "Measures",
-    "line": 159,
+    "line": 165,
     "kind": "Button",
     "says": "edit(true)}>",
     "bound": "",
@@ -7313,7 +7325,7 @@
    },
    {
     "screen": "Measures",
-    "line": 176,
+    "line": 182,
     "kind": "Button",
     "says": "setOnly(!only)}>",
     "bound": "",
@@ -7325,7 +7337,7 @@
    },
    {
     "screen": "Measures",
-    "line": 189,
+    "line": 195,
     "kind": "Button",
     "says": "open(\"stages\")}>Go to Stages",
     "bound": "",

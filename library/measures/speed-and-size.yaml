@@ -233,3 +233,41 @@
     Shorter is faster, not better. A model that thinks through a hard question needs the room, and
     cutting the length to improve this number will cost accuracy. Read some of the answers before
     treating a drop here as a win.
+- type: measure
+  format: 1
+  id: prompt_tokens
+  name: Size of the question
+  group: Speed and size
+  answers: How much does it take to ask the question?
+  by: code
+  shape: number
+  better: lower
+  unit: word pieces
+  formula: >-
+    Every answer records how many word pieces went into the model: the instruction, everything the
+    capabilities added, and the question itself. They are added up across the run and divided by the
+    number of questions asked, so the measure is the average size of one question. It is an average
+    and not a middle value on purpose: what a capability costs is what it adds in total, and one
+    question that pulled in far more facts than the others is part of that cost, not an outlier to
+    be set aside.
+  example: >-
+    Forty questions about parcels are asked of a model with nothing added, and the run records
+    18,680 word pieces in, so the measure is 467. The same forty are asked again with a knowledge
+    graph and a rule engine switched on and the run records 94,308, so the measure is 2,358. The
+    questions did not change; the capabilities made each one five times larger. At that size a model
+    that reads 4,096 word pieces has a third of its room left for the records of one hard case, and
+    a longer conversation will not fit at all.
+  why: >-
+    For a capability that works around the model rather than inside it, this is the whole of what it
+    costs. Everything such a capability does, it does by putting more in front of the model, and the
+    lab recorded that and reported it nowhere. Two runs whose accuracy is the same are not equal
+    when one of them asks five times as much: the larger one is nearer the limit of what the model
+    can read, costs more per answer on rented hardware, and leaves less room for the next thing
+    added.
+  cost: Nothing beyond the run. Every answer already counts what went in.
+  caution: >-
+    Word pieces are not words, and the count depends on the model's own tokenizer, so two models are
+    comparable on this only when the same one was used. A small number is not in itself good: a
+    capability earns its size by what it does to the answers, and this measure is read beside them,
+    never on its own. It also averages over the run, so it hides a long tail — read the largest
+    questions before deciding a model has room to spare.

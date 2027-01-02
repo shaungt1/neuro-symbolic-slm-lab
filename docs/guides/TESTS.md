@@ -223,6 +223,7 @@ A test measures more than right and wrong. Each measure answers one question. Wh
 | Normal memory | How much of the computer's memory does it take? | lower | Resident memory counts pages shared with other processes and memory-mapped weight files, so it can read higher than the model really needs and is not a number to buy hardware from on its own. It is read beside GPU memory, never instead of it. |
 | Size on disk | How big is it? | lower | Small on disk does not mean small in memory: working memory grows with how much context is being held and can exceed the weights themselves on a long prompt. Nor does it mean fast — a 4-bit model can be slower than an 8-bit one, because the weights have to be unpacked before they are used. |
 | Length of the answers | How much does it write per question? | lower | Shorter is faster, not better. A model that thinks through a hard question needs the room, and cutting the length to improve this number will cost accuracy. Read some of the answers before treating a drop here as a win. |
+| Size of the question | How much does it take to ask the question? | lower | Word pieces are not words, and the count depends on the model's own tokenizer, so two models are comparable on this only when the same one was used. A small number is not in itself good: a capability earns its size by what it does to the answers, and this measure is read beside them, never on its own. It also averages over the run, so it hides a long tail — read the largest questions before deciding a model has room to spare. |
 
 ### Rules and facts
 

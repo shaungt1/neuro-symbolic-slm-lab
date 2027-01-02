@@ -28,6 +28,8 @@ Questions with the right answers. Every score comes from one of these.
 | `pair` | text | No | The same value on two questions that differ by one fact. |
 | `pair_expects` | change or stable | No | Whether that one fact should change the answer. |
 | `source` | text | No | Where the answer can be looked up, such as handbook.pdf, page 4. The model never sees it. |
+| `history` | list of turns | No | What was said before the question, as a list of {"role": "user" or "assistant", "content": "…"}. Use it when the answer depends on an earlier turn, such as a correction. The question itself goes in prompt, not here. |
+| `records` | JSON object | No | The records this question is about, for programs to read. The model is never shown them by itself, and they never hold the right answer. |
 
 Example:
 
@@ -43,6 +45,7 @@ Rules:
 - The answer uses the same form every time. Do not mix "yes" and "Yes, they can".
 - Include hard and borderline questions, and some that should be refused or asked back.
 - 20 questions show a rough direction. 100 or more are needed to tell close models apart.
+- A conversation belongs in history, one turn per entry. Joining the turns into one prompt with a line break asks the model something else: it never sees a correction arrive after an answer.
 
 ## Training examples (`training`)
 
@@ -193,6 +196,50 @@ Rules:
 - Use one spelling for each relation.
 - Links have a direction. Write them the way the sentence reads.
 
+## Graph for each question (`graphs`)
+
+One small graph for every question, when each question has records of its own.
+
+**File:** .json. One JSON object. Each name is the id of a question, and its value is a graph with nodes and edges.
+
+| Field | Type | Needed | Meaning |
+|---|---|---|---|
+| `<question id>.nodes` | list of things | Yes | As in a knowledge graph. |
+| `<question id>.edges` | list of links | Yes | As in a knowledge graph. |
+
+Example:
+
+```json
+{
+  "case-1": {
+    "nodes": [
+      {
+        "id": "sarah",
+        "label": "Sarah",
+        "kind": "Member"
+      },
+      {
+        "id": "growth",
+        "label": "Growth group",
+        "kind": "Group"
+      }
+    ],
+    "edges": [
+      {
+        "source": "sarah",
+        "relation": "participates in",
+        "target": "growth"
+      }
+    ]
+  }
+}
+```
+
+Rules:
+
+- Use the ids of your question set, letter for letter.
+- Use this only when questions have records of their own. One shared graph is simpler.
+
 ## Ontology (`ontology`)
 
 The kinds of things in a graph and which links may join them. Graphs are checked against it.
@@ -245,8 +292,14 @@ The policy as an ordered list. The first rule that applies decides.
 | `rules[].id` | text | Yes | A unique name. |
 | `rules[].when` | list of conditions | Yes | All must hold. Empty means always. |
 | `rules[].when[].field` | text | Yes | A value from the question's facts or the model's answer. |
-| `rules[].when[].is` | test | Yes | One of: ==, !=, <, <=, >, >=, in, not in, contains, missing, present. |
+| `rules[].when[].is` | test | Yes | One of: ==, !=, <, <=, >, >=, in, not in, contains, missing, present, has, has none. |
 | `rules[].when[].value` | any | No | What to compare with. Not needed for missing or present. |
+| `rules[].when[].value_from` | text | No | Compare with another value instead, such as policy.{mode}.min_years. |
+| `rules[].when[].where` | list of conditions | No | For has and has none: what must hold for one and the same item of a list. |
+| `rules[].when[].as` | text | No | A name for the item that was found, so that cite can use it. |
+| `rules[].cite` | list of text | No | The records this rule relied on, such as member.ref. |
+| `cite_as` | text | No | The field of the answer that lists those records. Normally evidence. |
+| `joins` | list | No | Puts a record of one list inside an item of another: list, field, to, on, as. |
 | `rules[].then` | JSON object | Yes | The outcome, using the same field names as the answer. |
 | `rules[].text` | text | No | The rule in plain words. |
 | `otherwise` | JSON object | Yes | The outcome when no rule applies. |
@@ -305,6 +358,8 @@ What each field in a request means, so different wording leads to the same value
 |---|---|---|---|
 | `fields.<name>.description` | text | Yes | What the field means and how to fill it. |
 | `fields.<name>.values` | JSON object | No | Each allowed value and its meaning. |
+| `fields.<name>.words` | JSON object | No | For each value, the words people use for it. Code reads a request with them. |
+| `order` | list of text | No | Which open field to ask about first. |
 
 Example:
 
@@ -378,9 +433,11 @@ Tests that code runs on every answer. They never change the answer.
 | Field | Type | Needed | Meaning |
 |---|---|---|---|
 | `checks[].name` | text | Yes | What is checked, in words. |
-| `checks[].type` | check type | Yes | json, required, allowed, matches, contains, not_contains, max_words, in_graph or follows_rules. |
+| `checks[].type` | check type | Yes | json, required, allowed, matches, contains, not_contains, max_words, in_graph, follows_rules, schema, request, in_records, no_repeats or evidence. |
 | `checks[].field` | text | No | The answer field to look at. The whole answer if missing. |
 | `checks[].value` | any | No | Allowed values, the pattern, the text or the number. |
+| `checks[].fault` | text | No | A short name for what is wrong when this check fails, such as evidence. The exam compares it. |
+| `checks[].under` | text | No | Where the answer holds what the request asked for, when it is a group of fields. |
 
 Example:
 

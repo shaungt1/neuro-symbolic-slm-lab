@@ -51,6 +51,10 @@ KINDS = {
             column("pair", "text", "The same value on two questions that differ by one fact."),
             column("pair_expects", "change or stable", "Whether that one fact should change the answer."),
             column("source", "text", "Where the answer can be looked up, such as handbook.pdf, page 4. The model never sees it."),
+            # Both of these are read by tasks.Question and were left off this list, so the check
+            # reported them as not used and nobody adding a file could know they existed.
+            column("history", "list of turns", "What was said before the question, as a list of {\"role\": \"user\" or \"assistant\", \"content\": \"…\"}. Use it when the answer depends on an earlier turn, such as a correction. The question itself goes in prompt, not here."),
+            column("records", "JSON object", "The records this question is about, for programs to read. The model is never shown them by itself, and they never hold the right answer."),
         ],
         example=[
             dict(id="q-001", prompt="Can a two-year member mentor?", answer="no", facts=dict(years=2),
@@ -64,6 +68,7 @@ KINDS = {
             "The answer uses the same form every time. Do not mix \"yes\" and \"Yes, they can\".",
             "Include hard and borderline questions, and some that should be refused or asked back.",
             "20 questions show a rough direction. 100 or more are needed to tell close models apart.",
+            "A conversation belongs in history, one turn per entry. Joining the turns into one prompt with a line break asks the model something else: it never sees a correction arrive after an answer.",
         ],
     ),
     "training": dict(
@@ -393,6 +398,22 @@ def check_rows(kind, rows):
             errors.append(f"{where}: facts must be an object")
         if "accept" in row and not isinstance(row["accept"], list):
             errors.append(f"{where}: accept must be a list")
+        if "records" in row and not isinstance(row["records"], dict):
+            errors.append(f"{where}: records must be an object")
+        # A conversation is read turn by turn at run time. A turn of the wrong shape would be
+        # passed to the model as nothing at all, so it is refused here instead.
+        if "history" in row:
+            said = row["history"]
+            if not isinstance(said, list):
+                errors.append(f"{where}: history must be a list of turns")
+            else:
+                for n, turn in enumerate(said, 1):
+                    if not isinstance(turn, dict) or not isinstance(turn.get("content"), str):
+                        errors.append(f"{where}: turn {n} of history needs a content of text")
+                    elif turn.get("role") not in ("user", "assistant"):
+                        errors.append(f"{where}: turn {n} of history must have role user or assistant")
+                if said and not any(t.get("role") == "user" for t in said if isinstance(t, dict)):
+                    notes.append(f"{where}: history has no turn from the person, so nothing was asked before this")
         if row.get("pair_expects") not in (None, "change", "stable"):
             errors.append(f"{where}: pair_expects must be change or stable")
         if kind == "preferences" and row.get("chosen") and row.get("chosen") == row.get("rejected"):

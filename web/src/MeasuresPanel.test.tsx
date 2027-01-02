@@ -287,3 +287,49 @@ it("ignores news that has nothing to do with a measurement", async () => {
   await new Promise(r => setTimeout(r, 300))
   expect((globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(before)
 })
+
+/* The goals, drawn. A reader opening this tab asks one thing first: did the number this experiment
+   is judged on move, and by more than its own uncertainty. A table of columns cannot answer that
+   without arithmetic, so the goals are drawn above it — and only the goals, because drawing every
+   line would bury the ones that decide anything. */
+it("draws every goal that more than one run measured, and nothing else", async () => {
+  answer = {
+    ...two,
+    lines: [
+      line("f1", "Late parcels F1", { cells: { t1: { value: 0.72, range: [0.5, 0.87] }, t2: { value: 0.4, range: [0.22, 0.61], was: 0.72, established: true } }, measured: 2 }),
+      line("mcc", "Better than guessing", { role: "info", cells: { t1: { value: 0.26 }, t2: { value: 0.31 } }, measured: 2 }),
+      line("recall", "Finds the late ones", { cells: { t1: { value: 0.5 } }, measured: 1 }),
+    ],
+  }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  const drawings = (await screen.findAllByRole("img")).filter(d => (d.getAttribute("aria-label") ?? "").includes("every run"))
+  expect(drawings).toHaveLength(1)
+  // What it says out loud is every run and every number, so nothing is carried by the picture alone.
+  const said = drawings[0].getAttribute("aria-label") ?? ""
+  expect(said).toContain("Late parcels F1")
+  expect(said).toContain("e2b, alone: 72%, likely 50% to 87%")
+  expect(said).toContain("e4b, alone: 40%, likely 22% to 61%")
+  // A line kept for information is not drawn, and neither is a goal with one run: one point is not
+  // a comparison and the table already says what it is.
+  expect(said).not.toContain("Better than guessing")
+  expect(screen.queryByText("Finds the late ones", { selector: "h5" })).toBeNull()
+  expect(faults(document.body)).toEqual([])
+})
+
+it("says in words what the drawing means, and does not let the picture carry the verdict", async () => {
+  answer = {
+    ...two,
+    lines: [line("f1", "Late parcels F1", { cells: { t1: { value: 0.72, range: [0.5, 0.87] }, t2: { value: 0.4, range: [0.22, 0.61] } }, measured: 2 })],
+  }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  const caption = (await screen.findAllByText(/The dot is what was measured/))[0]
+  expect(caption.textContent).toContain("The dashed line is 95%")  // The target, named rather than left as a dashed line alone.
+  expect(caption.textContent).toContain("read the verdict in the table")
+})
+
+it("draws nothing at all when only one run has finished", async () => {
+  answer = { ...two, tests: [test_("t1", "e2b", "2027-01-01T04:49:00Z")] }
+  render(<MeasuresTab view={view} open={open} done={() => undefined} />)
+  await screen.findAllByRole("table")
+  expect(screen.queryAllByRole("img").filter(d => (d.getAttribute("aria-label") ?? "").includes("every run"))).toHaveLength(0)
+})

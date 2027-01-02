@@ -317,3 +317,107 @@ and it lowers the ceiling slightly. That decision is the owner's and is written 
 - **A sample-size check before a run.** Twenty development cases cannot separate two close models;
   the lab says so on the card but does not stop anyone.
 - **Nothing checked with a real screen reader, and no colour contrast measured anywhere.**
+
+---
+
+## Gap analysis against the requirements, 2 January 2027
+
+Requirement by requirement, 1.1 to 5.3, each answer read out of the code rather than remembered.
+The owner asked for every gap, including the ones nobody asked about.
+
+### 1. The model
+
+- **1.1 Any model. Met** for any model whose weights are on this computer in the usual format. Four
+  are loaded and run today, from 0.6B to 12B. A model that exists only behind an API can be wrapped
+  and tested and not opened, and the lab says so rather than pretending.
+- **1.2 Any part. One named part has nothing.** Layers can be removed, reordered, repeated and
+  silenced; channels pruned; experts trimmed and recombined; adapters trained, averaged and written
+  in; tensors quantized and converted. **Attention heads have no operation at all** — no pipeline
+  prunes them, nothing switches one off, and the Visualizer cannot show them. Of the six parts the
+  requirement names, that is the only one missing, and it is the usual first thing an architecture
+  paper touches.
+- **1.3 Capabilities go into or onto the model. Five of the nine places are reached.** The
+  requirement names nine: the training data, the training objective, the weights, new layers, the
+  hidden states, the choice of tokens, the context, tools, and the answer checks. Read against the
+  nineteen kinds and the pipelines on 2 January:
+
+  | Where a capability can go | State |
+  |---|---|
+  | Training data | **Met.** A capability can be trained in from the experiment's own examples, through LoRA, QLoRA, DoRA or distillation. |
+  | Training objective | **Nothing.** No method changes the loss. A logical constraint cannot take part in the learning, only be shown to the model or checked afterwards. |
+  | Weights | **Met.** Pruned, quantized, merged, averaged, layers removed and rearranged. |
+  | New layers | **Partly.** A mixture-of-experts model can be built from the feed-forward blocks of two to four models, and layers can be repeated. Nothing adds a new *kind* of layer. |
+  | Hidden states | **Declared, not built.** The `steering` kind exists and its state is `code`, which means the lab cannot run it. |
+  | Choice of tokens | **Met.** A fixed answer format is enforced during generation. |
+  | Context | **Met,** and this is where most of the nineteen sit: graphs, ontologies, rules, documents, worked examples, instructions, multi-step chains. |
+  | Tools | **Declared, not built.** The `tool_use` kind exists with state `code`. |
+  | Answer checks | **Met.** A rule engine that decides, an answer checker, and a retry. |
+
+  **This corrects what the same file said in the analysis above it**, where 1.3 was called met on the
+  strength of each kind declaring whether it works around or inside the model. That field answers a
+  different question. Counted by the nine places the requirement actually names, the lab reaches
+  five, reaches one partly, and has three that are named in the interface and cannot run.
+
+  The gap that matters most is the training objective. It is the difference between showing a model
+  a rule and training it against one: a logical constraint can be added to the loss, so that the
+  model is optimized against breaking the rule as well as against getting the words wrong. That is
+  the line of work the research frameworks in this field exist for. Every neuro-symbolic capability
+  in this lab today is either handed to the model through its prompt or applied to its answer
+  afterwards. Nothing here puts a rule into the loss, and until something does, the lab cannot test
+  the strongest form of the claim it was built to test.
+- **1.4 It leaves the lab. Half met.** A model can be packaged with everything it needs, and a
+  handover folder can be prepared for another machine. **Nothing has ever tested a package by
+  running it outside the lab.** Stage 9 of the owner's experiment exists precisely for that and has
+  never run, so the requirement is unproven rather than unmet.
+
+### 2. Experiments
+
+- **2.1 Use case first. Met.**
+- **2.2 Only what was assigned. Met, and enforced by the server** — 35 tests in
+  `tests/test_isolation.py` fail if shared code compares an experiment's plug-in to a name or
+  imports one.
+- **2.3 Private first, shared by choice. Met,** in both directions, part by part, by the owner.
+- **2.4 No use case in the app. Met.** Checked again today: the by-hand guide, which is generated
+  from the code and committed, contains none of the owner's subject words.
+
+### 3. Capabilities and optimizations
+
+- **3.1 Fully modular, versioned packages, an SDK. Not built, and not approved.** A method is a kind
+  registered in code plus a configuration held by the experiment. There is no package format, no
+  version on a method and no SDK. AGENTS.md says so itself; this is the largest open requirement in
+  the lab.
+- **3.2 Any method, any use case. Largely met.** Nineteen kinds, each with its own properties and
+  files, plus methods an experiment defines for itself from a kind of work. **A tool, a pipeline and
+  a file format still cannot be defined inside an experiment** — only a capability can.
+- **3.3 Universal methods are separate. Met.** Retrieval, worked examples, voting and matched pairs
+  are in their own families and are never called neuro-symbolic.
+- **3.4 Fully documented. Met.** Every kind says what it is, how it works, what it needs, what it
+  produces, what it costs, where it fails, why it helps, and shows what goes in and comes out. Every
+  one of the 44 measures says how it is worked out, with a worked example in real numbers. All of
+  them are in one place as of today.
+- **3.5 Simple to use. Partly.** Everyday words, the technical detail one press deeper, every
+  section saying what it is for. **Nothing has been put in front of anybody who did not build it.**
+
+### 4. Proof
+
+- **4.1 Research quality. Met for what is measured, and thin on repetition.** Every run records its
+  code version, whether the working copy was dirty, the graphics card, the seed, the sampling, and
+  three hashes that fix the prompt, the questions and the settings. A difference is judged by
+  counting the questions two runs disagreed on. Every number carries a 95% range. **What is missing
+  is repetition: every run so far is one seed at temperature nought, so nothing separates the change
+  from the run.** And the lab says on a card that twenty questions show only a direction; it does
+  not stop anybody running twenty and reporting it.
+
+### 5. Engineering
+
+- **5.1 Expert structure. Met.** Small modules with clear edges, checked by the isolation tests.
+- **5.2 Fast by design. Met but for one thing.** Streaming both ways over a socket, a Stop that
+  reaches the work, and a page that comes back where it was. **The event queue has no limit**, so a
+  page that stops reading while work streams will grow it without bound. **Recovery of a running
+  job across a refresh is still unverified**, because verifying it needs a long run.
+- **5.3 Every method is weighed. Closer today, still short.** Time, memory, graphics memory, load
+  time and answer length are measured per run. **Prompt size was recorded by every run and reported
+  nowhere until today**, which mattered: it is the whole of what a capability that works around the
+  model costs, and the owner's six capabilities make each question five times larger. It is now a
+  measure, with a card, and it can go on a scorecard. **Model calls are still not counted, and there
+  is no budget anywhere** — no method declares a limit and nothing refuses one for exceeding it.

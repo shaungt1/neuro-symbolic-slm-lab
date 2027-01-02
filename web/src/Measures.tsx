@@ -8,6 +8,7 @@ import { ChartNoAxesColumn, Pencil, Ruler } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Explains, Scorecard, ScorecardList } from "./Scorecard"
+import { MeasurePlot } from "./MeasurePlot"
 import { usePoll } from "./session"
 import { CopyButton, Problem, Tip } from "./parts"
 import { get, plural, reads, say, when, type Line, type MeasureCard, type View } from "./types"
@@ -100,6 +101,11 @@ export function MeasuresTab({ view, open, done }: { view: View; open: (tab: stri
   const tests = held?.tests ?? []
   const lines = (held?.lines ?? []).filter(l => !only || l.measured)
   const bands = bandsOf(lines)
+  /* The lines that decide whether the experiment worked, and only the ones a finished run has
+     actually measured more than once: a single point is not a comparison and nothing is drawn for
+     it. Taken from the scorecard itself, never from a list of measure names kept in this page. */
+  const goals = (held?.lines ?? []).filter(l => l.role === "goal"
+    && tests.filter(x => l.cells[x.id]).length > 1)
 
   function asText() {
     const head = ["Measure", "Unit", ...tests.map(t => t.name)].join("\t")
@@ -188,6 +194,21 @@ export function MeasuresTab({ view, open, done }: { view: View; open: (tab: stri
         <p>The scorecard has {plural(held.lines.length, "measurement")}. Run a stage and its numbers appear here, beside every earlier one.</p>
         <p><Button size="sm" variant="secondary" onClick={() => open("stages")}>Go to Stages</Button></p></div>}
     </section>
+
+    {/* The goals, drawn, before the full table. A reader opening this tab wants one thing first:
+        did the number the experiment is judged on move, and by more than its own uncertainty. That
+        is a question about distance and overlap, and a table of six columns cannot answer it
+        without the reader doing the arithmetic. Only the goals are drawn; drawing thirty-seven
+        lines would bury the two that decide anything. */}
+    {tests.length > 1 && goals.length > 0 && <section>
+      <h4>The measures this experiment is judged on<Tip title="The measures this experiment is judged on">
+        <p>Only the lines marked as a goal are drawn here. Everything else this experiment measures is in the tables below, in full, with the same numbers.</p>
+        <p>Nothing is worked out for this drawing. The dot is the value a finished test recorded and the bar is the 95% range that test reported with it. Where two runs answered the same questions, the verdict in the table is the one to trust: it counts the questions they disagreed on, which is stronger evidence than whether two bars overlap.</p></Tip></h4>
+      <p className="quiet">Every finished run, with the range the true value is likely to be in. A run whose bar does not reach another's differs from it.</p>
+      <div className="msPlots">{goals.map(l => <div key={l.id}>
+        <h5>{l.name}<Explains card={l.card} name={l.name} /></h5>
+        <MeasurePlot line={l} tests={tests} /></div>)}</div>
+    </section>}
 
     {tests.length > 0 && bands.map(([band, rows]) => rows.length > 0 && <section key={band}>
       <h4>{band}</h4>

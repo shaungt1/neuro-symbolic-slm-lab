@@ -229,7 +229,7 @@ To copy a design instead of typing it again, step 14 is the shortcut. Everything
 
 ### Every measure a scorecard line can be
 
-There are 43 of them. Each one explains itself behind the **i** beside it: how it is worked out, a worked example with real numbers, why it is taken, what it costs and where it misleads you.
+There are 44 of them. Each one explains itself behind the **i** beside it: how it is worked out, a worked example with real numbers, why it is taken, what it costs and where it misleads you.
 
 | Measure | Group | Better | What it asks |
 |---|---|---|---|
@@ -271,6 +271,7 @@ There are 43 of them. Each one explains itself behind the **i** beside it: how i
 | **Length of the answers** | Speed and size | lower | How much does it write per question? |
 | **Loading time** | Speed and size | lower | How long until the model is ready? |
 | **Normal memory** | Speed and size | lower | How much of the computer's memory does it take? |
+| **Size of the question** | Speed and size | lower | How much does it take to ask the question? |
 | **Size on disk** | Speed and size | lower | How big is it? |
 | **Time in slow cases** | Speed and size | lower | How long do the slowest 5 in 100 take at least? |
 | **Time to a full answer** | Speed and size | lower | How long does a typical question take? |

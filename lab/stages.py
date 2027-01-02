@@ -31,7 +31,8 @@ OWN = ("model", "adapter", "out", "reason", "stage", "label")  # Filled in by th
 CHANGES = [p["id"] for p in pipelines.BY_ID.values() if p["group"] in ("Train", "Shrink")
            and p["id"] not in ("merge", "handover") and any(f["name"] == "out" for f in p["fields"])]  # fmt: skip
 UNITS = dict(tokens_per_second="word pieces per second", response_ms="ms", response_ms_p95="ms", first_text_ms="ms",
-             load_s="s", gpu_mb="MB", memory_mb="MB", size_gb="GB", answer_tokens="word pieces")  # fmt: skip
+             load_s="s", gpu_mb="MB", memory_mb="MB", size_gb="GB", answer_tokens="word pieces",
+             prompt_tokens="word pieces")  # fmt: skip
 
 STARTS = [
     dict(id="baseline", name="Measure the model as it is", unchanged=True,

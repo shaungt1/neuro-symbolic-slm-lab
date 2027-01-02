@@ -229,13 +229,24 @@ MIDDLE = dict(
 )  # fmt: skip
 
 
+# Numbers a test has once rather than per answer. Named here so that nothing has to repeat the
+# list: `tests/test_scoring.py` reads it to check that no measure card claims a number the lab
+# cannot work out, and it drifted the moment a name was added in one place and not the other.
+ONCE = ("response_ms_p95", "gpu_mb", "memory_mb", "load_s", "size_gb", "prompt_tokens")
+
+
 def single(test):
-    """Numbers a test has only once."""
+    """Numbers a test has only once. Its keys are ONCE, minus the ones this test has no value for."""
     speed = (test.get("summary") or {}).get("performance") or {}
     size = (test.get("checkpoint") or {}).get("bytes")
+    asked = (test.get("summary") or {}).get("cases") or 0
     found = dict(
         response_ms_p95=speed.get("latency_ms_p95"), gpu_mb=speed.get("peak_gpu_mb"), memory_mb=speed.get("rss_mb"),
         load_s=test["load_ms"] / 1000 if test.get("load_ms") else None, size_gb=size / 1e9 if size else None,
+        # What the question cost to ask, which for a capability that works around the model is the
+        # whole of its cost. The run has always recorded it and nothing ever reported it, so a
+        # capability that made every prompt five times longer did so without appearing anywhere.
+        prompt_tokens=speed.get("input_tokens") / asked if speed.get("input_tokens") and asked else None,
     )  # fmt: skip
     return {k: v for k, v in found.items() if v}
 

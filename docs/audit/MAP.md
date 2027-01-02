@@ -14,9 +14,9 @@ a person reading this, not by the generator.
 
 ## Totals
 
-- 69 screens
+- 70 screens
 - 902 controls a person can type into, choose from or press
-- 256 sections
+- 257 sections
 - 41 tabs
 - **0 faults**
 
@@ -155,9 +155,13 @@ a person reading this, not by the generator.
 
 `web/src/Markdown.tsx` · 0 controls · 0 sections · 0 tabs · **0 with a fault**
 
+## MeasurePlot
+
+`web/src/MeasurePlot.tsx` · 0 controls · 0 sections · 0 tabs · **0 with a fault**
+
 ## Measures
 
-`web/src/Measures.tsx` · 3 controls · 5 sections · 0 tabs · **0 with a fault**
+`web/src/Measures.tsx` · 3 controls · 6 sections · 0 tabs · **0 with a fault**
 
 ## Methods
 

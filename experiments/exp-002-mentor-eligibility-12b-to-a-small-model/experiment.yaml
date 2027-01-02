@@ -85,7 +85,7 @@ objective: |-
   Nothing else has been run. Stages 2 and 4 to 9 have no measurement, and the 100-case test set has
   never been opened.
 created: '2026-12-31T05:16:53+00:00'
-updated: '2027-01-02T17:14:33+00:00'
+updated: '2027-01-02T18:48:08+00:00'
 models:
 - 12b
 - e4b
@@ -1965,9 +1965,55 @@ stages:
   final: test
   makes: []
   jobs: []
-  result: ''
+  result: |-
+    Measured on the 20 development cases on 2 January 2027. The first adapter this lab has ever trained, and the first stage in which a weight-side change was measured.
+
+    WHAT WAS TRAINED. QLoRA on Gemma 4 12B: a frozen four-bit copy of the model with a small trainable adapter on every attention projection, rank 16, 3 epochs, learning rate 0.0001, gradient accumulation 4, dropout 0.05, seed 42, on 100 training examples split 90 for training and 10 held back for validation. None of the 20 development questions and none of the 100 final-test questions were used for training. Training loss fell from 3.3951 to about 0.003; validation loss on the 10 held-back examples fell 0.2368 to 0.0569 to 0.0290, and the third epoch was kept. The adapter is 82 MB and records the base model's exact revision 43c9d014b231474fa7212dbb48a762566c2b255d. Peak use of the 12 GB card during training was 11,934 MB of 12,282 MB.
+
+    HOW IT WAS TESTED. The adapted model was run at bf16 with all six capabilities on, which is exactly how the stage-4 baseline was run, so the adapter is the only thing that differs between the two runs. Both runs answered the same 20 development questions.
+
+    RESULT, fully-right answers out of 20. A question counts only when the decision, the reason and the cited records are all right.
+      12B with all six capabilities, no adapter (stage 4 baseline): 18 of 20.
+      12B with all six capabilities and this adapter: 17 of 20.
+
+    Paired, question by question: the adapter fixed nothing the baseline got wrong and lost one question the baseline got right. Difference -5 points out of 100, likely range -20 to +11 points; McNemar's exact two-sided p = 1.0. On 20 questions this cannot tell a 5-point loss from no change at all; about 150 questions would be needed to settle it. The lab's own verdict command reports "not enough evidence, 0 of 2 targets met".
+
+    The one question lost, case-o9804-1: the adapted model cited the matching event and its company in its evidence, and then answered "ineligible, experience" anyway, contradicting the records it had just cited. The baseline answered "eligible, match" and was right. Nothing else changed: every other question the baseline got right, the adapted model also got right.
+
+    Everything else held. Valid answer format 20 of 20 in both runs. The checker still blocks all 3 wrong answers and blocks none of the 17 right ones. Matched pairs, where two almost identical questions must give different answers, 5 of 8 changed correctly against 5 of 8 in the baseline.
+
+    WHAT THIS STAGE DOES NOT SHOW. Validation loss of 0.029 on ten held-back examples is low enough that the adapter may have learned the shape of these answers rather than the rule behind them; ten examples cannot tell those apart. The development result above is the number to believe, and it says the adapter added nothing measurable. The stage's goal was a reference ceiling above the unadapted model: on this evidence there is no such ceiling. The ceiling for this experiment remains the unadapted 12B with all six capabilities, at 18 of 20.
+
+    Reading the stage honestly: the training ran, it was cheap in memory, the pipeline works end to end, and the thing it produced did not help. Two plain explanations are open and neither has been tested: 100 training examples is too few for a rule this structured, or the six capabilities already supply the rule so there is nothing left for weights to learn. Deciding between them is more training data against a frozen everything-else, which is a new stage and not this one.
   failed: ''
-  tried: []
+  tried:
+  - id: trained-one-shared-qlora-adapter-on-the
+    at: '2027-01-02T18:45:27+00:00'
+    what: Trained one shared QLoRA adapter on the 12B and tested it against the unadapted baseline
+    model: 12b
+    pipeline: qlora
+    values:
+      data: train
+      rank: 16
+      targets: all_attention
+      epochs: 3
+      lr: 0.0001
+      accumulate: 4
+      validation: 0.1
+      dropout: 0.05
+      seed: 42
+    found: 'Training finished: 100 examples, 90 trained on and 10 held back, 3 epochs, validation loss
+      0.2368 to 0.0569 to 0.0290, third epoch kept, 82 MB adapter, peak 11,934 MB of the card''s 12,282
+      MB. Tested at bf16 with all six capabilities on, the same way the baseline was run, on the same
+      20 development questions: 17 of 20 fully right against the baseline''s 18 of 20. Question by question
+      the adapter fixed none and lost one (case-o9804-1, where it cited the matching event and then said
+      ineligible anyway). Difference -5 points out of 100, likely -20 to +11, McNemar p = 1.0: on 20 questions
+      this cannot be told apart from no change. Kept on disk and kept out of the ceiling: the reference
+      ceiling stays the unadapted 12B with six capabilities at 18 of 20.'
+    outcome: open
+    tests:
+    - 3b923e7d92014b539dcb85f41f2a8037
+    - 777a7ba0655a4c43ab2e8d9d39347e51
   done: null
 - id: stage-5-adapt-the-small-models-d
   name: Stage 6 — Adapt the small models directly
@@ -1993,11 +2039,12 @@ stages:
       validation: 0.1
       keep-best: true
       dropout: 0.05
-    why: 'One adapter per small model, covering all six responsibilities, so this stage is comparable
-      with stage 5 rather than differing in two ways at once. QLoRA for the same reason and to keep the
-      two stages alike: E4B is 15 GB of weights against a 12 GB card, so full precision does not fit it
-      either. E2B at 9.6 GB might fit, but training it differently from E4B would make the two small models
-      incomparable, which is worse than a slightly lower ceiling on both.'
+    why: 'One adapter per small model, covering all six responsibilities, so this stage differs from stage
+      5 in the model and nothing else. QLoRA for comparability with stage 5, not for memory. Corrected
+      2 January 2027: the earlier reason said E4B is 15 GB of weights against a 12 GB card and so cannot
+      run at full precision. Untrue and never measured. 15 GB is its size on disk; its weights are 8,964
+      MB at bf16 (E2B 4,384 MB), so both fit the 12,282 MB card with room. The ceiling QLoRA costs applies
+      to both small models equally, which is why it is kept.'
   precision: bf16
   capabilities:
   - 1-semantic-parsing-and-context
@@ -3174,6 +3221,47 @@ entries:
     from.'
   by: Claude Opus 5, agent
   about: []
+- id: note-29
+  at: '2027-01-02T18:45:48+00:00'
+  text: |-
+    2 January 2027, stage 5 (Adapt the large model, one shared adapter) measured.
+
+    The adapter trained and it did not help. Gemma 4 12B with all six capabilities and the new QLoRA adapter scored 17 of 20 fully-right answers on the 20 development questions; the same model with the same six capabilities and no adapter scored 18 of 20. Both runs used bf16 and the same questions, so the adapter is the only difference between them.
+
+    Question by question the adapter fixed nothing and lost one. That is a difference of -5 points out of 100, with a likely range of -20 to +11 points and McNemar's exact two-sided p = 1.0. Twenty questions cannot separate a five-point loss from no change; about 150 would.
+
+    The lost question is worth reading: on case-o9804-1 the adapted model listed the matching event and its company in its evidence and then answered "ineligible, experience", contradicting its own citation. The unadapted model answered "eligible, match".
+
+    Two consequences, recorded so nobody has to rediscover them.
+
+    First, the reference ceiling for this experiment is not the adapted model. It is the unadapted 12B with all six capabilities, at 18 of 20. Stage 6 (adapt the small models) and stage 7 (shrink the adapted large model) both name stage 5 as what they are compared against, and that comparison now points at a model that is no better than its own baseline. They are still worth running - the question they ask is whether a small adapted model or a shrunk large model can reach 18 of 20 - but the wording "reference ceiling" in stage 5's goal is not what the measurement produced.
+
+    Second, the very low validation loss (0.0290 on ten held-back examples) did not predict the test result, and this is the concrete case for distrusting it. The loss said the adapter had learned something; the development questions say it learned nothing that transfers. Ten held-back examples were never enough to tell learning the rule from learning the answer shape.
+
+    Not tested, and not guessed at: whether 100 training examples is simply too few for a rule with this much structure, or whether the six capabilities already supply the rule so there is nothing left for the weights to learn. Both are plausible and neither has evidence behind it. Settling it means more training data with everything else frozen, which is a new stage.
+  by: Claude Opus 5 (agent in the editor)
+  about:
+  - stage-4-adapt-the-large-model-on
+- id: note-30
+  at: '2027-01-02T18:48:08+00:00'
+  text: |-
+    2 January 2027. Measured, not assumed: how much of the card each model actually needs.
+
+    Stage 6's own written reason claimed that E4B is "15 GB of weights against a 12 GB card, so full precision does not fit it either". That was never measured and it is wrong. 15 GB is E4B's size on disk, which is not the same number as the memory its weights occupy.
+
+    What the model registry reports, in megabytes of weights, against a card of 12,282 MB:
+
+      Gemma 4 12B - bf16 22,711, int8 12,718, nf4 7,268. Does not fit at full precision. True.
+      Gemma 4 E4B - bf16 8,964, int8 5,020, nf4 2,868. Fits at full precision, with 3,318 MB to spare.
+      Gemma 4 E2B - bf16 4,384, int8 2,455, nf4 1,403. Fits easily.
+
+    So the memory argument for QLoRA holds for the 12B and only the 12B. The reason has been corrected in the experiment, and QLoRA is kept on the small models for a different and honest reason: stage 5 had no choice, and training the small models a different way would make the two arms of the comparison differ in two things at once instead of one.
+
+    This matters beyond the wording. It means stage 6 could, if wanted, be run a second time with plain LoRA at full precision on both small models, and the difference between that and the QLoRA run would measure what QLoRA's four-bit base actually costs. Nothing in this experiment has measured that, and the phrase "slightly lower ceiling" that appears in stage 5's and stage 6's reasoning is an expectation, not a result.
+  by: Claude Opus 5 (agent in the editor)
+  about:
+  - stage-5-adapt-the-small-models-d
+  - stage-4-adapt-the-large-model-on
 conclusion: ''
 local_only: false
 plan_lock: null

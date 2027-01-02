@@ -273,7 +273,10 @@ ask. Every gap found, including the ones nobody asked about.
 - Motion is off for anybody who asks the operating system for less of it, through the whole
   application and through the stylesheet.
 - **Still open: nothing has been checked with an actual screen reader**, only by role and name.
-- **Still open: colour contrast has not been measured** anywhere.
+- **Colour contrast is now measured**, not guessed: every colour that words are read in passes
+  WCAG AA, and the one thing that fails is the resting outline of an unfocused input. Measured
+  2 January 2027 and held by `tests/test_contrast.py`; the numbers and the decision it needs are
+  further down this file.
 
 ---
 
@@ -380,9 +383,49 @@ The 12B does not fit on either card — 23 GB of weights, cards of 12 GB and 8 G
 streamed in per forward pass at 0.375 tokens a second. Everything about that model is thirty times
 slower than the small ones for that one reason.
 
-Stages 3, 4 and 8 each need a full set of runs. Stage 5 cannot start as configured, for the same
-arithmetic: LoRA holds the model at full precision on the card. QLoRA would fit, the plan allows it,
-and it lowers the ceiling slightly. That decision is the owner's and is written into the record.
+Stages 3, 4 and 8 each need a full set of runs. Stage 5 could not start as configured, for the same
+arithmetic: LoRA holds the model at full precision on the card. It was switched to QLoRA, which the
+plan allows, and it ran. What it produced is below.
+
+### Stage 5: the first adapter this lab has trained, and it did not help
+
+Measured 2 January 2027 on the same 20 development questions as everything above. A question counts
+only when the decision, the reason and the cited records are all right.
+
+| 12B, all six capabilities | Fully right, out of 20 |
+|---|---|
+| No adapter (the stage 4 baseline) | **18** |
+| With the new QLoRA adapter | 17 |
+
+Both runs used bf16 and the same questions, so the adapter is the only difference between them.
+
+**What was trained.** QLoRA on a frozen four-bit copy of Gemma 4 12B, a trainable adapter on every
+attention projection, rank 16, 3 epochs, learning rate 0.0001, accumulation 4, dropout 0.05, seed 42,
+on 100 training examples — 90 trained on and 10 held back. No development question and no final-test
+question was used. Training loss 3.3951 to about 0.003; validation loss on the ten held-back examples
+0.2368, then 0.0569, then 0.0290, third epoch kept. The adapter is 82 MB and records the base model's
+exact revision. Peak use of the 12 GB card during training: 11,934 MB of 12,282 MB — it fits.
+
+**Paired, question by question:** the adapter fixed nothing the baseline got wrong and lost one
+question the baseline got right. Difference **−5 points out of 100, likely range −20 to +11**,
+McNemar's exact two-sided p = 1.0. Twenty questions cannot separate a five-point loss from no change;
+about 150 would. `./start.sh verdict` reports "not enough evidence, 0 of 2 targets met".
+
+**The question it lost, case-o9804-1:** the adapted model cited the matching event and its company in
+its own evidence and then answered "ineligible, experience", contradicting that citation. The
+unadapted model answered "eligible, match" and was right. Everything else held: valid answer format
+20 of 20 in both runs, the checker still blocks all 3 wrong answers and none of the 17 right ones.
+
+**Two things this stage settles.** The reference ceiling for the experiment is *not* the adapted
+model — it is the unadapted 12B with all six capabilities, at 18 of 20. And a validation loss of
+0.0290 did not predict the test result, which is the concrete case against trusting a loss curve on
+ten held-back examples: it said the adapter had learned something; the development questions say it
+learned nothing that transfers.
+
+**Open, and not guessed at:** whether 100 training examples is too few for a rule with this much
+structure, or whether the six capabilities already supply the rule so nothing is left for the weights
+to learn. Both are plausible, neither has evidence. Settling it means more training data with
+everything else frozen, which is a new stage.
 
 ### Still not done
 
@@ -396,7 +439,8 @@ and it lowers the ceiling slightly. That decision is the owner's and is written 
   nothing separates the change from the run.
 - **A sample-size check before a run.** Twenty development cases cannot separate two close models;
   the lab says so on the card but does not stop anyone.
-- **Nothing checked with a real screen reader, and no colour contrast measured anywhere.**
+- **Nothing checked with a real screen reader.** Colour contrast is measured as of 2 January 2027
+  and held by a test; one finding from it is still the owner's to decide.
 
 ---
 

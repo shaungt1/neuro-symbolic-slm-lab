@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { AlertTriangle, BookOpen, CheckCircle2, ClipboardCheck, Download, FileUp, Info, LoaderCircle, MoreHorizontal, Network, PenLine, ShieldCheck, TableProperties, Trash2, Upload, UserCheck, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
@@ -8,6 +9,9 @@ import { useKept, useLab } from "./session"
 import { Confirm, CopyButton, Label, Problem, Tip, useDraft } from "./parts"
 import { DocumentGrid, Reader, fileUrl } from "./Reader"
 import { Marking, Match } from "./Import"
+import { Pick } from "./Pick"
+import { FileEditor, editable } from "./DataEdit"
+import { GraphEditor, GraphFromRecords } from "./GraphEdit"
 
 export const LOOSE = "Not in a collection"
 
@@ -22,7 +26,7 @@ export function grouped(files: Resource[], named: { name: string }[] = []): [str
   }
   return [...out].filter(([, v]) => v.length)
 }
-import { enc, get, plural, PURPOSE, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Kinds, type Resource, type ResourceKind, type View } from "./types"
+import { attached, attachment, enc, get, plural, PURPOSE, say, send, size, upload, when, type About, type Finding, type Held, type Report, type Kinds, type Resource, type ResourceKind, type View } from "./types"
 
 /* The exact shape of one kind of file, with an example to copy. */
 export function Shape({ kind }: { kind: ResourceKind }) {
@@ -40,6 +44,8 @@ const sign = (name: string) => { try { localStorage.setItem("lab.signer", name.t
 export function Review({ view, held, setHeld, done, about = [], from = "" }: { view: View; held: Held; setHeld: (h?: Held) => void; done: (v: View, added: Resource[]) => void; about?: string[]; from?: string }) {
   const { kinds } = useLab()
   const [match, setMatch] = useState<string>(), [source, setSource] = useState(held.source ?? ""), [maker, setMaker] = useState(held.made_by ?? from), [failed, setFailed] = useState<Record<string, string>>({}), [error, setError] = useState(""), [skip, setSkip] = useState<string[]>([])
+  /* Data the owner loads is confirmed by the act of loading it. Answers an assistant wrote are a
+     draft until the owner says otherwise, so for those nothing is chosen in their name. */
   const [mine, vouch] = useState(!from), [who, setWho] = useState(signer), asks = held.files.some(f => ["questions", "training", "preferences", "calibration", "examples"].includes(f.kind) && !f.refused)
   const key = view.experiment.id, good = held.files.filter(f => !f.refused && !f.report?.errors.length && !skip.includes(f.id))
   const change = (id: string, part: Partial<Held["files"][0]>) => setHeld({ ...held, files: held.files.map(f => f.id === id ? { ...f, ...part } : f) })
@@ -70,10 +76,13 @@ export function Review({ view, held, setHeld, done, about = [], from = "" }: { v
       {!f.refused && !f.marking && /\.(csv|tsv|xlsx|jsonl?)$/i.test(f.path) && (f.kind === "table" || f.kind === "other" || f.kind === "document" || !!f.report?.errors.length) && <div className="row wrap"><Button size="sm" variant="secondary" onClick={() => setMatch(f.id)}><TableProperties />Match the columns</Button><small>Turns a table with other column names into questions or training examples.</small></div>}
       {f.report?.preview && <details><summary>Preview</summary><pre>{f.report.preview}</pre></details>}</div>)}
     <div className="fields"><Label text="Where the facts come from" tip="Shown beside the files for ever, so nobody has to wonder what they are."><input value={source} placeholder="For example our 2026 member handbook" onChange={e => setSource(e.target.value)} /></Label><Label text="Who or what made them" tip="A person, or the AI that drafted them."><input value={maker} onChange={e => setMaker(e.target.value)} /></Label></div>
-    {asks && <fieldset className="stPicks two"><legend>Are the answers in these files right?</legend>
-      <label className={"stPick" + (mine ? " on" : "")}><input type="radio" name="vouch" checked={mine} onChange={() => vouch(true)} /><span><strong>Yes, they are right</strong><small>Your word is enough. The files are marked as confirmed by you.</small></span></label>
-      <label className={"stPick" + (!mine ? " on" : "")}><input type="radio" name="vouch" checked={!mine} onChange={() => vouch(false)} /><span><strong>Not sure yet</strong><small>Scores are marked as a draft until somebody confirms the answers.</small></span></label>
-      {mine && <Label text="Confirmed by"><input value={who} maxLength={120} onChange={e => setWho(e.target.value)} /></Label>}</fieldset>}
+    {asks && (from
+      ? <fieldset className="stPicks two"><legend>An assistant wrote these answers. Are they right?</legend>
+        <p>You loaded these from an assistant rather than writing them yourself, so the lab will not put your name to them until you say so.</p>
+        <label className={"stPick" + (mine ? " on" : "")}><input type="radio" name="vouch" checked={mine} onChange={() => vouch(true)} /><span><strong>Yes, I have read them and they are right</strong><small>They are recorded as confirmed by you, and scores from them count.</small></span></label>
+        <label className={"stPick" + (!mine ? " on" : "")}><input type="radio" name="vouch" checked={!mine} onChange={() => vouch(false)} /><span><strong>Not yet</strong><small>They join the experiment, and every score from them is marked a draft until somebody confirms them.</small></span></label>
+        {mine && <Label text="Confirmed by"><input value={who} maxLength={120} onChange={e => setWho(e.target.value)} /></Label>}</fieldset>
+      : <p className="note">You are loading these yourself, so their answers are recorded as confirmed by {who}. Nobody is asked to confirm data they supplied.</p>)}
     {!!held.left && <p className="note">{plural(held.left, "row")} could not be used. {held.left_out?.slice(0, 3).join(". ")}.</p>}{match && <Match view={view} source={{ token: held.token, file: match }} close={() => setMatch(undefined)} done={setHeld} />}
     <Problem text={error} /><div className="row"><Button disabled={!good.length || (asks && mine && !who.trim())} onClick={add}>Add {plural(good.length, "file")}</Button><Button variant="secondary" onClick={() => setHeld(undefined)}>Cancel</Button></div></section>
 }
@@ -150,11 +159,10 @@ function Checking({ file, view, done, close }: { file: Resource; view: View; don
 }
 
 function Actions({ file, view, done, read }: { file: Resource; view: View; done: (v: View) => void; read?: () => void }) {
-  const { models } = useLab()
   const [ask, setAsk] = useState(false), [error, setError] = useState("")
   const url = `experiments/${view.experiment.id}/files/${enc(file.id)}`
   const act = async (work: () => Promise<View>) => { setError(""); try { done(await work()) } catch (e) { setError(say(e)) } }
-  return <><Popover><PopoverTrigger asChild><Button size="icon-sm" variant="ghost" title={"More for " + file.name} aria-label={"More for " + file.name}><MoreHorizontal /></Button></PopoverTrigger><PopoverContent align="end" className="stack">
+  return <><Popover><PopoverTrigger asChild><Button size="icon-sm" variant="ghost" title={"More for " + file.name} aria-label={"More for " + file.name}><MoreHorizontal /></Button></PopoverTrigger><PopoverContent align="end" className="stack flMenu">
     <Label text="Name"><input aria-label="File name" defaultValue={file.name} onBlur={e => e.target.value.trim() && e.target.value !== file.name && act(() => send("PATCH", url, { name: e.target.value }))} /></Label>
     <Label text="Note"><input aria-label="Note" defaultValue={file.note} onBlur={e => e.target.value !== file.note && act(() => send("PATCH", url, { note: e.target.value }))} /></Label>
     <Label text="Collection" tip="Your own name for a group of files, so that twenty of them read as one thing. Type a new name to start a group, or leave it empty to belong to none.">
@@ -163,17 +171,74 @@ function Actions({ file, view, done, read }: { file: Resource; view: View; done:
         onBlur={e => e.target.value.trim() !== (file.collection ?? "") && act(() => send("PATCH", url, { collection: e.target.value.trim() }))} />
     </Label>
     <datalist id="collectionsHere">{(view.collections ?? []).map(c => <option key={c.name} value={c.name} />)}</datalist>
-    {file.kind === "document" && <Label text="About these models" tip="The document also appears on the page of every model you tick."><div className="checks">{models.filter(m => m.original || m.experiment === view.experiment.id).map(m => <label className="row" key={m.id}><input type="checkbox" checked={file.about.includes(m.id)} onChange={e => act(() => send("PATCH", url, { about: e.target.checked ? [...file.about, m.id] : file.about.filter(x => x !== m.id) }))} />{m.name}</label>)}</div></Label>}
+    {file.kind === "questions" && <Records file={file} view={view} save={records => act(() => send("PATCH", url, { records }))} />}
+    <Attaches file={file} view={view} save={about => act(() => send("PATCH", url, { about }))} />
     <Problem text={error} /><div className="row wrap">{file.kind === "questions" && <Marking view={view} file={file} save={marking => act(() => send("PATCH", url, { marking }))} />}{read && <Button size="sm" variant="secondary" onClick={read}>Open</Button>}<Button size="sm" variant="secondary" asChild><a href={fileUrl(view.experiment.id, file) + "/raw?download=true"} download><Download />Download</a></Button><Button size="sm" variant="outline" onClick={() => setAsk(true)}><Trash2 />Remove</Button></div></PopoverContent></Popover>
     {ask && <Confirm title={`Remove ${file.name}?`} text="It moves to the trash folder inside this experiment, so you can still get it back by hand." action="Remove" onClose={() => setAsk(false)} onDone={() => act(() => send("DELETE", url))} />}
-    {error && <Dialog open onOpenChange={() => setError("")}><DialogContent><DialogTitle>Not removed</DialogTitle><DialogDescription>{error}</DialogDescription></DialogContent></Dialog>}</>
+    {error && <Dialog open onOpenChange={() => setError("")}><DialogContent><DialogTitle>Nothing was changed</DialogTitle><DialogDescription>{error}</DialogDescription></DialogContent></Dialog>}</>
+}
+
+/* The records a set of questions was written from.
+
+   A capability that has to look something up needs the facts as rows, not as the sentence the
+   question wraps them in. Naming the file here is what lets a program find the row that belongs
+   to a question, by the id they share, instead of reading it back out of the text. */
+function Records({ file, view, save }: { file: Resource; view: View; save: (r: { file: string; field: string } | null) => void }) {
+  const tables = view.experiment.resources.filter(r => r.id !== file.id && ["table", "other"].includes(r.kind))
+  const now = file.records ?? null
+  return <Label text="Records behind the questions" wide
+    tip="A file whose rows carry the same ids as these questions: the members, the policies, the events a question is about. A capability reads the row for the question it is answering. Leave it empty when the question already says everything that is needed to answer it.">
+    <div className="stack">
+      <Pick value={now?.file ?? ""} aria-label="Records behind the questions"
+        onChange={e => save(e.target.value ? { file: e.target.value, field: now?.field ?? "" } : null)}>
+        <option value="">None. Each question says everything it needs</option>
+        {tables.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </Pick>
+      {!tables.length && <small className="note">This experiment holds no table or other data file yet, so there is nothing to point at.</small>}
+      {now && <Label text="The part of a row that may be used" tip="Leave it empty to hand the whole row over. Name a field when only part of a row belongs to the question, so that nothing else leaks into the answer.">
+        <input aria-label="The part of a row that may be used" defaultValue={now.field}
+          onBlur={e => e.target.value !== now.field && save({ file: now.file, field: e.target.value.trim() })} /></Label>}
+    </div></Label>
+}
+
+/* What a file is about, as parts of this same experiment.
+
+   It used to offer a row of model tick-boxes and nothing else, which asked the wrong question:
+   a specification is about the stage that follows it or the capability it describes, and a
+   paper is rarely about a model at all. Every part of the experiment is offered here, and the
+   answer travels with the file, so the Overview and a stage can both show what explains them. */
+function Attaches({ file, view, save }: { file: Resource; view: View; save: (about: string[]) => void }) {
+  const { models } = useLab()
+  const e = view.experiment, now = attached(file.about)
+  const on = (kind: string, id = "") => now.some(a => a.kind === kind && a.id === id)
+  const put = (kind: string, id: string, yes: boolean) => {
+    const one = attachment(kind, id)
+    save(yes ? [...file.about, one] : file.about.filter(x => attachment(...Object.values(attached([x])[0]) as [string, string]) !== one))
+  }
+  const box = (kind: string, id: string, label: string, note?: string) => <label className="row flAttach" key={kind + ":" + id}>
+    <Checkbox checked={on(kind, id)} onCheckedChange={v => put(kind, id, v === true)} aria-label={label} />
+    <span><strong>{label}</strong>{note && <small>{note}</small>}</span></label>
+  const group = (title: string, rows: ReactNode[]) => rows.length > 0 && <div className="flAttachGroup" key={title}><small>{title}</small>{rows}</div>
+  return <Label text="What this file is about" wide
+    tip="Where this file belongs in the experiment. A file pointed at the objective is listed on the Overview, one pointed at a stage on that stage, and so on. It is only a label: nothing is sent to a model because of it, and a file that is about nothing still belongs to this experiment.">
+    <div className="flAttaches">
+      {group("The experiment itself", [
+        box("objective", "", "Its objective", "Listed on the Overview, under the objective."),
+        box("measures", "", "Its measurements", "Explains how something here is measured or judged."),
+        box("notes", "", "Its notes and write-up", "Read alongside the conclusion."),
+      ])}
+      {group("Stages", (e.stages ?? []).map(s => box("stage", s.id, s.name, s.goal || undefined)))}
+      {group("Capabilities", e.capabilities.map(c => box("capability", c.id, c.name, c.description || undefined)))}
+      {group("Models", models.filter(m => m.original || m.experiment === e.id).map(m => box("model", m.id, m.name)))}
+      {group("Other files of this experiment", e.resources.filter(r => r.id !== file.id && r.kind !== "document").map(r => box("data", r.id, r.name)))}
+    </div></Label>
 }
 
 /* One file, wherever it is listed. The same row under a collection and under a type, so that
    changing how they are grouped never changes what you can do to one. */
-function Row({ f, view, done, kinds, setAbout, setOpen, setCheck }: {
+function Row({ f, view, done, kinds, setAbout, setOpen, setCheck, setEdit }: {
   f: Resource; view: View; done: (v: View) => void; kinds?: Kinds
-  setAbout: (id: string) => void; setOpen: (id: string) => void; setCheck: (id: string) => void
+  setAbout: (id: string) => void; setOpen: (id: string) => void; setCheck: (id: string) => void; setEdit: (id: string) => void
 }) {
   return <div className="fileRow">
     <button onClick={() => setAbout(f.id)}><strong>{f.name}</strong>
@@ -185,6 +250,7 @@ function Row({ f, view, done, kinds, setAbout, setOpen, setCheck }: {
       ? <span className="tag f-ready"><CheckCircle2 aria-hidden />Answers confirmed</span>
       : <Button size="sm" variant="secondary" onClick={() => setCheck(f.id)}>Confirm the answers</Button>)}
     <Button size="sm" variant="ghost" onClick={() => setOpen(f.id)}>Read</Button>
+    {(f.kind === "graph" || f.kind === "graphs" || editable(f)) && <Button size="sm" variant="secondary" onClick={() => setEdit(f.id)}>Edit</Button>}
     <Actions file={f} view={view} done={done} read={() => setOpen(f.id)} />
   </div>
 }
@@ -192,7 +258,10 @@ function Row({ f, view, done, kinds, setAbout, setOpen, setCheck }: {
 export function DataTab({ view, done, open: tab }: { view: View; done: (v: View) => void; open: (tab: string) => void }) {
   const { kinds } = useLab()
   const [held, setHeld] = useState<Held>(), [write, setWrite] = useState<string>(), [open, setOpen] = useState<string>(), [check, setCheck] = useState<string>(), [about, setAbout] = useState<string>(), [adding, add] = useState(false), [shapes, setShapes] = useState(false)
-  const files = view.experiment.resources.filter(r => r.kind !== "document"), one = (id?: string) => files.find(f => f.id === id), file = one(open), checking = one(check), told = one(about)
+  /* Editing a file in the page. `edit` holds the id of the one being edited; "new" means one
+     that does not exist yet, and "records" the tool that builds a graph for every question. */
+  const [edit, setEdit] = useState<string>(), [made, makeGraph] = useState<"new" | "records">()
+  const files = view.experiment.resources.filter(r => r.kind !== "document"), one = (id?: string) => files.find(f => f.id === id), file = one(open), checking = one(check), told = one(about), editing = one(edit)
   const sets = files.filter(f => f.kind === "questions"), waiting = sets.filter(f => !f.reviewed_by)
   /* Grouped by the owner's own collections when there are any, because those are the names they
      think in. By type otherwise, which is what the lab knows before anyone has said anything. */
@@ -200,17 +269,17 @@ export function DataTab({ view, done, open: tab }: { view: View; done: (v: View)
   const groups = useMemo(() => grouped(files, view.collections), [files, view.collections])
   return <><section><div className="row spread wrap"><div><h3>Data of this experiment<Tip title="Data of this experiment">
     <p>Every file this experiment holds, and no other experiment's. Click one to see where it came from, what is in it, and which capabilities and tests use it.</p>
-    <p>The dots beside a file rename it, describe it, put it in a collection, confirm its answers, or take it away. Group by collection to see them under your own names, or by type to see them under what the lab does with each.</p></Tip></h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
-    {waiting.length > 0 && <p className="notice">The answers in {waiting.map(f => f.name).join(", ")} are not confirmed. If you provided them and they are right, click <b>Confirm the answers</b> beside the file.</p>}
+    <p>The dots beside a file rename it, describe it, put it in a collection, confirm its answers, or take it away. Group by collection to see them under your own names, or by type to see them under what the lab does with each.</p></Tip></h3><p>Only files of this experiment are listed. Click one to see where it came from, what is in it and what uses it.</p></div><div className="row wrap"><Button onClick={() => add(true)}><FileUp />Add data</Button><Button variant="secondary" onClick={() => makeGraph("new")}><Network />Draw a knowledge graph</Button><Button variant="secondary" onClick={() => makeGraph("records")}><Network />Make a graph for each question</Button><Button variant="secondary" onClick={() => tab("tools")}><Wrench />Data tools</Button></div></div>
+
     {(view.collections ?? []).length > 0 && <fieldset className="stPicks"><legend>How to group these files</legend>
       <p>By collection shows them under the names you gave. By type shows them under what the lab does with each.</p>
       <div className="row wrap">{([["collection", "By collection"], ["kind", "By type"]] as const).map(([id, name]) =>
         <Button key={id} size="sm" variant={by === id ? "default" : "secondary"} aria-pressed={by === id} onClick={() => setBy(id)}>{name}</Button>)}</div></fieldset>}
     {by === "collection" && groups.map(([name, mine]) => <div key={name}><h4>{name} <small>{mine.length}</small></h4>
       <p className="quiet">{name === LOOSE ? "Not in any collection yet. Use the dots beside a file to put it in one." : `${plural(mine.length, "file")} you grouped under this name.`}</p>
-      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} />)}</div>)}
+      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} setEdit={setEdit} />)}</div>)}
     {by === "kind" && kinds?.resources.filter(k => k.id !== "document").map(k => { const mine = files.filter(f => f.kind === k.id); return mine.length > 0 && <div key={k.id}><h4>{k.name} <small>{mine.length}</small></h4><p className="quiet">{k.what}</p>
-      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} />)}</div> })}
+      {mine.map(f => <Row key={f.id} f={f} view={view} done={done} kinds={kinds} setAbout={setAbout} setOpen={setOpen} setCheck={setCheck} setEdit={setEdit} />)}</div> })}
     {!files.length && <div className="stEmpty"><strong>There is no data yet</strong><p>Add questions with the right answers first. Every score comes from them. You can also hand the data brief from the Tools tab to another person or AI, and bring back what they make.</p><div><Button onClick={() => add(true)}><FileUp />Add data</Button></div></div>}</section>
     {sets.length > 0 && <section><h3>Which questions are used for what<Tip title="Why more than one set">A model that has seen a question while it was trained or tuned can answer it from memory. So the questions are kept apart: some to work with, and some that stay closed until the end.</Tip></h3>
       <div className="table stTable"><table><thead><tr><th scope="col">Purpose</th><th scope="col">What it is for</th><th scope="col">In this experiment</th></tr></thead><tbody>{Object.entries(kinds?.splits ?? {}).map(([id, text]) => { const mine = sets.filter(f => f.split === id); return <tr key={id}><th scope="row">{PURPOSE[id] ?? id}</th><td>{text}</td><td>{mine.length ? mine.map(f => `${f.name} (${plural(f.count ?? 0, "question")})`).join(", ") : "None"}</td></tr> })}</tbody></table></div></section>}
@@ -219,6 +288,11 @@ export function DataTab({ view, done, open: tab }: { view: View; done: (v: View)
         {shapes && kinds?.resources.filter(k => k.id !== "document").map(k => <details key={k.id}><summary>{k.name}</summary><Shape kind={k} /></details>)}</>}</DialogContent></Dialog>}
     {told && <AboutFile file={told} view={view} done={done} close={() => setAbout(undefined)} read={() => { setAbout(undefined); setOpen(told.id) }} confirm={() => { setAbout(undefined); setCheck(told.id) }} open={t => { setAbout(undefined); tab(t) }} />}
     {file && <Reader file={file} experiment={view.experiment.id} close={() => setOpen(undefined)} saved={done} />}{checking && <Checking file={checking} view={view} done={done} close={() => setCheck(undefined)} />}
+    {editing && (editing.kind === "graph" || editing.kind === "graphs"
+      ? <GraphEditor view={view} file={editing.id} close={() => setEdit(undefined)} done={v => { done(v); setEdit(undefined) }} start="draw" />
+      : <FileEditor view={view} file={editing} kind={editing.kind} close={() => setEdit(undefined)} done={v => { done(v); setEdit(undefined) }} />)}
+    {made === "new" && <GraphEditor view={view} close={() => makeGraph(undefined)} done={v => { done(v); makeGraph(undefined) }} start="draw" />}
+    {made === "records" && <GraphFromRecords view={view} close={() => makeGraph(undefined)} done={v => { done(v); makeGraph(undefined) }} />}
     {write && <Write view={view} start={write} done={done} close={() => setWrite(undefined)} />}</>
 }
 

@@ -313,3 +313,22 @@ it("keeps the instruction sent with every question beside the data, never on the
   expect(await screen.findByLabelText("Instructions given with every question")).toBeTruthy()
   expect(screen.getByRole("heading", { name: /How an answer is marked right or wrong/ })).toBeTruthy()
 })
+
+it("never asks the owner to confirm answers they loaded themselves", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole("tab", { name: /^Data/ }))
+  await screen.findByRole("heading", { name: /Data of this experiment/ })
+  // Loading a file is the confirmation. The page used to nag about it at the top of the tab.
+  expect(screen.queryByText(/are not confirmed/)).toBeNull()
+  expect(screen.queryByRole("button", { name: /Confirm the answers/ })).toBeNull()
+})
+
+it("offers a way to make a knowledge graph, not only to upload one", async () => {
+  sessionStorage.setItem("lab.place", JSON.stringify({ page: "Experiment", key: "EXP-001" }))
+  render(<App />)
+  fireEvent.click(await screen.findByRole("tab", { name: /^Data/ }))
+  // The owner could load a graph but had no way to author one. Both now start here.
+  expect(await screen.findByRole("button", { name: /Draw a knowledge graph/ })).toBeTruthy()
+  expect(screen.getByRole("button", { name: /Make a graph for each question/ })).toBeTruthy()
+})

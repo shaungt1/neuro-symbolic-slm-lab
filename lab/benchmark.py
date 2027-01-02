@@ -360,6 +360,23 @@ def again(run_id):
     return data["experiment"], values
 
 
+def kept_name(home, stamp):
+    """A free name for the summary a re-marking replaces, which must never overwrite another.
+
+    The first version of this named the file by the time down to the second. Two markings inside one
+    second then wrote the same name and the earlier kept summary was lost, which is the one thing
+    keeping it was for. Found by another session against the Linux check, where the two happen faster
+    than a second apart; on Windows they had not. Microseconds make a clash almost impossible and the
+    counter makes it impossible.
+    """
+    base = stamp.replace(":", "-").replace("+00-00", "Z").replace(".", "-")
+    for n in range(1, 1000):
+        path = home / (f"summary-before-{base}.json" if n == 1 else f"summary-before-{base}-{n}.json")
+        if not path.exists():
+            return path
+    raise ValueError("Too many summaries kept for one test in one moment")
+
+
 def rescore(run_id, why=""):
     """Mark a test's saved answers again with today's rules, without asking the model again.
 
@@ -398,7 +415,7 @@ def rescore(run_id, why=""):
             moved.append(dict(id=row["id"], was=was, now=now))
     stamp = datetime.now(UTC).isoformat()
     if (old := home / "summary.json").exists():
-        write(home / f"summary-before-{stamp[:19].replace(':', '-')}.json", json.loads(old.read_bytes()))
+        write(kept_name(home, stamp), json.loads(old.read_bytes()))
     file.write_text("".join(json.dumps(r) + "\n" for r in rows), "utf8")
     write(home / "summary.json", summarize(task, rows, manifest.get("cases") or len(rows), rid))
     manifest["remarked"] = [*(manifest.get("remarked") or []),

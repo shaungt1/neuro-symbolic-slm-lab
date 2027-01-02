@@ -560,4 +560,16 @@ can be read back and reversed.
   the page guide.
 - **More than one seed per measurement,** and a sample-size check before a run rather than a note on
   a card afterwards.
-- **A real screen reader, and colour contrast measured.** Neither has been done.
+- **Colour contrast is now measured, and one thing fails.** `tests/test_contrast.py` computes every
+  pair from the palette in `web/src/style.css`, and its arithmetic was checked against the published
+  WCAG reference values (#767676 on white is 4.54, #595959 is 7.00) before any of its numbers were
+  believed. **Every colour that words are read in passes AA comfortably** — the weakest is the quiet
+  grey at 6.88:1 against a needed 4.5, body text is 15.9, the mint accent 11.3, and the focus ring
+  10.1 against both surfaces, so a keyboard user can always see where they are. **What fails is the
+  resting outline of an unfocused input:** `--line` at #232932 is 1.23:1 and #29313c is 1.39:1, where
+  WCAG 1.4.11 asks 3:1 for the visual information that identifies a control, and the fill behind it
+  is about 1.1:1 so it does not identify the field either. Reaching 3:1 on this background needs a
+  border near #5f6b7a — visibly lighter, on every input in the application. **This one is the owner's
+  call, not an agent's:** working rule 10 says to keep the look of the app, and raising it changes how
+  every field looks. The number is held by a test so it cannot change by accident.
+- **A real screen reader.** Still not done, and not something arithmetic can stand in for.

@@ -523,3 +523,21 @@ def test_a_running_test_is_not_marked_again(fresh):
     (home / "manifest.json").write_text(json.dumps(manifest), "utf8")
     with pytest.raises(ValueError, match="still running"):
         benchmark.rescore(run["id"])
+
+
+def test_two_markings_in_the_same_moment_keep_both_summaries(tmp_path):
+    """The kept summary is the whole audit trail, so one may never overwrite another.
+
+    The first version named the file by the time down to the second, so two markings inside one
+    second wrote the same name and the earlier one was lost. Windows was slow enough to hide it and
+    GitHub's Linux check was not. This asks for the same instant twice, so neither machine can pass
+    it by luck.
+    """
+    stamp = "2027-01-02T17:09:32.419962+00:00"
+    first = benchmark.kept_name(tmp_path, stamp)
+    first.write_text("{}", "utf8")
+    second = benchmark.kept_name(tmp_path, stamp)
+    assert second != first, "the same instant must not name the same file twice"
+    second.write_text("{}", "utf8")
+    assert benchmark.kept_name(tmp_path, stamp) not in (first, second)
+    assert ":" not in first.name, "a colon is not allowed in a file name on Windows"

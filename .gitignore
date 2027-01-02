@@ -276,7 +276,15 @@ node_modules/
 # Only the weight files an operation writes are left out, for the size reason above.
 !/experiments/**
 /experiments/*/models/
-/experiments/*/adapters/
+# Not the adapters folder itself. An adapter's weights are already excluded above as *.safetensors,
+# but its `adapter_config.json`, `model.json` and README are a few kilobytes and they are the record
+# of what this experiment made and the settings it was made with. Keeping them in Git is what lets
+# somebody read how a result was produced, and train the same adapter again, without the weights.
+# These three lines must stay below `!/experiments/**`: a later rule wins, so the global
+# *.safetensors above does not reach inside an experiment once that line has un-ignored it.
+/experiments/**/*.safetensors
+/experiments/**/*.gguf
+/experiments/**/*.bin
 /experiments/**/__pycache__/
 /experiments/**/*.py[codz]
 /experiments/**/*.tmp

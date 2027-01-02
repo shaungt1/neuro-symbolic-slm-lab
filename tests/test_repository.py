@@ -80,3 +80,24 @@ def test_the_private_folder_is_excluded():
         "`.admin-local/` is the folder the owner keeps private, and it is not excluded. Anything "
         "that must stay out of this public repository belongs in it, so it must never be carried."
     )
+
+
+def test_no_tracked_file_is_too_big_for_github():
+    """GitHub refuses any single file over 100 MB and warns above 50 MB.
+
+    This is easy to break by accident and impossible to notice until a push fails. On 2 January 2027
+    one line of .gitignore nearly carried an 82 MB adapter into the repository: `*.safetensors` is
+    excluded near the top of the file, but `!/experiments/**` appears below it and un-ignores
+    everything under an experiment, and in .gitignore a later rule wins.
+    """
+    limit = 50 * 1024 * 1024
+    big = []
+    for path in tracked():
+        whole = ROOT / path
+        if whole.is_file() and whole.stat().st_size > limit:
+            big.append(f"{path} ({whole.stat().st_size // (1024 * 1024)} MB)")
+    assert not big, (
+        "GitHub warns above 50 MB and refuses above 100 MB, so a push carrying these would fail or "
+        f"bloat the clone for everyone: {', '.join(sorted(big))}. Exclude the weights, not the "
+        "folder: an adapter's settings are a few kilobytes and are worth keeping."
+    )

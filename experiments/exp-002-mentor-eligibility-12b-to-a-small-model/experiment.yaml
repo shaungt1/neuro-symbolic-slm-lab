@@ -85,7 +85,7 @@ objective: |-
   Nothing else has been run. Stages 2 and 4 to 9 have no measurement, and the 100-case test set has
   never been opened.
 created: '2026-12-31T05:16:53+00:00'
-updated: '2027-01-02T16:50:47+00:00'
+updated: '2027-01-02T17:14:33+00:00'
 models:
 - 12b
 - e4b
@@ -1937,7 +1937,7 @@ stages:
   compare: stage-3-capabilities-around-the
   unchanged: false
   changes:
-  - pipeline: lora
+  - pipeline: qlora
     values:
       data: train
       rank: 16
@@ -1948,8 +1948,11 @@ stages:
       validation: 0.1
       keep-best: true
       dropout: 0.05
-    why: One adapter for this model, covering all six responsibilities at once. The paper is explicit
-      that it is one adapter per model, not one per capability.
+    why: 'One adapter for this model, covering all six responsibilities at once. The plan is explicit
+      that it is one adapter per model, not one per capability. QLoRA rather than LoRA: LoRA holds the
+      model at full precision on the card, and 23 GB of weights does not go into a 12 GB card, so this
+      stage could not have started. QLoRA freezes a four-bit copy and trains the adapter against that.
+      The cost is a slightly lower ceiling, and every result here is read with that beside it.'
   precision: bf16
   capabilities:
   - 1-semantic-parsing-and-context
@@ -1979,7 +1982,7 @@ stages:
   compare: stage-4-adapt-the-large-model-on
   unchanged: false
   changes:
-  - pipeline: lora
+  - pipeline: qlora
     values:
       data: train
       rank: 16
@@ -1990,8 +1993,11 @@ stages:
       validation: 0.1
       keep-best: true
       dropout: 0.05
-    why: The same data and the same capabilities trained straight onto a small model. This is the 'adapt
-      a small model' arm of the comparison.
+    why: 'One adapter per small model, covering all six responsibilities, so this stage is comparable
+      with stage 5 rather than differing in two ways at once. QLoRA for the same reason and to keep the
+      two stages alike: E4B is 15 GB of weights against a 12 GB card, so full precision does not fit it
+      either. E2B at 9.6 GB might fit, but training it differently from E4B would make the two small models
+      incomparable, which is worse than a slightly lower ceiling on both.'
   precision: bf16
   capabilities:
   - 1-semantic-parsing-and-context
@@ -2085,7 +2091,7 @@ stages:
   - 12b
   - e4b
   - e2b
-  compare: null
+  compare: stage-7-the-final-test-run-once
   unchanged: true
   changes: []
   precision: bf16
@@ -3130,6 +3136,42 @@ entries:
     ran at. All twelve runs of this experiment were re-marked with it: the 12B with six capabilities went
     0 to 18, E4B with six went 13 to 14, E2B with six went 0 to 1, and the other nine did not move at
     all, which is the check that the fix did not simply inflate everything.'
+  by: Claude Opus 5, agent
+  about: []
+- id: note-26
+  at: '2027-01-02T16:56:17+00:00'
+  text: 'Caught in my own work, 2 January 2027: switching the six capabilities'' training from LoRA to
+    QLoRA did not switch the stages. A stage carries its own `changes`, and that is what actually runs;
+    stages 5 and 6 still said `pipeline: lora`, so stage 5 would have tried to load 23 GB of weights onto
+    a 12 GB card exactly as before and the earlier note would have been wrong. Both are now qlora. E2B
+    at 9.6 GB might have fitted at full precision, but training it differently from E4B would have made
+    the two small models incomparable, which is a worse cost than a slightly lower ceiling on both. Stage
+    7 is prune then quantize and was already right.'
+  by: Claude Opus 5, agent
+  about: []
+- id: note-27
+  at: '2027-01-02T17:11:24+00:00'
+  text: |-
+    Stage 5 trained, 2 January 2027, and it is the first model training this lab has done. One shared QLoRA adapter on Gemma 4 12B covering all six responsibilities, from the 100 reviewed training examples with 10 held back, three epochs, rank 16, all attention targets, learning rate 0.0001, accumulate 4, dropout 0.05, seed 42. Training loss fell from 3.3951 on the first four examples to about 0.003; validation loss 0.2368 after epoch one, 0.0569 after two, 0.0290 after three, and the third epoch was kept as the lowest. The adapter is 82 MB and its manifest records the base model's exact revision, 43c9d014b231474fa7212dbb48a762566c2b255d, so it can be traced to the weights it was trained against.
+
+    THE QLORA DECISION IS CONFIRMED BY MEASUREMENT, not by arithmetic: the model loaded in four bits took 11,934 MB of the card's 12,282 MB. It fits, with about 350 MB to spare. At full precision it needed 23 GB and this stage could not have started.
+
+    A CAUTION THAT BELONGS BESIDE THE RESULT: a validation loss of 0.029 on ten held-out examples after three epochs of 90 is low enough to suspect the adapter has learned the shape of these answers rather than the rule behind them. Ten examples cannot tell the difference. The scored test on the development cases can, because those are different questions, and it is the number to believe - not the loss.
+
+    CONTAMINATION CHECKED before any of this was reported: the training file shares no question id and no family with either the development cases or the held-out final test. One prompt string is shared with development, 'Actually, make that Germany.', and it is a generic correction phrase attached to a different person, a different organization and a different family, so it leaks no answer. Working rule 6 holds.
+  by: Claude Opus 5, agent
+  about: []
+- id: note-28
+  at: '2027-01-02T17:14:33+00:00'
+  text: 'Gap closed, 2 January 2027: stage 9, which packages the model and tests it again outside the
+    lab, was compared against nothing. Requirement 1.4 says the packaged model is tested again after packaging,
+    and the only thing that proves is a comparison with what it scored before packaging. With no comparison
+    set, a model that lost accuracy in the export would have produced a number with nothing to read it
+    against and would have looked fine. Stage 9 is now compared with stage 8, the final test. The rest
+    of the chain was already right: stage 4 against stage 3, stage 5 against stage 4, stages 6 and 7 against
+    stage 5, stage 8 against stage 3. Stages 1 to 3 are compared with nothing because stage 1 proves the
+    instruments, stage 2 settles the prompt and stage 3 is itself the baseline everything else is measured
+    from.'
   by: Claude Opus 5, agent
   about: []
 conclusion: ''

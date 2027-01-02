@@ -50,13 +50,13 @@ class Part(BaseModel):
 class Task(Part):
     """How every question is asked and how every answer is marked."""
 
-    instructions: str = Field(default="", max_length=20000)
-    scoring: Literal["exact", "contains", "number", "label", "json", "meaning", "manual"] = "exact"
-    labels: list[str] = Field(default_factory=list, max_length=200)
-    fields: list[str] = Field(default_factory=list, max_length=60)
-    label_field: str = Field(default="", max_length=64)
-    positive: str = Field(default="", max_length=100)
-    tolerance: float = Field(default=0, ge=0)
+    instructions: str = Field(default="", max_length=20000, description="What the model is told before every question of this experiment, in Chat and in every test. It is data, not a setting: two runs with different instructions are not comparable, so it is recorded with every test and shown beside its score.")
+    scoring: Literal["exact", "contains", "number", "label", "json", "meaning", "manual"] = Field(default="exact", description="When an answer counts as right. `exact`: word for word. `contains`: the confirmed answer appears in it. `number`: within `tolerance`. `label`: one of `labels`. `json`: the fields in `fields` all match. `meaning`: judged by an AI or a person. `manual`: marked by hand. `GET /api/kinds` gives the wording for each.")
+    labels: list[str] = Field(default_factory=list, max_length=200, description="For `label` marking: every answer the model may give. Precision, recall and F1 are worked out for each one.")
+    fields: list[str] = Field(default_factory=list, max_length=60, description="For `json` marking: the fields that have to match. Empty compares every field of the confirmed answer.")
+    label_field: str = Field(default="", max_length=64, description="For `json` marking: which field carries the decision. Precision, recall and F1 are worked out for its values.")
+    positive: str = Field(default="", max_length=100, description="The one answer that matters most, such as `eligible`. Its precision and recall are reported on their own.")
+    tolerance: float = Field(default=0, ge=0, description="For `number` marking: how far from the confirmed number still counts as right.")
 
 
 class Success(Part):
@@ -68,10 +68,15 @@ class Success(Part):
     the result to be explained away afterwards, which is the thing this field exists to stop.
     """
 
-    metric: Literal["accuracy", "precision", "recall", "f1", "macro_f1"] = "accuracy"
-    floor: float | None = Field(default=None, ge=0, le=1)
-    target: float | None = Field(default=None, ge=0, le=1)
-    max_loss: float | None = Field(default=None, ge=0, le=1)
+    metric: Literal["accuracy", "precision", "recall", "f1", "macro_f1"] = Field(default="accuracy", description="The one measurement the question is settled on. Everything on the scorecard is still measured and reported; this is the one success is judged by.")
+    floor: float | None = Field(default=None, ge=0, le=1, description="The lowest result that still counts as the change having worked, as a share. Below it, it has not worked. Empty means nothing has been decided, which is the thing this field exists to prevent.")
+    target: float | None = Field(default=None, ge=0, le=1, description="The result being aimed at, as a share. It cannot be below the floor.")
+    max_loss: float | None = Field(
+        default=None, ge=0, le=1,
+        description="The most of this measurement the experiment is willing to lose against the unchanged model, as a "
+                    "share. Only meaningful where something is taken away — a smaller model, fewer bits, a capability "
+                    "switched off. 0.02 means a changed model may score two points below the one it was made from and "
+                    "still count as having worked. Empty means nothing may be lost.")
 
     @model_validator(mode="after")
     def _band_reads_upwards(self):
@@ -199,7 +204,7 @@ class Capability(Part):
 class Wanted(Part):
     """Something this experiment needs that the lab does not offer yet, or that is not here yet."""
 
-    kind: Literal["model", "data", "capability", "optimization", "other"] = "other"
+    kind: Literal["model", "data", "capability", "optimization", "other"] = Field(default="other", description="What sort of thing is missing, so the page can point at where it would go.")
     name: str = Field(min_length=1, max_length=200, description="What is needed, in a few words.")
     note: str = Field(default="", max_length=2000, description="Why it is needed, or where to find it. Optional.")
     done: bool = Field(default=False, description="True once it has been sorted out. Nobody but the owner sets this.")
@@ -228,18 +233,14 @@ class Explained(Part):
 class Line(Part):
     """One line of the scorecard: what is measured, what it means here, and what would be good enough."""
 
-    id: str = Field(pattern=NAME)
-    name: str = Field(min_length=1, max_length=120)
-    what: str = Field(default="", max_length=600)
-    # A measure of the lab, or one part of an answer (field:reason), or one topic (group:limits).
-    metric: str = Field(pattern=r"^([a-z0-9_]+|(field|group):.{1,80})$")
-    role: Literal["goal", "guard", "info"] = "goal"
-    target: float | None = None
-    lower: bool = False  # Less is better, as with time and memory.
-    # What this line means, in the experiment's own words. Filled in for a line the lab has no card
-    # for, and it may also be written for one that has: the experiment's words are shown first,
-    # because whoever wrote them knows what the number means here.
-    explains: Explained = Field(default_factory=Explained)
+    id: str = Field(pattern=NAME, description="Made from the name when the line is added, and never changed, so that recorded numbers keep pointing at it.")
+    name: str = Field(min_length=1, max_length=120, description="What this line is called on the page, in the exported table and in the report.")
+    what: str = Field(default="", max_length=600, description="What this line is for in this experiment, in a sentence. Why it is on the card at all.")
+    metric: str = Field(pattern=r"^([a-z0-9_]+|(field|group):.{1,80})$", description="A measure of the lab, such as `accuracy`; or one part of an answer, such as `field:reason`; or one topic of the questions, such as `group:limits`. `GET /api/experiments/{key}/measures` lists what this experiment can count.")
+    role: Literal["goal", "guard", "info"] = Field(default="goal", description="`goal` carries a score it has to reach and decides whether the experiment worked. `guard` is a line that must not get worse. `info` is reported and decides nothing.")
+    target: float | None = Field(default=None, description="The score this line has to reach, as a share. A goal without one cannot be passed or failed. Empty for a line kept for information.")
+    lower: bool = Field(default=False, description="True when less is better, as with time, memory and wrong answers.")
+    explains: Explained = Field(default_factory=Explained, description="What this line means in the experiment's own words. Filled in for a line the lab has no card for, and it may also be written for one that has: the experiment's words are shown first, because whoever wrote them knows what the number means here.")
 
 
 class Note(Part):
@@ -262,9 +263,9 @@ class Note(Part):
 class Made(Part):
     """What a stage makes from one model. The names are given before the work starts."""
 
-    source: str
-    model: str
-    adapter: str | None = None
+    source: str = Field(description="The id of the model it is made from. That model is only read and is never changed.")
+    model: str = Field(description="The id the new model will have inside this experiment. Given before the work starts, so that what a stage is going to make can be read before it runs.")
+    adapter: str | None = Field(default=None, description="The name of the add-on the work will train, when it trains one rather than making a whole model.")
 
 
 class Attempt(Part):
@@ -290,7 +291,7 @@ class Attempt(Part):
 class Stage(Part):
     """One step of an experiment, with everything that belongs to it."""
 
-    id: str = Field(pattern=NAME)
+    id: str = Field(pattern=NAME, description="Made from the name when the stage is added, and never changed afterwards, so that tests and models made in it keep pointing at it.")
     name: str = Field(min_length=1, max_length=120, description="What this stage is called. Shown everywhere it appears.")
     # What this stage is for. The field is called goal because that is what it was called when
     # the first experiments were written and renaming it would break them; everywhere a person
@@ -320,56 +321,47 @@ class Stage(Part):
     failed: str = Field(default="", max_length=8000, description="What was tried and did not work, in summary, so nobody tries it a second time.")
     # Every go at this stage, kept or not. `failed` says it in a sentence; this says it one by one.
     tried: list[Attempt] = Field(default_factory=list, max_length=200, description="Every go at this stage, kept or dropped. Added one at a time through its own address.")
-    done: dict[str, Any] | None = None  # When it was finished, with the fingerprints of that moment.
+    done: dict[str, Any] | None = Field(default=None, description="When the stage was finished, with the fingerprints of that moment, so it is clear what the experiment looked like then. Written by *Finish this stage*.")
 
 
 class Experiment(Part):
-    id: str = Field(pattern=ID)
-    name: str = Field(min_length=1, max_length=120)
-    goal: Literal["measure", "compare", "capability", "optimize", "train", "open"] = "open"
-    status: Literal["draft", "active", "concluded", "archived"] = "draft"
-    description: str = Field(default="", max_length=8000)
-    question: str = Field(default="", max_length=4000)
-    expectation: str = Field(default="", max_length=4000)
-    # The objective in full, in Markdown: what is being done to the model, why, by which
-    # methods, and what would count as having answered the question. The three fields above
-    # are the short form that fits on a card; this is the part somebody actually reads.
-    objective: str = Field(default="", max_length=20000)
-    created: str = ""
-    updated: str = ""
-    models: list[str] = Field(default_factory=list, max_length=40)
-    optimizations: list[str] = Field(default_factory=list, max_length=40)
-    # The file in this experiment's plugins/ folder that says how it asks and grades. None means
-    # the lab's own task reads its files. The pattern is the one the loader accepts.
-    plugin: str | None = Field(default=None, pattern=r"^[a-z_][a-z0-9_]{0,39}$")
-    # The shared capability kinds this experiment works with. Empty means every shared kind.
-    # Kinds in the experiment's own extensions folder are always its own and are never listed here.
-    allowed: list[str] = Field(default_factory=list, max_length=200)
-    task: Task = Field(default_factory=Task)
-    success: Success = Field(default_factory=Success)
-    # What this experiment cannot do anything about, such as the hardware it has to run on, the
-    # data it is allowed to use, or the time it has. A reader who does not know these reads every
-    # result as though it could have been done any other way.
-    constraints: list[Item] = Field(default_factory=list, max_length=40)
-    # What is being given up to get something else, decided in advance and in the open: accuracy
-    # for size, recall for precision, a slower answer for a checkable one.
-    tradeoffs: list[Item] = Field(default_factory=list, max_length=40)
-    # Capability kinds this experiment defined for itself, from a described method or from nothing.
-    # They are its own, exactly like the Python in its extensions folder, and no other experiment
-    # sees one until its owner shares it.
-    designs: list[Design] = Field(default_factory=list, max_length=60)
-    capabilities: list[Capability] = Field(default_factory=list, max_length=60)
-    resources: list[Resource] = Field(default_factory=list, max_length=500)
-    wanted: list[Wanted] = Field(default_factory=list, max_length=100)
-    stages: list[Stage] = Field(default_factory=list, max_length=40)
-    scorecard: list[Line] = Field(default_factory=list, max_length=40)
-    # The old single block of notes. Kept so that nothing written before is lost, and shown as the
-    # first entry of the record. Nothing writes to it any more.
-    notes: str = Field(default="", max_length=40000)
-    entries: list[Note] = Field(default_factory=list, max_length=500)
-    conclusion: str = Field(default="", max_length=20000)
-    local_only: bool = False  # Never send anything from this experiment to an outside service.
-    plan_lock: dict[str, Any] | None = None
+    """One experiment: a folder of its own, and everything in it.
+
+    Every field here is one a person fills in through a form, or one the lab writes itself. Which
+    is which, and the form behind each, is in `docs/guides/BY-HAND.md`, and `tests/test_byhand.py`
+    fails if a field is added here that nobody can reach. The words on each field are the ones the
+    API reference serves, so they are written once, here, beside what they describe.
+    """
+
+    id: str = Field(pattern=ID, description="Given out by the lab when the folder is made, and never changed: EXP-000, EXP-001, and so on.")
+    name: str = Field(min_length=1, max_length=120, description="What to call it. It can be changed at any time; the folder keeps its first name so nothing pointing at the experiment breaks.")
+    goal: Literal["measure", "compare", "capability", "optimize", "train", "open"] = Field(default="open", description="What kind of work this is. It sets the icon and the wording and nothing else. `GET /api/kinds` says what each means.")
+    status: Literal["draft", "active", "concluded", "archived"] = Field(default="draft", description="How far along it is: `draft` while being set up, `active` while being worked on, `concluded` once the question has an answer, `archived` when it is out of the way.")
+    description: str = Field(default="", max_length=8000, description="What this experiment is, in a sentence or two. It is the line shown at the top of every one of its pages, so it is written for somebody who has never seen it.")
+    question: str = Field(default="", max_length=4000, description="What it wants to find out, written so that a result could answer it yes or no.")
+    expectation: str = Field(default="", max_length=4000, description="What is expected to happen, written before anything is measured. This is the sentence that stops a surprising result being rewritten afterwards as the thing that was expected all along.")
+    objective: str = Field(default="", max_length=20000, description="The objective in full, in Markdown: what is being done to the model, why, by which methods, and what would count as having answered the question. The three fields above are the short form that fits on a card; this is the part somebody actually reads.")
+    created: str = Field(default="", description="When the folder was made. Written by the lab.")
+    updated: str = Field(default="", description="When anything in the definition last changed. Written by the lab on every save.")
+    models: list[str] = Field(default_factory=list, max_length=40, description="The ids of the untouched models it starts from. They are only ever read; anything done to one makes a new copy inside this experiment.")
+    optimizations: list[str] = Field(default_factory=list, max_length=40, description="The ids of the ways of making a model smaller or faster this experiment means to try. A list of intentions: nothing runs until it is started.")
+    plugin: str | None = Field(default=None, pattern=r"^[a-z_][a-z0-9_]{0,39}$", description="The file in this experiment's `plugins/` folder that says how it asks its questions and marks the answers. Empty means the lab's own task, which reads this experiment's files.")
+    allowed: list[str] = Field(default_factory=list, max_length=200, description="The shared capability kinds handed over to this experiment. Kept up to date as capabilities are added, so nothing of the lab's is ever offered to an experiment in silence. Kinds in the experiment's own `extensions/` folder are always its own and are never listed here.")
+    task: Task = Field(default_factory=Task, description="How every question is asked and how every answer is marked. Every number anywhere in this experiment comes from it.")
+    success: Success = Field(default_factory=Success, description="What would count as success, decided before the first run: which measurement settles it, the lowest result that still counts, the result being aimed at, and how much may be lost.")
+    constraints: list[Item] = Field(default_factory=list, max_length=40, description="What this experiment cannot do anything about: the hardware it runs on, the data it may use, the time it has. A reader who does not know these reads every result as though it could have been done any other way.")
+    tradeoffs: list[Item] = Field(default_factory=list, max_length=40, description="What is being given up to get something else, decided in advance and in the open: accuracy for size, recall for precision, a slower answer for a checkable one.")
+    designs: list[Design] = Field(default_factory=list, max_length=60, description="Capability kinds this experiment defined for itself, from a described method or from nothing. They are its own, exactly like the Python in its `extensions/` folder, and no other experiment sees one until its owner shares it.")
+    capabilities: list[Capability] = Field(default_factory=list, max_length=60, description="What this experiment puts around a model or teaches into it, each with its own settings and the files it reads. Each one is switched on and off by itself, which is the only way to measure what it adds.")
+    resources: list[Resource] = Field(default_factory=list, max_length=500, description="Every file this experiment holds, with its kind, its checksum and where it came from. Written as files are added; a file is never listed here until it has passed the check for its kind.")
+    wanted: list[Wanted] = Field(default_factory=list, max_length=100, description="Things this experiment needs that the lab does not offer yet. They stay on the page until they are done, so nothing is quietly forgotten.")
+    stages: list[Stage] = Field(default_factory=list, max_length=40, description="The work, in the order it is done. A stage takes a model, changes one thing about it or nothing at all, asks the same questions, and keeps its result so it can be held against the stage before it.")
+    scorecard: list[Line] = Field(default_factory=list, max_length=40, description="What this experiment will be judged by, written down before anything is measured. Without it, whichever number came out well becomes the headline.")
+    notes: str = Field(default="", max_length=40000, description="The old single block of notes. Kept so nothing written before is lost, and shown as the first entry of the record. Nothing writes to it any more; use `entries`.")
+    entries: list[Note] = Field(default_factory=list, max_length=500, description="The running record: dated notes, each keeping who wrote it and which stage or capability it is about. A note is added to the record and never replaces the one before it. Added one at a time through `POST /api/experiments/{key}/notes`.")
+    conclusion: str = Field(default="", max_length=20000, description="The answer to the question, written once there is one. Printed in the report.")
+    local_only: bool = Field(default=False, description="True keeps everything in this experiment on this computer: the connected assistant is refused anything from it.")
+    plan_lock: dict[str, Any] | None = Field(default=None, description="Written the moment the final test set is first opened, so that any later change to the objective is shown in the report. Written by the lab.")
 
     def resource(self, key):
         found = next((r for r in self.resources if r.id == key), None)

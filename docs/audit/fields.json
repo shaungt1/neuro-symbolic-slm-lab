@@ -3584,32 +3584,32 @@
    {
     "level": 4,
     "says": "Documents that describe this objective <Button size=\"sm\" var",
-    "line": 252
+    "line": 258
    },
    {
     "level": 4,
     "says": "What would count as success Decided before the first",
-    "line": 344
+    "line": 352
    },
    {
     "level": 4,
     "says": "Where this experiment lives An ordinary folder on th",
-    "line": 347
+    "line": 355
    },
    {
     "level": 3,
     "says": "Models it starts from The untouched models this",
-    "line": 509
+    "line": 517
    },
    {
     "level": 3,
     "says": "Models it made Every model and adapter this experiment",
-    "line": 515
+    "line": 523
    },
    {
     "level": 3,
     "says": "Report of this experiment Everything this",
-    "line": 620
+    "line": 628
    }
   ],
   "controls": [
@@ -3639,7 +3639,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 199,
+    "line": 205,
     "kind": "Button",
     "says": "open(\"stages\")}>Plan the first stage",
     "bound": "",
@@ -3651,7 +3651,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 203,
+    "line": 209,
     "kind": "button",
     "says": "open(\"stages\")} title=",
     "bound": "",
@@ -3663,7 +3663,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 226,
+    "line": 232,
     "kind": "Button",
     "says": "onChange([...rows,",
     "bound": "",
@@ -3675,7 +3675,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 230,
+    "line": 236,
     "kind": "Input",
     "says": "In a few words",
     "bound": "r.name",
@@ -3687,7 +3687,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 231,
+    "line": 237,
     "kind": "Textarea",
     "says": "Why it matters, and what it does to the results",
     "bound": "r.note",
@@ -3699,7 +3699,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 233,
+    "line": 239,
     "kind": "Button",
     "says": "Delete",
     "bound": "",
@@ -3711,7 +3711,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 253,
+    "line": 259,
     "kind": "Button",
     "says": "pick(true)}>",
     "bound": "",
@@ -3723,7 +3723,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 259,
+    "line": 265,
     "kind": "Button",
     "says": "Unlink",
     "bound": "",
@@ -3735,7 +3735,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 265,
+    "line": 271,
     "kind": "Checkbox",
     "says": "(named by r.name)",
     "bound": "on",
@@ -3747,7 +3747,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 268,
+    "line": 274,
     "kind": "Button",
     "says": "pick(false)}>Done",
     "bound": "",
@@ -3759,7 +3759,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 296,
+    "line": 302,
     "kind": "Button",
     "says": "setEdit(true)}>",
     "bound": "",
@@ -3771,7 +3771,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 303,
+    "line": 309,
     "kind": "Input",
     "says": "Name of the experiment",
     "bound": "d.name",
@@ -3783,7 +3783,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 311,
+    "line": 317,
     "kind": "Input",
     "says": "Lowest result that still counts, in %",
     "bound": "pc(d.success.floor)",
@@ -3795,7 +3795,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 313,
+    "line": 319,
     "kind": "Input",
     "says": "Result you are aiming at, in %",
     "bound": "pc(d.success.target)",
@@ -3807,7 +3807,19 @@
    },
    {
     "screen": "Experiments",
-    "line": 316,
+    "line": 321,
+    "kind": "Input",
+    "says": "Most you will accept losing, in %",
+    "bound": "pc(d.success.max_loss)",
+    "reaches": "",
+    "acts": true,
+    "named": true,
+    "kit": "",
+    "faults": []
+   },
+   {
+    "screen": "Experiments",
+    "line": 324,
     "kind": "Textarea",
     "says": "In a sentence or two, what is this experiment?",
     "bound": "d.description",
@@ -3819,7 +3831,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 318,
+    "line": 326,
     "kind": "Textarea",
     "says": "What do you want to find out?",
     "bound": "d.question",
@@ -3831,7 +3843,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 320,
+    "line": 328,
     "kind": "Textarea",
     "says": "What do you expect to happen?",
     "bound": "d.expectation",
@@ -3843,7 +3855,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 322,
+    "line": 330,
     "kind": "Textarea",
     "says": "The objective in full",
     "bound": "d.objective ?? \"\"",
@@ -3855,7 +3867,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 323,
+    "line": 331,
     "kind": "Switch",
     "says": "set( )} /> Keep everything on this computer The assistant ca",
     "bound": "d.local_only",
@@ -3867,7 +3879,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 324,
+    "line": 332,
     "kind": "Button",
     "says": "Save the objective",
     "bound": "",
@@ -3879,7 +3891,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 324,
+    "line": 332,
     "kind": "Button",
     "says": "Cancel",
     "bound": "",
@@ -3891,7 +3903,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 351,
+    "line": 359,
     "kind": "Button",
     "says": "Export as a zip",
     "bound": "",
@@ -3903,7 +3915,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 381,
+    "line": 389,
     "kind": "Button",
     "says": "Undo",
     "bound": "",
@@ -3915,7 +3927,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 381,
+    "line": 389,
     "kind": "Button",
     "says": "Save",
     "bound": "",
@@ -3927,7 +3939,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 413,
+    "line": 421,
     "kind": "button",
     "says": "Open the ${c.name} tab of this experiment",
     "bound": "",
@@ -3939,7 +3951,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 430,
+    "line": 438,
     "kind": "Progress",
     "says": "${finished} of ${stages.length} stages finished",
     "bound": "share",
@@ -3951,7 +3963,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 435,
+    "line": 443,
     "kind": "Button",
     "says": "open(\"stages\")}>",
     "bound": "",
@@ -3963,7 +3975,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 436,
+    "line": 444,
     "kind": "Button",
     "says": "open(\"measures\")}>See every measurement",
     "bound": "",
@@ -3975,7 +3987,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 457,
+    "line": 465,
     "kind": "Textarea",
     "says": "For example: Answer with yes, no or ask.",
     "bound": "d.task.instructions",
@@ -3987,7 +3999,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 464,
+    "line": 472,
     "kind": "Input",
     "says": "Fields that must match",
     "bound": "d.task.label_field",
@@ -3999,7 +4011,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 465,
+    "line": 473,
     "kind": "Input",
     "says": "The answer that matters most",
     "bound": "d.task.positive",
@@ -4011,7 +4023,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 466,
+    "line": 474,
     "kind": "Input",
     "says": "Allowed difference",
     "bound": "d.task.tolerance",
@@ -4023,7 +4035,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 472,
+    "line": 480,
     "kind": "Button",
     "says": "Draft data with the assistant",
     "bound": "",
@@ -4035,7 +4047,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 474,
+    "line": 482,
     "kind": "Button",
     "says": "Download it as a file",
     "bound": "",
@@ -4047,7 +4059,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 477,
+    "line": 485,
     "kind": "Button",
     "says": "Undo",
     "bound": "",
@@ -4059,7 +4071,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 477,
+    "line": 485,
     "kind": "Button",
     "says": "Save",
     "bound": "",
@@ -4071,7 +4083,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 491,
+    "line": 499,
     "kind": "Button",
     "says": "Connect an assistant",
     "bound": "",
@@ -4083,7 +4095,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 494,
+    "line": 502,
     "kind": "Checkbox",
     "says": "attach((v === true) ? [...attached, r.id] : attached.filter(",
     "bound": "attached.includes(r.id)",
@@ -4095,7 +4107,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 495,
+    "line": 503,
     "kind": "Textarea",
     "says": "Message to the assistant",
     "bound": "text",
@@ -4107,7 +4119,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 495,
+    "line": 503,
     "kind": "Button",
     "says": "Send",
     "bound": "",
@@ -4119,7 +4131,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 511,
+    "line": 519,
     "kind": "Button",
     "says": "add(true)}>",
     "bound": "",
@@ -4131,7 +4143,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 513,
+    "line": 521,
     "kind": "Button",
     "says": "ask(m)}>Remove",
     "bound": "",
@@ -4143,7 +4155,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 514,
+    "line": 522,
     "kind": "Button",
     "says": "visualize(m.id)}>",
     "bound": "",
@@ -4155,7 +4167,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 514,
+    "line": 522,
     "kind": "Button",
     "says": "Remove ${m.name} from this experiment",
     "bound": "",
@@ -4167,7 +4179,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 517,
+    "line": 525,
     "kind": "Button",
     "says": "open(\"stages\")}>Open the stages",
     "bound": "",
@@ -4179,7 +4191,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 518,
+    "line": 526,
     "kind": "Button",
     "says": "visualize(m.id)}>",
     "bound": "",
@@ -4191,7 +4203,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 521,
+    "line": 529,
     "kind": "Button",
     "says": "Add ${m.name}",
     "bound": "",
@@ -4203,7 +4215,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 522,
+    "line": 530,
     "kind": "Button",
     "says": "go(\"Models\")}>Download another model",
     "bound": "",
@@ -4215,7 +4227,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 533,
+    "line": 541,
     "kind": "Button",
     "says": "Try again",
     "bound": "",
@@ -4227,7 +4239,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 537,
+    "line": 545,
     "kind": "Button",
     "says": "send(\"DELETE\", `runs/$",
     "bound": "",
@@ -4239,7 +4251,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 570,
+    "line": 578,
     "kind": "Textarea",
     "says": "What you want to remember",
     "bound": "text",
@@ -4251,7 +4263,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 573,
+    "line": 581,
     "kind": "Checkbox",
     "says": "flip(id)} />",
     "bound": "about.includes(id)",
@@ -4263,7 +4275,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 574,
+    "line": 582,
     "kind": "Button",
     "says": "act(async () =>",
     "bound": "",
@@ -4275,7 +4287,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 575,
+    "line": 583,
     "kind": "Button",
     "says": "Clear",
     "bound": "",
@@ -4287,7 +4299,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 581,
+    "line": 589,
     "kind": "Button",
     "says": "setDraft(x.target.value)} />",
     "bound": "",
@@ -4299,7 +4311,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 583,
+    "line": 591,
     "kind": "Textarea",
     "says": "Conclusion",
     "bound": "draft",
@@ -4311,7 +4323,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 584,
+    "line": 592,
     "kind": "Button",
     "says": "act(async () =>",
     "bound": "",
@@ -4323,7 +4335,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 585,
+    "line": 593,
     "kind": "Button",
     "says": "setEditing(\"\")}>Cancel",
     "bound": "",
@@ -4335,7 +4347,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 599,
+    "line": 607,
     "kind": "Button",
     "says": "Remove the note of ${when(n.at)}",
     "bound": "",
@@ -4347,7 +4359,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 624,
+    "line": 632,
     "kind": "Button",
     "says": "Download",
     "bound": "",
@@ -4359,7 +4371,7 @@
    },
    {
     "screen": "Experiments",
-    "line": 625,
+    "line": 633,
     "kind": "Button",
     "says": "Download",
     "bound": "",
@@ -6622,38 +6634,38 @@
    },
    {
     "level": 3,
-    "says": "{data.measures.filter(m => m.group === g).map(m => <div clas",
-    "line": 86
+    "says": "m= />",
+    "line": 92
    },
    {
     "level": 3,
     "says": "What a judge looks for For qualities that code can",
-    "line": 87
+    "line": 93
    },
    {
     "level": 4,
     "says": "Passes Fails<",
-    "line": 87
+    "line": 93
    },
    {
     "level": 3,
     "says": "Raw material Links, ideas, papers and notes. They wait here ",
-    "line": 98
+    "line": 120
    },
    {
     "level": 3,
     "says": "{i.state === \"drafted\" ? \"has drafts\" : \"new",
-    "line": 106
+    "line": 128
    },
    {
     "level": 3,
     "says": "Keeping the library in order Worked out again each time y",
-    "line": 116
+    "line": 138
    },
    {
     "level": 3,
     "says": "( ) { level === \"broken\" ? \"Card",
-    "line": 117
+    "line": 139
    }
   ],
   "controls": [
@@ -6695,7 +6707,7 @@
    },
    {
     "screen": "Library",
-    "line": 93,
+    "line": 115,
     "kind": "Button",
     "says": "setOpen(true)}>",
     "bound": "",
@@ -6707,7 +6719,7 @@
    },
    {
     "screen": "Library",
-    "line": 99,
+    "line": 121,
     "kind": "Button",
     "says": "Add",
     "bound": "",
@@ -6719,7 +6731,7 @@
    },
    {
     "screen": "Library",
-    "line": 99,
+    "line": 121,
     "kind": "Button",
     "says": "Connect an assistant",
     "bound": "",
@@ -6731,7 +6743,7 @@
    },
    {
     "screen": "Library",
-    "line": 108,
+    "line": 130,
     "kind": "Textarea",
     "says": "Answer of the AI",
     "bound": "paste",
@@ -6743,7 +6755,7 @@
    },
    {
     "screen": "Library",
-    "line": 108,
+    "line": 130,
     "kind": "Button",
     "says": "act(() => send(\"POST\", `library/inbox/$",
     "bound": "",
@@ -6755,7 +6767,7 @@
    },
    {
     "screen": "Library",
-    "line": 109,
+    "line": 131,
     "kind": "Button",
     "says": "Sends this text to",
     "bound": "",
@@ -6767,7 +6779,7 @@
    },
    {
     "screen": "Library",
-    "line": 109,
+    "line": 131,
     "kind": "Button",
     "says": "setPaste(paste === undefined ? \"\" : undefined)}>Paste an answ",
     "bound": "",
@@ -6779,7 +6791,7 @@
    },
    {
     "screen": "Library",
-    "line": 109,
+    "line": 131,
     "kind": "Button",
     "says": "act(() => send(\"PATCH\", \"library/inbox/\" + i.id,",
     "bound": "",
@@ -6791,7 +6803,7 @@
    },
    {
     "screen": "Library",
-    "line": 121,
+    "line": 143,
     "kind": "button",
     "says": "open(r.card)}>",
     "bound": "",
@@ -6803,7 +6815,7 @@
    },
    {
     "screen": "Library",
-    "line": 135,
+    "line": 157,
     "kind": "Textarea",
     "says": "Text",
     "bound": "form.text",
@@ -6815,7 +6827,7 @@
    },
    {
     "screen": "Library",
-    "line": 135,
+    "line": 157,
     "kind": "Input",
     "says": "Link",
     "bound": "form.link",
@@ -6827,7 +6839,7 @@
    },
    {
     "screen": "Library",
-    "line": 135,
+    "line": 157,
     "kind": "Input",
     "says": "Title",
     "bound": "form.title",
@@ -6839,7 +6851,7 @@
    },
    {
     "screen": "Library",
-    "line": 136,
+    "line": 158,
     "kind": "Button",
     "says": "act(async () =>",
     "bound": "",
@@ -6851,7 +6863,7 @@
    },
    {
     "screen": "Library",
-    "line": 136,
+    "line": 158,
     "kind": "input",
     "says": "Text",
     "bound": "",
@@ -6863,7 +6875,7 @@
    },
    {
     "screen": "Library",
-    "line": 137,
+    "line": 159,
     "kind": "input",
     "says": "} />",
     "bound": "",
@@ -6875,7 +6887,7 @@
    },
    {
     "screen": "Library",
-    "line": 138,
+    "line": 160,
     "kind": "Button",
     "says": "table(file!, true)}>",
     "bound": "",
@@ -6887,7 +6899,7 @@
    },
    {
     "screen": "Library",
-    "line": 139,
+    "line": 161,
     "kind": "Textarea",
     "says": "Answer",
     "bound": "paste",
@@ -6899,7 +6911,7 @@
    },
    {
     "screen": "Library",
-    "line": 139,
+    "line": 161,
     "kind": "Button",
     "says": "act(async () =>",
     "bound": "",
@@ -6911,7 +6923,7 @@
    },
    {
     "screen": "Library",
-    "line": 140,
+    "line": 162,
     "kind": "Button",
     "says": "act(async () => setEdit(await text(\"library/templates/\" + k))",
     "bound": "",

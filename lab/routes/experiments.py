@@ -157,12 +157,15 @@ def view(key: str):
 
 
 @router.patch("/experiments/{key}", summary="Change what an experiment is")
-def change(key: str, body: dict[str, Any]):
+def change(key: str, body: PartOfAnExperiment):
     """Send only the parts you are changing; everything left out stays as it is. A field that is
     not in the table below is refused by name, so a spelling mistake is never lost in silence.
 
     Files, notes and attempts are not here: each is added one at a time through its own address.
     """
+    # Typed, so that every field this accepts is in the reference above with what it means. Only
+    # what was actually sent is passed on: a field left out must stay as it is, not become empty.
+    body = body.model_dump(exclude_unset=True)
     if "capabilities" in body:
         current = store.load(key)
         for raw in body["capabilities"]:

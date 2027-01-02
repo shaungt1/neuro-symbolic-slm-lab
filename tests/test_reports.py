@@ -165,3 +165,47 @@ def test_the_report_says_which_test_decided_the_verdict(key, monkeypatch):
     assert "two 95% ranges are compared" in text
     assert "cautious reading" in text
     assert "McNemar" not in text, "no verdict here came from the paired test, so it should not be claimed"
+
+
+def test_the_objective_the_constraints_and_the_trade_offs_are_all_in_it(key):
+    """The three things the owner names first were written down before the first run, and all
+    three belong in the write-up.
+
+    A reader who is not told what the work had to happen inside reads every result as though it
+    could have been got any other way. One who is not told what was given up reads a low number as
+    a failure rather than as the price agreed in advance. Reporting only the target leaves out the
+    half of the judgement that cannot be argued with afterwards: how far down still counted.
+    """
+    store.update(key, dict(
+        objective="## What it does\n\nIt takes a big model and makes it small.\n\n## Why\n\nBecause the big one will not run.",
+        constraints=[dict(name="One card", note="12 GB, and the model is 23 GB")],
+        tradeoffs=[dict(name="Accuracy for size", note="A smaller model may score lower")],
+        success=dict(metric="accuracy", floor=0.85, target=0.95, max_loss=0.03),
+    ))
+    said = of(key)
+    assert "## The objective in full" in said
+    assert "It takes a big model and makes it small." in said
+    # One level deeper, so a heading of theirs does not sit beside the lab's own.
+    assert "### What it does" in said and "## What it does" not in said.replace("### What it does", "")
+    assert "## What this work had to happen inside" in said
+    assert "**One card** — 12 GB, and the model is 23 GB" in said
+    assert "## What was given up, and for what" in said
+    assert "**Accuracy for size** — A smaller model may score lower" in said
+    assert "Lowest result that still counts:** 85.0%" in said
+    assert "Most that may be lost against the unchanged model:** 3.0% of accuracy" in said
+
+
+def test_an_experiment_that_has_written_none_of_the_three_says_nothing_about_them(fresh):
+    """Silence, not empty headings. Nothing is invented to fill a section."""
+    said = of(fresh)
+    for heading in ("## The objective in full", "## What this work had to happen inside",
+                    "## What was given up, and for what", "Most that may be lost"):
+        assert heading not in said
+
+
+def test_a_code_block_in_the_objective_is_left_alone(key):
+    """A `#` inside a fence is a comment in somebody's code, not a heading to move."""
+    store.update(key, dict(objective="## How\n\n```python\n# a comment, not a heading\nx = 1\n```\n"))
+    said = of(key)
+    assert "# a comment, not a heading" in said
+    assert "## a comment" not in said

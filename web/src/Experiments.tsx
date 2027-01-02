@@ -169,8 +169,13 @@ const METRICS: Record<string, string> = {
 function SuccessBand({ success }: { success: Experiment["success"] }) {
   const floor = success.floor == null ? null : Math.round(success.floor * 100)
   const target = success.target == null ? null : Math.round(success.target * 100)
+  /* Shown beside the band, not inside it: it is not a score to reach but a distance from the
+     unchanged model, and an experiment that takes nothing away never sets one. */
+  const loss = success.max_loss == null ? null : Math.round(success.max_loss * 100)
+  const allowance = loss == null ? null
+    : <p className="small">Up to <strong>{loss}%</strong> of this measurement may be lost against the unchanged model and the change still counts as having worked.</p>
   if (floor == null && target == null) {
-    return <p className="quiet">No score has been set as success yet. Decide it before the first run: afterwards, any result can be called a good one.</p>
+    return <><p className="quiet">No score has been set as success yet. Decide it before the first run: afterwards, any result can be called a good one.</p>{allowance}</>
   }
   const low = Math.min(floor ?? target!, target ?? floor!), high = Math.max(floor ?? target!, target ?? floor!)
   const range = low === high ? `${low}%` : `${low}–${high}%`
@@ -185,6 +190,7 @@ function SuccessBand({ success }: { success: Experiment["success"] }) {
     <p>{low === high
       ? `A run counts as a success at ${low}% or better, and as a failure below it.`
       : `${high}% is the result being aimed at. Anything from ${low}% up still counts as the change having worked and is worth reporting; below ${low}% it has not worked.`}</p>
+    {allowance}
   </div>
 }
 
@@ -311,6 +317,8 @@ function Overview({ view, done, open }: { view: View; done: (v: View) => void; o
             <Input type="number" min={0} max={100} value={pc(d.success.floor)} onChange={x => set({ success: { ...d.success, floor: frac(x.target.value) } })} /></Label>
           <Label text="Result you are aiming at, in %" tip="The result that would make this a clear success. It must not be below the lowest result that still counts.">
             <Input type="number" min={0} max={100} value={pc(d.success.target)} onChange={x => set({ success: { ...d.success, target: frac(x.target.value) } })} /></Label>
+          <Label text="Most you will accept losing, in %" tip="Only for an experiment that takes something away: a smaller model, fewer bits, a capability switched off. It is how far below the unchanged model the changed one may score and still count as having worked. Leave it empty when nothing may be lost.">
+            <Input type="number" min={0} max={100} value={pc(d.success.max_loss)} onChange={x => set({ success: { ...d.success, max_loss: frac(x.target.value) } })} /></Label>
         </div>
         <Label text="In a sentence or two, what is this experiment?" tip="This is the line shown at the top of every page of this experiment, so write it for somebody who has never seen it before." wide>
           <Textarea aria-label="In a sentence or two, what is this experiment?" value={d.description} onChange={x => set({ description: x.target.value })} /></Label>

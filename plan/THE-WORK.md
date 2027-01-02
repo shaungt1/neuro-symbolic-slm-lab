@@ -50,7 +50,10 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 - [x] **1.4 Kit components everywhere.** Use the component library on every level, correctly.
       Roughly 100 hand-written inputs, 9 selects and 30 tables counted on 1 January 2027.
 - [ ] **1.5 Animation and iconography** present and working.
-- [~] **1.6 Every form, section and tab tested and verified.**
+- [~] **1.6 Every form, section and tab tested and verified.** 216 page tests and 1271 tests of
+      the lab, all passing. Two fields were found with no control at all and both are now wired:
+      *Most you will accept losing* on the Overview, and every measure on the Library page opening
+      its whole card.
 - [x] **1.7 Views that do not drown the owner.** Fourteen flat tabs on one experiment is the
       opposite of a clear vision.
 
@@ -66,8 +69,20 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
 - [~] **2.2 Constraints, trade-offs, rules and measures are definable and reusable.** Today they
       are free text in one experiment and invisible to every other.
 - [ ] **2.3 A universal way to add any kind of provision** and customize it, not only a capability.
-- [ ] **2.4 Reproduce the owner's experiment from scratch through the forms alone,** one to one,
-      with nothing hand-written. Prove it by doing it, not by asserting it.
+- [x] **2.4 Reproduce the owner's experiment from scratch through the forms alone,** one to one,
+      with nothing hand-written. **Proved, and the proof is run again on every check.**
+      `./start.sh byhand` writes [docs/guides/BY-HAND.md](../docs/guides/BY-HAND.md): fourteen
+      steps from an empty lab to a finished experiment, using nothing but the forms. It is
+      generated, and writing it checks four things against the code — every address it names is
+      served, every page it names exists, every control it tells somebody to press says those
+      words on that page, and **every one of the 29 fields of an experiment and 20 fields of a
+      stage** is either filled in by one of the steps or is one the lab writes itself, with a
+      reason given. `tests/test_byhand.py` fails if any of that stops being true.
+      `./start.sh byhand --like EXP-002` writes the same fourteen steps with that experiment's own
+      answers in them — every file and its kind, every capability with its method, properties,
+      connected files and additions, every scorecard line, every stage — into
+      `SET-UP-AGAIN.md` in its own folder, which is gitignored, because what an experiment is
+      about belongs to that experiment.
 
 ## Phase 3 — Finish the plans, then run the experiment
 
@@ -83,9 +98,14 @@ Status: `[ ]` not started · `[~]` in progress · `[x]` done and shown to the ow
       delete their work on the strength of a summary of a document this computer cannot open.
       What was done instead is three notes in the experiment's own record, attributed and dated,
       naming the conflict, the missing third model and the four scorecard targets still to set.
-- [ ] **3.3 Run it**, and show the outcomes of what was applied to the model. **Blocked by the
-      owner's own instruction**: AGENTS.md stops every run until the interface is finished and
-      they have seen it. Their word, in this session, is what unblocks it.
+- [~] **3.3 Run it**, and show the outcomes of what was applied to the model. **Started on
+      2 January 2027 on the owner's instruction.** What has been run is inference only, which
+      AGENTS.md does not gate; training, pruning and quantizing are still not started, because
+      working rule 4 says to ask first and nobody has been asked. Four scored runs exist:
+      the three models unchanged on the 20 development cases (stage 3), and E2B and E4B with all
+      six capabilities on over the same cases (stage 4). What they found is in the stages and in
+      the experiment's record. What is left needs either many hours or an answer from the owner,
+      and is set out under *What it would cost to finish* below.
 
 ---
 
@@ -228,3 +248,72 @@ ask. Every gap found, including the ones nobody asked about.
   application and through the stylesheet.
 - **Still open: nothing has been checked with an actual screen reader**, only by role and name.
 - **Still open: colour contrast has not been measured** anywhere.
+
+---
+
+## Gap analysis, 2 January 2027
+
+The owner asked on 2 January for three things: that every component is right, that their experiment
+is complete and scored, and that everything in it can be set up by hand in a new experiment, with a
+guide to do it by. This is what was found, what was fixed, and what is still not done.
+
+### What was fixed, and what finding made it necessary
+
+| What was wrong | How it was found | What was done |
+|---|---|---|
+| *Most you will accept losing* had no control on any screen. It is the one criterion that matters for an experiment that makes a model smaller, and this one does. | Writing the by-hand guide: every field of an experiment has to be reachable, and the check said this one was not. | A field on the Overview, beside the floor and the target, and a line in the report. |
+| All 29 fields of an experiment had no description, so `PATCH /api/experiments/{key}` documented none of them. The interface rules require every property to have an API behind it that is documented where an agent can read it. | Same check. Comments beside the fields said the right things but never reached the reference. | Every field described where it is stored, which is where the API reference reads from. The same for the two fields of a stage that had none. |
+| The 43 measure cards were only ever shown a handful at a time, inside an experiment. | `plan/TODO.md`, the last open item of phase 3. | Every measure, grouped, on the Library page, each opening its whole card. A measure that is described but not built says so rather than showing empty headings. |
+| The experiment's objective, what it has to work inside and what it gives up were all empty — the three things the owner named first. | Reading the experiment. | Written from what the experiment itself records, marked as a draft assembled by an agent, to be replaced with their own words. |
+| Its notes said four stages, two capabilities written as code, and that no model had been run. All three had stopped being true. | Reading the experiment against its own files. | Four dated entries correcting each, added to the record. The old block is kept as written, because it is the record of what the plan was. |
+
+### What the runs found
+
+Four scored runs exist, all inference, all on the 20 development cases. Nothing has been trained,
+pruned or quantized: working rule 4 says to ask first.
+
+- **No model answers this task unaided.** Three unchanged models, nought fully-correct answers each.
+- **Six capabilities together raise the reason fivefold on E2B** — 10% to 50% — leave the decision
+  where it was, and do nothing at all for the evidence. They cost five times the prompt.
+- **The evidence field is what blocks every answer, and not because the model misses a record.** In
+  15 of 20 cases it cites every expected record and adds two to seven more. One case matches
+  exactly. Four miss something. The marking requires the set to match exactly, so all 15 score nought.
+- **The answer checker never reaches the facts.** On 19 of 20 cases its first check fails, because
+  the model puts mode, industry and market at the top level instead of under `criteria`, and the
+  capability is set to stop at the first failure. Until the shape is fixed, it is doing the work of
+  a format check and nothing more.
+- **The lab refused to say which capability did it,** because six changed at once. That is the
+  scientific method working, and it means stage 4 needs them added one at a time to attribute
+  anything.
+
+### What it would cost to finish, measured rather than guessed
+
+Per 100-case run, from the median time a case actually took:
+
+| | Unchanged | With the six capabilities |
+|---|---|---|
+| Gemma 4 12B | 12.8 hours | not measured; its prompt grows fivefold |
+| E4B | 0.4 hours | about 1.7 hours |
+| E2B | 0.5 hours | 0.4 hours |
+
+The 12B does not fit on either card — 23 GB of weights, cards of 12 GB and 8 GB — so part of it is
+streamed in per forward pass at 0.375 tokens a second. Everything about that model is thirty times
+slower than the small ones for that one reason.
+
+Stages 3, 4 and 8 each need a full set of runs. Stage 5 cannot start as configured, for the same
+arithmetic: LoRA holds the model at full precision on the card. QLoRA would fit, the plan allows it,
+and it lowers the ceiling slightly. That decision is the owner's and is written into the record.
+
+### Still not done
+
+- **2.3, a universal way to add any kind of provision.** Capabilities have it. Constraints,
+  trade-offs and rules are free text, and a tool, an operation and a format still cannot be defined
+  inside an experiment.
+- **Sheets for settings, dialogs for forms, alert-dialogs for blocking decisions.** Dialogs and
+  alert-dialogs are in use; sheets are not.
+- **Models made inside an experiment, with their versions and a manifest.** `plan/MANIFESTS.md`.
+- **More than one seed per measurement.** Every run so far is seed 42 at temperature nought, so
+  nothing separates the change from the run.
+- **A sample-size check before a run.** Twenty development cases cannot separate two close models;
+  the lab says so on the card but does not stop anyone.
+- **Nothing checked with a real screen reader, and no colour contrast measured anywhere.**

@@ -133,8 +133,13 @@ See [MEASURES-DOCUMENTATION.md](MEASURES-DOCUMENTATION.md).
       numbers, why it matters, what it costs, where it misleads you
 - [x] Fill all 43 measure cards
 - [x] Wire the existing info icon to the cards so every measure explains itself everywhere
-- [~] A documentation area that holds all of them — the Measurements tab of an experiment
-      holds every measure it uses, with its card. There is no one place holding all 43
+- [x] A documentation area that holds all of them — **done on 2 January 2027.** The Library page,
+      under *Measures, tools and new cards*, lists every measure the lab can count, grouped, and
+      each one opens its whole card: how it is worked out, a worked example with real numbers, why
+      it is taken, where it misleads, what it costs and what it needs. A measure that is described
+      but not built says so instead of showing empty headings. The words are the card's own, the
+      same ones shown beside a scorecard line, in a test and in the report, so none of them can
+      drift apart. Held by a test.
 
 ---
 

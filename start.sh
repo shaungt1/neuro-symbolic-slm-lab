@@ -32,6 +32,7 @@ Set up and check
   audit           Ask public databases about known problems in the packages
   parts           Write the parts lists (CycloneDX) used to audit where software comes from
   screens         Map every screen, section, field and button, and say what is wrong with them
+  byhand          The step-by-step guide to building an experiment by hand, and a check that every part of one can be
 
 Experiments
   experiment ...  list, create, show, add, capability, design, plugin, reseal, backup, restore
@@ -85,6 +86,7 @@ case "$1" in
   audit) action=audit ;;
   parts) action=parts ;;
   screens) action=screens ;;
+  byhand) action=byhand ;;
   data|quality|benchmark|pipeline|download|formats|experiment|folders|library|catalogue|verdict|judge|grade|explore|import|manual|originals|passport|compress|cloud) action=$1 ;;
   0|exit) exit ;;
   *) echo "./start.sh: there is no command called '$1'." >&2; echo >&2; usage >&2; exit 2 ;;
@@ -123,6 +125,7 @@ case "$action" in
   pipeline) exec "$python_bin" -m lab.operations "$@" ;;
   status) exec "$python_bin" -m lab.launch status ;;
   screens) exec "$python_bin" -m lab.audit "$@" ;;
+  byhand) exec "$python_bin" -m lab.byhand "$@" ;;
   audit)
     # Asks public databases about known security problems. Sends the names and versions of packages, nothing else.
     # Looked at on 2026-12-29 and left out, because the lab never calls these parts:
@@ -145,6 +148,7 @@ case "$action" in
     "$python_bin" -m lab.launch status
     "$python_bin" -m lab.data check
     "$python_bin" -m lab.manual --check
+    "$python_bin" -m lab.byhand --check
     for folder in experiments/exp-*/; do
       key=$(basename "$folder"); "$python_bin" -m lab.quality "$(echo "${key:0:7}" | tr a-z A-Z)"
     done

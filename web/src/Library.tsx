@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Pick } from "./Pick"
 import { About } from "./About"
-import { Editor, Results, look, text, type Shelf, type Tool } from "./cards"
+import { Editor, Results, look, text, type Measure, type Shelf, type Tool } from "./cards"
 import { MethodPage, Ready } from "./LibraryUse"
 import { Book } from "./Methods"
 import { useKept, useLab } from "./session"
@@ -81,10 +81,32 @@ function Tools({ tools }: { tools: Tool[] }) {
     <div className="table"><table><thead><tr><th>Name</th><th>What it does</th><th>Licence</th><th>Last release</th><th /></tr></thead><tbody>{rows.map(t => <tr key={t.id}><td><a href={t.link} target="_blank" rel="noreferrer">{t.name}</a><small>{t.kind}</small></td><td>{t.what}<small>{t.why}</small></td><td>{t.licence}</td><td>{t.released || "—"}</td><td><span className={look(t.status)}>{t.status}</span></td></tr>)}</tbody></table></div></section>
 }
 
+/* Every measure the lab can count, in one place, each one explaining itself in full.
+   The owner asked for a documentation section holding all of them rather than only the handful an
+   experiment happens to use. The words are the card's own, the same ones the information icon shows
+   on a scorecard, in a test and in the report, so none of them can drift apart. */
 function Measures({ data }: { data: Shelf }) {
   const groups = [...new Set(data.measures.map(m => m.group))]
-  return <>{groups.map(g => <section key={g}><h3>{g}</h3>{data.measures.filter(m => m.group === g).map(m => <div className="fileRow" key={m.id}><div><strong>{m.name}</strong><small>{m.answers}{m.needs && " Needs: " + m.needs + "."}{m.caution && " Careful: " + m.caution}</small></div><span className={look(m.status === "planned" ? "idea" : "used")}>{m.status === "planned" ? "not built" : m.better + " is better"}</span></div>)}</section>)}
+  const ready = data.measures.filter(m => m.status !== "planned")
+  return <><p className="quiet">{plural(ready.length, "measure")} the lab can count today, in {plural(groups.length, "group")}. Open one to read how it is worked out, a worked example with real numbers, why it is taken, what it costs and where it misleads you. A measure cannot be marked ready without all five.</p>
+    {groups.map(g => <section key={g}><h3>{g}</h3>{data.measures.filter(m => m.group === g).map(m => <MeasureRow key={m.id} m={m} />)}</section>)}
     <section><h3>What a judge looks for<Tip title="Judged by an AI or a person">For qualities that code cannot see. An AI judge has to pass an exam against your own marks before its marks count.</Tip></h3>{data.rubrics.map(r => <div key={r.id}><h4>{r.name}</h4><p>{r.question}</p><p><strong>Passes</strong> {r.passes}</p><p><strong>Fails</strong> {r.fails}</p></div>)}</section></>
+}
+
+/* One measure, closed to a line and open to its whole card. Closed by default, because a reader
+   scanning forty-three of them wants the names first; nothing is hidden behind a second page. */
+function MeasureRow({ m }: { m: Measure }) {
+  const planned = m.status === "planned"
+  const said: [string, string][] = [["How it is worked out", m.formula], ["An example", m.example],
+    ["Why it is taken", m.why], ["Where it misleads", m.caution], ["What it costs", m.cost],
+    ["What it needs", m.needs]]
+  return <details className="fileRow measureRow">
+    <summary><div><strong>{m.name}</strong><small>{m.answers}</small></div>
+      <span className={look(planned ? "idea" : "used")}>{planned ? "not built" : m.better + " is better"}</span></summary>
+    {planned
+      ? <p className="quiet">Described but not built yet. Nothing in the lab counts this, and no test reports it.</p>
+      : said.filter(([, v]) => v).map(([k, v]) => <p key={k}><strong>{k}.</strong> {v}</p>)}
+  </details>
 }
 
 /* One draft card: what is wrong with it, and the choice to keep it. */

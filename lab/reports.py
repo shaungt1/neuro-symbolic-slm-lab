@@ -164,6 +164,21 @@ def one_stage(key, experiment, stage, by_id):
     return out
 
 
+def nested(text):
+    """Somebody's own Markdown, put one level deeper so it reads as a part of this document.
+
+    The objective is written in full, with its own headings. Dropped in as it stands, a heading of
+    theirs would sit beside *The models* and *The stages* as though the lab had written it.
+    """
+    out = []
+    fenced = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        out.append(f"#{line}" if not fenced and line.startswith("#") else line)
+    return "\n".join(out)
+
+
 def write(key):
     """The whole write-up, as Markdown."""
     e = store.load(key)
@@ -176,8 +191,26 @@ def write(key):
         f"**Experiment** {e.id} · **state** {e.status} · written {store.now()}", "",
         "## The question", "", said(e.question), "",
         "## What was expected", "", said(e.expectation), "",
+        # The objective in full, then what the work had to happen inside and what it gave up. A
+        # reader who is not told the constraints reads every result as though it could have been
+        # got any other way, and one who is not told the trade-offs reads a low number as a failure
+        # rather than as the price that was agreed in advance. Both were written down before the
+        # first run, so both belong in the write-up and not only on the page.
+        *(["## The objective in full", "", nested(e.objective), ""] if e.objective else []),
+        *(["## What this work had to happen inside", "",
+           *(f"- **{x.name}** — {x.note}" if x.note else f"- **{x.name}**" for x in e.constraints), ""]
+          if e.constraints else []),
+        *(["## What was given up, and for what", "",
+           *(f"- **{x.name}** — {x.note}" if x.note else f"- **{x.name}**" for x in e.tradeoffs), ""]
+          if e.tradeoffs else []),
         "## How an answer is judged", "",
         f"- **Target:** {e.success.metric}" + (f", at least {reads(e.success.target)}" if e.success.target else ", no target set"),
+        # The floor and the allowance are part of the judgement and were written down before the
+        # first run. Reporting only the target would leave out the half that cannot be argued with
+        # afterwards: how far down still counted.
+        *([f"- **Lowest result that still counts:** {reads(e.success.floor)}"] if e.success.floor is not None else []),
+        *([f"- **Most that may be lost against the unchanged model:** {reads(e.success.max_loss)} of "
+           f"{e.success.metric}"] if e.success.max_loss is not None else []),
         f"- **An answer counts as right when:** {said(e.task.scoring, 'not set')}"
         + (f", matching on {', '.join(e.task.fields)}" if e.task.fields else ""),
         "",

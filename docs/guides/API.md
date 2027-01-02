@@ -670,6 +670,198 @@ not in the table below is refused by name, so a spelling mistake is never lost i
 
 Files, notes and attempts are not here: each is added one at a time through its own address.
 
+| Field | Kind | What it is |
+|---|---|---|
+| `name` | text | What to call it. It can be changed at any time; the folder keeps its first name so nothing pointing at the experiment breaks. |
+| `goal` | `measure` or `compare` or `capability` or `optimize` or `train` or `open` | What kind of work this is. It sets the icon and the wording and nothing else. `GET /api/kinds` says what each means. |
+| `status` | `draft` or `active` or `concluded` or `archived` | How far along it is: `draft` while being set up, `active` while being worked on, `concluded` once the question has an answer, `archived` when it is out of the way. |
+| `description` | text | What this experiment is, in a sentence or two. It is the line shown at the top of every one of its pages, so it is written for somebody who has never seen it. |
+| `question` | text | What it wants to find out, written so that a result could answer it yes or no. |
+| `expectation` | text | What is expected to happen, written before anything is measured. This is the sentence that stops a surprising result being rewritten afterwards as the thing that was expected all along. |
+| `objective` | text | The objective in full, in Markdown: what is being done to the model, why, by which methods, and what would count as having answered the question. The three fields above are the short form that fits on a card; this is the part somebody actually reads. |
+| `models` | list of text | The ids of the untouched models it starts from. They are only ever read; anything done to one makes a new copy inside this experiment. |
+| `optimizations` | list of text | The ids of the ways of making a model smaller or faster this experiment means to try. A list of intentions: nothing runs until it is started. |
+| `plugin` | text or nothing | The file in this experiment's `plugins/` folder that says how it asks its questions and marks the answers. Empty means the lab's own task, which reads this experiment's files. |
+| `allowed` | list of text | The shared capability kinds handed over to this experiment. Kept up to date as capabilities are added, so nothing of the lab's is ever offered to an experiment in silence. Kinds in the experiment's own `extensions/` folder are always its own and are never listed here. |
+| `task` | Task | How every question is asked and how every answer is marked. Every number anywhere in this experiment comes from it. |
+| `success` | Success | What would count as success, decided before the first run: which measurement settles it, the lowest result that still counts, the result being aimed at, and how much may be lost. |
+| `constraints` | list of lab__store__Item | What this experiment cannot do anything about: the hardware it runs on, the data it may use, the time it has. A reader who does not know these reads every result as though it could have been done any other way. |
+| `tradeoffs` | list of lab__store__Item | What is being given up to get something else, decided in advance and in the open: accuracy for size, recall for precision, a slower answer for a checkable one. |
+| `designs` | list of lab__designs__Design | Capability kinds this experiment defined for itself, from a described method or from nothing. They are its own, exactly like the Python in its `extensions/` folder, and no other experiment sees one until its owner shares it. |
+| `capabilities` | list of Capability | What this experiment puts around a model or teaches into it, each with its own settings and the files it reads. Each one is switched on and off by itself, which is the only way to measure what it adds. |
+| `wanted` | list of Wanted | Things this experiment needs that the lab does not offer yet. They stay on the page until they are done, so nothing is quietly forgotten. |
+| `stages` | list of Stage | The work, in the order it is done. A stage takes a model, changes one thing about it or nothing at all, asks the same questions, and keeps its result so it can be held against the stage before it. |
+| `scorecard` | list of Line | What this experiment will be judged by, written down before anything is measured. Without it, whichever number came out well becomes the headline. |
+| `notes` | text | The old single block of notes. Kept so nothing written before is lost, and shown as the first entry of the record. Nothing writes to it any more; use `entries`. |
+| `conclusion` | text | The answer to the question, written once there is one. Printed in the report. |
+| `local_only` | true or false | True keeps everything in this experiment on this computer: the connected assistant is refused anything from it. |
+
+| Field of Task | Kind | What it is |
+|---|---|---|
+| `instructions` | text | What the model is told before every question of this experiment, in Chat and in every test. It is data, not a setting: two runs with different instructions are not comparable, so it is recorded with every test and shown beside its score. |
+| `scoring` | `exact` or `contains` or `number` or `label` or `json` or `meaning` or `manual` | When an answer counts as right. `exact`: word for word. `contains`: the confirmed answer appears in it. `number`: within `tolerance`. `label`: one of `labels`. `json`: the fields in `fields` all match. `meaning`: judged by an AI or a person. `manual`: marked by hand. `GET /api/kinds` gives the wording for each. |
+| `labels` | list of text | For `label` marking: every answer the model may give. Precision, recall and F1 are worked out for each one. |
+| `fields` | list of text | For `json` marking: the fields that have to match. Empty compares every field of the confirmed answer. |
+| `label_field` | text | For `json` marking: which field carries the decision. Precision, recall and F1 are worked out for its values. |
+| `positive` | text | The one answer that matters most, such as `eligible`. Its precision and recall are reported on their own. |
+| `tolerance` | number | For `number` marking: how far from the confirmed number still counts as right. |
+
+| Field of Success | Kind | What it is |
+|---|---|---|
+| `metric` | `accuracy` or `precision` or `recall` or `f1` or `macro_f1` | The one measurement the question is settled on. Everything on the scorecard is still measured and reported; this is the one success is judged by. |
+| `floor` | number or nothing | The lowest result that still counts as the change having worked, as a share. Below it, it has not worked. Empty means nothing has been decided, which is the thing this field exists to prevent. |
+| `target` | number or nothing | The result being aimed at, as a share. It cannot be below the floor. |
+| `max_loss` | number or nothing | The most of this measurement the experiment is willing to lose against the unchanged model, as a share. Only meaningful where something is taken away — a smaller model, fewer bits, a capability switched off. 0.02 means a changed model may score two points below the one it was made from and still count as having worked. Empty means nothing may be lost. |
+
+| Field of lab__store__Item | Kind | What it is |
+|---|---|---|
+| `name` (needed) | text | The constraint or the trade-off itself, in a few words. |
+| `note` | text | Why it holds, or what it costs. Optional. |
+
+| Field of lab__designs__Design | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | Its id. It never changes, because capabilities point at it. |
+| `name` (needed) | text | What a person calls it. |
+| `shape` (needed) | text | What sort of thing it is. `shapes` lists them, and says which run with no code. |
+| `family` | text | The family of methods it belongs to. `families` of the shapes lists them. |
+| `place` | text | Where on the model it acts. `places` of the shapes lists them. |
+| `stage` | text | When it runs. `stages` of the shapes lists them. |
+| `source` | text | The described method it started from. |
+| `simple` | text | What it is, for somebody without technical knowledge. |
+| `what` | text | What it is, exactly. |
+| `how` | text | How it works, step by step. |
+| `why` | text | Why it should help. |
+| `example` | text | One example. |
+| `limits` | text | Where it fails. |
+| `cost` | text | What it costs in time, memory and model calls. |
+| `proof` | text | How you would know that it helps. |
+| `properties` | list of Property | The choices somebody can make about it. Each becomes a setting. |
+| `slots` | list of Slot | The files it reads. |
+| `measures` | list of text | The names of the numbers you want out of it. |
+| `shared` | true or false | The owner handed it to every experiment. |
+
+| Field of Capability | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | Its id in this experiment. It never changes. |
+| `kind` (needed) | text | The method that runs it. It never changes. |
+| `name` (needed) | text | What a person calls it. |
+| `description` | text | What it does in this experiment. |
+| `expected` | text | What should be better with it. Written before it is measured. |
+| `settings` | object | The settings of its method, by name. `settings` of its kind in the framework lists them. |
+| `uses` | object | The files it reads: the role, then the id of a file of this experiment. `needs` of its kind lists the roles. |
+| `families` | list of text | The ids of its families. Empty means those of its method. |
+| `extras` | list of Extra | Parts you added that its method does not ask for. |
+| `limits` | list of Limit | What it must not, or must, be combined with. |
+| `training` | Change or nothing | How it is also taught to the model. Capabilities of one stage share one training run. |
+
+| Field of Wanted | Kind | What it is |
+|---|---|---|
+| `kind` | `model` or `data` or `capability` or `optimization` or `other` | What sort of thing is missing, so the page can point at where it would go. |
+| `name` (needed) | text | What is needed, in a few words. |
+| `note` | text | Why it is needed, or where to find it. Optional. |
+| `done` | true or false | True once it has been sorted out. Nobody but the owner sets this. |
+
+| Field of Stage | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | Made from the name when the stage is added, and never changed afterwards, so that tests and models made in it keep pointing at it. |
+| `name` (needed) | text | What this stage is called. Shown everywhere it appears. |
+| `goal` | text | The objective of this stage: what you want to know by the end of it. |
+| `constraints` | list of lab__store__Item | What this stage has to work inside, each with a `name` and a `note`. |
+| `rules` | list of lab__store__Item | Rules this stage holds itself to while it runs, each with a `name` and a `note`. |
+| `instructions` | text | Anything said to the model in this stage only, after the experiment's own instruction. Usually empty: two stages that say different things are not measuring the same question. |
+| `models` | list of text | The id of the model this stage works on. One, so that a result belongs to one model. |
+| `compare` | text or nothing | The id of the stage this one's result is read against. Empty means it stands alone. |
+| `unchanged` | true or false | True means the model is measured exactly as it is. Said on purpose, so that nothing-yet and nothing-at-all stay apart. |
+| `changes` | list of Change | What is done to the model itself, in order. Each names a `pipeline` and its `values`. |
+| `precision` | `bf16` or `int8` or `nf4` | How the model is loaded for the tests. bf16 is the original; int8 and nf4 use less memory and can change answers. |
+| `capabilities` | list of text | The ids of the capabilities switched on in this stage. Empty means the model is asked on its own. |
+| `practice` | text or nothing | The id of the question set it practises on. Its answers may be read as often as you like. |
+| `final` | text or nothing | The id of the question set of its final test. Opened once, and never used for tuning. |
+| `makes` | list of Made | What this stage produced. Written by the lab, not by a person. |
+| `jobs` | list of text | The ids of the work this stage started. Written by the lab. |
+| `result` | text | What was learnt: what the numbers mean for what this stage set out to do. |
+| `failed` | text | What was tried and did not work, in summary, so nobody tries it a second time. |
+| `tried` | list of Attempt | Every go at this stage, kept or dropped. Added one at a time through its own address. |
+| `done` | object or nothing | When the stage was finished, with the fingerprints of that moment, so it is clear what the experiment looked like then. Written by *Finish this stage*. |
+
+| Field of Line | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | Made from the name when the line is added, and never changed, so that recorded numbers keep pointing at it. |
+| `name` (needed) | text | What this line is called on the page, in the exported table and in the report. |
+| `what` | text | What this line is for in this experiment, in a sentence. Why it is on the card at all. |
+| `metric` (needed) | text | A measure of the lab, such as `accuracy`; or one part of an answer, such as `field:reason`; or one topic of the questions, such as `group:limits`. `GET /api/experiments/{key}/measures` lists what this experiment can count. |
+| `role` | `goal` or `guard` or `info` | `goal` carries a score it has to reach and decides whether the experiment worked. `guard` is a line that must not get worse. `info` is reported and decides nothing. |
+| `target` | number or nothing | The score this line has to reach, as a share. A goal without one cannot be passed or failed. Empty for a line kept for information. |
+| `lower` | true or false | True when less is better, as with time, memory and wrong answers. |
+| `explains` | Explained | What this line means in the experiment's own words. Filled in for a line the lab has no card for, and it may also be written for one that has: the experiment's words are shown first, because whoever wrote them knows what the number means here. |
+
+| Field of Property | Kind | What it is |
+|---|---|---|
+| `name` (needed) | text | Its name in the code: small letters, digits and underscores. |
+| `label` (needed) | text | What the form calls it. |
+| `kind` | `text` or `number` or `choice` or `flag` | What it holds. A `flag` is on or off. |
+| `value` | anything | The value it starts with. |
+| `options` | list of text | What can be chosen. A `choice` needs at least one. |
+| `low` | number or nothing | The smallest number allowed. |
+| `high` | number or nothing | The largest number allowed. |
+| `help` | text | One or two sentences that explain it. |
+
+| Field of Slot | Kind | What it is |
+|---|---|---|
+| `role` (needed) | text | Its name in the code, and in `uses` of a capability. |
+| `label` (needed) | text | What the form calls it. |
+| `kind` (needed) | text | The kind of file. `files` of the shapes lists them. |
+| `many` | true or false | Several files can be given at once. |
+| `required` | true or false | The capability is not ready without it. |
+| `why` | text | What the file is for. |
+
+| Field of Extra | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | A short name of your choice, used once in this capability. |
+| `type` (needed) | `field` or `resource` or `rule` or `step` or `metric` | What kind of part it is: a fact, a file, a rule, a step or a measurement. |
+| `name` (needed) | text | What a person calls it. |
+| `value` | text | Its text. For a resource, the id of a file of this experiment. For a metric, the measurement. |
+| `to` | `model` or `note` | `model` writes it into every question, so the model reads it. `note` only records it. |
+
+| Field of Limit | Kind | What it is |
+|---|---|---|
+| `about` (needed) | `training` or `model` or `capability` or `written` | What the limit is about. `written` is a limit in your own words, which a person reads and no code checks. |
+| `says` | `only` or `never` or `needs` | `only` with these, `never` with these, or `needs` these. Only another capability can be needed. |
+| `values` | list of text | The ids it names: pipelines, models or capabilities. A written limit has none. |
+| `why` | text | The reason. It is shown when the limit stops something. |
+
+| Field of Change | Kind | What it is |
+|---|---|---|
+| `pipeline` (needed) | text | The id of the pipeline, such as `qlora`. |
+| `values` | object | Its settings by name. A setting that is left out keeps its default. |
+| `why` | text | Why this was chosen. |
+
+| Field of Made | Kind | What it is |
+|---|---|---|
+| `source` (needed) | text | The id of the model it is made from. That model is only read and is never changed. |
+| `model` (needed) | text | The id the new model will have inside this experiment. Given before the work starts, so that what a stage is going to make can be read before it runs. |
+| `adapter` | text or nothing | The name of the add-on the work will train, when it trains one rather than making a whole model. |
+
+| Field of Attempt | Kind | What it is |
+|---|---|---|
+| `id` (needed) | text | Given by the lab when the attempt is written down. |
+| `at` (needed) | text | When it was written down. |
+| `what` (needed) | text | What was tried, in words. |
+| `model` | text | The id of the model it was tried on, if it was one. |
+| `pipeline` | text | The id of the operation used, if any. |
+| `values` | object | The settings it was tried with, by name. |
+| `found` | text | What happened, measured or observed. |
+| `outcome` | `open` or `kept` or `dropped` | `open` while it is being judged, then `kept` or `dropped`. A dropped attempt is never deleted by the lab. |
+| `tests` | list of text | The ids of the scored tests that belong to this attempt. |
+
+| Field of Explained | Kind | What it is |
+|---|---|---|
+| `formula` | text | How it is worked out: plain words first, then the arithmetic. |
+| `example` | text | The same arithmetic on small real numbers, so a reader can follow it. |
+| `why` | text | Why this number is worth taking in this experiment. |
+| `cost` | text | What taking it costs: extra model calls, extra time, or nothing. |
+| `caution` | text | Where it misleads. Every measure has somewhere. |
+
 ### The experiment as plain text, for a person or an agent to read
 
 `GET /api/experiments/{key}/brief`

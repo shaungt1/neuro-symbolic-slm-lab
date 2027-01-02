@@ -16,7 +16,9 @@ export type Method = {
   need_names: { kind: string; name: string; why: string; minimum: number; required: boolean }[]; fields: { name: string; label: string; help: string; advice: string }[]; problems: string[]; blocked: string | null; gaps: string[]; owner: string | null; fit?: Fit
 }
 export type Tool = { id: string; name: string; kind: string; use_for: string[]; what: string; status: string; why: string; licence: string; link: string; released: string; checked: string }
-export type Measure = { id: string; name: string; group: string; answers: string; better: string; needs: string; caution: string; status: string }
+/* A measure card holds everything a reader needs to check the number themselves. All of it comes
+   from library/measures/, and a measure marked ready cannot be saved without the last five. */
+export type Measure = { id: string; name: string; group: string; answers: string; by: string; shape: string; better: string; unit: string; status: string; needs: string; formula: string; example: string; why: string; cost: string; caution: string }
 export type Rubric = { id: string; name: string; question: string; passes: string; fails: string }
 export type Family = { id: string; name: string; layout: string; chat: string; watch: string[]; tried: Tried[] }
 export type Shelf = { methods: Method[]; tools: Tool[]; measures: Measure[]; rubrics: Rubric[]; families: Family[]; problems: { file: string; problem: string }[]; kinds: Record<string, string>; status: Record<string, string> }

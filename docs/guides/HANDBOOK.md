@@ -158,6 +158,7 @@ Use it to set up the work, to add files and capabilities, and to see what is sti
 
 ### Read more
 
+- [BY-HAND.md](../guides/BY-HAND.md)
 - [EXPERIMENTS.md](../EXPERIMENTS.md)
 - [DATA.md](../DATA.md)
 - [DATA-FORMATS.md](../DATA-FORMATS.md)

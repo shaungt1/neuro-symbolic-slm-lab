@@ -37,4 +37,4 @@ files:
 - {what: The experiment, where: "experiments/<its folder>/experiment.yaml"}
 - {what: Its data, where: "data/, knowledge/, documents/ and prompts/ in that folder"}
 - {what: Its own code, where: "extensions/ and plugins/ in that folder"}
-more: [docs/EXPERIMENTS.md, docs/DATA.md, docs/DATA-FORMATS.md, docs/EXTENDING.md]
+more: [docs/guides/BY-HAND.md, docs/EXPERIMENTS.md, docs/DATA.md, docs/DATA-FORMATS.md, docs/EXTENDING.md]

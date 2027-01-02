@@ -15,7 +15,7 @@ a person reading this, not by the generator.
 ## Totals
 
 - 69 screens
-- 901 controls a person can type into, choose from or press
+- 902 controls a person can type into, choose from or press
 - 256 sections
 - 41 tabs
 - **0 faults**
@@ -85,7 +85,7 @@ a person reading this, not by the generator.
 
 ## Experiments
 
-`web/src/Experiments.tsx` · 63 controls · 9 sections · 0 tabs · **0 with a fault**
+`web/src/Experiments.tsx` · 64 controls · 9 sections · 0 tabs · **0 with a fault**
 
 ## Explain
 

@@ -16,7 +16,10 @@ const method = (more: object) => ({
 })
 const data = {
   methods: [method({}), method({ id: "lora", name: "Small add-on", kind: "training", run: "pipeline:lora", makes: "adapter", changes: "weights", preset: { rank: 8 }, goal: "Teach a skill." }), method({ id: "later", name: "Not built", status: "idea", run: "", blocked: "Nobody has built it", described_by: undefined })],
-  tools: [], measures: [{ id: "accuracy", name: "Fully correct", group: "Answers", answers: "How many answers are right?", better: "higher", needs: "", caution: "", status: "used" }], rubrics: [], families: [], problems: [], kinds: {}, status: {},
+  tools: [], measures: [{ id: "accuracy", name: "Fully correct", group: "Answers", answers: "How many answers are right?", by: "code", shape: "rate", better: "higher", unit: "", status: "used",
+    needs: "A question set with expected answers", formula: "Right answers divided by questions asked.", example: "31 of 40 is 0.775.", why: "It asks what a user of a model asks.", cost: "Nothing beyond the run.", caution: "A high score on tuned questions says nothing." },
+  { id: "drift", name: "Drift", group: "Stability", answers: "How far the answers moved?", by: "code", shape: "rate", better: "lower", unit: "", status: "planned",
+    needs: "", formula: "", example: "", why: "", cost: "", caution: "" }], rubrics: [], families: [], problems: [], kinds: {}, status: {},
 }
 const sent: [string, string, unknown][] = []
 const go = vi.fn(), openPipeline = vi.fn(), setView = vi.fn()
@@ -80,4 +83,24 @@ it("asks for an experiment first when none is open", async () => {
 it("opens the reference book when another page asks for it", async () => {
   show({ tab: "book" })
   await waitFor(() => expect(screen.getByRole("tab", { name: /Look it up/ }).getAttribute("aria-selected")).toBe("true"))
+})
+
+/* The owner asked for a place holding every measure, not only the ones an experiment happens to
+   use, and for each one to explain itself in full. A measure the lab cannot count yet says so
+   rather than showing empty headings. */
+it("holds every measure the lab can count, each explaining itself in full", async () => {
+  show()
+  fireEvent.click((await screen.findAllByRole("tab")).find(t => t.textContent?.includes("Measures"))!)
+  expect(screen.getByText(/1 measure the lab can count today/)).toBeTruthy()
+  const row = screen.getByText("Fully correct").closest("details")!
+  expect(row.textContent).toContain("How many answers are right?")
+  fireEvent.click(row.querySelector("summary")!)
+  for (const said of ["How it is worked out.", "An example.", "Why it is taken.", "Where it misleads.", "What it costs.", "What it needs."]) {
+    expect(row.textContent).toContain(said)
+  }
+  const soon = screen.getByText("Drift").closest("details")!
+  fireEvent.click(soon.querySelector("summary")!)
+  expect(soon.textContent).toContain("Described but not built yet")
+  expect(soon.textContent).not.toContain("How it is worked out.")
+  expect(faults(document.body)).toEqual([])
 })

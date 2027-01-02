@@ -15,6 +15,7 @@ from lab import (
     library,
     measures,
     metrics,
+    resources,
     store,
     tasks,
     verdicts,
@@ -393,3 +394,40 @@ def test_the_names_a_test_has_once_are_not_written_down_twice():
     ))
     assert set(made) == set(measures.ONCE), "single() and ONCE disagree about what a test has once"
     assert made["prompt_tokens"] == 467  # 9340 word pieces over 20 questions.
+
+
+def test_a_conversation_reaches_the_model_as_separate_turns():
+    """A question may carry what was said before it, and those turns stay turns.
+
+    The owner's own experiment has eleven cases that are conversations, and their turns had been
+    joined into one prompt with a line break, which asks the model something else entirely: it never
+    sees a correction arrive after an answer it already gave. The lab has always been able to carry
+    them — `history` on a question — and until 2 January it was not in the documented shape of a
+    question set, so the data check reported it as a column nothing uses. This holds both ends of
+    that: the field is documented, and the turns arrive as turns.
+    """
+    said = [dict(role="user", content="Is Omar a candidate in France?"),
+            dict(role="assistant", content="Yes, on the evidence of one event in France."),
+            dict(role="user", content="Actually, make that Germany.")]
+    one = tasks.Question(dict(id="q1", prompt="So what is your answer?", answer="no", history=said),
+                         tasks.ExperimentTask(store.Experiment(id="EXP-000", name="x")))
+    built, _ = one.messages([])
+    assert [m["role"] for m in built] == ["user", "assistant", "user", "user"]
+    assert built[1]["content"] == "Yes, on the evidence of one event in France."
+    # The question itself is the last turn and is never duplicated into the history.
+    assert built[-1]["content"].endswith("So what is your answer?")
+    assert sum(1 for m in built if "So what is your answer?" in m["content"]) == 1
+    # And what the person said, in order, with the question last.
+    assert one.turns == ["Is Omar a candidate in France?", "Actually, make that Germany.",
+                         "So what is your answer?"]
+
+
+def test_a_question_set_says_it_can_hold_a_conversation():
+    """The documented shape is where somebody preparing a file looks. A field the lab reads and the
+    documentation does not mention is a field nobody will use."""
+    named = {f["name"] for f in resources.KINDS["questions"]["fields"]}
+    assert {"history", "records"} <= named
+    rows = [(1, dict(id="a", prompt="Q?", answer="y", history=[dict(role="user", content="first")]))]
+    errors, notes, *_ = resources.check_rows("questions", rows)
+    assert errors == []
+    assert not any("Not used" in n for n in notes), "a field the lab reads is reported as unused"
